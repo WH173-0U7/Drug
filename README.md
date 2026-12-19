@@ -4,8 +4,8 @@ Offline-first mobile tycoon game about running a drug business. Real drug names 
 
 ## Play it
 - **Android app (APK):** https://github.com/WH173-0U7/Drug/releases/download/latest/BackRoom.apk
+  - Install once. After that the app updates itself from the website whenever it opens (see *How updates work*).
   - If Chrome blocks it, open the release page instead, https://github.com/WH173-0U7/Drug/releases/tag/latest, tap `BackRoom.apk`, then tap **Keep** / **Download anyway**. Open it from Files and allow "Install unknown apps" for Chrome or Files when asked.
-  - The app loads the live website, so it needs internet the first time; after that it updates by itself.
 - **In a browser:** https://wh173-0u7.github.io/Drug/ (on Android Chrome: menu → Add to Home screen).
 - **Locally:** `python3 -m http.server`, then open `http://localhost:8000`. Tests: `node test.js`.
 
@@ -122,13 +122,18 @@ Real drug names and crime-story events are fine. **Do not add real synthesis det
 - `src/game.js`: all game logic and balance constants, no DOM (testable in Node).
 - `src/ui.js`: rendering, input, save/load (localStorage key `backroom-save`, bump `VERSION` and extend `migrate()` in game.js when the save format changes).
 - `src/style.css`, `index.html`, `manifest.webmanifest`, `icon.svg`: the PWA.
-- `sw.js`: service worker for offline. **Bump `CACHE` on every release** (currently `backroom-v8`) or installed copies won't update.
+- `src/version.js`: the build number. **Bump `BUILD` on every release** (currently 9): installed copies compare it to decide whether to reload.
+- `sw.js`: service worker. Network-first (always tries the live site), falls back to the cache offline.
 - `test.js`: logic tests.
 - `android/`: Gradle project for a WebView app that loads `https://wh173-0u7.github.io/Drug/`. Signed with a fixed key committed in the repo (fine for sideloading, not for Play Store).
 - `.github/workflows/build-apk.yml`: on every push to `main`, builds the APK and republishes it as the `latest` release.
 
 ## How updates work
-Push to `main` → Pages redeploys → the installed app picks up the new version when opened online (service worker caches it for offline). Only changes to `android/` (name, icon, permissions) need a new APK install.
+Push to `main` → GitHub Pages redeploys (about a minute) → the installed app updates itself:
+- Every time the app is opened or brought back to the foreground, it checks `src/version.js` on the live site. If `BUILD` went up, it saves your game and reloads onto the new version. Your save is kept.
+- The build number is shown at the bottom of the **Upgrades** tab ("Build N · up to date").
+- Offline, the app opens the last version it saw.
+- Only changes to `android/` (app name, icon, permissions) need a new APK install.
 
 ## Status / where we left off
 - Game logic and tests pass (`node test.js`). The UI was checked in headless Chromium at Nothing Phone 2 size (412×915): all 5 tabs lay out without overflow, no console errors, cook/buy/sell flow works. Fixed: the 500 ms re-render was replacing buttons mid-press (dropped mouse clicks); Street now shows the real heat-adjusted bust risk. Still not tried on the actual phone.

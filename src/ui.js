@@ -136,7 +136,7 @@
         h += `<div class="card"><div class="row"><div><h3>${u.name} <small>Lv ${l}/${u.max}</small></h3><p>${u.desc}</p></div>
           <button class="act" data-up="${id}" ${!maxed && s.cash >= c ? '' : 'disabled'}>${maxed ? 'MAX' : money(c)}</button></div></div>`;
       }
-      return h;
+      return h + `<p class="hint build">Build ${self.BUILD}${updateNote}</p>`;
     },
   };
 
@@ -192,10 +192,28 @@
     const now = Date.now(); G.tick(s, now - last); last = now; render();
   }, 500);
   setInterval(save, 5000);
+  // Auto-update: when the app opens or comes back to the foreground, check the live build number.
+  // If it's newer, save and reload. Offline, the service worker answers with the cached (same) build.
+  let updateNote = '', checking = false;
+  async function checkForUpdate() {
+    if (checking) return; checking = true;
+    try {
+      const txt = await (await fetch('src/version.js?t=' + Date.now(), { cache: 'no-store' })).text();
+      const live = +(txt.match(/BUILD\s*=\s*(\d+)/) || [])[1];
+      if (live > self.BUILD) {
+        save();
+        if (sessionStorage.getItem('reloadedFor') !== String(live)) { sessionStorage.setItem('reloadedFor', live); location.reload(); return; }
+        updateNote = ` · build ${live} is out, close and reopen the app`;
+      } else updateNote = ' · up to date';
+    } catch (e) { updateNote = ' · offline'; }
+    checking = false; render();
+  }
+
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) save(); else { G.catchUp(s, Date.now()); last = Date.now(); render(); }
+    if (document.hidden) save(); else { G.catchUp(s, Date.now()); last = Date.now(); render(); checkForUpdate(); }
   });
 
   render();
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
+  checkForUpdate();
 })();
