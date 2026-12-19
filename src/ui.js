@@ -137,7 +137,7 @@
         h += `<div class="card"><div class="row"><div><h3>${u.name} <small>Lv ${l}/${u.max}</small></h3><p>${u.desc}</p></div>
           <button class="act" data-up="${id}" ${!maxed && s.cash >= c ? '' : 'disabled'}>${maxed ? 'MAX' : money(c)}</button></div></div>`;
       }
-      return h + `<p class="hint build">Build ${self.BUILD}${updateNote}</p>`;
+      return h + `<p class="hint build">Build ${self.BUILD} · updates are in the ☰ menu</p>`;
     },
   };
 
@@ -170,6 +170,17 @@
   }
 
   document.addEventListener('click', (e) => {
+    const m = e.target.closest('[data-menu]');
+    if (m) {
+      const a = m.dataset.menu;
+      if (a === 'open') { $('menu').hidden = false; renderUpdate(); if (upd.state === 'idle' || upd.state === 'offline') checkForUpdate('manual'); }
+      else if (a === 'close') $('menu').hidden = true;
+      else if (a === 'check') checkForUpdate('manual');
+      else if (a === 'update') applyUpdate();
+      else if (a === 'auto') localStorage.setItem('autoUpdate', m.checked ? '1' : '0');
+      return;
+    }
+    if (e.target.id === 'menu') { $('menu').hidden = true; return; } // tap outside the sheet
     const t = e.target.closest('[data-tab],[data-brew],[data-buy],[data-sell],[data-up],[data-abuy],[data-cut],[data-pot],[data-tool],[data-task],[data-client]');
     if (!t) return;
     if (t.dataset.tab) {
@@ -195,28 +206,83 @@
     const now = Date.now(); G.tick(s, now - last); last = now; render();
   }, 500);
   setInterval(save, 5000);
-  // Auto-update: when the app opens or comes back to the foreground, check the live build number.
-  // If it's newer, save and reload. Offline, the service worker answers with the cached (same) build.
-  let updateNote = '', checking = false;
-  async function checkForUpdate() {
-    if (checking) return; checking = true;
-    try {
-      const txt = await (await fetch('src/version.js?t=' + Date.now(), { cache: 'no-store' })).text();
-      const live = +(txt.match(/BUILD\s*=\s*(\d+)/) || [])[1];
-      if (live > self.BUILD) {
-        save();
-        if (sessionStorage.getItem('reloadedFor') !== String(live)) { sessionStorage.setItem('reloadedFor', live); location.reload(); return; }
-        updateNote = ` · build ${live} is out, close and reopen the app`;
-      } else updateNote = ' · up to date';
-    } catch (e) { updateNote = ' · offline'; }
-    checking = false; render();
+  // ---- Updates ----
+  // The live site's src/version.js says which build is out. We check on launch, on resume and every
+  // 5 minutes. "Update now" saves, reloads, and comes back on the same tab. Auto-update (menu toggle,
+  // on by default) applies an update by itself only on launch/resume, never mid-play.
+  const autoOn = () => localStorage.getItem('autoUpdate') !== '0';
+  let upd = { state: 'idle', live: self.BUILD, notes: [] }, checking = false, toastTimer = 0;
+
+  function parseVersion(txt) {
+    const live = +(txt.match(/BUILD\s*=\s*(\d+)/) || [])[1] || 0;
+    let notes = [];
+    try { const a = txt.indexOf('self.NOTES ='); if (a >= 0) notes = JSON.parse(txt.slice(a + 12, txt.lastIndexOf(']') + 1)); } catch (e) {}
+    return { live, notes };
   }
 
+  async function checkForUpdate(why) {
+    if (checking) return; checking = true;
+    if (why === 'manual') { upd.state = 'checking'; renderUpdate(); }
+    try {
+      const txt = await (await fetch('src/version.js?t=' + Date.now(), { cache: 'no-store' })).text();
+      const v = parseVersion(txt);
+      upd = { state: v.live > self.BUILD ? 'ready' : 'current', live: v.live, notes: v.notes };
+      if (upd.state === 'ready' && why === 'resume' && autoOn() && sessionStorage.getItem('autoTried') !== String(v.live)) {
+        sessionStorage.setItem('autoTried', v.live); applyUpdate(); return;
+      }
+    } catch (e) { upd.state = 'offline'; }
+    checking = false; renderUpdate();
+  }
+
+  function applyUpdate() {
+    save();
+    sessionStorage.setItem('resume', JSON.stringify({ tab, from: self.BUILD, to: upd.live }));
+    location.reload();
+  }
+
+  function notesHtml(list, from, to) {
+    return list.filter((n) => n.build > from && n.build <= to)
+      .map((n) => `<p class="nb">Build ${n.build}</p><ul>` + n.notes.map((t) => `<li>${t}</li>`).join('') + '</ul>').join('');
+  }
+
+  function renderUpdate() {
+    const bar = $('updbar');
+    if (upd.state === 'ready' && !bar.dataset.toast) { bar.hidden = false; bar.className = 'ready'; bar.dataset.menu = 'update'; bar.textContent = `Update ready (build ${upd.live}) · tap to update`; }
+    else if (!bar.dataset.toast) bar.hidden = true;
+    if ($('menu').hidden) return;
+    const status = { idle: 'Not checked yet', checking: 'Checking…', current: 'Up to date', offline: 'Offline, can\'t check right now', ready: `Build ${upd.live} is ready` }[upd.state];
+    let h = `<div class="sheet"><div class="row"><h3>Menu</h3><button class="act ghost" data-menu="close">Close</button></div>
+      <div class="card"><h3>Game version</h3><p>Build ${self.BUILD} · ${status}</p>
+      <div class="btns" style="margin-top:10px">${upd.state === 'ready' ? `<button class="act" data-menu="update">Update now</button>` : ''}
+      <button class="act ${upd.state === 'ready' ? 'ghost' : ''}" data-menu="check">Check for updates</button></div>
+      <label class="toggle"><input type="checkbox" data-menu="auto" ${autoOn() ? 'checked' : ''}> Update automatically when I open the app</label></div>`;
+    if (upd.state === 'ready') h += `<div class="card"><h3>Coming in the update</h3>${notesHtml(upd.notes, self.BUILD, upd.live) || '<p>No notes.</p>'}</div>`;
+    h += `<div class="card"><h3>What's new</h3>${notesHtml(self.NOTES || [], 0, self.BUILD)}</div></div>`;
+    $('menu').innerHTML = h;
+  }
+
+  function toast(msg) {
+    const bar = $('updbar'); bar.dataset.toast = '1'; bar.hidden = false; bar.className = 'toast'; delete bar.dataset.menu; bar.textContent = msg;
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => { delete bar.dataset.toast; renderUpdate(); }, 6000);
+  }
+
+  // Coming back from an update: same tab, and say what happened.
+  try {
+    const r = JSON.parse(sessionStorage.getItem('resume') || 'null');
+    sessionStorage.removeItem('resume');
+    if (r) {
+      tab = r.tab || tab;
+      document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+      setTimeout(() => toast(self.BUILD > r.from ? `Updated to build ${self.BUILD} ✓` : 'Update didn\'t load yet. Close the app fully and reopen it.'), 0);
+    }
+  } catch (e) {}
+
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) save(); else { G.catchUp(s, Date.now()); last = Date.now(); render(); checkForUpdate(); }
+    if (document.hidden) save(); else { G.catchUp(s, Date.now()); last = Date.now(); render(); checkForUpdate('resume'); }
   });
 
   render();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
-  checkForUpdate();
+  checkForUpdate('resume');
+  setInterval(() => checkForUpdate('timer'), 5 * 60000);
 })();

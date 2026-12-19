@@ -126,16 +126,18 @@ Real drug names and crime-story events are fine. **Do not add real synthesis det
 - `src/game.js`: all game logic and balance constants, no DOM (testable in Node).
 - `src/ui.js`: rendering, input, save/load (localStorage key `backroom-save`, bump `VERSION` and extend `migrate()` in game.js when the save format changes).
 - `src/style.css`, `index.html`, `manifest.webmanifest`, `icon.svg`: the PWA.
-- `src/version.js`: the build number. **Bump `BUILD` on every release** (currently 10): installed copies compare it to decide whether to reload.
+- `src/version.js`: build number and release notes. **On every release bump `BUILD` (currently 11) and add a `NOTES` entry**: installed copies compare `BUILD` to offer the update, and show the notes in the menu.
 - `sw.js`: service worker. Network-first (always tries the live site), falls back to the cache offline.
 - `test.js`: logic tests.
 - `android/`: Gradle project for a WebView app that loads `https://wh173-0u7.github.io/Drug/`. Signed with a fixed key committed in the repo (fine for sideloading, not for Play Store).
 - `.github/workflows/build-apk.yml`: on every push to `main`, builds the APK and republishes it as the `latest` release.
 
 ## How updates work
-Push to `main` → GitHub Pages redeploys (about a minute) → the installed app updates itself:
-- Every time the app is opened or brought back to the foreground, it checks `src/version.js` on the live site. If `BUILD` went up, it saves your game and reloads onto the new version. Your save is kept.
-- The build number is shown at the bottom of the **Upgrades** tab ("Build N · up to date").
+Push to `main` → GitHub Pages redeploys (about a minute) → the installed app picks it up. No reinstall.
+- **Menu (☰, top right):** shows your build and whether an update is out, with **Check for updates**, **Update now**, an **auto-update** toggle, and **What's new** notes for every build (plus what's coming, when an update is ready).
+- The game checks for a new build when it opens, when you come back to it, and every 5 minutes while open. When one is out, a blue **"Update ready · tap to update"** bar appears.
+- **Auto-update** (on by default): when you open or return to the app and an update is out, it installs it by itself. It never reloads in the middle of playing; then you get the bar instead.
+- Updating saves first, reopens on the same tab, and shows "Updated to build N ✓".
 - Offline, the app opens the last version it saw.
 - Only changes to `android/` (app name, icon, permissions) need a new APK install.
 
