@@ -380,7 +380,7 @@
   ];
   const TAB_IDS = TABS.map((t) => t[0]);
   const dial = window.Wheel.Dial($('dial'), {
-    inner: 92, outer: 146, drop: 8,
+    mainW: 92, subW: 100,
     onMain: (id) => { if (id !== tab) { setTab(id, TAB_IDS.indexOf(id) > TAB_IDS.indexOf(tab) ? 1 : -1); render(); save(); } },
     onSub: (id) => { if (sub[tab] !== id) { sub[tab] = id; chatSel = ''; $('view').scrollTop = 0; render(); save(); } },
   });
