@@ -19,7 +19,7 @@
   const ICON = { fill: '🪴', plant: '🌱', water: '💧', harvest: '✂️', trim: '✂️', clear: '🗑️', scout: '🔎', deliver: '🚗', browse: '📱', shift: '💼' };
   const VERB = { fill: 'Fill', plant: 'Plant', water: 'Water', harvest: 'Harvest', trim: 'Trim', clear: 'Clear', scout: 'Find', browse: 'Browse', shift: 'Work' };
   const cooking = () => Object.keys(G.RECIPES).some((r) => !G.RECIPES[r].grown && G.unlocked(s, r));
-  const sub = { shop: 'supplies', clients: 'waiting', menu: 'activity', log: 'all' }; // sub-tab per screen
+  const sub = { shop: 'supplies', clients: 'chats', menu: 'activity', log: 'all' }; // sub-tab per screen
   let hireSel = '', fireSel = '', cutSel = '', sellSel = ''; // open Hire options / pending 'Let go' confirm (no browser dialogs: the Android app can't show them)
   // Which crew member (index) is working on pot i, if any.
   const crewOn = (i) => s.workers.findIndex((w) => w.task && w.task.pot === i && w.task.kind !== 'deliver' && w.task.kind !== 'trim');
@@ -53,6 +53,40 @@
   // Smallest base where a tool fits / upgrade cap is higher.
   const baseFor = (id) => G.BASES.find((b) => !b.tools || b.tools.includes(id));
 
+  // ---- Messaging (Clients tab) ----
+  let chatSel = '', infoOpen = false; // which chat is open; whether its profile is expanded
+  const hue = (t) => [...t].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 360, 7);
+  const avatar = (c) => c.saved ? `<span class="av" style="--h:${hue(c.name)}">${c.name.split(' ').map((w) => w[0]).slice(0, 2).join('')}</span>` : '<span class="av unknown">#</span>';
+  const title = (c) => (c.saved ? `${c.name} <em>“${c.nick}”</em>` : c.phone);
+  const prefs = (c) => (c.items || [G.itemOf(c)]).map((r) => G.amount(r, (c.usual || {})[r] || c.qty)).join(' or ');
+  const when = (t) => new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  function chatView(c, k) {
+    const r = G.itemOf(c), have = s.prod[r] || 0, q = r === 'weed' ? Math.round(Math.min(c.qty, have) * 10) / 10 : Math.min(c.qty, Math.floor(have));
+    const rk = s.workers.findIndex((w) => w.task && w.task.kind === 'deliver' && w.task.client === c.name);
+    const trusted = (c.bought || 0) >= G.CREW.trustBuys, amt = (n) => (r === 'weed' ? G.grams(n) : n);
+    let h = `<div class="chathead"><button class="back" data-chat="">‹</button>${avatar(c)}<div class="main"><b>${title(c)}</b><span class="sub">${c.saved ? c.phone + ' · ' : ''}<span class="tier t-${c.tier || 'user'}">${G.CLIENTS.tiers[c.tier || 'user'].name}</span> · ${G.DISTRICTS[c.d].name}</span></div><button class="info ${infoOpen ? 'on' : ''}" data-info="1">i</button></div>`;
+    // Profile: what you know about them.
+    const got = Object.entries(c.got || {}).map(([x, n]) => G.amount(x, n)).join(', ') || 'nothing yet';
+    const facts = [['Prefers', prefs(c)], ['Known since', when(c.since || s.now)], ['Orders', c.bought || 0], ['Spent', money(c.spent || 0)], ['Bought', got],
+      ['Last deal', c.last ? ago(c.last) : 'never'], ['Ignored', `${c.missed || 0} of the last ${G.CLIENTS.maxMisses}`], ['Referred', `${c.refs || 0} friend${c.refs === 1 ? '' : 's'}`]];
+    if (c.vouch) facts.push(['Vouched by', (s.clients.find((x) => x.name === c.vouch) || { name: c.vouch }).saved ? c.vouch : 'a friend']);
+    const flags = [...(c.flags || []).map((f) => `🚩 ${f}`), c.rumor ? '🚩 Street says they talk to cops' : ''].filter(Boolean);
+    h += `<div class="profile">${c.met ? `<p class="who">${c.saved ? '' : 'Says their name is '}<b>${c.name}</b>, goes by “${c.nick}”</p>` : '<p class="who dim">You don\'t know who this is yet.</p>'}`
+      + (infoOpen ? `<div class="facts">${facts.map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('')}</div>` : `<span class="sub">${prefs(c)} · ${c.bought || 0} orders · ${money(c.spent || 0)} spent</span>`)
+      + flags.map((f) => `<span class="flag">${f}</span>`).join('<br>') + '</div>';
+    // The thread.
+    h += '<div class="thread">' + (c.msgs || []).map((m) => `<div class="bub ${m.me ? 'me' : ''}">${m.text}<i>${ago(m.t)}</i></div>`).join('') + '</div>';
+    // What you can do.
+    const full = G.fullOnly(c), short = q < c.qty, acts = [];
+    if (rk >= 0) acts.push(`<span class="crew">🚗 ${s.workers[rk].name} is on the way · <span data-live="wtask:${rk}"></span></span>`);
+    else if (c.want > 0) acts.push(full && short ? btn(`data-client="${k}"`, `Need ${amt(c.qty)}`, false) : btn(`data-client="${k}"`, q ? `Send ${short ? amt(q) : G.amount(r, c.qty)} · ${money(G.orderPrice(s, c.d, q, r))}` : `No ${r === 'weed' ? 'weed' : G.PLUG[r].name}`, q > 0));
+    if (c.want > 0 && rk < 0) acts.push(`<span class="due">Waiting · <span data-live="client:${k}"></span> left</span>`);
+    if (c.met && !c.saved) acts.push(btn(`data-save="${k}"`, 'Save contact', true, 'ghost'));
+    if (trusted && c.saved) acts.push(G.canHire(s, k) ? (hireSel === c.name ? `<div class="btns">${btn(`data-hire="${k}:grower"`, 'Grower')}${btn(`data-hire="${k}:runner"`, 'Runner')}</div>` : btn(`data-hiresel="${c.name}"`, 'Hire', true, 'ghost')) : '<span class="dim">★ Trusted</span>');
+    acts.push(btn(`data-cutoff="${k}"`, cutSel === c.name ? 'Sure? Block' : 'Block', true, cutSel === c.name ? 'danger' : 'ghost'));
+    return h + `<div class="actions">${acts.join('')}</div>`;
+  }
+  const plugStock = () => Object.keys(G.PLUG).reduce((a, r) => a + (s.prod[r] || 0), 0);
   function homeView() {
     const B = G.base(s), next = G.BASES[(s.base || 0) + 1];
     let h = label('Your base') + `<div class="list"><div class="pad"><b>🏠 ${B.name}</b><span class="sub">${B.desc}</span>
@@ -67,15 +101,15 @@
         ['Buy a pot', s.pots.length > 0], ['Buy a watering can and scissors', s.tools.can && s.tools.scissors], ['Buy a light timer (plants can\'t flower without one)', s.tools.timer > 0],
         ['Buy soil and a seed', (s.ing.soil > 0 && s.ing.seeds > 0) || grew], ['Fill a pot, plant and water it', s.pots.some((p) => p.state === 'growing' && (p.water > 0 || p.growth > 0)) || s.drying.length || s.stats.grown > 0],
         ['Harvest (~7 days of watered growth), dry (1 day) and trim', s.stats.grown > 0], ['Sell your starter 5 g to a client', s.stats.earned > 0]];
-      h += label('Getting started') + `<div class="list"><p class="pad intro">You start with <b>${money(200)}</b>, a closet with room for <b>2 pots</b>, <b>5 g of weed</b> to sell while your first plants grow, and no gear.</p>`
+      h += label('Getting started') + `<div class="list"><p class="pad intro">You start with <b>${money(200)}</b>, a closet with room for <b>2 pots</b>, <b>5 g of weed</b> to sell while your first plants grow, and no gear. Plants take about a week: meanwhile your plug (Clients › Plug) sells you pills and tabs to resell.</p>`
         + steps.map(([t, done]) => `<div class="step ${done ? 'done' : ''}">${done ? '✓' : '○'} ${t}</div>`).join('') + '</div>';
     }
     const growing = s.pots.filter((p) => p.state === 'growing').length, ready = s.pots.filter((p) => G.plantStage(p) === 'ready').length;
     const waiting = s.clients.filter((c) => c.want > 0).length;
     const heatTxt = s.heat < 20 ? 'Low' : s.heat < 50 ? 'Warm' : s.heat < 80 ? 'High' : 'Very high';
     const tile = (go, v, t) => `<button class="tile" data-goto="${go}"><b>${v}</b><span>${t}</span></button>`;
-    h += label('Overview') + '<div class="tiles">' + tile('grow:', G.grams(s.prod.weed), 'in stock') + tile('grow:', `${growing}${ready ? ` <em>${ready} ready</em>` : ''}`, 'plants')
-      + tile('grow:', s.drying.length, 'drying') + tile('clients:waiting', waiting, 'clients waiting') + tile('clients:crew', `${s.workers.length}/${G.crewMax(s)}`, 'crew')
+    h += label('Overview') + '<div class="tiles">' + tile('grow:', `${G.grams(s.prod.weed)}${plugStock() ? ` <em>+ ${plugStock()} pills/tabs</em>` : ''}`, 'in stock') + tile('grow:', `${growing}${ready ? ` <em>${ready} ready</em>` : ''}`, 'plants')
+      + tile('grow:', s.drying.length, 'drying') + tile('clients:chats', waiting, 'clients waiting') + tile('clients:crew', `${s.workers.length}/${G.crewMax(s)}`, 'crew')
       + `<div class="tile"><b>${heatTxt}</b><span>heat${G.baseRaidChance(s) ? ` · raid ${Math.round(G.baseRaidChance(s) * 100)}% if busted` : ''}</span></div></div>`;
     h += label('Recent', '<button class="act sm ghost" data-goto="menu:activity">All</button>') + '<div class="list">' + s.log.slice(0, 5).map(logRow).join('') + '</div>';
     // A way out of zero: a legit shift for some cash.
@@ -161,42 +195,37 @@
       return h + '</div>';
     },
     clients() {
-      const waiting = s.clients.map((c, k) => [c, k]).filter(([c]) => c.want > 0).sort((a, b) => a[0].want - b[0].want);
-      let h = seg('clients', [['waiting', `Waiting${waiting.length ? ' ' + waiting.length : ''}`], ['all', `All ${s.clients.length}`], ['find', 'Find'], ['crew', `Crew ${s.workers.length}/${G.crewMax(s)}`]]);
+      // A messaging app: chats (newest first, people asking on top), contacts, plus Find, Plug and Crew.
+      const waiting = s.clients.filter((c) => c.want > 0).length;
+      const open = chatSel && s.clients.find((c) => c.name === chatSel);
+      if (open) return chatView(open, s.clients.indexOf(open));
+      chatSel = '';
+      let h = seg('clients', [['chats', `Chats${waiting ? ` <i class="badge">${waiting}</i>` : ''}`], ['contacts', 'Contacts'], ['find', 'Find'], ['plug', 'Plug' + (s.plug.orders.length ? ' •' : '')], ['crew', `Crew ${s.workers.length}/${G.crewMax(s)}`]]);
       const runnerFor = (name) => s.workers.findIndex((w) => w.task && w.task.kind === 'deliver' && w.task.client === name);
-      // What you've noticed about a client: tells (could be a cop), street rumors, who vouched for them.
-      const notes = (c) => [...(c.flags || []).map((f) => `<span class="flag">🚩 ${f}</span>`), c.rumor ? '<span class="flag">🚩 Street says they talk to cops</span>' : '',
-        c.vouch ? `<span class="okt">✓ Vouched for by ${c.vouch}</span>` : ''].filter(Boolean).map((x) => '<br>' + x).join('');
-      const cutBtn = (c, k) => btn(`data-cutoff="${k}"`, cutSel === c.name ? 'Sure?' : 'Cut off', true, cutSel === c.name ? 'danger sm' : 'ghost sm');
-      const tierTag = (c) => `<span class="tier t-${c.tier || 'user'}">${G.CLIENTS.tiers[c.tier || 'user'].name}</span>`;
-      const shady = (c) => (c.flags && c.flags.length) || c.rumor;
       h += '<div class="list">';
-      if (sub.clients === 'waiting') {
-        if (!waiting.length) h += empty(s.clients.length ? 'Nobody is asking right now.' : 'No clients yet. They find you over time, or use Find.');
-        for (const [c, k] of waiting) {
-          const q = Math.round(Math.min(c.qty, s.prod.weed) * 10) / 10;
-          const rk = runnerFor(c.name);
-          const full = G.fullOnly(c), short = q < c.qty;
-          const sellB = full && short ? btn(`data-client="${k}"`, `Need ${G.grams(c.qty)}`, false) : btn(`data-client="${k}"`, q ? `${short ? G.grams(q) + ' · ' : ''}${money(G.orderPrice(s, c.d, q))}` : 'No weed', q > 0);
-          h += item(`${c.name} <em>${G.grams(c.qty)}</em>`, `${tierTag(c)} · ${G.DISTRICTS[c.d].name} · <span data-live="client:${k}"></span> left${notes(c)}`,
-            rk >= 0 ? `<span class="crew">🚗 ${s.workers[rk].name} <span data-live="wtask:${rk}"></span></span>`
-              : shady(c) ? `<div class="btns col">${sellB}${cutBtn(c, k)}</div>` : sellB);
+      if (sub.clients === 'chats') {
+        if (!s.clients.length) h += empty('No messages yet. People find your number over time, or go looking (Find).');
+        const last = (c) => (c.msgs && c.msgs.length ? c.msgs[c.msgs.length - 1] : null);
+        const rows = s.clients.map((c, k) => [c, k]).sort((a, b) => (b[0].want > 0) - (a[0].want > 0) || (a[0].want > 0 ? a[0].want - b[0].want : ((last(b[0]) || {}).t || 0) - ((last(a[0]) || {}).t || 0)));
+        for (const [c, k] of rows) {
+          const m = last(c), rk = runnerFor(c.name);
+          const right = rk >= 0 ? `<span class="crew">🚗 <span data-live="wtask:${rk}"></span></span>` : c.want > 0 ? `<span class="due"><span data-live="client:${k}"></span></span>` : `<span class="time">${m ? ago(m.t) : ''}</span>`;
+          h += `<div class="chat ${c.want > 0 ? 'unread' : ''}" data-chat="${c.name}">${avatar(c)}<div class="main"><b>${title(c)}</b><span class="sub">${m ? (m.me ? 'You: ' : '') + m.text : ''}</span></div>${right}</div>`;
         }
-      } else if (sub.clients === 'all') {
-        if (!s.clients.length) h += empty('No clients yet.');
-        for (const dd in G.DISTRICTS) s.clients.forEach((c, k) => {
-          if (c.d !== dd) return;
-          if (!s.clients.slice(0, k).some((x) => x.d === dd)) { // district heading before its first client
-            const n = s.clients.filter((x) => x.d === dd).length;
-            h += '</div>' + label(`${G.DISTRICTS[dd].name} · ${n}`) + '<div class="list">';
-          }
-          const trusted = (c.bought || 0) >= G.CREW.trustBuys;
-          const info = `${tierTag(c)} · buys ${G.grams(c.qty)} · ${c.want > 0 ? '<span class="warnt">waiting</span>' : 'quiet'}${c.missed ? ` · ignored ${c.missed}×` : ''}${notes(c)}`;
-          let right = trusted ? (G.canHire(s, k) ? btn(`data-hiresel="${c.name}"`, 'Hire', true, 'ghost') : '<span class="dim">Trusted</span>') : `<span class="dim">${c.bought || 0}/${G.CREW.trustBuys} buys</span>`;
-          if (hireSel === c.name && G.canHire(s, k)) right = `<div class="btns">${btn(`data-hire="${k}:grower"`, 'Grower')}${btn(`data-hire="${k}:runner"`, 'Runner')}</div>`;
-          h += item(c.name + (trusted ? ' <em>★</em>' : ''), info, `<div class="btns col">${right}${cutBtn(c, k)}</div>`);
-        });
-        if (s.clients.length) h += `<p class="empty">★ Trusted after ${G.CREW.trustBuys} purchases: only they can be hired.<br>🚩 Some clients are undercover cops. Selling to one can get you busted. Watch for red flags and cut them off.</p>`;
+      } else if (sub.clients === 'contacts') {
+        const saved = s.clients.filter((c) => c.saved).sort((a, b) => a.name.localeCompare(b.name)), unknown = s.clients.filter((c) => !c.saved);
+        if (!s.clients.length) h += empty('No contacts yet.');
+        let letter = '';
+        for (const c of saved) {
+          const L = c.name[0].toUpperCase();
+          if (L !== letter) { letter = L; h += `<div class="az">${L}</div>`; }
+          h += `<div class="chat" data-chat="${c.name}">${avatar(c)}<div class="main"><b>${c.name}${(c.bought || 0) >= G.CREW.trustBuys ? ' <em>★</em>' : ''}</b><span class="sub">“${c.nick}” · ${prefs(c)}</span></div></div>`;
+        }
+        if (unknown.length) {
+          h += '</div>' + label(`Unknown numbers · ${unknown.length}`) + '<div class="list">';
+          for (const c of unknown) h += `<div class="chat" data-chat="${c.name}">${avatar(c)}<div class="main"><b>${c.phone}</b><span class="sub">${c.met ? `Says they're ${c.name} · save to add` : 'Never dealt with'} · ${G.DISTRICTS[c.d].name}</span></div></div>`;
+        }
+        if (s.clients.length) h += `<p class="empty">Save a number once you've dealt with them and trust they're legit. Only saved contacts with ${G.CREW.trustBuys}+ buys (★) can be hired.<br>🚩 Some numbers are undercover cops: watch for red flags and block them.</p>`;
       } else if (sub.clients === 'crew') {
         const R = G.CREW.roles;
         if (!G.crewMax(s)) h += empty(`No room for crew in a ${G.base(s).name.toLowerCase()}. Move to a bigger base (Home).`);
@@ -205,9 +234,21 @@
           const doing = w.task ? `${ICON[w.task.kind]} ${w.task.kind === 'deliver' ? 'Delivering to ' + w.task.client : G.ACTIONS[w.task.kind].name} · <span data-live="wtask:${k}"></span>` : 'Idle';
           h += item(`${w.name} <em>${R[w.role].name}</em>`, `${doing}<br>${w.role === 'grower' ? money(R.grower.wagePerHour) + '/h' : R.runner.cut * 100 + '% cut'}`, btn(`data-fire="${k}"`, fireSel === w.name ? 'Sure?' : 'Let go', true, fireSel === w.name ? '' : 'ghost'));
         });
+      } else if (sub.clients === 'plug') {
+        h += `<div class="pad"><b>📱 Your plug</b><span class="sub">Text an order, pay up front, it's dropped off in 2–4 h. Bigger orders are cheaper per unit. Once you have something, buyers for it start finding you (big buyers only after you've ordered about their size).</span></div>`;
+        s.plug.orders.forEach((o, k) => { h += item(`📦 ${G.amount(o.item, o.qty)}`, 'On the way', `<span class="time" data-live="plug:${k}"></span>`); });
+        for (const r in G.PLUG) {
+          const P = G.PLUG[r], have = s.prod[r] || 0, unit = P.unit;
+          const btns = G.PACKS.slice(0, 3).map(([n]) => btn(`data-plug="${r}:${n}"`, `${n} · ${money(G.plugCost(s, r, n))}`, s.cash >= G.plugCost(s, r, n), 'sm')).join('');
+          h += item(`${P.name} <em>${have} ${unit}${have === 1 ? '' : 's'}</em>`, `${P.desc}<br>Plug ${money(s.plug.prices[r])}/${unit} · street ~${money(G.productPrice(s, r, 'downtown'))}/${unit}`, `<div class="btns col">${btns}</div>`);
+        }
+        if (s.plug.seen && Object.values(s.plug.seen).some((n) => n >= 100)) {
+          h += '</div>' + label('Bulk') + '<div class="list">';
+          for (const r in G.PLUG) { const n = G.PACKS[3][0]; h += item(`${G.amount(r, n)}`, `${money(G.plugCost(s, r, n) / n)} each`, btn(`data-plug="${r}:${n}"`, money(G.plugCost(s, r, n)), s.cash >= G.plugCost(s, r, n), 'sm')); }
+        }
       } else {
         const sup = G.supplyPerDay(s), dem = G.demandPerDay(s);
-        h += `<div class="pad"><b>Can you keep up?</b><span class="sub">Supply ${G.grams(sup)}/day · demand ${G.grams(dem)}/day · Slots: ${G.slotsUsed(s).small}/${G.clientMax(s)} clients + ${G.slotsUsed(s).big}/${G.bigMax(s)} big buyers (REP sets both)<br>New clients only come while your pots (and stock) can cover their orders.</span>
+        h += `<div class="pad"><b>Weed: can you keep up?</b><span class="sub">Supply ${G.grams(sup)}/day · demand ${G.grams(dem)}/day · Slots: ${G.slotsUsed(s).small}/${G.clientMax(s)} clients + ${G.slotsUsed(s).big}/${G.bigMax(s)} big buyers (REP sets both)<br>New clients only come while your pots (and stock) can cover their orders.</span>
           <div class="bar"><i style="width:${sup ? Math.min(100, dem / sup * 100) : 100}%"></i></div></div>`;
         for (const d in G.DISTRICTS) {
           const D = G.DISTRICTS[d];
@@ -254,7 +295,8 @@
       <li><b>Shop:</b> buy pots, a watering can and scissors once; seeds and soil (1 bag fills 2 pots) as you go.</li>
       <li><b>Grow:</b> fill → plant → water (lasts ~1 day) → harvest after ~7 days of watered growth → dry 1 day (a rack and dehumidifier keep quality up) → trim. ~100 g per healthy plant. 1 real hour ≈ 4 days of plant life.</li>
       <li>You do one chore at a time. A dry plant stops growing and dies after ~1 day (never while you're away).</li>
-      <li><b>Clients:</b> they text when they want weed (users every 1–3 days, regulars weekly, big buyers every week or two) and wait a few hours for your answer. Ignore 3 times and they leave. New ones find you (Find speeds it up), but only as many as your REP allows and your pots and stock can keep supplied.</li>
+      <li><b>Plug</b> (Clients › Plug): your supplier. Order Adderall, Xanax, MDMA or LSD, pay up front, it's dropped off in 2–4 h. Once you carry something, buyers for it find you. Something to sell while your weed grows.</li>
+      <li><b>Clients:</b> they text when they want something (users every 1–3 days, regulars weekly, big buyers every week or two) and wait a few hours for your answer. Most only want one product. New numbers are unknown until you deal with them; then you can save the contact (only saved contacts can be hired). Tap <b>i</b> in a chat for their profile. Ignore 3 times and they leave. Clients are capped by REP and by what you can keep supplied.</li>
       <li><b>Your base</b> (Home) sets the limits: pot space, crew, which equipment fits, upgrade caps and lab space. Rent and power are billed together every 30 real days. If you can't pay, you owe it and it comes out of your cash as money comes in; still owing 30 days later gets you evicted back to a rented room. Lights, fans, AC, dehumidifiers and carbon filters also run up the power bill while plants are growing (real rates, shown on Home). To move, browse listings on your phone (Home): each place has its own price, rent and space.</li>
       <li><b>Gear</b> (Shop › Basics / Grow / Harvest / Stealth): a light timer is needed to flower. Bulky gear covers a few pots per unit, so bigger grows need more units. Bigger places fit bigger gear.</li>
       <li><b>Crew:</b> clients who've bought ${G.CREW.trustBuys}+ times (★) can be hired. Growers do chores for $${G.CREW.roles.grower.wagePerHour}/h; runners deliver for a ${G.CREW.roles.runner.cut * 100}% cut. They keep working while you're away.</li>
@@ -295,6 +337,7 @@
       else if (k === 'dry' && s.drying[+i]) el.textContent = secs(s.drying[+i].remaining);
       else if (k === 'listing' && s.listings && s.listings[+i]) el.textContent = secs(s.listings[+i].expires);
       else if (k === 'rentdue') el.textContent = secs(s.rent.due);
+      else if (k === 'plug' && s.plug.orders[+i]) el.textContent = secs(s.plug.orders[+i].eta);
       else if (k === 'evict') el.textContent = secs(G.EVICT_MS - s.rent.late);
       else if (p && k in p) el.style.width = pct(p[k]);
     });
@@ -358,6 +401,14 @@
       else if (hs.dataset.fire) { const w = s.workers[+hs.dataset.fire]; if (w && fireSel === w.name) { G.fire(s, +hs.dataset.fire); fireSel = ''; } else fireSel = w ? w.name : ''; }
       render(); save(); return;
     }
+    const ch = e.target.closest('[data-chat],[data-info],[data-save]');
+    if (ch && !e.target.closest('[data-client],[data-cutoff],[data-hire],[data-hiresel]')) {
+      if (ch.dataset.info) infoOpen = !infoOpen;
+      else if (ch.dataset.save) G.saveContact(s, +ch.dataset.save);
+      else { chatSel = ch.dataset.chat; infoOpen = false; hireSel = ''; cutSel = ''; }
+      render(); save(); if (ch.dataset.chat !== undefined) $('view').scrollTop = chatSel ? 1e6 : 0; return;
+    }
+    const pg = e.target.closest('[data-plug]'); if (pg) { const [r, n] = pg.dataset.plug.split(':'); G.plugOrder(s, r, +n); render(); save(); return; }
     const mv = e.target.closest('[data-move]'); if (mv) { G.moveTo(s, +mv.dataset.move); render(); save(); return; }
     const t = e.target.closest('[data-tab],[data-brew],[data-buy],[data-sell],[data-up],[data-abuy],[data-cut],[data-pot],[data-tool],[data-task],[data-client]');
     if (!t) return;

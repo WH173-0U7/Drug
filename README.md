@@ -22,7 +22,7 @@ Tap a tab, or **swipe left/right** to move between them.
 | **Home** (opens first) | Your base and its limits, a getting-started checklist (until your first sale), an overview (stock, plants, drying, clients waiting, crew, heat; tap to jump), recent activity, and **Property** listings to move to. |
 | **Grow** | Your pots, grouped: **needs you** (ready, thirsty, dead, empty, stuck without a timer) then **growing fine**; and the drying rack. |
 | **Shop** | Sub-tabs **Supplies** (seeds, soil), **Basics** (pots, can, scissors, scale, laptop), **Grow**, **Harvest**, **Stealth**. |
-| **Clients** | Sub-tabs **Waiting** (who wants weed now, sell), **All** (everyone grouped by district, trust ★, hire), **Find** (districts: price, bust risk, find a client), **Crew** (your workers). The tab shows a count badge. |
+| **Clients** | A phone messaging app. Sub-tabs **Chats** (one thread per number, waiting requests first, unread badge), **Contacts** (saved contacts A–Z, then unknown numbers), **Find** (districts: price, bust risk, find a client), **Plug** (order pills from your supplier), **Crew** (your workers). |
 | **Upgrades** | Permanent upgrades. |
 
 Hidden for now: **Store** (cutting), only useful for cocaine/meth.
@@ -31,8 +31,15 @@ Hidden for now: **Store** (cutting), only useful for cocaine/meth.
 | Product | Needs | Cook time | Base price | Unlocks at |
 |---|---|---|---|---|
 | Weed | grown, see Grow room | ~7 days + chores | $10 per gram | start |
+| Adderall | the plug | 2–4 h delivery | ~$5.50 a pill (costs ~$3) | start |
+| Xanax | the plug | 2–4 h delivery | ~$4 a bar (costs ~$2) | start |
+| MDMA | the plug | 2–4 h delivery | ~$14 a pill (costs ~$6) | start |
+| LSD | the plug | 2–4 h delivery | ~$7 a tab (costs ~$3) | start |
 | Cocaine | 3 Raw Crop, 1 Precursors | 14s | $140 | **locked for now** |
 | Meth | 2 Lab Supplies, 2 Precursors | 22s | $300 | **locked for now** |
+
+### The plug (Clients › Plug)
+A supplier you text. Order Adderall, Xanax, MDMA or LSD in packs of 10, 50 or 100 (and 500 once you've ordered 100 of one); bigger packs are cheaper per unit (10% / 20% / 30% off). You pay up front and it's dropped off 2–4 real hours later (works while the app is closed). Plug prices drift a little over time. Clients only ask for a product once you've stocked it (big buyers once you've stocked a full order). Pills carry a bit less cop risk than weed for Adderall (0.8×); MDMA (1.3×) and LSD (1.2×) carry more. Settings live in `PLUG` / `PACKS` in `src/game.js`.
 
 Cocaine and meth are kept in the code with `locked: true` in `RECIPES` (src/game.js); remove that flag to bring one back (it previously unlocked at $500 / $3,000 earned). Each cook makes 4 units (+2 per Bigger Batches level). Ingredients: Raw Crop (~$8), Lab Supplies (~$14), Precursors (~$25), with price swings of 0.6× to 1.6× every 10 minutes. Recipes are deliberately abstract.
 
@@ -102,7 +109,7 @@ Bulky gear **covers a set number of pots per unit**, so a bigger grow needs more
 - Yield effects stack (multiply). Small gear fits anywhere; tents, carbon filter and dehumidifier need an apartment; trimming machine and AC a house; CO2 a warehouse.
 
 ### Crew (Clients › Crew)
-It's an illegal business, so you can't hire strangers: **only trusted clients** (★, 3+ purchases from you) can be hired, from Clients › All. Hiring takes them off your client list. How many you can have depends on your base (none in the closet).
+It's an illegal business, so you can't hire strangers: **only trusted clients** (★, 3+ purchases from you) can be hired, from a saved contact's chat. Hiring takes them off your client list. How many you can have depends on your base (none in the closet).
 - **Grower** ($15 per real hour): does grow chores on their own, most urgent first: harvest, water thirsty plants, trim dry buds, clear dead plants, plant, fill pots. Uses your supplies and tools, works alongside you, and never on the same pot as someone else.
 - **Runner** (keeps 15% of each sale): delivers to the client who's been waiting longest. A delivery takes 15 minutes. Runners don't screen clients (except rumored ones): if they deliver to a cop and it's a bust, the runner is arrested.
 - If you can't pay a grower's wage, they quit. Let someone go with **Let go** (tap twice).
@@ -110,7 +117,9 @@ It's an illegal business, so you can't hire strangers: **only trusted clients** 
 
 ### Clients
 You can only sell to clients, and only when they ask. Each client runs on their own real-time clock:
-- **They text you** when they want weed: "Mikey wants 3.5 g". The request **waits a few real hours** (longer for big buyers, see Waits). Sell before then (their usual amount, or whatever you have if you're short).
+- **Messaging:** every client texts from their own made-up number (`(XXX) 555-01YY`, the range reserved for fiction). New numbers show as just a number. Once you've dealt with them they tell you their name; **save the contact** when you trust them (only saved contacts can be hired). Each chat has a thread, the waiting request with Send / No, Save, Hire and Block, and an **i** button with their profile: what they prefer, known since, orders, total spent, total bought per product, last deal, ignored requests, referrals, who vouched for them and any red flags.
+- **What they want:** most clients only use one thing (weed, or one plug product); about 1 in 4 also buys a second product. A referred friend usually wants the same thing as the client who sent them.
+- **They text you** when they want something: "need 5 MDMA pills". The request **waits a few real hours** (longer for big buyers, see Waits). Sell before then (their usual amount, or whatever you have if you're short).
 - After buying, they go quiet for a while (depends on the kind of buyer, below), then text again.
 - **Kinds of buyer (fixed for life: a user stays a user):**
 
@@ -126,9 +135,9 @@ You can only sell to clients, and only when they ask. Each client runs on their 
 - **New clients find you on their own:** the first after about 30 minutes, then roughly every 6 hours at 50 REP (every 3 hours at 100 REP, about 9 hours at 0 REP).
 - **Or go looking:** "Find a client" is a 5-minute chore in a district (it uses your hands like the grow chores).
 - **Referrals:** selling good weed (80%+ purity) has a 15% chance the client sends you a friend in the same district.
-- **How many clients:** REP sets two caps: users and regulars (3 at 0 REP, 13 at 50, 23 at 100) and **big buyers** (dealers and wholesale) in their own slots (none under 40 REP, 2 at 50, 7 at 100), so small buyers never crowd out big ones. And demand only grows as far as you can keep up: a new client (walk-in, Find or referral) only comes if your **supply** (what your pots can grow per day with your gear, plus a third of your stock) covers everyone's **demand** (order size × ~6 reorders a day). Clients › Find shows both. Exception: your first 2 clients come as long as you have any weed or pots (so the starter 5 g can find buyers). Clients you keep missing leave.
+- **How many clients:** REP sets two caps: users and regulars (5 at 0 REP, 21 at 50, 38 at 100) and **big buyers** (dealers and wholesale) in their own slots (none under 40 REP, 2 at 50, 7 at 100), so small buyers never crowd out big ones. And demand only grows as far as you can keep up: a new client (walk-in, Find or referral) only comes if your **supply** (what your pots can grow per day with your gear, plus a third of your stock) covers everyone's **demand** (order size × ~6 reorders a day). Clients › Find shows both. Exception: your first 2 clients come as long as you have any weed or pots (so the starter 5 g can find buyers). Clients you keep missing leave.
 - Client timers keep running while the app is closed.
-- **Names:** ~90 first names, a third with a street nickname in front ("Big Lou", "Skinny Tommy", "Nurse Bianca"), always unique.
+- **Names:** every client and worker has a full name (~290 first × ~260 last names) and a nickname (~150). A full name is never used twice in a save, even after that person dies, leaves or is blocked; nicknames are unique among the people you currently know.
 
 ### Undercover cops (the only way to get busted)
 Some new clients are **undercover cops**. A cop **builds a case**: 15% chance they move in on the first sale, 30% on the second, 45% on the third, and so on (max 90%); the cop is then gone. Dealers are 1.5× and wholesale buyers 2× as likely to be cops. Honest clients never bust you. You get some control:

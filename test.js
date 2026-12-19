@@ -101,11 +101,12 @@ ub.prod.weed = 50; for (let i = 0; i < 20; i++) { ok.want = 1; G.sellToClient(ub
 Math.random = () => 0; const c2 = G.addClient(ub, 'docks'); assert(G.cutOff(ub, ub.clients.indexOf(c2)) && !ub.clients.includes(c2)); assert.strictEqual(ub.stats.copsDodged, 1);
 // informant names a client (the cop, when there is one)
 const inf = G.newState(); inf.tools.timer = 20; inf.pots = [{ state: 'empty', growth: 0, water: 0, health: 1 }]; Math.random = () => 0.99; G.addClient(inf, 'docks'); Math.random = () => 0; G.addClient(inf, 'docks');
-const msg = G.EVENTS.find((e) => e.id === 'informant').run(inf); assert(inf.clients[1].rumor && msg.includes(inf.clients[1].name));
+const msg = G.EVENTS.find((e) => e.id === 'informant').run(inf); assert(inf.clients[1].rumor && msg.includes(G.who(inf.clients[1])));
 // hiring an undercover cop is a bust
-inf.base = 2; inf.clients[1].bought = 5; Math.random = () => 0.99; assert(!G.hire(inf, 1, 'grower')); assert.strictEqual(inf.stats.raids, 1);
+inf.base = 2; inf.clients[1].bought = 5; inf.clients[1].saved = true; Math.random = () => 0.99; assert(!G.hire(inf, 1, 'grower')); assert.strictEqual(inf.stats.raids, 1);
 // names: big pool, unique
-let sd0 = 7; Math.random = () => ((sd0 = (sd0 * 16807) % 2147483647) / 2147483647); const nm = G.newState(); const names = new Set(); for (let i = 0; i < 200; i++) { const n = G.clientName(nm); assert(!names.has(n) || true); names.add(n); } assert(names.size > 120, 'lots of different names');
+let sd0 = 7; Math.random = () => ((sd0 = (sd0 * 16807) % 2147483647) / 2147483647); const nm = G.newState(); const names = new Set(); for (let i = 0; i < 2000; i++) { const n = G.clientName(nm); assert(!names.has(n.name), 'names never repeat'); names.add(n.name); assert(n.nick && /^\(\d{3}\) 555-01\d\d$/.test(n.phone)); }
+assert.strictEqual(new Set(nm.phones).size, 2000, 'numbers never repeat');
 console.log('ok bust-on-sale');
 // clients run on their own real-time clocks
 // new clients need supply: give a state n empty pots (~100 g/day each)
@@ -132,10 +133,10 @@ const lo = supply(G.newState(), 40), hi = supply(G.newState(), 40); lo.rep = 0; 
 for (let h = 0; h < 72; h++) { G.tick(lo, G.HOUR); G.tick(hi, G.HOUR); } assert(hi.clients.length > lo.clients.length, 'REP brings more clients');
 assert(hi.clients.length <= G.clientMax(hi) + G.bigMax(hi), 'slots: small + big buyers');
 // demand only grows as far as you can keep up
-const sd = G.newState(); assert(!G.addClient(sd, 'docks'), 'no pots, no stock: nobody to supply'); assert.strictEqual(G.taskBlock(sd, 'scout', 'docks'), 'Grow more first');
+const sd = G.newState(); assert(!G.addClient(sd, 'docks'), 'no pots, no stock: nobody to supply'); assert.strictEqual(G.taskBlock(sd, 'scout', 'docks'), 'Grow or stock more first');
 supply(sd, 1); let added = 0; while (G.addClient(sd, 'docks')) added++;
 assert(added > 0 && G.demandPerDay(sd) <= G.supplyPerDay(sd), 'clients fill up to what one pot supplies');
-const r0 = supply(G.newState(), 40); r0.rep = 0; while (G.addClient(r0, 'docks')); assert.strictEqual(r0.clients.length, 3, 'low REP: few clients');
+const r0 = supply(G.newState(), 40); r0.rep = 0; while (G.addClient(r0, 'docks')); assert.strictEqual(r0.clients.length, 5, 'low REP: few clients');
 // clients keep their clocks while the app is closed (beyond 8 hours)
 const away = supply(G.newState()); away.walkIn = 1e12; G.addClient(away, 'docks'); away.clients[0].want = 0; away.clients[0].wait = 20 * G.HOUR;
 away.lastSeen = Date.now() - 21 * G.HOUR; G.catchUp(away, Date.now()); assert(away.clients[0].want > 0, 'texted while you were away');
@@ -207,6 +208,7 @@ Math.random = () => 0.99; const cr = G.newState(); cr.walkIn = 1e12; cr.cash = 1
 supply(cr, 2); G.addClient(cr, 'docks'); G.addClient(cr, 'docks');
 assert(!G.hire(cr, 0, 'grower'), 'strangers cannot be hired');
 cr.clients[0].bought = 3; cr.clients[1].bought = 3;
+assert(!G.hire(cr, 0, 'grower'), 'save the contact first'); cr.clients[0].met = cr.clients[1].met = true; assert(G.saveContact(cr, 0) && G.saveContact(cr, 1));
 const gname = cr.clients[0].name; assert(G.hire(cr, 0, 'grower')); assert.strictEqual(cr.workers[0].name, gname); assert.strictEqual(cr.clients.length, 1);
 cr.pots = [{ state: 'growing', growth: 0.5, water: 0.1, health: 1 }, { state: 'empty', growth: 0, water: 0, health: 1 }]; cr.ing.soil = 1; cr.ing.seeds = 1;
 G.tick(cr, 1000); assert.strictEqual(cr.workers[0].task.kind, 'water', 'grower waters the thirsty plant first');
@@ -224,7 +226,7 @@ assert(!cr.workers.some((w) => w.role === 'runner'), 'busted runner is arrested'
 // can't pay: grower quits
 Math.random = () => 0.99; cr.cash = 1; steps(cr, G.HOUR); assert.strictEqual(cr.workers.length, 0, 'unpaid grower quits');
 // crew works while you're away
-const aw = G.newState(); aw.walkIn = 1e12; aw.cash = 2000; aw.base = 1; aw.tools.can = aw.tools.scissors = true; supply(aw, 1); G.addClient(aw, 'docks'); aw.clients[0].bought = 3; G.hire(aw, 0, 'grower');
+const aw = G.newState(); aw.walkIn = 1e12; aw.cash = 2000; aw.base = 1; aw.tools.can = aw.tools.scissors = true; supply(aw, 1); G.addClient(aw, 'docks'); aw.clients[0].bought = 3; aw.clients[0].saved = true; G.hire(aw, 0, 'grower');
 aw.pots = [{ state: 'growing', growth: 0.95, water: 0, health: 1 }]; aw.lastSeen = Date.now() - 30 * G.HOUR; G.catchUp(aw, Date.now());
 assert(aw.drying.length || aw.prod.weed > 0 || G.allTasks(aw).some((t) => t.kind === 'trim'), 'grower harvested while you were away');
 console.log('ok crew');
@@ -316,4 +318,38 @@ console.log('ok bases');
   sl.clients.push(dw); sl.prod.weed = 10; sl.tools.laptop = 0; assert.strictEqual(G.sellToClient(sl, sl.clients.length - 1), 0, 'dark web orders need the laptop');
   const hh = G.newState(); hh.rep = 80; Math.random = () => 0.99; G.tick(hh, G.HOUR); assert.strictEqual(hh.heat, 0, '80 REP adds no heat');
   console.log('ok slots');
+}
+// the plug: order pills/tabs, they arrive hours later; then clients who want them show up
+{
+  Math.random = () => 0.5;
+  const p = G.newState(); p.cash = 1000; p.prod.weed = 0; p.walkIn = 1e12;
+  assert(!G.openItems(p, 'downtown').length, 'nothing to sell, nobody to find');
+  assert.strictEqual(G.plugCost(p, 'adderall', 10), 30); assert.strictEqual(G.plugCost(p, 'adderall', 100), 240, 'bulk is cheaper');
+  assert(G.plugOrder(p, 'adderall', 50)); assert.strictEqual(p.cash, 865); assert.strictEqual(p.prod.adderall, 0, 'not here yet');
+  G.tick(p, 5 * G.HOUR); assert.strictEqual(p.prod.adderall, 50, 'dropped off'); assert(p.log.some((l) => /dropped off 50 Adderall pills/.test(l.msg)));
+  assert(G.openItems(p, 'downtown').some(([r]) => r === 'adderall'), 'word gets around');
+  Math.random = () => 0.01; // first item in the list, no cop
+  p.clients = []; const c = G.addClient(p, 'downtown'); assert.strictEqual(c.item, 'adderall'); assert(G.PLUG.adderall.qty[c.tier].includes(c.qty));
+  c.cop = false; const before = p.cash; Math.random = () => 0.99; const e = G.sellToClient(p, p.clients.indexOf(c));
+  assert(e > 0 && p.cash > before); assert.strictEqual(p.prod.adderall, 50 - c.qty); assert(p.log.some((l) => /Adderall pills? to/.test(l.msg)));
+  assert(!G.plugOrder(Object.assign(G.newState(), { cash: 1 }), 'mdma', 10), 'pay up front');
+  assert.strictEqual(G.amount('lsd', 1), '1 LSD tab'); assert.strictEqual(G.amount('xanax', 5), '5 Xanax bars');
+  // old save: gets the plug
+  const o = G.newState(); o.v = 18; delete o.plug; delete o.prod.mdma; delete o.demand.lsd; G.migrate(o);
+  assert(o.v === G.VERSION && o.plug.orders && o.prod.mdma === 0 && o.demand.lsd === 1);
+  console.log('ok plug');
+}
+// clients are phone contacts: a number until you save them; profile stats; message history
+{
+  Math.random = () => 0.3;
+  const m = G.newState(); m.walkIn = 1e12; m.tools.timer = 20; m.pots = [{ state: 'empty', growth: 0, water: 0, health: 1 }]; m.prod.weed = 20;
+  const c = G.addClient(m, 'docks'); assert(c.phone && !c.saved && !c.met && G.who(c) === c.phone, 'strangers are just a number');
+  assert(c.msgs.length === 1 && !c.msgs[0].me, 'they text first'); assert(!G.saveContact(m, 0), 'deal with them before saving');
+  c.cop = false; Math.random = () => 0.99; const e = G.sellToClient(m, 0);
+  assert(c.met && c.spent === e && c.got.weed === c.qty && c.last && c.msgs[c.msgs.length - 1].me, 'profile stats + your reply');
+  assert(G.saveContact(m, 0) && G.who(c) === c.name && /Saved/.test(m.log[0].msg));
+  // old clients become saved contacts with a number
+  const o = G.newState(); o.v = 18; o.clients = [{ name: 'Big Lou', d: 'docks', tier: 'user', qty: 2, want: 0, wait: G.HOUR, missed: 0, bought: 4 }]; delete o.plug; G.migrate(o);
+  assert(o.clients[0].saved && o.clients[0].phone && o.clients[0].items[0] === 'weed' && o.names.includes('Big Lou'));
+  console.log('ok contacts');
 }
