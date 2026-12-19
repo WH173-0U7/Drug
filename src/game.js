@@ -143,13 +143,13 @@
     return s;
   }
 
-  // 45s, 12m, 2h 05m
+  // 45s, 12m 05s, 2h 05m 30s
   function dur(ms) {
-    const sec = Math.ceil(ms / 1000);
-    if (sec < 60) return sec + 's';
-    const m = Math.ceil(sec / 60);
-    if (m < 60) return m + 'm';
-    return Math.floor(m / 60) + 'h ' + String(m % 60).padStart(2, '0') + 'm';
+    const t = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, sec = t % 60;
+    const two = (n) => String(n).padStart(2, '0');
+    if (h) return `${h}h ${two(m)}m ${two(sec)}s`;
+    if (m) return `${m}m ${two(sec)}s`;
+    return sec + 's';
   }
 
   function say(s, msg) { s.log.unshift(msg); if (s.log.length > 30) s.log.pop(); }

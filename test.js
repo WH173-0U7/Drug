@@ -112,5 +112,5 @@ assert.strictEqual(G.taskBlock(ref, 'scout', 'darkweb'), 'Locked');
 // old v5 save migrates
 const v5 = G.newState(); v5.v = 5; v5.day = 9; v5.dayClock = 3; delete v5.walkIn; delete v5.marketClock; v5.clients = [{ name: 'Mikey', d: 'docks', qty: 2, wait: 0 }];
 G.migrate(v5); assert.strictEqual(v5.v, G.VERSION); assert(!('day' in v5)); assert(v5.clients[0].want > 0 && v5.clients[0].missed === 0); assert(v5.walkIn > 0);
-assert.strictEqual(G.dur(45000), '45s'); assert.strictEqual(G.dur(12 * G.MIN), '12m'); assert.strictEqual(G.dur(125 * G.MIN), '2h 05m');
+assert.strictEqual(G.dur(45000), '45s'); assert.strictEqual(G.dur(12 * G.MIN + 5000), '12m 05s'); assert.strictEqual(G.dur(125 * G.MIN + 30000), '2h 05m 30s'); assert.strictEqual(G.dur(3 * G.HOUR), '3h 00m 00s');
 console.log('ok clients');

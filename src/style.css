@@ -56,3 +56,7 @@ button.act.ghost{background:#232a3b;color:#c9cfdd}
 .nb{margin:10px 0 2px!important;color:#c9cfdd!important;font-weight:600}
 #menu ul{margin:0;padding-left:20px;color:#9aa4bb;font-size:13px}
 #menu li{margin:2px 0}
+main{touch-action:pan-y}
+.slide-l{animation:slideL .2s ease-out}.slide-r{animation:slideR .2s ease-out}
+@keyframes slideL{from{transform:translateX(40px);opacity:.4}to{transform:none;opacity:1}}
+@keyframes slideR{from{transform:translateX(-40px);opacity:.4}to{transform:none;opacity:1}}

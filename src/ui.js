@@ -169,6 +169,27 @@
     });
   }
 
+  function setTab(next, dir) {
+    tab = next;
+    document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+    const v = $('view');
+    v.classList.remove('slide-l', 'slide-r'); void v.offsetWidth; // restart the animation
+    if (dir) v.classList.add(dir > 0 ? 'slide-l' : 'slide-r');
+    v.scrollTop = 0;
+  }
+
+  // Swipe left/right on the main area to change tabs (mostly-horizontal swipes only, so scrolling still works).
+  let sx = 0, sy = 0, st = 0;
+  $('view').addEventListener('touchstart', (e) => { const p = e.touches[0]; sx = p.clientX; sy = p.clientY; st = Date.now(); }, { passive: true });
+  $('view').addEventListener('touchend', (e) => {
+    const p = e.changedTouches[0], dx = p.clientX - sx, dy = p.clientY - sy;
+    if (!$('menu').hidden || Math.abs(dx) < 60 || Math.abs(dx) < 1.5 * Math.abs(dy) || Date.now() - st > 800) return;
+    const tabs = [...document.querySelectorAll('nav button')].map((b) => b.dataset.tab);
+    const i = tabs.indexOf(tab) + (dx < 0 ? 1 : -1);
+    if (i < 0 || i >= tabs.length) return;
+    setTab(tabs[i], dx < 0 ? 1 : -1); render(); save();
+  }, { passive: true });
+
   document.addEventListener('click', (e) => {
     const m = e.target.closest('[data-menu]');
     if (m) {
@@ -183,10 +204,8 @@
     if (e.target.id === 'menu') { $('menu').hidden = true; return; } // tap outside the sheet
     const t = e.target.closest('[data-tab],[data-brew],[data-buy],[data-sell],[data-up],[data-abuy],[data-cut],[data-pot],[data-tool],[data-task],[data-client]');
     if (!t) return;
-    if (t.dataset.tab) {
-      tab = t.dataset.tab;
-      document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', b === t));
-    } else if (t.dataset.brew) G.brew(s, t.dataset.brew);
+    if (t.dataset.tab) setTab(t.dataset.tab);
+    else if (t.dataset.brew) G.brew(s, t.dataset.brew);
     else if (t.dataset.buy) { const [i, q] = t.dataset.buy.split(':'); G.buy(s, i, +q); }
     else if (t.dataset.sell) {
       const [r, d, q] = t.dataset.sell.split(':');
