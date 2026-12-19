@@ -51,7 +51,8 @@ body:has(#dial.nosubs) main{padding-bottom:calc(90px + env(safe-area-inset-botto
 .seg button.on{background:var(--panel2);color:var(--txt);box-shadow:0 1px 3px rgba(0,0,0,.18)}
 
 /* buttons */
-button.act{background:var(--acc);color:var(--acc-txt);border:0;border-radius:10px;padding:9px 13px;font:600 13px system-ui,sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums;
+a.act{display:inline-block;text-decoration:none}
+button.act,a.act{background:var(--acc);color:var(--acc-txt);border:0;border-radius:10px;padding:9px 13px;font:600 13px system-ui,sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums;
   box-shadow:0 2px 8px color-mix(in srgb,var(--acc) 30%,transparent);transition:transform .08s,filter .15s}
 button.act:active{transform:scale(.96);filter:brightness(1.1)}
 button.act:disabled{background:var(--panel2);color:var(--dim);box-shadow:none;opacity:.7}

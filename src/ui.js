@@ -441,6 +441,9 @@
       else if (a === 'close') $('menu').hidden = true;
       else if (a === 'check') checkForUpdate('manual');
       else if (a === 'update') applyUpdate();
+      else if (a === 'buzz') { try { if (window.BurnerHaptics) (window.BurnerHaptics.test || window.BurnerHaptics.select).call(window.BurnerHaptics); else if (navigator.vibrate) navigator.vibrate(60); } catch (err) {} }
+      else if (a === 'notify') { try { window.BurnerNotify.ask(); } catch (err) {} setTimeout(renderUpdate, 1500); setTimeout(renderUpdate, 5000); }
+      else if (a === 'testnote') { try { window.BurnerNotify.show(1, 'Burner', 'Notifications work. Your phone will buzz when something needs you.'); } catch (err) {} }
       else if (a === 'auto') localStorage.setItem('autoUpdate', m.checked ? '1' : '0');
       else if (a === 'erase') {
         if (!eraseSel) { eraseSel = true; renderUpdate(); setTimeout(() => { eraseSel = false; renderUpdate(); }, 4000); return; }
@@ -571,6 +574,7 @@
     if (sub.menu === 'help') h += helpHtml();
     else {
       h += appearanceHtml();
+      h += phoneHtml();
       h += label('Updates') + `<div class="list"><div class="pad"><b>Build ${self.BUILD}</b><span class="sub">${status}</span>
         <div class="btns" style="margin-top:10px">${upd.state === 'ready' ? btn('data-menu="update"', 'Update now') : ''}${btn('data-menu="check"', 'Check', true, upd.state === 'ready' ? 'ghost' : '')}</div>
         <label class="toggle"><input type="checkbox" data-menu="auto" ${autoOn() ? 'checked' : ''}> Update automatically when I open the app</label></div></div>`;
@@ -584,6 +588,20 @@
   }
 
   // Settings › Appearance: theme presets, accent color, "good" color (bars, profits, ready).
+  // Settings › Phone: is the Android app's bridge there (vibration, notifications)? Test buttons.
+  const inApp = /; wv\)/.test(navigator.userAgent) || !!window.BurnerHaptics;
+  const notifyOk = () => { try { return !!window.BurnerNotify && window.BurnerNotify.allowed(); } catch (e) { return false; } };
+  function phoneHtml() {
+    const H = window.BurnerHaptics, N = window.BurnerNotify;
+    const v = H ? 1 : 0;
+    const apk = 'https://github.com/WH173-0U7/Drug/releases/download/latest/Burner.apk';
+    if (!inApp) return label('Phone') + `<div class="list"><div class="pad"><span class="sub">Vibration and notifications come with the Android app (APK). In a browser, the dial vibrates where the browser allows it.</span>
+      <div class="btns" style="margin-top:10px">${btn('data-menu="buzz"', 'Test vibration', true, 'ghost')}</div></div></div>`;
+    if (!v) return label('Phone') + `<div class="list"><div class="pad"><b>Old app version</b><span class="sub">Vibration and notifications need a newer APK. Install it over this one (your save is kept):</span>
+      <div class="btns" style="margin-top:10px"><a class="act" href="${apk}">Download the latest APK</a></div></div></div>`;
+    return label('Phone') + `<div class="list"><div class="pad"><b>App connected ✓</b><span class="sub">Vibration: on · Notifications: ${notifyOk() ? 'allowed ✓' : 'not allowed'}</span>
+      <div class="btns" style="margin-top:10px">${btn('data-menu="buzz"', 'Test vibration', true, 'ghost')}${N && !notifyOk() ? btn('data-menu="notify"', 'Allow notifications') : ''}${N && notifyOk() ? btn('data-menu="testnote"', 'Test notification', true, 'ghost') : ''}</div></div></div>`;
+  }
   function appearanceHtml() {
     const T = window.Theme, cur = T.get(), P = T.PRESETS[cur.preset] || T.PRESETS.burner;
     const acc = cur.acc || P.acc, ok = cur.ok || P.ok;
@@ -637,6 +655,9 @@
       setTimeout(() => toast(self.BUILD > r.from ? `Updated to build ${self.BUILD} ✓` : 'Update didn\'t load yet. Close the app fully and reopen it.'), 0);
     }
   } catch (e) {}
+
+  // Ask for notification permission once, the first time the new app opens (Android 13+ shows its own prompt).
+  try { if (window.BurnerNotify && !notifyOk() && !localStorage.getItem('askedNotify')) { localStorage.setItem('askedNotify', '1'); setTimeout(() => window.BurnerNotify.ask(), 1500); } } catch (e) {}
 
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) save(); else { G.catchUp(s, Date.now()); last = Date.now(); render(); checkForUpdate('resume'); }
