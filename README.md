@@ -1,6 +1,6 @@
 # Back Room
 
-Offline-first mobile tycoon game: buy fictional ingredients, cook product, sell it across districts while managing heat. All substances are made up.
+Offline-first mobile tycoon game: buy generic ingredients, cook product, sell it across districts while managing heat. Uses real drug names and story events loosely based on real cases, but production is abstract (generic inputs, no real chemistry).
 
 ## Run
 Any static server works, e.g. `python3 -m http.server` then open `http://localhost:8000`.

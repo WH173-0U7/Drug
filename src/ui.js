@@ -44,6 +44,7 @@
       let h = '';
       for (const d in G.DISTRICTS) {
         const D = G.DISTRICTS[d];
+        if (!G.districtOpen(s, d)) { h += `<div class="card"><h3>???</h3><p>Opens after earning ${money(D.unlock)} total.</p></div>`; continue; }
         h += `<div class="card"><h3>${D.name}</h3><p>Risk ${Math.round(D.risk * 100)}% per sale</p>`;
         for (const r in G.RECIPES) {
           if (!G.unlocked(s, r)) continue;
