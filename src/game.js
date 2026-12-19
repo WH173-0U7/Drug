@@ -161,8 +161,8 @@
     s.day++;
     for (const k in INGREDIENTS) s.prices[k] = Math.max(2, Math.round(INGREDIENTS[k].base * rnd(0.6, 1.6)));
     for (const k in s.demand) s.demand[k] = Math.min(1.8, Math.max(0.5, s.demand[k] + rnd(-0.1, 0.18)));
-    // Heat sources: busts, deaths, and (here) a bad reputation. Lawyer + time cool it down.
-    if (s.rep < 40) s.heat = Math.min(100, s.heat + (40 - s.rep) * 0.1);
+    // Heat sources: busts, deaths, and a big name on the street (high rep). Lawyer + time cool it down.
+    if (s.rep > 60) s.heat = Math.min(100, s.heat + (s.rep - 60) * 0.1);
     s.heat = Math.max(0, s.heat - (3 + 2 * s.up.lawyer));
     if (!quiet && Math.random() < 0.12) { const e = EVENTS[Math.floor(Math.random() * EVENTS.length)]; e.run(s); say(s, e.text); }
   }
