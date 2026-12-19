@@ -1,6 +1,6 @@
 // Game logic (no DOM here, so it can be tested in Node).
 (function (root) {
-  const VERSION = 4; // v3 saves are migrated, not wiped (see migrate)
+  const VERSION = 5; // older saves are migrated, not wiped (see migrate)
   const DAY_MS = 20000; // one in-game day = 20 seconds
   const MAX_OFFLINE_MS = 8 * 3600 * 1000;
 
@@ -33,12 +33,24 @@
     harvest: { name: 'Harvest',            ms: 60000 },
     trim:    { name: 'Trim & bag',         ms: 90000 },
     clear:   { name: 'Clear dead plant',   ms: 10000 },
+    scout:   { name: 'Find a client',      ms: 60000 },
+  };
+
+  // Clients: you can only sell to people you know. Each buys a set amount, then comes back later.
+  const CLIENTS = {
+    max: 10,
+    order: { docks: [1, 2], downtown: [1, 3], uptown: [2, 4], darkweb: [3, 6] }, // units per visit
+    returnMs: [40000, 80000], // they come back 2 to 4 in-game days after buying
+    referral: 0.15,           // chance a happy (good weed) client brings a friend
+    names: ['Mikey', 'Jen', 'Big Lou', 'Tasha', 'Rico', 'Dee', 'Skater Kyle', 'Nurse Pam', 'Frat Brad', 'Old Sal', 'DJ Nova', 'Marco',
+      'Lena', 'Tony Two', 'Chef Ray', 'Priya', 'Gus', 'Bea', 'Coach T', 'Moose', 'Ivy', 'Dante', 'Rosa', 'Teddy'],
   };
 
   const RECIPES = {
-    weed:    { name: 'Weed',    grown: true,                                       base: 45,  unlock: 0 },
-    cocaine: { name: 'Cocaine', needs: { crop: 3, precursors: 1 },     time: 14000, base: 140, unlock: 500 },
-    meth:    { name: 'Meth',    needs: { supplies: 2, precursors: 2 }, time: 22000, base: 300, unlock: 3000 },
+    weed:    { name: 'Weed',    grown: true, noCut: true,                          base: 45,  unlock: 0 }, // nobody cuts weed
+    // locked: true = not in the game yet (we're focusing on weed). Flip it to bring a drug back.
+    cocaine: { name: 'Cocaine', needs: { crop: 3, precursors: 1 },     time: 14000, base: 140, unlock: 500, locked: true },
+    meth:    { name: 'Meth',    needs: { supplies: 2, precursors: 2 }, time: 22000, base: 300, unlock: 3000, locked: true },
   };
 
   // Cutting agents: arbitrary game balance. danger = chance weight of an "incident" per sale.
@@ -73,8 +85,8 @@
   ];
 
   const UPGRADES = {
-    speed:  { name: 'Faster Gear',   desc: 'Cooking finishes 15% faster', cost: (l) => Math.round(150 * Math.pow(1.8, l)), max: 8 },
-    batch:  { name: 'Bigger Batches', desc: '+2 units per cook',         cost: (l) => Math.round(200 * Math.pow(2.0, l)), max: 8 },
+    speed:  { cook: true, name: 'Faster Gear',   desc: 'Cooking finishes 15% faster', cost: (l) => Math.round(150 * Math.pow(1.8, l)), max: 8 },
+    batch:  { cook: true, name: 'Bigger Batches', desc: '+2 units per cook',         cost: (l) => Math.round(200 * Math.pow(2.0, l)), max: 8 },
     lawyer: { name: 'Lawyer',         desc: 'Heat cools off faster',      cost: (l) => Math.round(300 * Math.pow(2.2, l)), max: 6 },
     stash:  { name: 'Hidden Stash',   desc: 'Raids take less stock',      cost: (l) => Math.round(250 * Math.pow(2.0, l)), max: 5 },
     drip:   { name: 'Drip Irrigation', desc: 'Plants stay watered 50% longer', cost: (l) => Math.round(180 * Math.pow(2.2, l)), max: 4 },
@@ -96,6 +108,7 @@
       pots: [], tools: { can: false, scissors: false },
       task: null,   // { kind, pot, remaining, total }: what you're doing with your hands
       drying: [],   // [{ units, remaining }]
+      clients: [],  // [{ name, d, qty, wait }]: wait = ms until they want more (0 = ready to buy)
       log: ['You rent a cramped back room. Every empire starts somewhere.'],
       stats: { earned: 0, raids: 0 },
     };
@@ -103,12 +116,20 @@
 
   // Bring an older save up to date instead of wiping it.
   function migrate(s) {
-    if (!s || s.v !== 3) return s;
+    if (!s) return s;
     const n = newState();
-    for (const k of ['ing', 'prices', 'up']) s[k] = Object.assign({}, n[k], s[k]);
-    s.pots = []; s.tools = n.tools; s.task = null; s.drying = [];
-    if (s.job && s.job.recipe === 'weed') s.job = null;
-    s.v = VERSION; return s;
+    if (s.v === 3) {
+      for (const k of ['ing', 'prices', 'up']) s[k] = Object.assign({}, n[k], s[k]);
+      s.pots = []; s.tools = n.tools; s.task = null; s.drying = [];
+      if (s.job && s.job.recipe === 'weed') s.job = null;
+      s.v = 4;
+    }
+    if (s.v === 4) {
+      s.clients = [];
+      if (s.job && !unlocked(s, s.job.recipe)) s.job = null; // cooking is locked for now
+      s.v = 5;
+    }
+    return s;
   }
 
   function say(s, msg) { s.log.unshift(msg); if (s.log.length > 30) s.log.pop(); }
@@ -116,7 +137,7 @@
 
   function batchSize(s) { return 4 + 2 * s.up.batch; }
   function jobTime(s, r) { return RECIPES[r].time * Math.pow(0.85, s.up.speed); }
-  function unlocked(s, r) { return s.stats.earned >= RECIPES[r].unlock; }
+  function unlocked(s, r) { return !RECIPES[r].locked && s.stats.earned >= RECIPES[r].unlock; }
   function districtOpen(s, d) { return s.stats.earned >= DISTRICTS[d].unlock; }
 
   function buy(s, id, qty) {
@@ -133,6 +154,7 @@
 
   // Add `qty` units of filler to existing product: more units, lower purity.
   function cut(s, r, id, qty) {
+    if (RECIPES[r].noCut) return 0;
     qty = Math.min(qty, s.prod[r], s.agents[id]);
     if (qty <= 0) return 0;
     const total = s.prod[r] + qty;
@@ -183,6 +205,7 @@
       case 'water': return p.state !== 'growing' || p.growth >= 1 ? 'Nothing to water' : !s.tools.can ? 'Need can' : p.water > 0.9 ? 'Not thirsty' : '';
       case 'harvest': return plantStage(p) !== 'ready' ? 'Not ready' : !s.tools.scissors ? 'Need scissors' : '';
       case 'clear': return p.state !== 'dead' ? 'Nothing to clear' : '';
+      case 'scout': return !districtOpen(s, i) ? 'Locked' : s.clients.length >= CLIENTS.max ? 'Too many clients' : '';
       case 'trim': return !s.tools.scissors ? 'Need scissors' : !s.drying.some((d) => d.remaining <= 0) ? 'Nothing dry' : '';
     }
     return 'Unknown';
@@ -200,6 +223,7 @@
   function finishTask(s) {
     const { kind, pot } = s.task, p = s.pots[pot];
     s.task = null;
+    if (kind === 'scout') { addClient(s, pot); return; }
     if (kind === 'fill') p.state = 'soil';
     else if (kind === 'plant') Object.assign(p, { state: 'growing', growth: 0, water: 0, health: 1 });
     else if (kind === 'water') { if (p.state === 'growing') p.water = 1; }
@@ -220,6 +244,29 @@
     }
   }
 
+  function addClient(s, d) {
+    if (s.clients.length >= CLIENTS.max) return null;
+    const used = new Set(s.clients.map((c) => c.name));
+    const free = CLIENTS.names.filter((n) => !used.has(n));
+    const name = free[Math.floor(Math.random() * free.length)] || 'Someone';
+    const [lo, hi] = CLIENTS.order[d];
+    const c = { name, d, qty: lo + Math.floor(Math.random() * (hi - lo + 1)), wait: 0 };
+    s.clients.push(c);
+    say(s, `New client: ${name} (${DISTRICTS[d].name}), buys ${c.qty} at a time.`);
+    return c;
+  }
+
+  // Sell a client their usual order (or whatever you have). One bust roll per sale.
+  function sellToClient(s, k) {
+    const c = s.clients[k];
+    if (!c || c.wait > 0 || !s.prod.weed) return 0;
+    const qty = Math.min(c.qty, s.prod.weed), good = s.purity.weed >= 0.8;
+    const earn = sell(s, 'weed', c.d, qty);
+    c.wait = rnd(CLIENTS.returnMs[0], CLIENTS.returnMs[1]);
+    if (good && Math.random() < CLIENTS.referral) addClient(s, c.d) && say(s, `${c.name} liked the stuff and sent a friend your way.`);
+    return earn;
+  }
+
   // Plants grow only while watered. Dry plants lose health and can die (not while you're away).
   function growPots(s, ms, offline) {
     const waterMs = GROW.waterMs * Math.pow(1.5, s.up.drip || 0);
@@ -236,6 +283,7 @@
       }
     });
     for (const d of s.drying) d.remaining = Math.max(0, d.remaining - ms);
+    for (const c of s.clients) c.wait = Math.max(0, c.wait - ms);
   }
 
   function productPrice(s, r, d) {
@@ -328,7 +376,7 @@
     s.lastSeen = now;
   }
 
-  const api = { GROW, TOOLS, ACTIONS, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, DAY_MS, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
+  const api = { GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, DAY_MS, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
     sell, bustChance, productPrice, buyUpgrade, tick, catchUp, batchSize, jobTime, unlocked };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);

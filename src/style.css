@@ -35,3 +35,7 @@ h2 small{text-transform:none;letter-spacing:0;color:#5c6680}
 .bar.water i{background:#4da3ff}
 .bar.health i{background:#ffb84d}
 .st-ready{color:#3ddc97}.st-dead{color:#ff4d5e}
+.client{margin-top:8px;padding-top:8px;border-top:1px solid #222a3a}
+.client .wait{color:#7c869c}
+button.find{width:100%;margin-top:10px;background:#2a3460}
+button.find:disabled{background:#1f2433}

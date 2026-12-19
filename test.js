@@ -1,8 +1,10 @@
 // Quick logic check: node test.js
 const G = require('./src/game.js');
 const assert = require('assert');
-const s = G.newState(); s.stats.earned = 500; s.cash = 1000;
+const s = G.newState(); s.stats.earned = 1e6; s.cash = 1000;
 assert(!G.brew(s, 'weed'), 'weed is grown, not cooked');
+assert(!G.unlocked(s, 'cocaine') && !G.unlocked(s, 'meth'), 'other drugs locked for now');
+G.RECIPES.cocaine.locked = false; // cooking code still works for when they come back
 assert(G.buy(s, 'crop', 3) && G.buy(s, 'precursors', 1));
 assert(G.brew(s, 'cocaine'));
 G.tick(s, 15000);
@@ -10,17 +12,19 @@ assert.strictEqual(s.prod.cocaine, 4);
 const before = s.cash;
 Math.random = () => 0.99; // no raid
 assert(G.sell(s, 'cocaine', 'docks', 4) > 0 && s.cash > before);
+G.RECIPES.cocaine.locked = true;
 assert(!G.canBrew(s, 'meth'), 'meth locked');
 const t = G.newState(); t.lastSeen = Date.now() - 3600e3; G.catchUp(t, Date.now());
 assert(t.day > 100);
 // cutting: more units, lower purity, still profitable
-const c = G.newState(); c.cash = 1000; c.prod.weed = 10; Math.random = () => 0.99;
-const base = G.productPrice(c, 'weed', 'docks') * 10;
-assert(G.buyAgent(c, 'babypowder', 10));
-assert.strictEqual(G.cut(c, 'weed', 'babypowder', 10), 10);
-assert.strictEqual(c.prod.weed, 20);
-assert(Math.abs(c.purity.weed - 0.5) < 1e-9);
-assert(G.productPrice(c, 'weed', 'docks') * 20 > base, 'cutting is profitable');
+const c = G.newState(); c.cash = 1000; c.prod.weed = 10; c.prod.cocaine = 10; Math.random = () => 0.99;
+assert(G.buyAgent(c, 'babypowder', 20));
+assert.strictEqual(G.cut(c, 'weed', 'babypowder', 10), 0, 'weed cannot be cut');
+const base = G.productPrice(c, 'cocaine', 'docks') * 10;
+assert.strictEqual(G.cut(c, 'cocaine', 'babypowder', 10), 10);
+assert.strictEqual(c.prod.cocaine, 20);
+assert(Math.abs(c.purity.cocaine - 0.5) < 1e-9);
+assert(G.productPrice(c, 'cocaine', 'docks') * 20 > base, 'cutting is profitable');
 console.log('ok');
 // heat sources: selling alone adds none; busts, deaths and high rep add some
 const h = G.newState(); h.prod.weed = 10; Math.random = () => 0.99;
@@ -62,8 +66,9 @@ G.tick(d, G.GROW.witherMs + 1000); assert.strictEqual(d.pots[0].state, 'dead');
 const o = G.newState(); o.pots = [{ state: 'growing', growth: 0.1, water: 0.5, health: 1 }]; o.lastSeen = Date.now() - 3600e3;
 G.catchUp(o, Date.now()); assert.strictEqual(o.pots[0].state, 'growing'); assert(o.pots[0].growth > 0.1);
 // old saves migrate instead of wiping
-const old = G.newState(); old.v = 3; delete old.pots; delete old.tools; delete old.drying; delete old.ing.seeds; delete old.up.drip; old.cash = 777;
-G.migrate(old); assert.strictEqual(old.v, G.VERSION); assert.strictEqual(old.cash, 777); assert.strictEqual(old.ing.seeds, 0); assert(Array.isArray(old.pots));
+const old = G.newState(); old.v = 3; delete old.pots; delete old.tools; delete old.drying; delete old.clients; delete old.ing.seeds; delete old.up.drip; old.cash = 777;
+old.job = { recipe: 'meth', remaining: 100 };
+G.migrate(old); assert.strictEqual(old.v, G.VERSION); assert.strictEqual(old.cash, 777); assert.strictEqual(old.ing.seeds, 0); assert(Array.isArray(old.pots)); assert(Array.isArray(old.clients)); assert.strictEqual(old.job, null);
 console.log('ok grow');
 // busts happen only on sales: no amount of idle time or heat triggers one
 Math.random = () => 0; // every random event fires, every roll "fails"
@@ -74,3 +79,19 @@ assert(idle.tipped, 'informant only warns');
 idle.heat = 0; assert.strictEqual(G.bustChance(idle, 'docks'), 2 * G.DISTRICTS.docks.risk);
 Math.random = () => 0.99; G.sell(idle, 'weed', 'docks', 1); assert(!idle.tipped, 'tip clears after one sale');
 console.log('ok bust-on-sale');
+// clients: you need one to sell; they buy their usual amount, then come back later
+Math.random = () => 0.5;
+const k = G.newState(); k.prod.weed = 10;
+assert.strictEqual(G.sellToClient(k, 0), 0, 'no clients, no sales');
+assert(G.startTask(k, 'scout', 'docks')); assert.strictEqual(G.taskBlock(k, 'water', 0), 'Busy', 'scouting uses your hands');
+for (let i = 0; i < G.ACTIONS.scout.ms; i += 500) G.tick(k, 500);
+assert.strictEqual(k.clients.length, 1); const cl = k.clients[0];
+assert(cl.d === 'docks' && cl.qty >= 1 && cl.qty <= 2 && cl.wait === 0);
+Math.random = () => 0.99; // no bust, no referral
+const cash0 = k.cash; assert(G.sellToClient(k, 0) > 0); assert.strictEqual(k.prod.weed, 10 - cl.qty); assert(k.cash > cash0);
+assert(cl.wait > 0); assert.strictEqual(G.sellToClient(k, 0), 0, 'client comes back later');
+G.tick(k, G.CLIENTS.returnMs[1]); assert.strictEqual(cl.wait, 0);
+Math.random = () => 0.01; // bust + referral
+k.heat = 0; const n0 = k.clients.length; G.sellToClient(k, 0); assert.strictEqual(k.clients.length, n0 + 1, 'referral');
+assert.strictEqual(G.taskBlock(k, 'scout', 'darkweb'), 'Locked');
+console.log('ok clients');

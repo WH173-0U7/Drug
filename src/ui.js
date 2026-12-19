@@ -18,13 +18,18 @@
   const STAGE = { empty: 'Empty', soil: 'Soil ready', seedling: 'Seedling', vegetative: 'Vegetative', flowering: 'Flowering', ready: 'Ready to harvest', dead: 'Dead' };
   const NEXT = { empty: 'fill', soil: 'plant', seedling: 'water', vegetative: 'water', flowering: 'water', ready: 'harvest', dead: 'clear' };
 
+  const cooking = () => Object.keys(G.RECIPES).some((r) => !G.RECIPES[r].grown && G.unlocked(s, r));
+
+  // What you're doing with your hands right now (shown on Lab and Street).
+  function busy() {
+    if (!s.task) return '<p class="hint">Your hands are free. Each chore takes real time, one at a time.</p>';
+    const k = s.task.kind, where = k === 'scout' ? ' (' + G.DISTRICTS[s.task.pot].name + ')' : k === 'trim' ? '' : ' (pot ' + (s.task.pot + 1) + ')';
+    return `<div class="card busy"><h3>${G.ACTIONS[k].name}${where}</h3><p data-live="tasktime"></p>
+      <div class="bar"><i data-live="taskbar"></i></div></div>`;
+  }
+
   function growRoom() {
-    let h = '';
-    if (s.task) {
-      const A = G.ACTIONS[s.task.kind];
-      h += `<div class="card busy"><h3>${A.name}${s.task.kind === 'trim' ? '' : ' (pot ' + (s.task.pot + 1) + ')'}</h3><p data-live="tasktime"></p>
-        <div class="bar"><i data-live="taskbar"></i></div></div>`;
-    } else h += '<p class="hint">Your hands are free. Each chore takes real time, one at a time.</p>';
+    let h = busy();
     if (!s.pots.length) return h + '<div class="card"><p>No pots yet. Buy pots, potting soil, seeds and a watering can in the Market.</p></div>';
     s.pots.forEach((p, i) => {
       const st = G.plantStage(p), kind = NEXT[st], why = G.taskBlock(s, kind, i);
@@ -46,7 +51,9 @@
 
   const views = {
     lab() {
-      let h = `<h2>Grow room <small>weed · ${s.prod.weed} bagged</small></h2>` + growRoom() + '<h2>Cook</h2>';
+      let h = `<h2>Grow room <small>weed · ${s.prod.weed} bagged</small></h2>` + growRoom();
+      if (!cooking()) return h + '<h2>Cook</h2><div class="card"><p>Cocaine and meth are locked for now. Build your weed business first.</p></div>' + logHtml();
+      h += '<h2>Cook</h2>';
       if (s.job) {
         const r = G.RECIPES[s.job.recipe];
         // Timers and bars are filled in by updateLive() so the HTML stays stable while things tick.
@@ -82,7 +89,7 @@
           <button class="act" data-buy="${id}:10" ${s.cash >= p * 10 ? '' : 'disabled'}>+10</button></div></div></div>`;
         if (G.INGREDIENTS[id].grow) grow += c; else lab += c;
       }
-      return h + '<h2>Grow supplies</h2>' + grow + '<h2>Lab ingredients</h2>' + lab;
+      return h + '<h2>Grow supplies</h2>' + grow + (cooking() ? '<h2>Lab ingredients</h2>' + lab : '');
     },
     store() {
       let h = '';
@@ -102,24 +109,29 @@
       return h;
     },
     street() {
-      let h = '';
+      let h = busy() + `<h2>Clients <small>${s.clients.length}/${G.CLIENTS.max} · ${s.prod.weed} weed bagged</small></h2>`;
+      if (!s.clients.length) h += '<p class="hint">You need clients before you can sell. Find one in a district below (takes a minute).</p>';
       for (const d in G.DISTRICTS) {
         const D = G.DISTRICTS[d];
         if (!G.districtOpen(s, d)) { h += `<div class="card"><h3>???</h3><p>Opens after earning ${money(D.unlock)} total.</p></div>`; continue; }
-        h += `<div class="card"><h3>${D.name}</h3><p>Bust risk ${Math.round(G.bustChance(s, d) * 100)}% per sale${s.tipped ? ' (informant tip: next sale ×2)' : s.heat >= 1 ? ' (heat raises it)' : ''}</p>`;
-        for (const r in G.RECIPES) {
-          if (!G.unlocked(s, r)) continue;
-          h += `<div class="row" style="margin-top:8px"><div>${G.RECIPES[r].name} <small>x${s.prod[r]} @ ${money(G.productPrice(s, r, d))}</small></div>
-            <div class="btns"><button class="act" data-sell="${r}:${d}:1" ${s.prod[r] ? '' : 'disabled'}>Sell 1</button>
-            <button class="act" data-sell="${r}:${d}:all" ${s.prod[r] ? '' : 'disabled'}>All</button></div></div>`;
-        }
-        h += '</div>';
+        const price = G.productPrice(s, 'weed', d);
+        h += `<div class="card"><h3>${D.name} <small>${money(price)}/unit</small></h3><p>Bust risk ${Math.round(G.bustChance(s, d) * 100)}% per sale${s.tipped ? ' (informant tip: next sale ×2)' : s.heat >= 1 ? ' (heat raises it)' : ''}</p>`;
+        s.clients.forEach((c, k) => {
+          if (c.d !== d) return;
+          const q = Math.min(c.qty, s.prod.weed);
+          h += `<div class="row client"><div>${c.name} <small>buys ${c.qty}</small></div>` + (c.wait > 0
+            ? `<small class="wait">back in <span data-live="client:${k}"></span></small>`
+            : `<button class="act" data-client="${k}" ${q ? '' : 'disabled'}>${q ? 'Sell ' + q + ' · ' + money(q * price) : 'Wants ' + c.qty}</button>`) + '</div>';
+        });
+        const why = G.taskBlock(s, 'scout', d);
+        h += `<button class="act find" data-task="scout:${d}" ${why ? 'disabled' : ''}>${why && why !== 'Busy' ? why : 'Find a client · ' + secs(G.ACTIONS.scout.ms)}</button></div>`;
       }
       return h + logHtml();
     },
     upgrades() {
       let h = '';
       for (const id in G.UPGRADES) {
+        if (G.UPGRADES[id].cook && !cooking()) continue;
         const u = G.UPGRADES[id], l = s.up[id], maxed = l >= u.max, c = u.cost(l);
         h += `<div class="card"><div class="row"><div><h3>${u.name} <small>Lv ${l}/${u.max}</small></h3><p>${u.desc}</p></div>
           <button class="act" data-up="${id}" ${!maxed && s.cash >= c ? '' : 'disabled'}>${maxed ? 'MAX' : money(c)}</button></div></div>`;
@@ -148,13 +160,14 @@
       else if (k === 'jobbar' && s.job) el.style.width = pct(1 - s.job.remaining / G.jobTime(s, s.job.recipe));
       else if (k === 'tasktime' && s.task) el.textContent = secs(s.task.remaining) + ' left';
       else if (k === 'taskbar' && s.task) el.style.width = pct(1 - s.task.remaining / s.task.total);
+      else if (k === 'client' && s.clients[+i]) el.textContent = secs(s.clients[+i].wait);
       else if (k === 'dry' && s.drying[+i]) el.textContent = secs(s.drying[+i].remaining);
       else if (p && k in p) el.style.width = pct(p[k]);
     });
   }
 
   document.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-tab],[data-brew],[data-buy],[data-sell],[data-up],[data-abuy],[data-cut],[data-pot],[data-tool],[data-task]');
+    const t = e.target.closest('[data-tab],[data-brew],[data-buy],[data-sell],[data-up],[data-abuy],[data-cut],[data-pot],[data-tool],[data-task],[data-client]');
     if (!t) return;
     if (t.dataset.tab) {
       tab = t.dataset.tab;
@@ -169,7 +182,8 @@
     else if (t.dataset.up) G.buyUpgrade(s, t.dataset.up);
     else if (t.dataset.pot) G.buyPot(s);
     else if (t.dataset.tool) G.buyTool(s, t.dataset.tool);
-    else if (t.dataset.task) { const [k, i] = t.dataset.task.split(':'); G.startTask(s, k, +i); }
+    else if (t.dataset.task) { const [k, i] = t.dataset.task.split(':'); G.startTask(s, k, k === 'scout' ? i : +i); }
+    else if (t.dataset.client) G.sellToClient(s, +t.dataset.client);
     render(); save();
   });
 
