@@ -64,7 +64,7 @@
       const steps = [
         ['Buy a pot', s.pots.length > 0], ['Buy a watering can and scissors', s.tools.can && s.tools.scissors],
         ['Buy soil and a seed', (s.ing.soil > 0 && s.ing.seeds > 0) || grew], ['Fill a pot, plant and water it', s.pots.some((p) => p.state === 'growing' && (p.water > 0 || p.growth > 0)) || s.drying.length || s.prod.weed > 0],
-        ['Harvest, dry and trim (~1h 20m)', s.prod.weed > 0], ['Sell to a client', false]];
+        ['Harvest (~24h of watered growth), dry (3h) and trim', s.prod.weed > 0], ['Sell to a client', false]];
       h += label('Getting started') + `<div class="list"><p class="pad intro">You start with <b>${money(200)}</b>, a closet with room for <b>2 pots</b>, and no gear.</p>`
         + steps.map(([t, done]) => `<div class="step ${done ? 'done' : ''}">${done ? '✓' : '○'} ${t}</div>`).join('') + '</div>';
     }
@@ -77,7 +77,7 @@
       + `<div class="tile"><b>${heatTxt}</b><span>heat${G.baseRaidChance(s) ? ` · raid ${Math.round(G.baseRaidChance(s) * 100)}% if busted` : ''}</span></div></div>`;
     h += label('Recent', '<button class="act sm ghost" data-goto="menu:activity">All</button>') + '<div class="list">' + s.log.slice(0, 5).map(logRow).join('') + '</div>';
     if (next) {
-      const gains = [`${next.pots} pots`, `${next.crew} crew`, next.lab ? 'lab space' : '', next.tools ? next.tools.filter((t) => !(B.tools || []).includes(t)).map((t) => G.TOOLS[t].name.toLowerCase()).join(', ') : 'all equipment']
+      const gains = [`${next.pots} pots`, `${next.crew} crew`, `${next.clients} clients`, next.lab ? 'lab space' : '', next.tools ? next.tools.filter((t) => !(B.tools || []).includes(t)).map((t) => G.TOOLS[t].name.toLowerCase()).join(', ') : 'all equipment']
         .filter(Boolean).join(' · ');
       h += label('Next base') + '<div class="list">' + item(next.name, `${gains}<br>Rent ${money(next.rentMonth)}/mo`, btn('data-move="1"', `Move ${money(next.cost)}`, G.canMove(s))) + '</div>';
     }
@@ -135,7 +135,7 @@
     },
     clients() {
       const waiting = s.clients.map((c, k) => [c, k]).filter(([c]) => c.want > 0).sort((a, b) => a[0].want - b[0].want);
-      let h = seg('clients', [['waiting', `Waiting${waiting.length ? ' ' + waiting.length : ''}`], ['all', `All ${s.clients.length}`], ['find', 'Find'], ['crew', `Crew ${s.workers.length}/${G.crewMax(s)}`]]);
+      let h = seg('clients', [['waiting', `Waiting${waiting.length ? ' ' + waiting.length : ''}`], ['all', `All ${s.clients.length}/${G.clientMax(s)}`], ['find', 'Find'], ['crew', `Crew ${s.workers.length}/${G.crewMax(s)}`]]);
       const runnerFor = (name) => s.workers.findIndex((w) => w.task && w.task.kind === 'deliver' && w.task.client === name);
       if (s.tipped) h += '<p class="warn">Informant tip: your next sale has double bust risk.</p>';
       h += '<div class="list">';
@@ -210,8 +210,8 @@
   function helpHtml() {
     return `<div class="list help"><ul>
       <li><b>Shop:</b> buy pots, a watering can and scissors once; seeds and soil (1 bag fills 2 pots) as you go.</li>
-      <li><b>Grow:</b> fill → plant → water (every ~20 min) → harvest after ~1 h → dry 15 min → trim. ~100 g per healthy plant.</li>
-      <li>You do one chore at a time. Dry plants die after ~20 min.</li>
+      <li><b>Grow:</b> fill → plant → water (lasts ~6 h) → harvest after ~24 h of watered growth → dry 3 h → trim. ~100 g per healthy plant. 1 real hour ≈ 4 days of plant life.</li>
+      <li>You do one chore at a time. A dry plant stops growing and dies after ~6 h (never while you're away).</li>
       <li><b>Clients:</b> they text when they want weed and wait up to 3 h. Ignore 3 times and they leave. New ones find you; Find speeds it up.</li>
       <li><b>Your base</b> (Home) sets the limits: pot space, crew, which equipment fits, upgrade caps and lab space. Rent is charged by the hour. Move up when you can afford it.</li>
       <li><b>Equipment</b> (Shop › Gear): lights, timers, nutrients, drying gear, smell control and more. Bigger bases fit more of it.</li>

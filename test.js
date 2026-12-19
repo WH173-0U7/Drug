@@ -102,7 +102,7 @@ assert(!k.clients.includes(cl), 'ignored client found another dealer'); assert(/
 const w = G.newState(); w.rep = 50; Math.random = () => 0.5; G.tick(w, 30 * G.MIN); assert.strictEqual(w.clients.length, 1, 'first walk-in after 30 min');
 const lo = G.newState(), hi = G.newState(); lo.rep = 0; hi.rep = 100; lo.walkIn = hi.walkIn = 0;
 G.tick(lo, 10 * G.HOUR); G.tick(hi, 10 * G.HOUR); assert(hi.clients.length > lo.clients.length, 'REP brings more clients');
-assert(hi.clients.length <= G.CLIENTS.max);
+assert(hi.clients.length <= G.clientMax(hi));
 // clients keep their clocks while the app is closed (beyond 8 hours)
 const away = G.newState(); away.walkIn = 1e12; G.addClient(away, 'docks'); away.clients[0].want = 0; away.clients[0].wait = 20 * G.HOUR;
 away.lastSeen = Date.now() - 21 * G.HOUR; G.catchUp(away, Date.now()); assert(away.clients[0].want > 0, 'texted while you were away');
@@ -172,8 +172,8 @@ assert(!cr.workers.some((w) => w.role === 'runner'), 'busted runner is arrested'
 // can't pay: grower quits
 Math.random = () => 0.99; cr.cash = 1; steps(cr, G.HOUR); assert.strictEqual(cr.workers.length, 0, 'unpaid grower quits');
 // crew works while you're away
-const aw = G.newState(); aw.walkIn = 1e12; aw.cash = 500; aw.base = 1; aw.tools.can = aw.tools.scissors = true; G.addClient(aw, 'docks'); aw.clients[0].bought = 3; G.hire(aw, 0, 'grower');
-aw.pots = [{ state: 'growing', growth: 0.2, water: 0, health: 1 }]; aw.lastSeen = Date.now() - 3 * G.HOUR; G.catchUp(aw, Date.now());
+const aw = G.newState(); aw.walkIn = 1e12; aw.cash = 2000; aw.base = 1; aw.tools.can = aw.tools.scissors = true; G.addClient(aw, 'docks'); aw.clients[0].bought = 3; G.hire(aw, 0, 'grower');
+aw.pots = [{ state: 'growing', growth: 0.2, water: 0, health: 1 }]; aw.lastSeen = Date.now() - 30 * G.HOUR; G.catchUp(aw, Date.now());
 assert(aw.drying.length || aw.prod.weed > 0 || G.allTasks(aw).some((t) => t.kind === 'trim'), 'grower harvested while you were away');
 console.log('ok crew');
 // bases set the limits; moving up costs money; rent is charged per real hour

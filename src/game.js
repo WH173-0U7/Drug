@@ -23,10 +23,12 @@
     soilPerPot: 0.5,         // bags of soil to fill one pot
     yieldG: 100,      // grams of dried bud from a healthy indoor potted plant (real range ~50-150 g)
     wetRatio: 4,      // fresh-cut weight is ~4x dry: buds lose ~75% of their weight drying
-    growMs: 60 * 60000,   // seed to harvest while watered: 1 hour (real life: months)
-    waterMs: 20 * 60000,  // a full watering lasts 20 minutes (about 3 waterings per plant)
-    witherMs: 20 * 60000, // a dry plant goes from full health to dead in 20 minutes
-    dryMs: 15 * 60000,    // drying harvested buds: 15 minutes (real life: 1-2 weeks)
+    // Time scale for the biology: 1 real hour ~ 4 days of plant life.
+    growMs: 24 * 3600000,  // seed to harvest while watered: 24 hours (real life: ~3-4 months:
+                           // seedling ~2 weeks, veg ~4-6 weeks, flower ~8-10 weeks)
+    waterMs: 6 * 3600000,  // a full 5-gallon pot stays moist ~6 hours (about 4 waterings per grow)
+    witherMs: 6 * 3600000, // a dry plant goes from full health to dead in 6 hours (not while you're away)
+    dryMs: 3 * 3600000,    // drying harvested buds: 3 hours (real life: 7-14 days hanging)
   };
   // Gear: one-time buys at real retail prices. The first two are required; the rest boost production.
   const TOOLS = {
@@ -56,15 +58,15 @@
   const SMALL = ['can', 'scissors', 'fan', 'hygro', 'timer', 'ph', 'scale', 'bags', 'jars', 'light'];
   const BASES = [
     { id: 'closet', name: 'Bedroom closet', desc: 'A rented room in a shared apartment. The closet fits a tiny grow.',
-      cost: 0, rentMonth: 900, pots: 2, crew: 0, lab: false, tools: SMALL, caps: { drip: 1, stash: 1, lawyer: 1 } },
+      cost: 0, rentMonth: 900, pots: 2, crew: 0, clients: 6, lab: false, tools: SMALL, caps: { drip: 1, stash: 1, lawyer: 1 } },
     { id: 'apartment', name: 'One-bed apartment', desc: 'Your own place. A corner of the bedroom fits a grow tent.',
-      cost: 1500, rentMonth: 1400, pots: 4, crew: 1, lab: false, tools: SMALL.concat(['tent', 'nutes', 'rack', 'filter']), caps: { drip: 1, stash: 2, lawyer: 2 } },
+      cost: 1500, rentMonth: 1400, pots: 4, crew: 1, clients: 10, lab: false, tools: SMALL.concat(['tent', 'nutes', 'rack', 'filter']), caps: { drip: 1, stash: 2, lawyer: 2 } },
     { id: 'house', name: 'Rented house', desc: 'A whole house: a spare room, a basement and space to convert.',
-      cost: 6000, rentMonth: 2000, pots: 8, crew: 2, lab: false, tools: SMALL.concat(['tent', 'nutes', 'rack', 'filter', 'dehum', 'trimmer', 'sealer', 'ac']), caps: { drip: 3, stash: 3, lawyer: 4 } },
+      cost: 6000, rentMonth: 2000, pots: 8, crew: 2, clients: 15, lab: false, tools: SMALL.concat(['tent', 'nutes', 'rack', 'filter', 'dehum', 'trimmer', 'sealer', 'ac']), caps: { drip: 3, stash: 3, lawyer: 4 } },
     { id: 'warehouse', name: 'Warehouse unit', desc: 'An industrial unit with power, space and roll-up doors.',
-      cost: 20000, rentMonth: 4500, pots: 24, crew: 4, lab: true, tools: null, caps: { drip: 4, stash: 5 } },
+      cost: 20000, rentMonth: 4500, pots: 24, crew: 4, clients: 25, lab: true, tools: null, caps: { drip: 4, stash: 5 } },
     { id: 'farm', name: 'Rural farmhouse', desc: 'Acres of privacy and a big barn. Nobody drives by.',
-      cost: 75000, rentMonth: 3000, pots: 50, crew: 6, lab: true, tools: null, caps: {} },
+      cost: 75000, rentMonth: 3000, pots: 50, crew: 6, clients: 40, lab: true, tools: null, caps: {} },
   ];
   const base = (s) => BASES[s.base || 0];
   const rentPerHour = (s) => base(s).rentMonth / 720;
@@ -303,6 +305,8 @@
   const dryMult = (s) => (has(s, 'dehum') ? 1 / 0.6 : 1) * (has(s, 'rack') ? 1 / 0.75 : 1);
   const witherDiv = (s) => (has(s, 'fan') ? 2 : 1) * (has(s, 'hygro') ? 1 / 0.75 : 1);
   function crewMax(s) { return base(s).crew; }
+  // How many regulars you can keep: a bigger base can supply (and hide) a bigger client list.
+  function clientMax(s) { return base(s).clients || CLIENTS.max; }
   function upgradeCap(s, id) { return Math.min(UPGRADES[id].max, base(s).caps[id] ?? UPGRADES[id].max); }
   function actionMs(s, kind) { return kind === 'trim' && s.tools.trimmer && toolFits(s, 'trimmer') ? ACTIONS.trim.ms / 3 : kind === 'deliver' ? CREW.roles.runner.deliverMs : ACTIONS[kind].ms; }
 
@@ -319,7 +323,7 @@
   function plantStage(p) {
     if (p.state !== 'growing') return p.state;
     if (p.growth >= 1) return 'ready';
-    return p.growth < 0.25 ? 'seedling' : p.growth < 0.6 ? 'vegetative' : 'flowering';
+    return p.growth < 0.15 ? 'seedling' : p.growth < 0.45 ? 'vegetative' : 'flowering';
   }
 
   // Why an action can't be done right now ('' means it can).
@@ -339,7 +343,7 @@
       case 'water': return p.state !== 'growing' || p.growth >= 1 ? 'Nothing to water' : !s.tools.can ? 'Need can' : p.water > 0.9 ? 'Not thirsty' : '';
       case 'harvest': return plantStage(p) !== 'ready' ? 'Not ready' : !s.tools.scissors ? 'Need scissors' : '';
       case 'clear': return p.state !== 'dead' ? 'Nothing to clear' : '';
-      case 'scout': return !districtOpen(s, i) ? 'Locked' : s.clients.length >= CLIENTS.max ? 'Too many clients' : '';
+      case 'scout': return !districtOpen(s, i) ? 'Locked' : s.clients.length >= clientMax(s) ? 'No room for more clients' : '';
       case 'trim': return !s.tools.scissors ? 'Need scissors' : !s.drying.some((d) => d.remaining <= 0) ? 'Nothing dry' : '';
     }
     return 'Unknown';
@@ -378,10 +382,12 @@
   }
 
   function addClient(s, d) {
-    if (s.clients.length >= CLIENTS.max) return null;
+    if (s.clients.length >= clientMax(s)) return null;
     const used = new Set([...s.clients, ...s.workers].map((c) => c.name));
     const free = CLIENTS.names.filter((n) => !used.has(n));
-    const name = free[Math.floor(Math.random() * free.length)] || 'Someone';
+    let name = free[Math.floor(Math.random() * free.length)];
+    // Out of names: reuse one with a number ("Rico 2"), always unique (runners find clients by name).
+    for (let k = 2; !name; k++) { const n = CLIENTS.names[Math.floor(Math.random() * CLIENTS.names.length)] + ' ' + k; if (!used.has(n)) name = n; }
     const o = CLIENTS.order[d];
     const c = { name, d, qty: o[Math.floor(Math.random() * o.length)], want: CLIENTS.patienceMs, wait: 0, missed: 0, bought: 0 };
     s.clients.push(c);
@@ -650,7 +656,7 @@
     s.lastSeen = now; s.now = now;
   }
 
-  const api = { baseRaidChance, baseRaid, has, growMult, yieldMult, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, canMove, moveUp, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
+  const api = { clientMax, baseRaidChance, baseRaid, has, growMult, yieldMult, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, canMove, moveUp, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
     sell, bustChance, productPrice, buyUpgrade, tick, catchUp, batchSize, jobTime, unlocked };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);

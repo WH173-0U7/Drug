@@ -30,7 +30,7 @@ Hidden for now: **Store** (cutting), only useful for cocaine/meth.
 ### Products
 | Product | Needs | Cook time | Base price | Unlocks at |
 |---|---|---|---|---|
-| Weed | grown, see Grow room | ~1 hour + chores | $10 per gram | start |
+| Weed | grown, see Grow room | ~24 hours + chores | $10 per gram | start |
 | Cocaine | 3 Raw Crop, 1 Precursors | 14s | $140 | **locked for now** |
 | Meth | 2 Lab Supplies, 2 Precursors | 22s | $300 | **locked for now** |
 
@@ -51,11 +51,11 @@ Weed is grown, not cooked, and works like a real (time-compressed) grow:
 | Trim & bag | 90s | scissors, buds dry |
 | Clear dead plant | 10s | |
 
-4. **Growing:** a plant only grows while it has water. Stages: Seedling → Vegetative → Flowering → Ready. About **1 hour** of watered growth to harvest (months in real life). One watering lasts 20 minutes, so a plant needs about 3 waterings (Drip Irrigation upgrade: +50% per level).
-5. **Drying out:** a sprouted plant with no water loses health and dies after 20 minutes dry. A just-planted seed just waits for water. Plants don't wither while being watered or while you're away.
-6. **Harvest → dry → trim (real weights):** a healthy plant gives about **400 g wet**, which dries to about **100 g** (buds lose ~75% of their weight; real indoor potted plants yield roughly 50 to 150 g). Low health gives less (down to 40%). Buds dry for 15 minutes on the drying rack (1 to 2 weeks in real life), then Trim & bag adds the dry grams to your stock at 100% purity.
+4. **Growing:** a plant only grows while it has water. Stages: Seedling → Vegetative → Flowering → Ready. Time scale: **1 real hour ≈ 4 days of plant life.** About **24 hours** of watered growth to harvest (3 to 4 months in real life: seedling ~2 weeks, veg ~4 to 6, flower ~8 to 10). One watering lasts about 6 hours, so a plant needs about 4 waterings (Drip Irrigation upgrade: +50% per level).
+5. **Drying out:** a sprouted plant with no water stops growing, loses health and dies after about 6 hours dry. A just-planted seed just waits for water. Plants don't wither while being watered or while you're away.
+6. **Harvest → dry → trim (real weights):** a healthy plant gives about **400 g wet**, which dries to about **100 g** (buds lose ~75% of their weight; real indoor potted plants yield roughly 50 to 150 g). Low health gives less (down to 40%). Buds dry for 3 hours (7 to 14 days hanging in real life), then Trim & bag adds the dry grams to your stock at 100% purity.
 
-Shortest first harvest from a fresh pot: about 1 hour 20 minutes (plant to bagged weed). All timings are constants in `GROW` / `ACTIONS` in `src/game.js`.
+Shortest first harvest from a fresh pot: about 27 hours (plant to bagged weed), less with gear. Balance: a healthy pot makes ~100 g a day, and your client cap grows with your base (6 → 10 → 15 → 25 → 40), so supply and demand grow together. All timings are constants in `GROW` / `ACTIONS` in `src/game.js`.
 
 ### Bases (Home)
 Your base sets the limits and drives progression. Rent is charged per real hour (monthly rent ÷ 720). Move up from Home when you can afford the move-in cost; pots, gear and crew come with you.
@@ -108,7 +108,7 @@ You can only sell to clients, and only when they ask. Each client runs on their 
 - **New clients find you on their own:** the first after about 30 minutes, then roughly every 90 minutes at 50 REP (every 45 minutes at 100 REP, about 2h 15m at 0 REP).
 - **Or go looking:** "Find a client" is a 5-minute chore in a district (it uses your hands like the grow chores).
 - **Referrals:** selling good weed (80%+ purity) has a 15% chance the client sends you a friend in the same district.
-- Up to 10 clients. Each sale is one bust roll for that district.
+- Client cap depends on your base: closet 6, apartment 10, house 15, warehouse 25, farmhouse 40. Each sale is one bust roll for that district.
 - Client timers keep running while the app is closed.
 
 ### Districts
@@ -178,7 +178,7 @@ Real drug names and crime-story events are fine. **Do not add real synthesis det
 - `src/game.js`: all game logic and balance constants, no DOM (testable in Node).
 - `src/ui.js`: rendering, input, save/load (localStorage key `backroom-save`, bump `VERSION` and extend `migrate()` in game.js when the save format changes).
 - `src/style.css`, `index.html`, `manifest.webmanifest`, `icon.svg`: the PWA.
-- `src/version.js`: build number and release notes. **On every release bump `BUILD` (currently 19) and add a `NOTES` entry**: installed copies compare `BUILD` to offer the update, and show the notes in the menu.
+- `src/version.js`: build number and release notes. **On every release bump `BUILD` (currently 20) and add a `NOTES` entry**: installed copies compare `BUILD` to offer the update, and show the notes in the menu.
 - `sw.js`: service worker. Network-first (always tries the live site), falls back to the cache offline.
 - `test.js`: logic tests.
 - `android/`: Gradle project for a WebView app that loads `https://wh173-0u7.github.io/Drug/`. Signed with a fixed key committed in the repo (fine for sideloading, not for Play Store).
@@ -194,7 +194,7 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 - Only changes to `android/` (app name, icon, permissions) need a new APK install.
 
 ## Status / where we left off
-- Current build: **19** (see `NOTES` in `src/version.js` for per-build changes).
+- Current build: **20** (see `NOTES` in `src/version.js` for per-build changes).
 - Tests pass (`node test.js`). Every feature is checked in headless Chromium at Nothing Phone 2 size (412×915) with touch: 4 tabs, swiping, grow room, clients, the ☰ menu and the update flow, no console errors.
 - The owner has the APK installed. It loads the GitHub Pages site and updates itself (menu / auto-update), so the APK only needs reinstalling for `android/` changes.
 - Not yet played start to finish in real time: the hour-scale timings (1h grow, clients every few hours) need real playtesting.
