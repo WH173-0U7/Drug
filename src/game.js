@@ -1,6 +1,6 @@
 // Game logic (no DOM here, so it can be tested in Node).
 (function (root) {
-  const VERSION = 13; // older saves are migrated, not wiped (see migrate)
+  const VERSION = 14; // older saves are migrated, not wiped (see migrate)
   // Everything runs on the real clock (no in-game days).
   const MIN = 60000, HOUR = 60 * MIN;
   const MARKET_MS = 10 * MIN;            // prices, demand and story events refresh this often
@@ -140,8 +140,21 @@
     maxMisses: 3,             // ignore this many requests in a row and they find another dealer
     walkInMs: 90 * 60000,     // a new client finds you about this often (sooner with high REP)
     referral: 0.15,           // chance a happy (good weed) client brings a friend
-    names: ['Mikey', 'Jen', 'Big Lou', 'Tasha', 'Rico', 'Dee', 'Skater Kyle', 'Nurse Pam', 'Frat Brad', 'Old Sal', 'DJ Nova', 'Marco',
-      'Lena', 'Tony Two', 'Chef Ray', 'Priya', 'Gus', 'Bea', 'Coach T', 'Moose', 'Ivy', 'Dante', 'Rosa', 'Teddy'],
+    // Street names: a first name, sometimes with a nickname in front ("Big Lou", "Lil Dee").
+    first: ['Mikey', 'Jen', 'Lou', 'Tasha', 'Rico', 'Dee', 'Kyle', 'Pam', 'Brad', 'Sal', 'Nova', 'Marco', 'Lena', 'Tony', 'Ray', 'Priya', 'Gus',
+      'Bea', 'Moose', 'Ivy', 'Dante', 'Rosa', 'Teddy', 'Andre', 'Bianca', 'Carlos', 'Dmitri', 'Ellie', 'Fatima', 'Gabe', 'Hector', 'Imani', 'Jules',
+      'Kenji', 'Luis', 'Maya', 'Nico', 'Omar', 'Paige', 'Quinn', 'Rashid', 'Sasha', 'Trey', 'Uma', 'Vince', 'Wes', 'Xavi', 'Yara', 'Zeke', 'Abby',
+      'Benny', 'Chloe', 'Darnell', 'Emeka', 'Frankie', 'Gina', 'Hank', 'Iris', 'Jamal', 'Kat', 'Leo', 'Mo', 'Nadia', 'Ollie', 'Pedro', 'Rocco',
+      'Shay', 'Tommy', 'Val', 'Wendell', 'Yusuf', 'Zoe', 'Ace', 'Blue', 'Cash', 'Dex', 'Eddie', 'Flo', 'Gio', 'Haley', 'Izzy', 'Joey', 'Kiki',
+      'Lalo', 'Manny', 'Nell', 'Pip', 'Reggie', 'Sunny', 'Tito', 'Vic', 'Willa'],
+    nick: ['Big', 'Lil', 'Skinny', 'Old', 'Young', 'Crazy', 'Doc', 'Coach', 'Chef', 'DJ', 'Nurse', 'Skater', 'Frat', 'Pretty', 'Slim', 'Fast',
+      'Lucky', 'Sleepy', 'Uncle', 'Cousin', 'Tall', 'Smokey', 'Professor', 'Biker', 'Tattoo', 'Gamer'],
+    // Undercover cops pose as clients. Tells (things you notice) show up on most cops and on some honest clients too.
+    tells: ['Asks a lot of questions', 'Nobody you know vouches for them', 'Pushes for a bigger deal', 'Too eager to meet', 'Never seems high',
+      'Asks who your supplier is', 'Same car parked down the street', 'Story doesn\'t add up', 'Wants to meet somewhere new every time'],
+    copTell: 0.85,  // chance a cop shows at least one tell (two, half the time)
+    honestTell: 0.2, // chance an honest client shows one anyway
+    copBust: 0.5,   // each sale to a cop: chance they have enough and move in
   };
 
   const RECIPES = {
@@ -160,16 +173,23 @@
   };
 
   const DISTRICTS = {
-    docks:    { name: 'The Docks',        demand: 1.0, risk: 0.04, unlock: 0 },
-    downtown: { name: 'Downtown',         demand: 1.4, risk: 0.10, unlock: 0 },
-    uptown:   { name: 'Uptown Club',      demand: 2.0, risk: 0.18, unlock: 0 },
-    darkweb:  { name: 'Dark Web Market',  demand: 1.7, risk: 0.07, unlock: 5000 },
+    // risk = share of new clients here who are undercover cops (before heat)
+    docks:    { name: 'The Docks',        demand: 1.0, risk: 0.06, unlock: 0 },
+    downtown: { name: 'Downtown',         demand: 1.4, risk: 0.12, unlock: 0 },
+    uptown:   { name: 'Uptown Club',      demand: 2.0, risk: 0.20, unlock: 0 },
+    darkweb:  { name: 'Dark Web Market',  demand: 1.7, risk: 0.10, unlock: 5000 },
   };
 
   // Story events loosely inspired by real cases. Each returns a log line.
   const EVENTS = [
-    { id: 'informant', text: 'Word is an informant is talking to the cops. Your next sale is twice as risky.',
-      run: (s) => { s.tipped = true; } },
+    { id: 'informant', text: 'Word is someone on the street is talking to the cops.',
+      // Names a client: usually right if there's a cop among them, sometimes just a rumor.
+      run: (s) => {
+        const cops = s.clients.filter((c) => c.cop), pool = cops.length && Math.random() < 0.7 ? cops : s.clients;
+        if (!pool.length) return '';
+        const c = pool[Math.floor(Math.random() * pool.length)]; c.rumor = true;
+        return `Word on the street: ${c.name} has been talking to the cops.`;
+      } },
     { id: 'rival', text: 'A rival crew hits your stash, like cartel turf wars. You lose some product.',
       run: (s) => { for (const r in s.prod) s.prod[r] = g1(s.prod[r] * 0.7); } },
     { id: 'seizure', text: 'Supplies get seized at the border. You lose some ingredients.',
@@ -275,6 +295,11 @@
       s.tools = Object.assign(newState().tools, s.tools);
       for (const k in s.tools) s.tools[k] = +s.tools[k] || 0;
       s.v = 13;
+    }
+    if (s.v === 13) { // undercover cops among clients replace per-sale bust rolls
+      s.clients.forEach((c) => { c.cop = false; c.flags = c.flags || []; c.vouch = c.vouch || ''; });
+      delete s.tipped;
+      s.v = 14;
     }
     return s;
   }
@@ -459,15 +484,30 @@
     }
   }
 
-  function addClient(s, d) {
-    if (s.clients.length >= clientMax(s) || !canKeepUp(s, d)) return null;
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  function clientName(s) {
     const used = new Set([...s.clients, ...s.workers].map((c) => c.name));
-    const free = CLIENTS.names.filter((n) => !used.has(n));
-    let name = free[Math.floor(Math.random() * free.length)];
-    // Out of names: reuse one with a number ("Rico 2"), always unique (runners find clients by name).
-    for (let k = 2; !name; k++) { const n = CLIENTS.names[Math.floor(Math.random() * CLIENTS.names.length)] + ' ' + k; if (!used.has(n)) name = n; }
-    const o = CLIENTS.order[d];
-    const c = { name, d, qty: o[Math.floor(Math.random() * o.length)], want: CLIENTS.patienceMs, wait: 0, missed: 0, bought: 0 };
+    for (let tries = 0; tries < 50; tries++) {
+      const n = (Math.random() < 0.35 ? pick(CLIENTS.nick) + ' ' : '') + pick(CLIENTS.first);
+      if (!used.has(n)) return n;
+    }
+    // Very rare: number it ("Rico 2"); names stay unique (runners find clients by name).
+    for (let k = 2; ; k++) { const n = pick(CLIENTS.first) + ' ' + k; if (!used.has(n)) return n; }
+  }
+  // Share of new clients in district d who are undercover. Heat draws more of them; a referral
+  // from an honest client is much safer (a cop's "friend" is usually another cop).
+  function copChance(s, d, by) {
+    const v = by ? (by.cop ? 3 : 0.25) : 1;
+    return Math.min(0.6, DISTRICTS[d].risk * (1 + s.heat / 50) * v);
+  }
+  function addClient(s, d, by) {
+    if (s.clients.length >= clientMax(s) || !canKeepUp(s, d)) return null;
+    const name = clientName(s), o = CLIENTS.order[d];
+    const cop = Math.random() < copChance(s, d, by);
+    const flags = [], n = cop ? (Math.random() < CLIENTS.copTell ? (Math.random() < 0.5 ? 2 : 1) : 0) : (Math.random() < CLIENTS.honestTell ? 1 : 0);
+    const pool = CLIENTS.tells.filter((x) => !(by && x === CLIENTS.tells[1])); // a vouched client has someone vouching
+    const at = Math.floor(Math.random() * pool.length); for (let j = 0; j < n; j++) flags.push(pool[(at + j * 3) % pool.length]); // distinct tells
+    const c = { name, d, qty: o[Math.floor(Math.random() * o.length)], want: CLIENTS.patienceMs, wait: 0, missed: 0, bought: 0, cop, flags, vouch: by ? by.name : '' };
     s.clients.push(c);
     say(s, `New client: ${name} (${DISTRICTS[d].name}) wants ${grams(c.qty)}.`, 'client');
     return c;
@@ -512,9 +552,9 @@
     const qty = g1(Math.min(c.qty, s.prod.weed / pour)), good = s.purity.weed >= 0.8;
     if (qty <= 0) return 0;
     const extra = g1(qty * (pour - 1));
-    const earn = sell(s, 'weed', c.d, qty, bulk(qty), (e) => { s.prod.weed = Math.max(0, g1(s.prod.weed - extra)); if (!byRunner) say(s, `Sold ${grams(qty)} to ${c.name} for ${cash(e)}.`, 'sale'); });
+    const earn = sell(s, 'weed', c.d, qty, bulk(qty), c, (e) => { s.prod.weed = Math.max(0, g1(s.prod.weed - extra)); if (!byRunner) say(s, `Sold ${grams(qty)} to ${c.name} for ${cash(e)}.`, 'sale'); });
     c.want = 0; c.missed = 0; c.bought = (c.bought || 0) + 1; c.wait = rnd(CLIENTS.returnMs[0], CLIENTS.returnMs[1]);
-    if (good && Math.random() < CLIENTS.referral) addClient(s, c.d) && say(s, `${c.name} liked the stuff and sent a friend your way.`, 'client');
+    if (good && s.clients.includes(c) && Math.random() < CLIENTS.referral) addClient(s, c.d, c) && say(s, `${c.name} liked the stuff and sent a friend your way.`, 'client');
     return earn;
   }
 
@@ -549,6 +589,7 @@
   function hire(s, k, role) {
     if (!canHire(s, k) || !CREW.roles[role]) return false;
     const c = s.clients.splice(k, 1)[0];
+    if (c.cop) { say(s, `${c.name} was an undercover cop, and you just showed them everything.`, 'heat'); raid(s); return false; }
     s.workers.push({ name: c.name, d: c.d, role, task: null });
     say(s, `${c.name} now works for you as a ${CREW.roles[role].name.toLowerCase()}.`, 'crew');
     return true;
@@ -574,7 +615,7 @@
   function runnerPick(s, w) {
     if (s.prod.weed <= 0) return false;
     const busy = new Set(s.workers.filter((x) => x.task && x.task.kind === 'deliver').map((x) => x.task.client));
-    const c = s.clients.filter((c) => c.want > 0 && !busy.has(c.name)).sort((a, b) => a.want - b.want)[0];
+    const c = s.clients.filter((c) => c.want > 0 && !busy.has(c.name) && !c.rumor) /* runners won't go near a rumored cop */.sort((a, b) => a.want - b.want)[0];
     if (!c) return false;
     const ms = actionMs(s, 'deliver');
     w.task = { kind: 'deliver', client: c.name, remaining: ms, total: ms };
@@ -616,11 +657,18 @@
   // What a client pays for qty grams of weed in district d.
   function orderPrice(s, d, qty) { return c2(productPrice(s, 'weed', d) * qty * bulk(qty)); }
 
-  // Busts only ever happen on a sale. Heat raises the odds; an informant tip doubles the next sale's.
-  function bustChance(s, d) { return Math.min(1, DISTRICTS[d].risk * (1 + s.heat / 50) * (s.tipped ? 2 : 1) * (has(s, 'bags') ? 0.9 : 1)); }
+  // Selling to a cop: they move in once they have enough (each sale). Smell-proof bags leave less evidence.
+  function bustChance(s, c) { return c && c.cop ? CLIENTS.copBust * (has(s, 'bags') ? 0.9 : 1) : 0; }
+  // Cut a client off: they're gone (a good way to drop someone who looks like a cop).
+  function cutOff(s, k) {
+    const c = s.clients[k]; if (!c) return false;
+    s.clients.splice(k, 1); say(s, `You cut ${c.name} off.${c.cop ? ' Good call.' : ''}`, 'client');
+    if (c.cop) s.stats.copsDodged = (s.stats.copsDodged || 0) + 1;
+    return true;
+  }
 
   // qty is grams for weed, units for cooked drugs. mult = bulk discount.
-  function sell(s, r, d, qty, mult = 1, onSold) {
+  function sell(s, r, d, qty, mult = 1, buyer, onSold) {
     qty = Math.min(qty, s.prod[r]);
     if (qty <= 0) return 0;
     const earn = c2(productPrice(s, r, d) * qty * mult);
@@ -633,9 +681,12 @@
       s.rep = Math.max(0, s.rep - 25); s.heat = Math.min(100, s.heat + 35); s.stats.deaths = (s.stats.deaths || 0) + 1;
       say(s, 'A customer died from bad product. It made the news and the heat is on.', 'heat');
     }
-    const busted = Math.random() < bustChance(s, d);
-    s.tipped = false;
-    if (busted) raid(s);
+    // Busts only come from selling to an undercover cop posing as a client.
+    if (buyer && buyer.cop && Math.random() < bustChance(s, buyer)) {
+      const i = s.clients.indexOf(buyer); if (i >= 0) s.clients.splice(i, 1);
+      say(s, `${buyer.name} was an undercover cop.`, 'heat');
+      raid(s);
+    }
     return earn;
   }
 
@@ -681,7 +732,7 @@
   function marketUpdate(s, quiet) {
     for (const k in INGREDIENTS) s.prices[k] = INGREDIENTS[k].fixed ? INGREDIENTS[k].base : Math.max(2, Math.round(INGREDIENTS[k].base * rnd(0.6, 1.6)));
     for (const k in s.demand) s.demand[k] = Math.min(1.8, Math.max(0.5, s.demand[k] + rnd(-0.1, 0.18)));
-    if (!quiet && Math.random() < 0.25) { const e = EVENTS[Math.floor(Math.random() * EVENTS.length)]; e.run(s); say(s, e.text, 'news'); }
+    if (!quiet && Math.random() < 0.25) { const e = EVENTS[Math.floor(Math.random() * EVENTS.length)]; say(s, e.run(s) || e.text, 'news'); }
   }
 
   // Heat per real hour. Sources: busts, deaths, and a big name on the street (REP over 60).
@@ -736,7 +787,7 @@
     s.lastSeen = now; s.now = now;
   }
 
-  const api = { makeListing, moveBlock, moveTo, supplyPerDay, demandPerDay, canKeepUp, clientMax, baseRaidChance, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
+  const api = { copChance, cutOff, clientName, makeListing, moveBlock, moveTo, supplyPerDay, demandPerDay, canKeepUp, clientMax, baseRaidChance, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
     sell, bustChance, productPrice, buyUpgrade, tick, catchUp, batchSize, jobTime, unlocked };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);

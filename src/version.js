@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 24;
+self.BUILD = 25;
 self.NOTES = [
+  {"build": 25, "notes": ["Undercover cops: busts now only come from selling to a cop posing as a client", "Watch for 🚩 red flags and street rumors, and Cut off shady clients (tap twice). Referrals from good clients are safer", "Clients › Find shows how many new clients in each district are undercover; heat brings more", "Many more client names, with street nicknames"]},
   {"build": 24, "notes": ["Realistic gear: a light timer is needed to flower; LED light, fan, pH meter, nutrients and CO2 raise yield; rack and dehumidifier raise drying quality; vacuum sealer keeps stock fresh; moisture meter warns before plants dry out", "Bulky gear covers a set number of pots per unit, so bigger grows need more units. Tents: +4 pots each, as many as your place fits", "Real retail prices (pots $8, LED $100, AC $400, CO2 $500, ...)", "Shop split into Supplies / Basics / Grow / Harvest / Stealth; Grow tab groups pots that need you; clients grouped by district", "Base raids no longer take your phone or your Lawyer"]},
   {"build": 23, "notes": ["Moving is no longer a straight upgrade: buy a Smartphone ($200, Shop › Gear) and browse property listings on Home", "Each listing has its own move-in cost, rent and pot space and stays up for 24 h", "You can't move somewhere too small for your pots or crew"]},
   {"build": 22, "notes": ["More realistic gear: the Digital Scale now stops you over-pouring (~10% lost per sale without one) instead of bringing clients back sooner", "Carbon Filter now hides the grow smell: base raids 30% less likely (no longer lowers street bust risk)"]},

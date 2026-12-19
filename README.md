@@ -104,7 +104,7 @@ Bulky gear **covers a set number of pots per unit**, so a bigger grow needs more
 ### Crew (Clients › Crew)
 It's an illegal business, so you can't hire strangers: **only trusted clients** (★, 3+ purchases from you) can be hired, from Clients › All. Hiring takes them off your client list. How many you can have depends on your base (none in the closet).
 - **Grower** ($15 per real hour): does grow chores on their own, most urgent first: harvest, water thirsty plants, trim dry buds, clear dead plants, plant, fill pots. Uses your supplies and tools, works alongside you, and never on the same pot as someone else.
-- **Runner** (keeps 15% of each sale): delivers to the client who's been waiting longest. A delivery takes 15 minutes. A sale by a runner is a normal sale (one bust roll); if it's a bust, the runner is arrested.
+- **Runner** (keeps 15% of each sale): delivers to the client who's been waiting longest. A delivery takes 15 minutes. Runners don't screen clients (except rumored ones): if they deliver to a cop and it's a bust, the runner is arrested.
 - If you can't pay a grower's wage, they quit. Let someone go with **Let go** (tap twice).
 - Your crew keeps working while the app is closed.
 
@@ -116,18 +116,28 @@ You can only sell to clients, and only when they ask. Each client runs on their 
 - **New clients find you on their own:** the first after about 30 minutes, then roughly every 90 minutes at 50 REP (every 45 minutes at 100 REP, about 2h 15m at 0 REP).
 - **Or go looking:** "Find a client" is a 5-minute chore in a district (it uses your hands like the grow chores).
 - **Referrals:** selling good weed (80%+ purity) has a 15% chance the client sends you a friend in the same district.
-- **How many clients:** REP sets the cap (3 at 0 REP, 13 at 50, 23 at 100, max 40). And demand only grows as far as you can keep up: a new client (walk-in, Find or referral) only comes if your **supply** (what your pots can grow per day with your gear, plus a third of your stock) covers everyone's **demand** (order size × ~6 reorders a day). Clients › Find shows both. Clients you keep missing leave. Each sale is one bust roll for that district.
+- **How many clients:** REP sets the cap (3 at 0 REP, 13 at 50, 23 at 100, max 40). And demand only grows as far as you can keep up: a new client (walk-in, Find or referral) only comes if your **supply** (what your pots can grow per day with your gear, plus a third of your stock) covers everyone's **demand** (order size × ~6 reorders a day). Clients › Find shows both. Clients you keep missing leave.
 - Client timers keep running while the app is closed.
+- **Names:** ~90 first names, a third with a street nickname in front ("Big Lou", "Skinny Tommy", "Nurse Bianca"), always unique.
+
+### Undercover cops (the only way to get busted)
+Some new clients are **undercover cops**. Selling to one has a 50% chance per sale that they move in (−10% with Smell-Proof Bags); the cop is then gone. Honest clients never bust you. You get some control:
+- **🚩 Red flags:** 85% of cops show one or two tells ("Asks a lot of questions", "Pushes for a bigger deal", "Asks who your supplier is", ...), but 20% of honest clients show one too.
+- **Street rumors:** the informant event names a client ("talks to cops"): right 70% of the time when there's a cop. Runners won't deliver to a rumored client.
+- **Referrals are safer:** a friend vouched for by an honest client is a cop ¼ as often (a cop's "friend" is 3× as likely).
+- **Cut off** (Clients › All, or on Waiting for flagged clients, tap twice) drops a client for good. Ignoring them also works (3 misses and they leave).
+- Hiring a cop as crew = instant bust.
+- Share of new clients who are cops = district base × (1 + heat ÷ 50), max 60%. Clients › Find shows it.
 
 ### Districts
-| District | Price multiplier | Base bust risk per sale | Client orders | Unlocks at |
+| District | Price multiplier | Undercover share of new clients | Client orders | Unlocks at |
 |---|---|---|---|---|
-| The Docks | 1.0× (~$10/g) | 4% | 1 g, 2 g or an eighth (3.5 g) | start |
-| Downtown | 1.4× | 10% | eighth or quarter (7 g) | start |
-| Uptown Club | 2.0× | 18% | eighth, quarter or half (14 g) | start |
-| Dark Web Market | 1.7× | 7% | half, ounce (28 g) or 2 oz | $5,000 earned |
+| The Docks | 1.0× (~$10/g) | 6% | 1 g, 2 g or an eighth (3.5 g) | start |
+| Downtown | 1.4× | 12% | eighth or quarter (7 g) | start |
+| Uptown Club | 2.0× | 20% | eighth, quarter or half (14 g) | start |
+| Dark Web Market | 1.7× | 10% | half, ounce (28 g) or 2 oz | $5,000 earned |
 
-Real bust risk = base × (1 + heat ÷ 50), so at 50 heat it's doubled.
+At 50 heat the undercover share doubles.
 
 ### Price formula
 Price per gram = $10 × demand × district multiplier × (0.4 + 0.6 × purity) × (0.7 + 0.6 × REP ÷ 100).
@@ -152,7 +162,7 @@ Dangerous filler can cause a **customer death** when you sell (see heat).
 - Higher REP means higher prices (up to 1.3×), but above 60 REP it also raises heat over time.
 
 ### Heat (0 to 100): only three sources, on purpose
-1. **Busts:** +20 heat, lose 80% of stock (less with Hidden Stash) and pay a 15% cash fine. **Busts only ever happen when you sell**, never from time passing or from heat alone.
+1. **Busts:** +20 heat, lose 80% of stock (less with Hidden Stash) and pay a 15% cash fine. **Busts only ever happen when you sell to an undercover cop** (see above), never from time passing or from heat alone.
    - **Base raid:** if the heat was over 50 when you got busted, police may follow it back to your base (0% at 50 heat → 30% at 100, up to 30% less with Carbon Filters; shown on Home). They seize **everything at the base**: all product, plants, pots, drying buds, seeds, soil, equipment and base upgrades; growers get arrested and heat goes to 100. You keep cash, your phone, your Lawyer, clients, runners and the lease.
 2. **High reputation:** above 60 REP, heat rises over time (at 100 REP: +12 per real hour before cooling).
 3. **Deaths** from bad filler: +35 heat and −25 REP. (Can't happen right now, since weed can't be cut.)
@@ -171,7 +181,7 @@ Selling volume adds no heat. Heat cools by 6 per real hour (+4 per Lawyer level)
 Costs grow with each level.
 
 ### Random story events (25% chance every 10 real minutes, only while playing)
-Informant talking (your next sale has double bust risk; shown on Clients) · Rival crew hits your stash (−30% product) · Border seizure (−40% ingredients) · Celebrity scandal (demand up) · Marketplace shutdown (+$150) · Bribed cop (pay $100, −20 heat).
+Informant talking (names a client who talks to cops: usually right) · Rival crew hits your stash (−30% product) · Border seizure (−40% ingredients) · Celebrity scandal (demand up) · Marketplace shutdown (+$150) · Bribed cop (pay $100, −20 heat).
 
 ### Saving and offline
 Auto-saves on the device. While the game is closed, up to 7 days of real time count (simulated minute by minute): your current chore finishes, your crew keeps working, plants grow as long as their water lasts, buds dry, clients text (and give up if you don't answer), new clients find you, heat cools and prices move. No events, busts or plant deaths happen while away. Saves from the previous version are upgraded automatically (your cash and stock are kept).
@@ -186,7 +196,7 @@ Real drug names and crime-story events are fine. **Do not add real synthesis det
 - `src/game.js`: all game logic and balance constants, no DOM (testable in Node).
 - `src/ui.js`: rendering, input, save/load (localStorage key `backroom-save`, bump `VERSION` and extend `migrate()` in game.js when the save format changes).
 - `src/style.css`, `index.html`, `manifest.webmanifest`, `icon.svg`: the PWA.
-- `src/version.js`: build number and release notes. **On every release bump `BUILD` (currently 24) and add a `NOTES` entry**: installed copies compare `BUILD` to offer the update, and show the notes in the menu.
+- `src/version.js`: build number and release notes. **On every release bump `BUILD` (currently 25) and add a `NOTES` entry**: installed copies compare `BUILD` to offer the update, and show the notes in the menu.
 - `sw.js`: service worker. Network-first (always tries the live site), falls back to the cache offline.
 - `test.js`: logic tests.
 - `android/`: Gradle project for a WebView app that loads `https://wh173-0u7.github.io/Drug/`. Signed with a fixed key committed in the repo (fine for sideloading, not for Play Store).
@@ -202,7 +212,7 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 - Only changes to `android/` (app name, icon, permissions) need a new APK install.
 
 ## Status / where we left off
-- Current build: **24** (see `NOTES` in `src/version.js` for per-build changes).
+- Current build: **25** (see `NOTES` in `src/version.js` for per-build changes).
 - Tests pass (`node test.js`). Every feature is checked in headless Chromium at Nothing Phone 2 size (412×915) with touch: 4 tabs, swiping, grow room, clients, the ☰ menu and the update flow, no console errors.
 - The owner has the APK installed. It loads the GitHub Pages site and updates itself (menu / auto-update), so the APK only needs reinstalling for `android/` changes.
 - Not yet played start to finish in real time: the hour-scale timings (24h grow, clients every few hours) need real playtesting.

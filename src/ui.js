@@ -20,7 +20,7 @@
   const VERB = { fill: 'Fill', plant: 'Plant', water: 'Water', harvest: 'Harvest', trim: 'Trim', clear: 'Clear', scout: 'Find', browse: 'Browse' };
   const cooking = () => Object.keys(G.RECIPES).some((r) => !G.RECIPES[r].grown && G.unlocked(s, r));
   const sub = { shop: 'supplies', clients: 'waiting', menu: 'activity', log: 'all' }; // sub-tab per screen
-  let hireSel = '', fireSel = ''; // open Hire options / pending 'Let go' confirm (no browser dialogs: the Android app can't show them)
+  let hireSel = '', fireSel = '', cutSel = ''; // open Hire options / pending 'Let go' confirm (no browser dialogs: the Android app can't show them)
   // Which crew member (index) is working on pot i, if any.
   const crewOn = (i) => s.workers.findIndex((w) => w.task && w.task.pot === i && w.task.kind !== 'deliver' && w.task.kind !== 'trim');
   const crewTag = (k) => `<span class="crew">👷 ${s.workers[k].name} · ${G.ACTIONS[s.workers[k].task.kind].name.split(' ')[0]} <span data-live="wtask:${k}"></span></span>`;
@@ -155,16 +155,21 @@
       const waiting = s.clients.map((c, k) => [c, k]).filter(([c]) => c.want > 0).sort((a, b) => a[0].want - b[0].want);
       let h = seg('clients', [['waiting', `Waiting${waiting.length ? ' ' + waiting.length : ''}`], ['all', `All ${s.clients.length}/${G.clientMax(s)}`], ['find', 'Find'], ['crew', `Crew ${s.workers.length}/${G.crewMax(s)}`]]);
       const runnerFor = (name) => s.workers.findIndex((w) => w.task && w.task.kind === 'deliver' && w.task.client === name);
-      if (s.tipped) h += '<p class="warn">Informant tip: your next sale has double bust risk.</p>';
+      // What you've noticed about a client: tells (could be a cop), street rumors, who vouched for them.
+      const notes = (c) => [...(c.flags || []).map((f) => `<span class="flag">🚩 ${f}</span>`), c.rumor ? '<span class="flag">🚩 Street says they talk to cops</span>' : '',
+        c.vouch ? `<span class="okt">✓ Vouched for by ${c.vouch}</span>` : ''].filter(Boolean).map((x) => '<br>' + x).join('');
+      const cutBtn = (c, k) => btn(`data-cutoff="${k}"`, cutSel === c.name ? 'Sure?' : 'Cut off', true, cutSel === c.name ? 'danger sm' : 'ghost sm');
+      const shady = (c) => (c.flags && c.flags.length) || c.rumor;
       h += '<div class="list">';
       if (sub.clients === 'waiting') {
         if (!waiting.length) h += empty(s.clients.length ? 'Nobody is asking right now.' : 'No clients yet. They find you over time, or use Find.');
         for (const [c, k] of waiting) {
           const q = Math.round(Math.min(c.qty, s.prod.weed) * 10) / 10;
           const rk = runnerFor(c.name);
-          h += item(`${c.name} <em>${G.grams(c.qty)}</em>`, `${G.DISTRICTS[c.d].name} · <span data-live="client:${k}"></span> left`,
+          const sellB = btn(`data-client="${k}"`, q ? `${q < c.qty ? G.grams(q) + ' · ' : ''}${money(G.orderPrice(s, c.d, q))}` : 'No weed', q > 0);
+          h += item(`${c.name} <em>${G.grams(c.qty)}</em>`, `${G.DISTRICTS[c.d].name} · <span data-live="client:${k}"></span> left${notes(c)}`,
             rk >= 0 ? `<span class="crew">🚗 ${s.workers[rk].name} <span data-live="wtask:${rk}"></span></span>`
-              : btn(`data-client="${k}"`, q ? `${q < c.qty ? G.grams(q) + ' · ' : ''}${money(G.orderPrice(s, c.d, q))}` : 'No weed', q > 0));
+              : shady(c) ? `<div class="btns col">${sellB}${cutBtn(c, k)}</div>` : sellB);
         }
       } else if (sub.clients === 'all') {
         if (!s.clients.length) h += empty('No clients yet.');
@@ -175,12 +180,12 @@
             h += '</div>' + label(`${G.DISTRICTS[dd].name} · ${n}`) + '<div class="list">';
           }
           const trusted = (c.bought || 0) >= G.CREW.trustBuys;
-          const info = `buys ${G.grams(c.qty)} · ${c.want > 0 ? '<span class="warnt">waiting</span>' : 'quiet'}${c.missed ? ` · ignored ${c.missed}×` : ''}`;
+          const info = `buys ${G.grams(c.qty)} · ${c.want > 0 ? '<span class="warnt">waiting</span>' : 'quiet'}${c.missed ? ` · ignored ${c.missed}×` : ''}${notes(c)}`;
           let right = trusted ? (G.canHire(s, k) ? btn(`data-hiresel="${c.name}"`, 'Hire', true, 'ghost') : '<span class="dim">Trusted</span>') : `<span class="dim">${c.bought || 0}/${G.CREW.trustBuys} buys</span>`;
           if (hireSel === c.name && G.canHire(s, k)) right = `<div class="btns">${btn(`data-hire="${k}:grower"`, 'Grower')}${btn(`data-hire="${k}:runner"`, 'Runner')}</div>`;
-          h += item(c.name + (trusted ? ' <em>★</em>' : ''), info, right);
+          h += item(c.name + (trusted ? ' <em>★</em>' : ''), info, `<div class="btns col">${right}${cutBtn(c, k)}</div>`);
         });
-        if (s.clients.length) h += `<p class="empty">★ Trusted after ${G.CREW.trustBuys} purchases: only they can be hired.</p>`;
+        if (s.clients.length) h += `<p class="empty">★ Trusted after ${G.CREW.trustBuys} purchases: only they can be hired.<br>🚩 Some clients are undercover cops. Selling to one can get you busted. Watch for red flags and cut them off.</p>`;
       } else if (sub.clients === 'crew') {
         const R = G.CREW.roles;
         if (!G.crewMax(s)) h += empty(`No room for crew in a ${G.base(s).name.toLowerCase()}. Move to a bigger base (Home).`);
@@ -197,7 +202,7 @@
           const D = G.DISTRICTS[d];
           if (!G.districtOpen(s, d)) { h += item(D.name, `Opens at ${money(D.unlock)} earned`, '', 'locked'); continue; }
           const why = G.taskBlock(s, 'scout', d);
-          h += item(D.name, `${money(G.productPrice(s, 'weed', d))}/g · bust ${Math.round(G.bustChance(s, d) * 100)}%`, btn(`data-task="scout:${d}"`, why && why !== 'Busy' ? why : `🔎 ${secs(G.ACTIONS.scout.ms)}`, !why));
+          h += item(D.name, `${money(G.productPrice(s, 'weed', d))}/g · ~${Math.round(G.copChance(s, d) * 100)}% undercover`, btn(`data-task="scout:${d}"`, why && why !== 'Busy' ? why : `🔎 ${secs(G.ACTIONS.scout.ms)}`, !why));
         }
       }
       return h + '</div>';
@@ -242,7 +247,8 @@
       <li><b>Your base</b> (Home) sets the limits: pot space, crew, which equipment fits, upgrade caps and lab space. Rent is charged by the hour. To move, buy a smartphone and browse listings: each place has its own price, rent and space.</li>
       <li><b>Gear</b> (Shop › Basics / Grow / Harvest / Stealth): a light timer is needed to flower. Bulky gear covers a few pots per unit, so bigger grows need more units. Bigger places fit bigger gear.</li>
       <li><b>Crew:</b> clients who've bought ${G.CREW.trustBuys}+ times (★) can be hired. Growers do chores for $${G.CREW.roles.grower.wagePerHour}/h; runners deliver for a ${G.CREW.roles.runner.cut * 100}% cut. They keep working while you're away.</li>
-      <li><b>Heat</b> only rises from busts (on a sale) and high REP. It cools over time; Lawyer helps.</li>
+      <li><b>Undercover cops</b> pose as clients. Busts only happen when you sell to one. Watch for 🚩 red flags and street rumors, and cut shady clients off. Referrals from good clients are safer.</li>
+      <li><b>Heat</b> only rises from busts and high REP; more heat means more undercover cops. It cools over time; Lawyer helps.</li>
       <li><b>Raids:</b> above 50 heat, a bust can lead police to your base (up to 30%). They seize all product, plants, pots, supplies, equipment and upgrades. Keep the heat down.</li>
       <li>Swipe left/right to change tabs.</li></ul></div>`;
   }
@@ -324,6 +330,8 @@
       if (key === 'menu' || key === 'log') renderUpdate(); else render();
       return;
     }
+    const co = e.target.closest('[data-cutoff]');
+    if (co) { const c = s.clients[+co.dataset.cutoff]; if (c && cutSel === c.name) { G.cutOff(s, +co.dataset.cutoff); cutSel = ''; } else cutSel = c ? c.name : ''; render(); save(); return; }
     const hs = e.target.closest('[data-hiresel],[data-hire],[data-fire]');
     if (hs) {
       if (hs.dataset.hiresel) hireSel = hs.dataset.hiresel;
