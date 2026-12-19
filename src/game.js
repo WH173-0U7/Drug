@@ -1,6 +1,6 @@
 // Game logic (no DOM here, so it can be tested in Node).
 (function (root) {
-  const VERSION = 16; // older saves are migrated, not wiped (see migrate)
+  const VERSION = 17; // older saves are migrated, not wiped (see migrate)
   // Everything runs on the real clock (no in-game days).
   const MIN = 60000, HOUR = 60 * MIN;
   const MARKET_MS = 10 * MIN;            // prices, demand and story events refresh this often
@@ -37,7 +37,6 @@
     can:      { cat: 'basics',  name: 'Watering Can',        cost: 15,  desc: 'Needed to water' },
     scissors: { cat: 'basics',  name: 'Trimming Scissors',   cost: 15,  desc: 'Needed to harvest and trim' },
     scale:    { cat: 'basics',  name: 'Digital Scale',       cost: 25,  desc: 'Exact weights: without one you eyeball bags and give away ~10% extra' },
-    phone:    { cat: 'basics',  name: 'Smartphone',          cost: 200, desc: 'Browse property listings (your burner only texts clients)' },
     laptop:   { cat: 'basics',  name: 'Laptop + VPN',        cost: 600, desc: 'Access the dark web market (opens at $5,000 earned)' },
     // Grow
     timer:    { cat: 'grow',    name: 'Outlet Timer',        cost: 12,  covers: 4,  desc: 'Switches the light to 12/12: plants can\'t flower without one' },
@@ -75,7 +74,7 @@
   // Bases: where you operate. Your base sets the limits: pot space, crew, which equipment fits,
   // upgrade caps and lab space. Rent is real money per real hour (monthly rent / 720 hours).
   // Small gear fits anywhere; bulky or power-hungry gear needs a bigger place.
-  const SMALL = ['phone', 'laptop', 'can', 'scissors', 'scale', 'timer', 'light', 'fan', 'hygro', 'ph', 'nutes', 'rack', 'jars', 'sealer', 'bags'];
+  const SMALL = ['laptop', 'can', 'scissors', 'scale', 'timer', 'light', 'fan', 'hygro', 'ph', 'nutes', 'rack', 'jars', 'sealer', 'bags'];
   const BASES = [
     { id: 'closet', name: 'Bedroom closet', desc: 'A rented room in a shared apartment. The closet fits a tiny grow.',
       cost: 0, rentMonth: 900, pots: 2, crew: 0, lab: false, tools: SMALL, caps: { drip: 1, stash: 1, lawyer: 1 } },
@@ -91,7 +90,7 @@
   // Your current place: the type's rules (equipment, caps, lab) with the listing's own numbers (rent, pots, crew).
   const base = (s) => (s.prop ? Object.assign({}, BASES[s.base || 0], s.prop) : BASES[s.base || 0]);
 
-  // ---- Property listings (needs a smartphone) ----
+  // ---- Property listings (browsed on your phone: the one you're playing on) ----
   // Browsing takes 10 minutes and turns up 3 listings, each up for 24 hours. Numbers vary around the type.
   const LISTING_MS = 24 * 3600000;
   const STREETS = ['Elm St', 'Harbor Rd', 'Maple Ave', '5th St', 'Mill Ln', 'Canal St', 'Oak Dr', 'Ridge Rd', 'Station Rd', 'Pine Ct', 'Union Ave', 'Quarry Rd'];
@@ -118,10 +117,41 @@
     const L = s.listings.splice(k, 1)[0];
     s.cash = c2(s.cash - L.cost); s.base = L.type;
     s.prop = { name: L.name, rentMonth: L.rentMonth, pots: L.pots, crew: L.crew };
-    say(s, `Moved into the ${L.name}. ${L.pots} pot spaces, room for ${L.crew} crew, rent ${cash(L.rentMonth)}/mo.`, 'base');
+    s.rent.due = RENT_MS; s.rent.late = 0; // move-in cost covers the first week
+    say(s, `Moved into the ${L.name}. ${L.pots} pot spaces, room for ${L.crew} crew, rent ${cash(rentWeek(s))}/week.`, 'base');
     return true;
   }
-  const rentPerHour = (s) => base(s).rentMonth / 720;
+  // ---- Rent ----
+  // Like grow time, the calendar runs fast: one real day is one week of rent. Rent is billed as a
+  // lump every 24 real hours (weekly rent = monthly x 12 / 52). Whatever you can't pay is owed and
+  // collected with the next bill. 3 missed bills in a row and the landlord evicts you.
+  const RENT_MS = 24 * 3600000, EVICT_AFTER = 3;
+  const rentWeek = (s) => c2(base(s).rentMonth * 12 / 52);
+  const rentPerHour = (s) => rentWeek(s) / 24; // average cost, for planning
+  function rentClock(s, ms) {
+    s.rent.due -= ms;
+    if (s.rent.due > 0) return;
+    s.rent.due += RENT_MS;
+    const bill = c2(rentWeek(s) + s.rent.owed), paid = Math.min(s.cash, bill);
+    s.cash = c2(s.cash - paid); s.rent.owed = c2(bill - paid); s.stats.bills = c2((s.stats.bills || 0) + paid);
+    if (!s.rent.owed) { s.rent.late = 0; say(s, `Paid ${cash(paid)} rent for the week.`, 'base'); return; }
+    s.rent.late++;
+    if (s.rent.late < EVICT_AFTER) { say(s, `Rent is late: you owe ${cash(s.rent.owed)}. ${EVICT_AFTER - s.rent.late} more missed and you're evicted.`, 'base'); return; }
+    evict(s);
+  }
+  // Evicted: you're out with what you can carry. You land in a room with a closet again; extra pots
+  // (and their plants) are sold off, crew you have no room for walk, base fixtures stay behind.
+  // Gear that doesn't fit goes into storage. What you owe still follows you.
+  function evict(s) {
+    const from = base(s).name;
+    s.base = 0; s.prop = null; s.rent.late = 0; s.rent.due = RENT_MS; s.listings = [];
+    const keep = maxPots(s), extra = Math.max(0, s.pots.length - keep);
+    if (extra) { s.pots.length = keep; s.cash = c2(s.cash + extra * GROW.potCost * RESALE); }
+    if (s.task && POT_JOBS.includes(s.task.kind) && s.task.pot >= keep) s.task = null;
+    const left = s.workers.splice(crewMax(s));
+    s.up.drip = 0; s.up.stash = 0; s.up.lawyer = Math.min(s.up.lawyer, upgradeCap(s, 'lawyer'));
+    say(s, `EVICTED from the ${from.toLowerCase()} for unpaid rent. You moved into a rented room with a closet.${extra ? ` Sold ${extra} pots you had no room for.` : ''}${left.length ? ' ' + left.map((w) => w.name).join(', ') + ' walked.' : ''} You still owe ${cash(s.rent.owed)}.`, 'base');
+  }
 
   // Crew: only trusted clients (bought from you a few times) can be hired. It's an illegal business.
   const CREW = {
@@ -251,6 +281,7 @@
       base: 0,     // index into BASES (the type of place)
       prop: null,  // the listing you moved into: { name, rentMonth, pots, crew } (null = the starting closet)
       listings: [], // property listings from browsing on your phone
+      rent: { due: 2 * 24 * 3600000, owed: 0, late: 0 }, // first two weeks are paid up
       task: null,   // { kind, pot, remaining, total }: what you're doing with your hands
       drying: [],   // [{ wet, remaining }]: wet = fresh-cut grams
       clients: [],  // [{ name, d, qty, want, wait, missed }]: want = ms left on their request (0 = no request), wait = ms until they text again
@@ -328,6 +359,11 @@
       s.v = 15;
     }
     if (s.v === 15) { s.tools = Object.assign(newState().tools, s.tools); s.v = 16; } // laptop
+    if (s.v === 16) { // weekly rent bills; listings are browsed on your own phone (smartphone refunded)
+      s.rent = { due: 24 * 3600000, owed: 0, late: 0 };
+      if (s.tools.phone) { s.cash = c2(s.cash + 200); say(s, 'You browse listings on your own phone now: your smartphone was sold back for $200.00.', 'system'); }
+      delete s.tools.phone; s.v = 17;
+    }
     return s;
   }
 
@@ -499,8 +535,7 @@
       case 'water': return p.state !== 'growing' || p.growth >= 1 ? 'Nothing to water' : !s.tools.can ? 'Need can' : p.water > 0.9 ? 'Not thirsty' : '';
       case 'harvest': return plantStage(p) !== 'ready' ? 'Not ready' : !s.tools.scissors ? 'Need scissors' : '';
       case 'clear': return p.state !== 'dead' ? 'Nothing to clear' : '';
-      case 'shift': return '';
-      case 'browse': return !s.tools.phone ? 'Need a phone' : '';
+      case 'shift': case 'browse': return '';
       case 'scout': return !districtOpen(s, i) ? 'Locked' : openTiers(s, i).length ? '' : slotsUsed(s).small >= clientMax(s) && slotsUsed(s).big >= bigMax(s) ? 'Need more REP' : 'Grow more first';
       case 'trim': return !s.tools.scissors ? 'Need scissors' : !s.drying.some((d) => d.remaining <= 0) ? 'Nothing dry' : '';
     }
@@ -792,7 +827,7 @@
     s.drying = []; s.pots = []; s.job = null;
     if (s.task && !['scout', 'browse', 'shift'].includes(s.task.kind)) s.task = null;
     for (const k in s.ing) s.ing[k] = 0;
-    for (const k in s.tools) if (k !== 'phone') s.tools[k] = 0; // your phone is on you
+    for (const k in s.tools) s.tools[k] = 0;
     for (const k in s.up) if (k !== 'lawyer') s.up[k] = 0;     // your lawyer isn't at the base
     const caught = s.workers.filter((w) => w.role === 'grower');
     s.workers = s.workers.filter((w) => w.role !== 'grower');
@@ -831,9 +866,10 @@
   function advance(s, ms, offline) {
     if (s.listings && s.listings.length) s.listings = s.listings.filter((L) => (L.expires -= ms) > 0);
     s.now = (s.now || Date.now()) + ms;
-    const bills = (rentPerHour(s) + powerPerDay(s) / 24) * ms / HOUR; // rent + power
-    s.stats.bills = (s.stats.bills || 0) + Math.min(s.cash, bills);
-    s.cash = Math.max(0, s.cash - bills);
+    const power = powerPerDay(s) / 24 * ms / HOUR;
+    s.stats.bills = (s.stats.bills || 0) + Math.min(s.cash, power);
+    s.cash = Math.max(0, s.cash - power);
+    rentClock(s, ms);
     heatClock(s, ms);
     clientClock(s, ms);
     if (s.task) { s.task.remaining -= ms; if (s.task.remaining <= 0) { const t = s.task; s.task = null; finishTask(s, t); } }
@@ -874,7 +910,7 @@
     s.lastSeen = now; s.now = now;
   }
 
-  const api = { powerPerDay, heatFloor, bigMax, slotsUsed, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, copChance, cutOff, clientName, makeListing, moveBlock, moveTo, supplyPerDay, demandPerDay, canKeepUp, clientMax, baseRaidChance, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
+  const api = { rentWeek, rentClock, evict, RENT_MS, EVICT_AFTER, powerPerDay, heatFloor, bigMax, slotsUsed, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, copChance, cutOff, clientName, makeListing, moveBlock, moveTo, supplyPerDay, demandPerDay, canKeepUp, clientMax, baseRaidChance, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
     sell, bustChance, productPrice, buyUpgrade, tick, catchUp, batchSize, jobTime, unlocked };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);

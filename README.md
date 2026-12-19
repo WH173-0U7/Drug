@@ -21,7 +21,7 @@ Tap a tab, or **swipe left/right** to move between them.
 |---|---|
 | **Home** (opens first) | Your base and its limits, a getting-started checklist (until your first sale), an overview (stock, plants, drying, clients waiting, crew, heat; tap to jump), recent activity, and **Property** listings to move to. |
 | **Grow** | Your pots, grouped: **needs you** (ready, thirsty, dead, empty, stuck without a timer) then **growing fine**; and the drying rack. |
-| **Shop** | Sub-tabs **Supplies** (seeds, soil), **Basics** (pots, can, scissors, scale, phone), **Grow**, **Harvest**, **Stealth**. |
+| **Shop** | Sub-tabs **Supplies** (seeds, soil), **Basics** (pots, can, scissors, scale, laptop), **Grow**, **Harvest**, **Stealth**. |
 | **Clients** | Sub-tabs **Waiting** (who wants weed now, sell), **All** (everyone grouped by district, trust ★, hire), **Find** (districts: price, bust risk, find a client), **Crew** (your workers). The tab shows a count badge. |
 | **Upgrades** | Permanent upgrades. |
 
@@ -58,9 +58,9 @@ Weed is grown, not cooked, and works like a real (time-compressed) grow:
 Shortest first harvest from a fresh pot: about 27 hours (plant to bagged weed), less with gear. Balance: a healthy pot makes ~100 g a day, and new clients only come while you can supply them (see Clients). All timings are constants in `GROW` / `ACTIONS` in `src/game.js`.
 
 ### Bases (Home)
-Your base sets the limits and drives progression. Rent is charged per real hour (monthly rent ÷ 720). **Power bill:** gear that plugs in also costs electricity per real day while plants are growing, scaled like grow time (one in-game day ≈ one real grow cycle's bill): LED light $40, clip fan $8, portable AC $180, dehumidifier $55, carbon filter fan $35 per unit. Only the units your growing plants need are counted (spares stay unplugged). Home shows power / day next to rent. Pots, gear and crew come with you when you move.
+Your base sets the limits and drives progression. **Rent:** the calendar runs fast for bills like it does for plants: **one real day = one week of rent** (weekly = monthly × 12 ÷ 52, e.g. closet $900/mo = $207.69/week). It's billed as a lump every 24 real hours; your first two weeks are paid, and moving in pays your first week at the new place. If you can't pay, the rest is owed and added to the next bill. **Miss 3 bills in a row and you're evicted:** you land back in a rented room with a closet, extra pots (and their plants) are sold for half, crew you have no room for walk, Drip and Stash stay behind, gear that doesn't fit goes into storage, and what you owe still follows you. Home shows the weekly rent and a countdown to the next bill. **Power bill:** gear that plugs in also costs electricity per real day while plants are growing, scaled like grow time (one in-game day ≈ one real grow cycle's bill): LED light $40, clip fan $8, portable AC $180, dehumidifier $55, carbon filter fan $35 per unit. Only the units your growing plants need are counted (spares stay unplugged). Home shows power / day next to rent. Pots, gear and crew come with you when you move.
 
-**Moving (no straight upgrade):** buy a **Smartphone** ($200, Shop › Gear), then **Browse listings** on Home (a 10-minute chore). You get 3 listings, each up for 24 hours, mostly one type up, sometimes two, sometimes the same type. Each listing has its own move-in cost, rent and pot space (about ±20% around the type's typical numbers below). You can't move somewhere too small for your pots or crew. The type sets which equipment fits, upgrade caps and lab space.
+**Moving (no straight upgrade):** **Browse listings** on Home from the start (a 10-minute chore on your phone: the phone you're playing on is the dealer's phone). You get 3 listings, each up for 24 hours, mostly one type up, sometimes two, sometimes the same type. Each listing has its own move-in cost, rent and pot space (about ±20% around the type's typical numbers below). You can't move somewhere too small for your pots or crew. The type sets which equipment fits, upgrade caps and lab space.
 
 | Type (typical numbers) | Move-in | Rent / month | Pots | Crew | Equipment that fits | Lab space | Upgrade caps |
 |---|---|---|---|---|---|---|---|
@@ -80,7 +80,6 @@ Bulky gear **covers a set number of pots per unit**, so a bigger grow needs more
 | Basics | Watering Can | $15 | | needed to water |
 | | Trimming Scissors | $15 | | needed to harvest and trim |
 | | Digital Scale | $25 | | without one you eyeball bags and give away ~10% extra |
-| | Smartphone | $200 | | browse property listings |
 | | Laptop + VPN | $600 | | access the Dark Web Market (also needs $5,000 earned); seized in a base raid |
 | Grow | Outlet Timer | $12 | 4 pots | 12/12 light schedule: **plants can't flower without one** (they stall at the end of veg) |
 | | LED Grow Light | $100 | 2 pots | +25% yield |
@@ -213,7 +212,7 @@ Real drug names and crime-story events are fine. **Do not add real synthesis det
 - `src/ui.js`: rendering, input, save/load (localStorage key `backroom-save`, kept from the old name "Back Room" so saves carry over, bump `VERSION` and extend `migrate()` in game.js when the save format changes).
 - `src/theme.js`: color themes (6 presets, custom accent and "good" colors; saved per device in localStorage `burner-theme`, set in ☰ › Settings › Appearance).
 - `src/style.css`, `index.html`, `manifest.webmanifest`: the PWA. Icon and logo (a burner flip phone): `icon.svg`, `icon-192.png`, `icon-512.png`, `icon-maskable.png`, `logo.svg` (shown in the ☰ menu); the Android launcher icon is an adaptive icon in `android/app/src/main/res/mipmap-*`.
-- `src/version.js`: build number and release notes. **On every release bump `BUILD` (currently 33) and add a `NOTES` entry**: installed copies compare `BUILD` to offer the update, and show the notes in the menu.
+- `src/version.js`: build number and release notes. **On every release bump `BUILD` (currently 34) and add a `NOTES` entry**: installed copies compare `BUILD` to offer the update, and show the notes in the menu.
 - `sw.js`: service worker. Network-first (always tries the live site), falls back to the cache offline.
 - `test.js`: logic tests.
 - `android/`: Gradle project for a WebView app that loads `https://wh173-0u7.github.io/Drug/`. Signed with a fixed key committed in the repo (fine for sideloading, not for Play Store).
@@ -230,7 +229,7 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 - The game was renamed from "Back Room" to Burner in build 31. Internal ids keep the old name on purpose: the app id `com.backroom.game` and signing key (so the new APK installs over the old one) and the save key `backroom-save` (so saves carry over).
 
 ## Status / where we left off
-- Current build: **33** (see `NOTES` in `src/version.js` for per-build changes).
+- Current build: **34** (see `NOTES` in `src/version.js` for per-build changes).
 - Tests pass (`node test.js`). Every feature is checked in headless Chromium at Nothing Phone 2 size (412×915) with touch: 4 tabs, swiping, grow room, clients, the ☰ menu and the update flow, no console errors.
 - The owner has the APK installed. It loads the GitHub Pages site and updates itself (menu / auto-update), so the APK only needs reinstalling for `android/` changes.
 - Not yet played start to finish in real time: the hour-scale timings (24h grow, clients every few hours) need real playtesting.

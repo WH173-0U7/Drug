@@ -155,3 +155,4 @@ button.tile:active{transform:scale(.96)}
 /* clients */
 .tier{font-size:11px;padding:1px 7px;border-radius:8px;background:var(--panel2);color:var(--dim)}
 .t-regular{color:var(--txt)}.t-dealer{color:var(--warn);background:color-mix(in srgb,var(--warn) 14%,transparent)}.t-wholesale{color:var(--ok);background:color-mix(in srgb,var(--ok) 16%,transparent)}
+.rentline{margin-top:10px;font-size:12.5px;color:var(--dim)}.rentline b{color:var(--txt)}.rentline.late{color:var(--warn)}.rentline.late b{color:var(--bad)}
