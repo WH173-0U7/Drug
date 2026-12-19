@@ -3,6 +3,7 @@
   const KEY = 'backroom-save';
   let s;
   try { s = JSON.parse(localStorage.getItem(KEY)); } catch (e) { s = null; }
+  if (s) G.migrate(s);
   if (!s || s.v !== G.VERSION) s = G.newState();
   G.catchUp(s, Date.now());
 
@@ -13,17 +14,48 @@
 
   function logHtml() { return '<div class="log">' + s.log.slice(0, 5).map((l) => '<div>' + l + '</div>').join('') + '</div>'; }
 
+  const secs = (ms) => Math.ceil(ms / 1000) + 's';
+  const STAGE = { empty: 'Empty', soil: 'Soil ready', seedling: 'Seedling', vegetative: 'Vegetative', flowering: 'Flowering', ready: 'Ready to harvest', dead: 'Dead' };
+  const NEXT = { empty: 'fill', soil: 'plant', seedling: 'water', vegetative: 'water', flowering: 'water', ready: 'harvest', dead: 'clear' };
+
+  function growRoom() {
+    let h = '';
+    if (s.task) {
+      const A = G.ACTIONS[s.task.kind];
+      h += `<div class="card busy"><h3>${A.name}${s.task.kind === 'trim' ? '' : ' (pot ' + (s.task.pot + 1) + ')'}</h3><p data-live="tasktime"></p>
+        <div class="bar"><i data-live="taskbar"></i></div></div>`;
+    } else h += '<p class="hint">Your hands are free. Each chore takes real time, one at a time.</p>';
+    if (!s.pots.length) return h + '<div class="card"><p>No pots yet. Buy pots, potting soil, seeds and a watering can in the Market.</p></div>';
+    s.pots.forEach((p, i) => {
+      const st = G.plantStage(p), kind = NEXT[st], why = G.taskBlock(s, kind, i);
+      const label = why && why !== 'Busy' && why !== 'Not thirsty' ? why : `${G.ACTIONS[kind].name.split(' ')[0]} · ${secs(G.ACTIONS[kind].ms)}`;
+      h += `<div class="card"><div class="row"><div class="grow"><h3>Pot ${i + 1} <small class="st-${st}">${STAGE[st]}</small></h3>`;
+      if (p.state === 'growing') h += `<div class="meter"><span>Growth</span><div class="bar"><i data-live="growth:${i}"></i></div></div>
+        <div class="meter"><span>Water</span><div class="bar water"><i data-live="water:${i}"></i></div></div>
+        <div class="meter"><span>Health</span><div class="bar health"><i data-live="health:${i}"></i></div></div>`;
+      h += `</div><button class="act" data-task="${kind}:${i}" ${why ? 'disabled' : ''}>${label}</button></div></div>`;
+    });
+    if (s.drying.length) {
+      const why = G.taskBlock(s, 'trim', 0);
+      h += '<div class="card"><div class="row"><div class="grow"><h3>Drying rack</h3>';
+      s.drying.forEach((d, k) => { h += `<p>${d.units} units · ${d.remaining > 0 ? 'drying <span data-live="dry:' + k + '"></span>' : 'dry'}</p>`; });
+      h += `</div><button class="act" data-task="trim:0" ${why ? 'disabled' : ''}>${why && why !== 'Busy' ? why : 'Trim · ' + secs(G.ACTIONS.trim.ms)}</button></div></div>`;
+    }
+    return h;
+  }
+
   const views = {
     lab() {
-      let h = '';
+      let h = `<h2>Grow room <small>weed · ${s.prod.weed} bagged</small></h2>` + growRoom() + '<h2>Cook</h2>';
       if (s.job) {
         const r = G.RECIPES[s.job.recipe];
-        // Timer and bar are filled in by updateJob() so the HTML stays stable while cooking.
-        h += `<div class="card"><h3>Cooking ${r.name}</h3><p id="jobtime"></p>
-          <div class="bar"><i id="jobbar"></i></div></div>`;
+        // Timers and bars are filled in by updateLive() so the HTML stays stable while things tick.
+        h += `<div class="card"><h3>Cooking ${r.name}</h3><p data-live="jobtime"></p>
+          <div class="bar"><i data-live="jobbar"></i></div></div>`;
       }
       for (const id in G.RECIPES) {
         const r = G.RECIPES[id];
+        if (r.grown) continue;
         if (!G.unlocked(s, id)) { h += `<div class="card"><h3>??? </h3><p>Unlocks after earning ${money(r.unlock)} total.</p></div>`; continue; }
         const needs = Object.entries(r.needs).map(([k, v]) => `${v} ${G.INGREDIENTS[k].name}`).join(', ');
         h += `<div class="card"><div class="row"><div><h3>${r.name} <small>(x${s.prod[id]}, ${Math.round(s.purity[id] * 100)}% pure)</small></h3><p>${needs} → ${G.batchSize(s)} units</p></div>
@@ -32,14 +64,25 @@
       return h + logHtml();
     },
     market() {
-      let h = '';
+      const T = G.TOOLS;
+      let h = '<h2>Grow gear <small>one-time</small></h2>';
+      const full = s.pots.length >= G.GROW.maxPots;
+      h += `<div class="card"><div class="row"><div><h3>Pot <small>(have ${s.pots.length}/${G.GROW.maxPots})</small></h3><p>Holds one plant. Reusable. ${money(G.GROW.potCost)}</p></div>
+        <button class="act" data-pot="1" ${!full && s.cash >= G.GROW.potCost ? '' : 'disabled'}>${full ? 'Full' : '+1'}</button></div></div>`;
+      for (const id in T) {
+        const own = s.tools[id];
+        h += `<div class="card"><div class="row"><div><h3>${T[id].name}</h3><p>${id === 'can' ? 'Needed to water plants.' : 'Needed to harvest and trim.'} ${money(T[id].cost)}</p></div>
+          <button class="act" data-tool="${id}" ${!own && s.cash >= T[id].cost ? '' : 'disabled'}>${own ? 'Owned' : 'Buy'}</button></div></div>`;
+      }
+      let grow = '', lab = '';
       for (const id in G.INGREDIENTS) {
         const p = s.prices[id];
-        h += `<div class="card"><div class="row"><div><h3>${G.INGREDIENTS[id].name} <small>(have ${s.ing[id]})</small></h3><p>${money(p)} each</p></div>
+        const c = `<div class="card"><div class="row"><div><h3>${G.INGREDIENTS[id].name} <small>(have ${s.ing[id]})</small></h3><p>${money(p)} each</p></div>
           <div class="btns"><button class="act" data-buy="${id}:1" ${s.cash >= p ? '' : 'disabled'}>+1</button>
           <button class="act" data-buy="${id}:10" ${s.cash >= p * 10 ? '' : 'disabled'}>+10</button></div></div></div>`;
+        if (G.INGREDIENTS[id].grow) grow += c; else lab += c;
       }
-      return h;
+      return h + '<h2>Grow supplies</h2>' + grow + '<h2>Lab ingredients</h2>' + lab;
     },
     store() {
       let h = '';
@@ -63,7 +106,7 @@
       for (const d in G.DISTRICTS) {
         const D = G.DISTRICTS[d];
         if (!G.districtOpen(s, d)) { h += `<div class="card"><h3>???</h3><p>Opens after earning ${money(D.unlock)} total.</p></div>`; continue; }
-        h += `<div class="card"><h3>${D.name}</h3><p>Bust risk ${Math.round(G.bustChance(s, d) * 100)}% per sale${s.heat >= 1 ? ' (heat raises it)' : ''}</p>`;
+        h += `<div class="card"><h3>${D.name}</h3><p>Bust risk ${Math.round(G.bustChance(s, d) * 100)}% per sale${s.tipped ? ' (informant tip: next sale ×2)' : s.heat >= 1 ? ' (heat raises it)' : ''}</p>`;
         for (const r in G.RECIPES) {
           if (!G.unlocked(s, r)) continue;
           h += `<div class="row" style="margin-top:8px"><div>${G.RECIPES[r].name} <small>x${s.prod[r]} @ ${money(G.productPrice(s, r, d))}</small></div>
@@ -94,19 +137,24 @@
     // Only rebuild the view when it changed: replacing buttons mid-press drops clicks.
     const html = views[tab]();
     if (html !== lastHtml) { $('view').innerHTML = html; lastHtml = html; }
-    updateJob();
+    updateLive();
   }
 
-  function updateJob() {
-    const tm = $('jobtime'), bar = $('jobbar');
-    if (!s.job || !tm || !bar) return;
-    const t = G.jobTime(s, s.job.recipe);
-    tm.textContent = Math.ceil(s.job.remaining / 1000) + 's left';
-    bar.style.width = Math.max(0, 100 - (s.job.remaining / t) * 100) + '%';
+  const pct = (f) => Math.max(0, Math.min(100, f * 100)) + '%';
+  function updateLive() {
+    document.querySelectorAll('[data-live]').forEach((el) => {
+      const [k, i] = el.dataset.live.split(':'), p = s.pots[+i];
+      if (k === 'jobtime' && s.job) el.textContent = secs(s.job.remaining) + ' left';
+      else if (k === 'jobbar' && s.job) el.style.width = pct(1 - s.job.remaining / G.jobTime(s, s.job.recipe));
+      else if (k === 'tasktime' && s.task) el.textContent = secs(s.task.remaining) + ' left';
+      else if (k === 'taskbar' && s.task) el.style.width = pct(1 - s.task.remaining / s.task.total);
+      else if (k === 'dry' && s.drying[+i]) el.textContent = secs(s.drying[+i].remaining);
+      else if (p && k in p) el.style.width = pct(p[k]);
+    });
   }
 
   document.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-tab],[data-brew],[data-buy],[data-sell],[data-up],[data-abuy],[data-cut]');
+    const t = e.target.closest('[data-tab],[data-brew],[data-buy],[data-sell],[data-up],[data-abuy],[data-cut],[data-pot],[data-tool],[data-task]');
     if (!t) return;
     if (t.dataset.tab) {
       tab = t.dataset.tab;
@@ -119,6 +167,9 @@
     } else if (t.dataset.abuy) { const [i, q] = t.dataset.abuy.split(':'); G.buyAgent(s, i, +q); }
     else if (t.dataset.cut) { const [r, a] = t.dataset.cut.split(':'); G.cut(s, r, a, Math.min(s.prod[r], s.agents[a])); }
     else if (t.dataset.up) G.buyUpgrade(s, t.dataset.up);
+    else if (t.dataset.pot) G.buyPot(s);
+    else if (t.dataset.tool) G.buyTool(s, t.dataset.tool);
+    else if (t.dataset.task) { const [k, i] = t.dataset.task.split(':'); G.startTask(s, k, +i); }
     render(); save();
   });
 

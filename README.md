@@ -10,13 +10,13 @@ Offline-first mobile tycoon game about running a drug business. Real drug names 
 - **Locally:** `python3 -m http.server`, then open `http://localhost:8000`. Tests: `node test.js`.
 
 ## What's in the game (progress so far)
-The loop: **buy ingredients (Market) → cook (Lab) → optionally cut (Store) → sell (Street) → buy upgrades.** One in-game day = 20 seconds. You start with $200, 50 REP, 0 heat.
+The loop: **grow weed or cook cocaine/meth (Lab) → optionally cut (Store) → sell (Street) → buy upgrades.** Supplies come from the Market. One in-game day = 20 seconds. You start with $200, 50 REP, 0 heat.
 
 ### Tabs
 | Tab | What you do |
 |---|---|
-| **Lab** | Cook a batch (one at a time). Shows stock, purity, timer and the event log. |
-| **Market** | Buy ingredients (+1 / +10). Prices change every day. |
+| **Lab** | Grow room (weed) on top, cooking (cocaine, meth) below, then the event log. |
+| **Market** | Grow gear (pots, watering can, scissors: one-time), grow supplies (seeds, soil) and lab ingredients. Supply prices change daily. |
 | **Store** | Buy cutting agents and cut your product. |
 | **Street** | Sell in a district (Sell 1 / All). Shows price and the real bust risk. |
 | **Upgrades** | Spend cash on permanent upgrades. |
@@ -24,11 +24,32 @@ The loop: **buy ingredients (Market) → cook (Lab) → optionally cut (Store) �
 ### Products
 | Product | Needs | Cook time | Base price | Unlocks at |
 |---|---|---|---|---|
-| Weed | 2 Raw Crop, 1 Lab Supplies | 8s | $45 | start |
+| Weed | grown, see Grow room | ~4 min + chores | $45 | start |
 | Cocaine | 3 Raw Crop, 1 Precursors | 14s | $140 | $500 earned |
 | Meth | 2 Lab Supplies, 2 Precursors | 22s | $300 | $3,000 earned |
 
-Each batch makes 4 units (+2 per Bigger Batches level). Ingredients: Raw Crop (~$8), Lab Supplies (~$14), Precursors (~$25), with daily price swings of 0.6× to 1.6×. Recipes are deliberately abstract.
+Each cook makes 4 units (+2 per Bigger Batches level). Ingredients: Raw Crop (~$8), Lab Supplies (~$14), Precursors (~$25), with daily price swings of 0.6× to 1.6×. Recipes are deliberately abstract.
+
+### Grow room (weed)
+Weed is grown, not cooked, and works like a real (time-compressed) grow:
+1. **Gear (one-time):** Pots ($25 each, max 6, each holds one plant and is reusable), Watering Can ($15), Trimming Scissors ($12).
+2. **Supplies (used up):** Seeds (~$10) and Potting Soil (~$6) per plant.
+3. **Chores take real time and you do one at a time** (you're one person):
+
+| Chore | Takes | Needs |
+|---|---|---|
+| Fill pot with soil | 45s | 1 soil |
+| Plant seed | 15s | 1 seed |
+| Water | 30s | watering can |
+| Harvest | 60s | scissors, plant ready |
+| Trim & bag | 90s | scissors, buds dry |
+| Clear dead plant | 10s | |
+
+4. **Growing:** a plant only grows while it has water. Stages: Seedling → Vegetative → Flowering → Ready. About 4 minutes of watered growth to harvest (months in real life). One watering lasts 2.5 minutes (Drip Irrigation upgrade: +50% per level).
+5. **Drying out:** a sprouted plant with no water loses health and dies after 2 minutes dry. A just-planted seed just waits for water. Plants don't wither while being watered or while you're away.
+6. **Harvest → dry → trim:** harvesting gives up to 8 units (fewer if health was low). Buds dry for 90 seconds on the drying rack (1 to 2 weeks in real life), then Trim & bag turns them into sellable weed at 100% purity.
+
+Shortest first harvest from a fresh pot: about 8 to 9 minutes. All timings are constants in `GROW` / `ACTIONS` in `src/game.js`.
 
 ### Districts
 | District | Price multiplier | Base bust risk per sale | Unlocks at |
@@ -60,7 +81,7 @@ Dangerous filler can cause a **customer death** when you sell (see heat).
 - Higher REP means higher prices (up to 1.3×), but above 60 REP it also raises heat daily.
 
 ### Heat (0 to 100): only three sources, on purpose
-1. **Busts:** +20 heat, lose 80% of stock (less with Hidden Stash) and pay a 15% cash fine.
+1. **Busts:** +20 heat, lose 80% of stock (less with Hidden Stash) and pay a 15% cash fine. **Busts only ever happen when you sell**, never from time passing or from heat alone.
 2. **High reputation:** above 60 REP, heat rises a little each day.
 3. **Deaths** from bad filler: +35 heat and −25 REP.
 
@@ -69,18 +90,19 @@ Selling volume adds no heat. Heat drops by 3 a day (+2 per Lawyer level) and fro
 ### Upgrades
 | Upgrade | Effect | Max level | First cost |
 |---|---|---|---|
-| Faster Gear | Batches 15% faster per level | 8 | $150 |
-| Bigger Batches | +2 units per batch | 8 | $200 |
+| Faster Gear | Cooking 15% faster per level | 8 | $150 |
+| Bigger Batches | +2 units per cook | 8 | $200 |
 | Lawyer | Heat cools faster | 6 | $300 |
 | Hidden Stash | Busts take less stock | 5 | $250 |
+| Drip Irrigation | Plants stay watered 50% longer | 4 | $180 |
 
 Costs grow with each level.
 
 ### Random story events (12% chance per day)
-Informant flips (you get busted) · Rival crew hits your stash (−30% product) · Border seizure (−40% ingredients) · Celebrity scandal (demand up) · Marketplace shutdown (+$150) · Bribed cop (pay $100, −20 heat).
+Informant talking (your next sale has double bust risk; shown on Street) · Rival crew hits your stash (−30% product) · Border seizure (−40% ingredients) · Celebrity scandal (demand up) · Marketplace shutdown (+$150) · Bribed cop (pay $100, −20 heat).
 
 ### Saving and offline
-Auto-saves on the device. While the game is closed, up to 8 hours of time pass: the running batch finishes and days advance, but no events or busts happen.
+Auto-saves on the device. While the game is closed, up to 8 hours of time pass: the running cook and your current chore finish, plants grow as long as their water lasts, buds dry and days advance. No events, busts or plant deaths happen while away. Saves from the previous version are upgraded automatically (your cash and stock are kept).
 
 ### Not built yet
 Customer types, eras, achievements, more products and districts, sound, a proper balance pass. See *Next ideas* below.
@@ -90,9 +112,9 @@ Real drug names and crime-story events are fine. **Do not add real synthesis det
 
 ## Files
 - `src/game.js`: all game logic and balance constants, no DOM (testable in Node).
-- `src/ui.js`: rendering, input, save/load (localStorage key `backroom-save`, bump `VERSION` in game.js to reset saves).
+- `src/ui.js`: rendering, input, save/load (localStorage key `backroom-save`, bump `VERSION` and extend `migrate()` in game.js when the save format changes).
 - `src/style.css`, `index.html`, `manifest.webmanifest`, `icon.svg`: the PWA.
-- `sw.js`: service worker for offline. **Bump `CACHE` on every release** (currently `backroom-v6`) or installed copies won't update.
+- `sw.js`: service worker for offline. **Bump `CACHE` on every release** (currently `backroom-v7`) or installed copies won't update.
 - `test.js`: logic tests.
 - `android/`: Gradle project for a WebView app that loads `https://wh173-0u7.github.io/Drug/`. Signed with a fixed key committed in the repo (fine for sideloading, not for Play Store).
 - `.github/workflows/build-apk.yml`: on every push to `main`, builds the APK and republishes it as the `latest` release.
@@ -108,6 +130,7 @@ Push to `main` → Pages redeploys → the installed app picks up the new versio
 
 ## Next ideas
 - Check the app on the phone.
+- Grow room ideas: seed strains with different yield/quality, grow lights, a bigger room, hiring a grower to do chores, making buying supplies take time too.
 - Balance question: "Sell All" rolls bust risk once for the whole stack, so it is always safer than repeated "Sell 1". Decide if that's intended.
 - Customer types who care about purity; a taste-test mechanic.
 - Real-case "eras" (e.g. 1980s cartel era, marketplace era) at the level of public history and headlines.

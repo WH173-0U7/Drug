@@ -3,7 +3,7 @@
 Read README.md first: it has the game design, heat rules, file map, deploy flow and current status.
 
 - Plain HTML/JS, no build step. Game logic lives in `src/game.js` (no DOM); run `node test.js` after changing it.
-- Release checklist: bump `CACHE` in `sw.js`; bump `VERSION` in `src/game.js` only if the save format changes (it wipes saves).
+- Release checklist: bump `CACHE` in `sw.js`; if the save format changes, bump `VERSION` in `src/game.js` and extend `migrate()` so old saves upgrade instead of being wiped.
 - Heat rules are deliberate (busts, high reputation, deaths only). Do not add other heat sources without asking.
 - Content rule: real drug names and story-style events are OK. Never add real synthesis steps, chemicals, quantities, or real-world cutting guidance. Keep recipes abstract.
 - Pushing to `main` redeploys GitHub Pages and rebuilds the Android APK (`.github/workflows/build-apk.yml`).

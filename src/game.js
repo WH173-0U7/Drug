@@ -1,6 +1,6 @@
 // Game logic (no DOM here, so it can be tested in Node).
 (function (root) {
-  const VERSION = 3;
+  const VERSION = 4; // v3 saves are migrated, not wiped (see migrate)
   const DAY_MS = 20000; // one in-game day = 20 seconds
   const MAX_OFFLINE_MS = 8 * 3600 * 1000;
 
@@ -9,10 +9,34 @@
     crop:       { name: 'Raw Crop',     base: 8 },
     supplies:   { name: 'Lab Supplies', base: 14 },
     precursors: { name: 'Precursors',   base: 25 },
+    seeds:      { name: 'Seeds',        base: 10, grow: true },
+    soil:       { name: 'Potting Soil', base: 6,  grow: true },
+  };
+
+  // Grow room (weed). Hands-on actions take real time and you can only do one at a time.
+  // Short chores use roughly real durations; the long biology (growing, drying) is compressed.
+  const GROW = {
+    potCost: 25, maxPots: 6, yield: 8,
+    growMs: 240000,   // seed to harvest while watered (real life: months)
+    waterMs: 150000,  // a full watering lasts this long
+    witherMs: 120000, // a dry plant goes from full health to dead in this long
+    dryMs: 90000,     // drying harvested buds (real life: 1-2 weeks)
+  };
+  const TOOLS = {
+    can:      { name: 'Watering Can',      cost: 15 },
+    scissors: { name: 'Trimming Scissors', cost: 12 },
+  };
+  const ACTIONS = {
+    fill:    { name: 'Fill pot with soil', ms: 45000 },
+    plant:   { name: 'Plant seed',         ms: 15000 },
+    water:   { name: 'Water',              ms: 30000 },
+    harvest: { name: 'Harvest',            ms: 60000 },
+    trim:    { name: 'Trim & bag',         ms: 90000 },
+    clear:   { name: 'Clear dead plant',   ms: 10000 },
   };
 
   const RECIPES = {
-    weed:    { name: 'Weed',    needs: { crop: 2, supplies: 1 },       time: 8000,  base: 45,  unlock: 0 },
+    weed:    { name: 'Weed',    grown: true,                                       base: 45,  unlock: 0 },
     cocaine: { name: 'Cocaine', needs: { crop: 3, precursors: 1 },     time: 14000, base: 140, unlock: 500 },
     meth:    { name: 'Meth',    needs: { supplies: 2, precursors: 2 }, time: 22000, base: 300, unlock: 3000 },
   };
@@ -34,8 +58,8 @@
 
   // Story events loosely inspired by real cases. Each returns a log line.
   const EVENTS = [
-    { id: 'informant', text: 'An informant flipped (a classic way real empires fell). You get busted.',
-      run: (s) => { raid(s); } },
+    { id: 'informant', text: 'Word is an informant is talking to the cops. Your next sale is twice as risky.',
+      run: (s) => { s.tipped = true; } },
     { id: 'rival', text: 'A rival crew hits your stash, like cartel turf wars. You lose some product.',
       run: (s) => { for (const r in s.prod) s.prod[r] = Math.floor(s.prod[r] * 0.7); } },
     { id: 'seizure', text: 'Supplies get seized at the border. You lose some ingredients.',
@@ -49,28 +73,42 @@
   ];
 
   const UPGRADES = {
-    speed:  { name: 'Faster Gear',   desc: 'Batches finish 15% faster', cost: (l) => Math.round(150 * Math.pow(1.8, l)), max: 8 },
-    batch:  { name: 'Bigger Batches', desc: '+2 units per batch',         cost: (l) => Math.round(200 * Math.pow(2.0, l)), max: 8 },
+    speed:  { name: 'Faster Gear',   desc: 'Cooking finishes 15% faster', cost: (l) => Math.round(150 * Math.pow(1.8, l)), max: 8 },
+    batch:  { name: 'Bigger Batches', desc: '+2 units per cook',         cost: (l) => Math.round(200 * Math.pow(2.0, l)), max: 8 },
     lawyer: { name: 'Lawyer',         desc: 'Heat cools off faster',      cost: (l) => Math.round(300 * Math.pow(2.2, l)), max: 6 },
     stash:  { name: 'Hidden Stash',   desc: 'Raids take less stock',      cost: (l) => Math.round(250 * Math.pow(2.0, l)), max: 5 },
+    drip:   { name: 'Drip Irrigation', desc: 'Plants stay watered 50% longer', cost: (l) => Math.round(180 * Math.pow(2.2, l)), max: 4 },
   };
 
   function newState() {
     return {
       v: VERSION, cash: 200, day: 1, heat: 0, dayClock: 0, lastSeen: Date.now(),
-      ing: { crop: 0, supplies: 0, precursors: 0 },
+      ing: { crop: 0, supplies: 0, precursors: 0, seeds: 0, soil: 0 },
       prod: { weed: 0, cocaine: 0, meth: 0 },
       purity: { weed: 1, cocaine: 1, meth: 1 },
       taint: { weed: 0, cocaine: 0, meth: 0 },
       agents: { babypowder: 0, bakingsoda: 0, creatine: 0, sketchy: 0 },
       rep: 50,
-      prices: { crop: 8, supplies: 14, precursors: 25 },
+      prices: { crop: 8, supplies: 14, precursors: 25, seeds: 10, soil: 6 },
       demand: { weed: 1, cocaine: 1, meth: 1 },
       job: null, // { recipe, remaining }
-      up: { speed: 0, batch: 0, lawyer: 0, stash: 0 },
+      up: { speed: 0, batch: 0, lawyer: 0, stash: 0, drip: 0 },
+      pots: [], tools: { can: false, scissors: false },
+      task: null,   // { kind, pot, remaining, total }: what you're doing with your hands
+      drying: [],   // [{ units, remaining }]
       log: ['You rent a cramped back room. Every empire starts somewhere.'],
       stats: { earned: 0, raids: 0 },
     };
+  }
+
+  // Bring an older save up to date instead of wiping it.
+  function migrate(s) {
+    if (!s || s.v !== 3) return s;
+    const n = newState();
+    for (const k of ['ing', 'prices', 'up']) s[k] = Object.assign({}, n[k], s[k]);
+    s.pots = []; s.tools = n.tools; s.task = null; s.drying = [];
+    if (s.job && s.job.recipe === 'weed') s.job = null;
+    s.v = VERSION; return s;
   }
 
   function say(s, msg) { s.log.unshift(msg); if (s.log.length > 30) s.log.pop(); }
@@ -105,7 +143,7 @@
   }
 
   function canBrew(s, r) {
-    if (s.job || !unlocked(s, r)) return false;
+    if (s.job || !unlocked(s, r) || RECIPES[r].grown) return false;
     const need = RECIPES[r].needs;
     return Object.keys(need).every((k) => s.ing[k] >= need[k]);
   }
@@ -118,13 +156,96 @@
     return true;
   }
 
+  // ---- Grow room ----
+  function buyPot(s) {
+    if (s.pots.length >= GROW.maxPots || s.cash < GROW.potCost) return false;
+    s.cash -= GROW.potCost; s.pots.push({ state: 'empty', growth: 0, water: 0, health: 1 }); return true;
+  }
+
+  function buyTool(s, id) {
+    if (s.tools[id] || s.cash < TOOLS[id].cost) return false;
+    s.cash -= TOOLS[id].cost; s.tools[id] = true; return true;
+  }
+
+  function plantStage(p) {
+    if (p.state !== 'growing') return p.state;
+    if (p.growth >= 1) return 'ready';
+    return p.growth < 0.25 ? 'seedling' : p.growth < 0.6 ? 'vegetative' : 'flowering';
+  }
+
+  // Why an action can't be done right now ('' means it can).
+  function taskBlock(s, kind, i) {
+    if (s.task) return 'Busy';
+    const p = s.pots[i];
+    switch (kind) {
+      case 'fill': return p.state !== 'empty' ? 'Not empty' : s.ing.soil < 1 ? 'Need soil' : '';
+      case 'plant': return p.state !== 'soil' ? 'No soil' : s.ing.seeds < 1 ? 'Need seeds' : '';
+      case 'water': return p.state !== 'growing' || p.growth >= 1 ? 'Nothing to water' : !s.tools.can ? 'Need can' : p.water > 0.9 ? 'Not thirsty' : '';
+      case 'harvest': return plantStage(p) !== 'ready' ? 'Not ready' : !s.tools.scissors ? 'Need scissors' : '';
+      case 'clear': return p.state !== 'dead' ? 'Nothing to clear' : '';
+      case 'trim': return !s.tools.scissors ? 'Need scissors' : !s.drying.some((d) => d.remaining <= 0) ? 'Nothing dry' : '';
+    }
+    return 'Unknown';
+  }
+
+  function startTask(s, kind, i) {
+    if (taskBlock(s, kind, i)) return false;
+    if (kind === 'fill') s.ing.soil--;
+    if (kind === 'plant') s.ing.seeds--;
+    const ms = ACTIONS[kind].ms;
+    s.task = { kind, pot: i, remaining: ms, total: ms };
+    return true;
+  }
+
+  function finishTask(s) {
+    const { kind, pot } = s.task, p = s.pots[pot];
+    s.task = null;
+    if (kind === 'fill') p.state = 'soil';
+    else if (kind === 'plant') Object.assign(p, { state: 'growing', growth: 0, water: 0, health: 1 });
+    else if (kind === 'water') { if (p.state === 'growing') p.water = 1; }
+    else if (kind === 'harvest') {
+      const units = Math.max(1, Math.round(GROW.yield * (0.4 + 0.6 * p.health)));
+      s.drying.push({ units, remaining: GROW.dryMs });
+      Object.assign(p, { state: 'empty', growth: 0, water: 0, health: 1 });
+      say(s, `Harvested ${units} units of weed. Hung up to dry.`);
+    } else if (kind === 'clear') Object.assign(p, { state: 'empty', growth: 0, water: 0, health: 1 });
+    else if (kind === 'trim') {
+      const k = s.drying.findIndex((d) => d.remaining <= 0);
+      if (k < 0) return;
+      const n = s.drying.splice(k, 1)[0].units, tot = s.prod.weed + n;
+      s.purity.weed = (s.prod.weed * s.purity.weed + n) / tot;
+      s.taint.weed = (s.prod.weed * s.taint.weed) / tot;
+      s.prod.weed = tot;
+      say(s, `Trimmed and bagged ${n} Weed.`);
+    }
+  }
+
+  // Plants grow only while watered. Dry plants lose health and can die (not while you're away).
+  function growPots(s, ms, offline) {
+    const waterMs = GROW.waterMs * Math.pow(1.5, s.up.drip || 0);
+    s.pots.forEach((p, i) => {
+      if (p.state !== 'growing' || p.growth >= 1) return;
+      const wet = Math.min(ms, p.water * waterMs);
+      const sprouted = p.growth > 0; // a seed in dry soil just waits; it can't wither yet
+      p.water = Math.max(0, p.water - ms / waterMs);
+      p.growth = Math.min(1, p.growth + wet / GROW.growMs);
+      const beingWatered = s.task && s.task.kind === 'water' && s.task.pot === i;
+      if (!offline && sprouted && !beingWatered && ms > wet) {
+        p.health -= (ms - wet) / GROW.witherMs;
+        if (p.health <= 0) { p.state = 'dead'; p.health = 0; say(s, 'A plant dried out and died. Keep them watered.'); }
+      }
+    });
+    for (const d of s.drying) d.remaining = Math.max(0, d.remaining - ms);
+  }
+
   function productPrice(s, r, d) {
     const quality = 0.4 + 0.6 * s.purity[r];
     const repMult = 0.7 + 0.6 * (s.rep / 100);
     return Math.round(RECIPES[r].base * s.demand[r] * DISTRICTS[d].demand * quality * repMult);
   }
 
-  function bustChance(s, d) { return Math.min(1, DISTRICTS[d].risk * (1 + s.heat / 50)); }
+  // Busts only ever happen on a sale. Heat raises the odds; an informant tip doubles the next sale's.
+  function bustChance(s, d) { return Math.min(1, DISTRICTS[d].risk * (1 + s.heat / 50) * (s.tipped ? 2 : 1)); }
 
   function sell(s, r, d, qty) {
     qty = Math.min(qty, s.prod[r]);
@@ -138,7 +259,9 @@
       s.rep = Math.max(0, s.rep - 25); s.heat = Math.min(100, s.heat + 35); s.stats.deaths = (s.stats.deaths || 0) + 1;
       say(s, 'A customer died from bad product. It made the news and the heat is on.');
     }
-    if (Math.random() < bustChance(s, d)) raid(s);
+    const busted = Math.random() < bustChance(s, d);
+    s.tipped = false;
+    if (busted) raid(s);
     return earn;
   }
 
@@ -169,9 +292,10 @@
     if (!quiet && Math.random() < 0.12) { const e = EVENTS[Math.floor(Math.random() * EVENTS.length)]; e.run(s); say(s, e.text); }
   }
 
-  function tick(s, ms) {
-    s.dayClock += ms;
-    while (s.dayClock >= DAY_MS) { s.dayClock -= DAY_MS; newDay(s); }
+  // Everything that runs on a clock except the calendar.
+  function advance(s, ms, offline) {
+    if (s.task) { s.task.remaining -= ms; if (s.task.remaining <= 0) finishTask(s); }
+    growPots(s, ms, offline);
     if (s.job) {
       s.job.remaining -= ms;
       if (s.job.remaining <= 0) {
@@ -185,11 +309,18 @@
     }
   }
 
+  function tick(s, ms) {
+    s.dayClock += ms;
+    while (s.dayClock >= DAY_MS) { s.dayClock -= DAY_MS; newDay(s); }
+    advance(s, ms, false);
+  }
+
   function catchUp(s, now) {
     const gap = Math.min(MAX_OFFLINE_MS, Math.max(0, now - s.lastSeen));
     if (gap > 5000) {
-      // Offline progress: finish the running batch, advance days, no raids.
-      if (s.job) tick(s, Math.min(gap, s.job.remaining));
+      // Offline progress: finish the batch and your current chore, plants grow while they have water,
+      // days advance. No raids, events or plant deaths while away.
+      advance(s, gap, true);
       const days = Math.floor(gap / DAY_MS);
       for (let i = 0; i < Math.min(days, 200); i++) newDay(s, true);
       say(s, `Welcome back. ${Math.round(gap / 60000)} min passed.`);
@@ -197,7 +328,7 @@
     s.lastSeen = now;
   }
 
-  const api = { VERSION, DAY_MS, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
+  const api = { GROW, TOOLS, ACTIONS, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, DAY_MS, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
     sell, bustChance, productPrice, buyUpgrade, tick, catchUp, batchSize, jobTime, unlocked };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);
