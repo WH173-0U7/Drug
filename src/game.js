@@ -203,8 +203,8 @@
     tierBias: { docks: { user: 1.5, dealer: 0.5, wholesale: 0 }, downtown: {}, uptown: { regular: 1.5 }, darkweb: { user: 0.2, dealer: 2, wholesale: 2 } },
     maxMisses: 3,             // ignore this many requests in a row and they find another dealer
     walkInMs: 6 * 3600000,    // a new client finds you about this often (sooner with high REP)
-    referral: 0.15,
-    nickChance: 0.35,         // share of people who go by a street nickname           // chance a happy (good weed) client brings a friend
+    referral: 0.15,           // chance a happy client (good product) brings a friend
+    nickChance: 0.35,         // share of people who go by a street nickname
     // Real people: a first and last name (unique for good: once someone is gone, that name never comes
     // back) plus the street nickname you know them by. 292 x 259 name combinations.
     first: [

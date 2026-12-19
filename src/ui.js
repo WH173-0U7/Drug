@@ -66,7 +66,7 @@
     const [kind, a, b] = key.split(':'), ok = Number.isFinite(n) && n > 0;
     if (kind === 'plug') { const c = ok && Number.isInteger(n) && n <= G.PLUG_MAX ? G.plugCost(s, a, n) : 0; return [c ? `Order · ${money(c)}` : 'Order', !!c && s.cash >= c]; }
     if (kind === 'buy') { const c = ok && Number.isInteger(n) ? s.prices[a] * n : 0; return [c ? `Buy · ${money(c)}` : 'Buy', !!c && s.cash >= c]; }
-    if (kind === 'offer') { const r = qin[`ofr:${b}`]; return ['Offer', ok && G.canOffer(s, +a, r, n)]; }
+    if (kind === 'offer') { const r = qin[`ofr:${b}`]; return ['Offer', ok && G.canOffer(s, s.clients.findIndex((c) => c.name === b), r, n)]; }
     return ['OK', ok];
   }
   function qtyRow(key, def, min, max, step, cls = '') {
@@ -227,7 +227,7 @@
       const runnerFor = (name) => s.workers.findIndex((w) => w.task && w.task.kind === 'deliver' && w.task.client === name);
       h += '<div class="list">';
       if (sub.clients === 'chats') {
-        h += `<div class="pad selling"><span class="sub">Selling (clients only ask for these):</span><div class="chips">${['weed', ...Object.keys(G.PLUG)].map((r) => `<button class="chip ${G.selling(s, r) ? 'on' : ''}" data-menu="${r}">${G.selling(s, r) ? '✓ ' : ''}${r === 'weed' ? 'Weed' : G.PLUG[r].name}</button>`).join('')}</div></div></div><div class="list">`;
+        h += `<div class="pad selling"><span class="sub">Selling (clients only ask for these):</span><div class="chips">${['weed', ...Object.keys(G.PLUG)].map((r) => `<button class="chip ${G.selling(s, r) ? 'on' : ''}" data-selling="${r}">${G.selling(s, r) ? '✓ ' : ''}${r === 'weed' ? 'Weed' : G.PLUG[r].name}</button>`).join('')}</div></div></div><div class="list">`;
         if (!s.clients.length) h += empty('No messages yet. People find your number over time, or go looking (Find).');
         const last = (c) => (c.msgs && c.msgs.length ? c.msgs[c.msgs.length - 1] : null);
         const rows = s.clients.map((c, k) => [c, k]).sort((a, b) => (b[0].want > 0) - (a[0].want > 0) || (a[0].want > 0 ? a[0].want - b[0].want : ((last(b[0]) || {}).t || 0) - ((last(a[0]) || {}).t || 0)));
@@ -382,6 +382,9 @@
     setTab(tabs[i], dx < 0 ? 1 : -1); render(); save();
   }, { passive: true });
 
+  // Index of a client a button points at. In an open chat, always the chat's client by name: the list can
+  // change under you (someone leaves) while the screen isn't redrawn, e.g. while you type an amount.
+  const ck = (v) => (chatSel ? s.clients.findIndex((c) => c.name === chatSel) : +v);
   document.addEventListener('click', (e) => {
     const m = e.target.closest('[data-menu]');
     if (m) {
@@ -411,30 +414,29 @@
     const sg = e.target.closest('[data-sellgear]');
     if (sg) { const id = sg.dataset.sellgear; if (sellSel === id) { if (id === 'pot') G.sellPot(s); else G.sellTool(s, id); sellSel = ''; } else sellSel = id; render(); save(); return; }
     const co = e.target.closest('[data-cutoff]');
-    if (co) { const c = s.clients[+co.dataset.cutoff]; if (c && cutSel === c.name) { G.cutOff(s, +co.dataset.cutoff); cutSel = ''; } else cutSel = c ? c.name : ''; render(); save(); return; }
+    if (co) { const c = s.clients[ck(co.dataset.cutoff)]; if (c && cutSel === c.name) { G.cutOff(s, ck(co.dataset.cutoff)); cutSel = ''; } else cutSel = c ? c.name : ''; render(); save(); return; }
     const hs = e.target.closest('[data-hiresel],[data-hire],[data-fire]');
     if (hs) {
       if (hs.dataset.hiresel) hireSel = hs.dataset.hiresel;
-      else if (hs.dataset.hire) { const [k, role] = hs.dataset.hire.split(':'); G.hire(s, +k, role); hireSel = ''; }
+      else if (hs.dataset.hire) { const [k, role] = hs.dataset.hire.split(':'); G.hire(s, ck(k), role); hireSel = ''; }
       else if (hs.dataset.fire) { const w = s.workers[+hs.dataset.fire]; if (w && fireSel === w.name) { G.fire(s, +hs.dataset.fire); fireSel = ''; } else fireSel = w ? w.name : ''; }
       render(); save(); return;
     }
     const ch = e.target.closest('[data-chat],[data-info],[data-save]');
     if (ch && !e.target.closest('[data-client],[data-cutoff],[data-hire],[data-hiresel],[data-decline],[data-offer],[data-qgo],[data-q]')) {
       if (ch.dataset.info) infoOpen = !infoOpen;
-      else if (ch.dataset.save) G.saveContact(s, +ch.dataset.save);
+      else if (ch.dataset.save) G.saveContact(s, ck(ch.dataset.save));
       else { chatSel = ch.dataset.chat; infoOpen = false; hireSel = ''; cutSel = ''; }
       render(); save(); if (ch.dataset.chat !== undefined) $('view').scrollTop = chatSel ? 1e6 : 0; return;
     }
-    const mn = e.target.closest('[data-menu]'); if (mn) { G.setMenu(s, mn.dataset.menu, !G.selling(s, mn.dataset.menu)); render(); save(); return; }
-    const dc = e.target.closest('[data-decline]'); if (dc) { G.decline(s, +dc.dataset.decline); render(); save(); $('view').scrollTop = 1e6; return; }
-    const of = e.target.closest('[data-offer]'); if (of) { const [k, r] = of.dataset.offer.split(':'); G.offer(s, +k, r); render(); save(); $('view').scrollTop = 1e6; return; }
+    const mn = e.target.closest("[data-selling]"); if (mn) { G.setMenu(s, mn.dataset.selling, !G.selling(s, mn.dataset.selling)); render(); save(); return; }
+    const dc = e.target.closest('[data-decline]'); if (dc) { G.decline(s, ck(dc.dataset.decline)); render(); save(); $('view').scrollTop = 1e6; return; }
     const qg = e.target.closest('[data-qgo]');
     if (qg) {
       const key = qg.dataset.qgo, [kind, a, b] = key.split(':'), n = +qin[key];
       if (kind === 'plug') G.plugOrder(s, a, n);
       else if (kind === 'buy') G.buy(s, a, n);
-      else if (kind === 'offer') { G.offer(s, +a, qin[`ofr:${b}`], n); $('view').scrollTop = 1e6; }
+      else if (kind === 'offer') { G.offer(s, s.clients.findIndex((c) => c.name === b), qin[`ofr:${b}`], n); $('view').scrollTop = 1e6; }
       render(); save(); return;
     }
     const mv = e.target.closest('[data-move]'); if (mv) { G.moveTo(s, +mv.dataset.move); render(); save(); return; }
@@ -452,7 +454,7 @@
     else if (t.dataset.pot) G.buyPot(s);
     else if (t.dataset.tool) G.buyTool(s, t.dataset.tool);
     else if (t.dataset.task) { const [k, i] = t.dataset.task.split(':'); G.startTask(s, k, k === 'scout' ? i : +i); }
-    else if (t.dataset.client) G.sellToClient(s, +t.dataset.client);
+    else if (t.dataset.client) G.sellToClient(s, ck(t.dataset.client));
     render(); save();
   });
 

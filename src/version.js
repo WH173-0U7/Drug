@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 39;
+self.BUILD = 40;
 self.NOTES = [
+  {"build": 40, "notes": ["Fix: the Selling toggles at the top of Chats now work", "Fix: buttons in a chat always act on that person, even if your client list changed while you were typing"]},
   {"build": 39, "notes": ["Type amounts instead of tapping preset buttons: plug orders (1 to 1,000, bulk discount at 50+, 100+, 500+), seeds and soil, and offers to clients"]},
   {"build": 38, "notes": ["Pick what you're selling: toggles at the top of Clients › Chats. People only ask for what you sell", "New clients come from your REP and how much you've been selling, not from your stock", "Out of something? Tap I'm out (they'll check back later), or offer them something else you have", "Not everyone has a nickname anymore"]},
   {"build": 37, "notes": ["The plug: text your supplier (Clients › Plug) for Adderall, Xanax, MDMA or LSD. Pay up front, dropped off in 2–4 h, bulk is cheaper", "Clients tab is now a messaging app: chats, contacts and unknown numbers. Save a number once you've dealt with them and trust them; only saved contacts can be hired", "Clients have full names and nicknames that never repeat, and most only want one product. Tap i in a chat for their profile: what they like, spent, bought", "More client slots as your REP grows"]},
