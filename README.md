@@ -81,6 +81,7 @@ Bulky gear **covers a set number of pots per unit**, so a bigger grow needs more
 | | Trimming Scissors | $15 | | needed to harvest and trim |
 | | Digital Scale | $25 | | without one you eyeball bags and give away ~10% extra |
 | | Smartphone | $200 | | browse property listings |
+| | Laptop + VPN | $600 | | access the Dark Web Market (also needs $5,000 earned); seized in a base raid |
 | Grow | Outlet Timer | $12 | 4 pots | 12/12 light schedule: **plants can't flower without one** (they stall at the end of veg) |
 | | LED Grow Light | $100 | 2 pots | +25% yield |
 | | Clip Fan | $25 | 2 pots | airflow, stronger stems, no mold: +5% yield |
@@ -121,12 +122,12 @@ You can only sell to clients, and only when they ask. Each client runs on their 
 | Dealer | ounce, 2 oz, QP (112 g) | 8–16 h | 6 h | from 40 REP |
 | Wholesale | half pound, pound (454 g) | 16–30 h | 8 h | from 70 REP |
 
-  Districts tilt the odds (Docks: mostly users, no wholesale; Uptown: more regulars; Dark Web: mostly dealers and wholesale). A big buyer only shows up if your supply can cover them (otherwise you get a smaller one), and **dealers and wholesale buyers only take their full order**. Clients › All is capped by REP, so cutting off small buyers makes room for bigger ones.
+  Districts tilt the odds (Docks: mostly users, no wholesale; Uptown: more regulars; Dark Web: mostly dealers and wholesale). A big buyer only shows up if your supply can cover them (otherwise you get a smaller one), and **dealers and wholesale buyers only take their full order**. 
 - **Ignore a request** and they give up until next time. **Ignore 3 in a row** and they find another dealer.
 - **New clients find you on their own:** the first after about 30 minutes, then roughly every 90 minutes at 50 REP (every 45 minutes at 100 REP, about 2h 15m at 0 REP).
 - **Or go looking:** "Find a client" is a 5-minute chore in a district (it uses your hands like the grow chores).
 - **Referrals:** selling good weed (80%+ purity) has a 15% chance the client sends you a friend in the same district.
-- **How many clients:** REP sets the cap (3 at 0 REP, 13 at 50, 23 at 100, max 40). And demand only grows as far as you can keep up: a new client (walk-in, Find or referral) only comes if your **supply** (what your pots can grow per day with your gear, plus a third of your stock) covers everyone's **demand** (order size × ~6 reorders a day). Clients › Find shows both. Exception: your first 2 clients come as long as you have any weed or pots (so the starter 5 g can find buyers). Clients you keep missing leave.
+- **How many clients:** REP sets two caps: users and regulars (3 at 0 REP, 13 at 50, 23 at 100) and **big buyers** (dealers and wholesale) in their own slots (none under 40 REP, 2 at 50, 7 at 100), so small buyers never crowd out big ones. And demand only grows as far as you can keep up: a new client (walk-in, Find or referral) only comes if your **supply** (what your pots can grow per day with your gear, plus a third of your stock) covers everyone's **demand** (order size × ~6 reorders a day). Clients › Find shows both. Exception: your first 2 clients come as long as you have any weed or pots (so the starter 5 g can find buyers). Clients you keep missing leave.
 - Client timers keep running while the app is closed.
 - **Names:** ~90 first names, a third with a street nickname in front ("Big Lou", "Skinny Tommy", "Nurse Bianca"), always unique.
 
@@ -145,7 +146,7 @@ Some new clients are **undercover cops**. A cop **builds a case**: 15% chance th
 | The Docks | 1.0× (~$10/g) | 6% | mostly users | start |
 | Downtown | 1.4× | 12% | mixed | start |
 | Uptown Club | 2.0× | 20% | more regulars | start |
-| Dark Web Market | 1.7× | 10% | mostly dealers and wholesale | $5,000 earned |
+| Dark Web Market | 1.7× | 10% | mostly dealers and wholesale | $5,000 earned + a laptop |
 
 At 50 heat the undercover share doubles.
 
@@ -169,12 +170,12 @@ Dangerous filler can cause a **customer death** when you sell (see heat).
 
 ### Reputation (REP, 0 to 100)
 - Each sale of product above 60% purity raises REP (+0.8 for pure weed), below 60% lowers it.
-- Higher REP means higher prices (up to 1.3×), but above 60 REP it also raises heat over time.
+- Higher REP means higher prices (up to 1.3×), but above 80 REP it also raises heat over time.
 
 ### Heat (0 to 100): only three sources, on purpose
 1. **Busts:** +20 heat, lose 80% of stock (less with Hidden Stash and Smell-Proof Bags) and pay a 15% cash fine. **Busts only ever happen when you sell to an undercover cop** (see above), never from time passing or from heat alone.
    - **Base raid:** if the heat was over 50 when you got busted, police may follow it back to your base (0% at 50 heat → 30% at 100, up to 30% less with Carbon Filters; shown on Home). They seize **everything at the base**: all product, plants, pots, drying buds, seeds, soil, equipment and base upgrades; growers get arrested and heat goes to 100. You keep cash, your phone, your Lawyer, clients, runners and the lease.
-2. **High reputation:** above 60 REP, heat rises over time (at 100 REP: +12 per real hour before cooling).
+2. **High reputation:** above 80 REP, heat rises over time (at 100 REP: +12 per real hour before cooling, so +6 net).
 3. **Deaths** from bad filler: +35 heat and −25 REP. (Can't happen right now, since weed can't be cut.)
 
 Selling volume adds no heat. Heat cools by 6 per real hour (+4 per Lawyer level), so a bust (+20) takes about 3 hours to cool off. The bribe event also cools it.
@@ -210,7 +211,7 @@ Real drug names and crime-story events are fine. **Do not add real synthesis det
 - `src/game.js`: all game logic and balance constants, no DOM (testable in Node).
 - `src/ui.js`: rendering, input, save/load (localStorage key `backroom-save`, bump `VERSION` and extend `migrate()` in game.js when the save format changes).
 - `src/style.css`, `index.html`, `manifest.webmanifest`, `icon.svg`: the PWA.
-- `src/version.js`: build number and release notes. **On every release bump `BUILD` (currently 28) and add a `NOTES` entry**: installed copies compare `BUILD` to offer the update, and show the notes in the menu.
+- `src/version.js`: build number and release notes. **On every release bump `BUILD` (currently 29) and add a `NOTES` entry**: installed copies compare `BUILD` to offer the update, and show the notes in the menu.
 - `sw.js`: service worker. Network-first (always tries the live site), falls back to the cache offline.
 - `test.js`: logic tests.
 - `android/`: Gradle project for a WebView app that loads `https://wh173-0u7.github.io/Drug/`. Signed with a fixed key committed in the repo (fine for sideloading, not for Play Store).
@@ -226,7 +227,7 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 - Only changes to `android/` (app name, icon, permissions) need a new APK install.
 
 ## Status / where we left off
-- Current build: **28** (see `NOTES` in `src/version.js` for per-build changes).
+- Current build: **29** (see `NOTES` in `src/version.js` for per-build changes).
 - Tests pass (`node test.js`). Every feature is checked in headless Chromium at Nothing Phone 2 size (412×915) with touch: 4 tabs, swiping, grow room, clients, the ☰ menu and the update flow, no console errors.
 - The owner has the APK installed. It loads the GitHub Pages site and updates itself (menu / auto-update), so the APK only needs reinstalling for `android/` changes.
 - Not yet played start to finish in real time: the hour-scale timings (24h grow, clients every few hours) need real playtesting.

@@ -161,7 +161,7 @@
     },
     clients() {
       const waiting = s.clients.map((c, k) => [c, k]).filter(([c]) => c.want > 0).sort((a, b) => a[0].want - b[0].want);
-      let h = seg('clients', [['waiting', `Waiting${waiting.length ? ' ' + waiting.length : ''}`], ['all', `All ${s.clients.length}/${G.clientMax(s)}`], ['find', 'Find'], ['crew', `Crew ${s.workers.length}/${G.crewMax(s)}`]]);
+      let h = seg('clients', [['waiting', `Waiting${waiting.length ? ' ' + waiting.length : ''}`], ['all', `All ${s.clients.length}`], ['find', 'Find'], ['crew', `Crew ${s.workers.length}/${G.crewMax(s)}`]]);
       const runnerFor = (name) => s.workers.findIndex((w) => w.task && w.task.kind === 'deliver' && w.task.client === name);
       // What you've noticed about a client: tells (could be a cop), street rumors, who vouched for them.
       const notes = (c) => [...(c.flags || []).map((f) => `<span class="flag">🚩 ${f}</span>`), c.rumor ? '<span class="flag">🚩 Street says they talk to cops</span>' : '',
@@ -206,11 +206,11 @@
         });
       } else {
         const sup = G.supplyPerDay(s), dem = G.demandPerDay(s);
-        h += `<div class="pad"><b>Can you keep up?</b><span class="sub">Supply ${G.grams(sup)}/day · demand ${G.grams(dem)}/day · REP allows ${G.clientMax(s)} clients.<br>New clients only come while your pots (and stock) can cover their orders.</span>
+        h += `<div class="pad"><b>Can you keep up?</b><span class="sub">Supply ${G.grams(sup)}/day · demand ${G.grams(dem)}/day · Slots: ${G.slotsUsed(s).small}/${G.clientMax(s)} clients + ${G.slotsUsed(s).big}/${G.bigMax(s)} big buyers (REP sets both)<br>New clients only come while your pots (and stock) can cover their orders.</span>
           <div class="bar"><i style="width:${sup ? Math.min(100, dem / sup * 100) : 100}%"></i></div></div>`;
         for (const d in G.DISTRICTS) {
           const D = G.DISTRICTS[d];
-          if (!G.districtOpen(s, d)) { h += item(D.name, `Opens at ${money(D.unlock)} earned`, '', 'locked'); continue; }
+          if (!G.districtOpen(s, d)) { h += item(D.name, s.stats.earned < D.unlock ? `Opens at ${money(D.unlock)} earned${D.laptop ? ' · needs a laptop' : ''}` : 'Needs a laptop (Shop › Basics)', '', 'locked'); continue; }
           const why = G.taskBlock(s, 'scout', d);
           h += item(D.name, `${money(G.productPrice(s, 'weed', d))}/g · ~${Math.round(G.copChance(s, d) * 100)}% undercover`, btn(`data-task="scout:${d}"`, why && why !== 'Busy' ? why : `🔎 ${secs(G.ACTIONS.scout.ms)}`, !why));
         }
@@ -257,10 +257,10 @@
       <li><b>Your base</b> (Home) sets the limits: pot space, crew, which equipment fits, upgrade caps and lab space. Rent is charged by the hour. To move, buy a smartphone and browse listings: each place has its own price, rent and space.</li>
       <li><b>Gear</b> (Shop › Basics / Grow / Harvest / Stealth): a light timer is needed to flower. Bulky gear covers a few pots per unit, so bigger grows need more units. Bigger places fit bigger gear.</li>
       <li><b>Crew:</b> clients who've bought ${G.CREW.trustBuys}+ times (★) can be hired. Growers do chores for $${G.CREW.roles.grower.wagePerHour}/h; runners deliver for a ${G.CREW.roles.runner.cut * 100}% cut. They keep working while you're away.</li>
-      <li><b>Buyers</b> are users, regulars, dealers or wholesale, and never change. Dealers come from 40 REP and wholesale from 70 REP (more on the dark web), and only if you can supply them. Bigger orders, lower price per gram.</li>
+      <li><b>Buyers</b> are users, regulars, dealers or wholesale, and never change. Dealers come from 40 REP and wholesale from 70 REP (more on the dark web, which needs a laptop), and only if you can supply them. Big buyers get their own slots. Bigger orders, lower price per gram.</li>
       <li><b>Undercover cops</b> pose as clients (big buyers more often). Each sale to one is riskier than the last, and you notice more 🚩 red flags the more you deal with them. Cut shady clients off. Referrals from good clients are safer.</li>
       <li><b>Broke?</b> Work a shift (Home) or sell gear back for half (Shop).</li>
-      <li><b>Heat</b> only rises from busts and high REP; more heat means more undercover cops. It cools over time; Lawyer helps.</li>
+      <li><b>Heat</b> only rises from busts and REP over 80; more heat means more undercover cops. It cools over time; Lawyer helps.</li>
       <li><b>Raids:</b> above 50 heat, a bust can lead police to your base (up to 30%). They seize all product, plants, pots, supplies, equipment and upgrades. Keep the heat down.</li>
       <li>Swipe left/right to change tabs.</li></ul></div>`;
   }

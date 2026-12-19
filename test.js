@@ -152,7 +152,7 @@ console.log('ok clients');
 const gm = G.newState();
 assert.strictEqual(G.orderPrice(gm, 'docks', 3.5), 35); assert(G.orderPrice(gm, 'docks', 28) < 28 * 10, 'ounce is cheaper per gram');
 assert.strictEqual(G.grams(3.5), '3.5 g'); assert.strictEqual(G.grams(100), '100.0 g'); assert.strictEqual(G.cash(1234.5), '$1,234.50'); assert.strictEqual(G.grams(1250), '1.25 kg');
-Math.random = () => 0.99; gm.walkIn = 1e12; gm.tools.scale = true; supply(gm, 10); G.addClient(gm, 'darkweb'); gm.clients[0].tier = 'regular'; gm.clients[0].qty = 14; gm.prod.weed = 10;
+Math.random = () => 0.99; gm.walkIn = 1e12; gm.tools.scale = true; gm.tools.laptop = 1; supply(gm, 10); G.addClient(gm, 'darkweb'); gm.clients[0].tier = 'regular'; gm.clients[0].qty = 14; gm.prod.weed = 10;
 const paid = G.sellToClient(gm, 0); assert.strictEqual(gm.prod.weed, 0, 'short: sells what you have'); assert.strictEqual(paid, G.orderPrice(G.newState(), 'darkweb', 10));
 const v6 = G.newState(); v6.v = 6; v6.prod.weed = 4; v6.drying = [{ units: 8, remaining: 0 }]; v6.clients = [{ name: 'A', d: 'docks', qty: 2, want: 0, wait: 1, missed: 0 }];
 G.migrate(v6); assert.strictEqual(v6.prod.weed, 14); assert.strictEqual(v6.drying[0].wet, 112); assert([1, 2, 3.5].includes(v6.clients[0].qty));
@@ -271,7 +271,7 @@ console.log('ok bases');
   const lo = G.tierWeights({ rep: 30 }, 'downtown'), hi = G.tierWeights({ rep: 100 }, 'darkweb');
   assert(lo.dealer === 0 && lo.wholesale === 0, 'low REP: no dealers or wholesale'); assert(hi.wholesale > 0 && hi.dealer > hi.user, 'high REP dark web: big fish');
   Math.random = () => 0.999; // roll the biggest kind
-  const big = G.newState(); big.rep = 100; big.stats.earned = 1e6; big.tools.timer = 100; big.prod.weed = 0;
+  const big = G.newState(); big.rep = 100; big.stats.earned = 1e6; big.tools.laptop = 1; big.tools.timer = 100; big.prod.weed = 0;
   big.pots = Array.from({ length: 2 }, () => ({ state: 'empty', growth: 0, water: 0, health: 1 }));
   const c1 = G.addClient(big, 'darkweb'); assert.notStrictEqual(c1.tier, 'wholesale', '2 pots cannot supply a wholesale buyer');
   big.pots = Array.from({ length: 60 }, () => ({ state: 'empty', growth: 0, water: 0, health: 1 }));
@@ -291,3 +291,16 @@ console.log('ok bases');
 }
 { const f = G.newState(); f.prod.weed = 50; f.clients.push({ name: 'X', d: 'docks', tier: 'dealer', qty: 112, want: 1e6, wait: 0, missed: 0, bought: 0, cop: false, flags: [] });
   assert.strictEqual(G.sellToClient(f, 0), 0, 'a dealer wants the whole order'); f.prod.weed = 200; f.tools.scale = 1; assert(G.sellToClient(f, 0) > 0); console.log('ok full orders'); }
+// big buyers get their own slots; the dark web needs a laptop; REP heat starts above 80
+{
+  Math.random = () => 0.999; const sl = G.newState(); sl.rep = 100; sl.stats.earned = 1e6; sl.tools.timer = 200;
+  sl.pots = Array.from({ length: 200 }, () => ({ state: 'empty', growth: 0, water: 0, health: 1 }));
+  assert.strictEqual(G.bigMax(sl), 7); let n = 0; while (G.addClient(sl, 'downtown')) n++;
+  const u = G.slotsUsed(sl); assert.strictEqual(u.small, G.clientMax(sl)); assert.strictEqual(u.big, 7, 'big buyers fill their own slots');
+  assert.strictEqual(G.taskBlock(sl, 'scout', 'downtown'), 'Need more REP');
+  assert(!G.districtOpen(sl, 'darkweb'), 'no laptop, no dark web'); sl.tools.laptop = 1; assert(G.districtOpen(sl, 'darkweb'));
+  const dw = { name: 'Z', d: 'darkweb', tier: 'user', qty: 2, want: 1e6, wait: 0, missed: 0, bought: 0, cop: false, flags: [] };
+  sl.clients.push(dw); sl.prod.weed = 10; sl.tools.laptop = 0; assert.strictEqual(G.sellToClient(sl, sl.clients.length - 1), 0, 'dark web orders need the laptop');
+  const hh = G.newState(); hh.rep = 80; Math.random = () => 0.99; G.tick(hh, G.HOUR); assert.strictEqual(hh.heat, 0, '80 REP adds no heat');
+  console.log('ok slots');
+}
