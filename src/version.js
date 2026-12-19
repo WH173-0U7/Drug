@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 34;
+self.BUILD = 35;
 self.NOTES = [
+  {"build": 35, "notes": ["Bills now run on the real clock: rent and power are billed together every 30 real days, at real monthly rent and real electricity rates", "Can't pay? You owe it and it comes out of your cash as money comes in. Still owing 30 days later gets you evicted"]},
   {"build": 34, "notes": ["Rent is billed like real rent: a week's rent every 24 h (closet $207.69/week). Can't pay? It's owed and added to the next bill. Miss 3 in a row and you're evicted", "Browse property listings on your phone from the start (Home › Property). The Smartphone item is gone: if you bought one, you got $200 back"]},
   {"build": 33, "notes": ["Fresh look: icon tab bar, cleaner cards and buttons, a new slide-up menu", "Settings › Appearance: pick a theme (Burner, Midnight, Green Screen, Amber, Crimson, Daylight) and your own accent and good colors", "Works as an iPhone home-screen app: open the site in Safari › Share › Add to Home Screen"]},
   {"build": 32, "notes": ["Power bills: grow lights, fans, AC, dehumidifiers and carbon filters cost electricity while plants grow (Home shows power / day)", "REP climbs slower the higher it gets (about 80 after a week, 90 after two)", "Heat from a big name now levels off at 60 (lower with a Lawyer); only busts push it higher"]},

@@ -57,9 +57,9 @@
     const B = G.base(s), next = G.BASES[(s.base || 0) + 1];
     let h = label('Your base') + `<div class="list"><div class="pad"><b>🏠 ${B.name}</b><span class="sub">${B.desc}</span>
       <div class="stats"><div><b>${s.pots.length}/${G.maxPots(s)}</b><span>pots</span></div><div><b>${s.workers.length}/${G.crewMax(s)}</b><span>crew</span></div>
-      <div><b>${money(G.powerPerDay(s))}</b><span>power / day</span></div><div><b>${money(G.rentWeek(s))}</b><span>rent / wk</span></div></div>
-      <div class="rentline ${s.rent.owed ? 'late' : ''}">${s.rent.owed ? `⚠️ You owe <b>${money(s.rent.owed)}</b> rent · ${s.rent.late}/${G.EVICT_AFTER} missed, then eviction · next bill in <span data-live="rentdue"></span>`
-        : `Rent is billed weekly (every 24 h). Next bill <b>${money(G.rentWeek(s))}</b> in <span data-live="rentdue"></span>`}</div></div></div>`;
+      <div><b>${money(G.powerPerDay(s) * 30)}</b><span>power / mo</span></div><div><b>${money(B.rentMonth)}</b><span>rent / mo</span></div></div>
+      <div class="rentline ${s.rent.owed ? 'late' : ''}">${s.rent.owed ? `⚠️ You owe <b>${money(s.rent.owed)}</b> in bills. Paid from your cash as it comes in. Evicted in <span data-live="evict"></span> if it isn't.`
+        : `Bills are monthly (real clock). Next: <b>${money(B.rentMonth)}</b> rent + <b>${money(s.rent.power)}</b> power so far, due in <span data-live="rentdue"></span>`}</div></div></div>`;
     // First-time checklist: what you start with and what to do.
     if (!s.stats.earned || !s.stats.grown) {
       const grew = s.pots.some((p) => p.state !== 'empty') || s.drying.length || s.stats.grown > 0;
@@ -89,7 +89,7 @@
     else s.listings.forEach((L, k) => {
       const T = G.BASES[L.type], why = G.moveBlock(s, k);
       const extra = [T.lab ? 'lab space' : '', T.tools ? '' : 'fits all equipment'].filter(Boolean).join(' · ');
-      h += item(L.name, `${L.pots} pots · ${L.crew} crew · rent ${money(L.rentMonth * 12 / 52)}/wk${extra ? ' · ' + extra : ''}<br>Up for <span data-live="listing:${k}"></span>`,
+      h += item(L.name, `${L.pots} pots · ${L.crew} crew · rent ${money(L.rentMonth)}/mo${extra ? ' · ' + extra : ''}<br>Up for <span data-live="listing:${k}"></span>`,
         btn(`data-move="${k}"`, why && why !== 'Need ' + money(L.cost) ? why : `Move ${money(L.cost)}`, !why));
     });
     h += '</div>';
@@ -255,7 +255,7 @@
       <li><b>Grow:</b> fill → plant → water (lasts ~6 h) → harvest after ~24 h of watered growth → dry 3 h (a rack and dehumidifier keep quality up) → trim. ~100 g per healthy plant. 1 real hour ≈ 4 days of plant life.</li>
       <li>You do one chore at a time. A dry plant stops growing and dies after ~6 h (never while you're away).</li>
       <li><b>Clients:</b> they text when they want weed and wait up to 3 h. Ignore 3 times and they leave. New ones find you (Find speeds it up), but only as many as your REP allows and your pots and stock can keep supplied.</li>
-      <li><b>Your base</b> (Home) sets the limits: pot space, crew, which equipment fits, upgrade caps and lab space. Time runs fast for bills: rent is a week's rent billed every 24 real hours. Unpaid rent is owed and added to the next bill; miss 3 bills in a row and you're evicted back to a rented room. Lights, fans, AC, dehumidifiers and carbon filters also run up a power bill while plants are growing (shown on Home). To move, browse listings on your phone (Home): each place has its own price, rent and space.</li>
+      <li><b>Your base</b> (Home) sets the limits: pot space, crew, which equipment fits, upgrade caps and lab space. Rent and power are billed together every 30 real days. If you can't pay, you owe it and it comes out of your cash as money comes in; still owing 30 days later gets you evicted back to a rented room. Lights, fans, AC, dehumidifiers and carbon filters also run up the power bill while plants are growing (real rates, shown on Home). To move, browse listings on your phone (Home): each place has its own price, rent and space.</li>
       <li><b>Gear</b> (Shop › Basics / Grow / Harvest / Stealth): a light timer is needed to flower. Bulky gear covers a few pots per unit, so bigger grows need more units. Bigger places fit bigger gear.</li>
       <li><b>Crew:</b> clients who've bought ${G.CREW.trustBuys}+ times (★) can be hired. Growers do chores for $${G.CREW.roles.grower.wagePerHour}/h; runners deliver for a ${G.CREW.roles.runner.cut * 100}% cut. They keep working while you're away.</li>
       <li><b>Buyers</b> are users, regulars, dealers or wholesale, and never change. Dealers come from 40 REP and wholesale from 70 REP (more on the dark web, which needs a laptop), and only if you can supply them. Big buyers get their own slots. Bigger orders, lower price per gram.</li>
@@ -295,6 +295,7 @@
       else if (k === 'dry' && s.drying[+i]) el.textContent = secs(s.drying[+i].remaining);
       else if (k === 'listing' && s.listings && s.listings[+i]) el.textContent = secs(s.listings[+i].expires);
       else if (k === 'rentdue') el.textContent = secs(s.rent.due);
+      else if (k === 'evict') el.textContent = secs(G.EVICT_MS - s.rent.late);
       else if (p && k in p) el.style.width = pct(p[k]);
     });
   }

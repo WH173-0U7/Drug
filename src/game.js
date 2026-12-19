@@ -1,6 +1,6 @@
 // Game logic (no DOM here, so it can be tested in Node).
 (function (root) {
-  const VERSION = 17; // older saves are migrated, not wiped (see migrate)
+  const VERSION = 18; // older saves are migrated, not wiped (see migrate)
   // Everything runs on the real clock (no in-game days).
   const MIN = 60000, HOUR = 60 * MIN;
   const MARKET_MS = 10 * MIN;            // prices, demand and story events refresh this often
@@ -40,27 +40,27 @@
     laptop:   { cat: 'basics',  name: 'Laptop + VPN',        cost: 600, desc: 'Access the dark web market (opens at $5,000 earned)' },
     // Grow
     timer:    { cat: 'grow',    name: 'Outlet Timer',        cost: 12,  covers: 4,  desc: 'Switches the light to 12/12: plants can\'t flower without one' },
-    light:    { cat: 'grow',    name: 'LED Grow Light',      cost: 100, covers: 2,  power: 40,  desc: '+25% yield (real light beats a window)' },
-    fan:      { cat: 'grow',    name: 'Clip Fan',            cost: 25,  covers: 2,  power: 8,   desc: 'Airflow: stronger stems, no mold: +5% yield' },
+    light:    { cat: 'grow',    name: 'LED Grow Light',      cost: 100, covers: 2,  power: 0.36, desc: '+25% yield (real light beats a window)' },
+    fan:      { cat: 'grow',    name: 'Clip Fan',            cost: 25,  covers: 2,  power: 0.08, desc: 'Airflow: stronger stems, no mold: +5% yield' },
     hygro:    { cat: 'grow',    name: 'Soil Moisture Meter', cost: 12,               desc: 'Warns you when a plant is getting dry' },
     ph:       { cat: 'grow',    name: 'pH Meter',            cost: 20,               desc: 'Balanced soil: +10% yield' },
     nutes:    { cat: 'grow',    name: 'Nutrient Kit',        cost: 45,  covers: 6,  desc: 'Feeding schedule: +15% yield' },
     tent:     { cat: 'grow',    name: 'Grow Tent (2×4 ft)',  cost: 120,              desc: 'Room for 4 more pots' },
-    ac:       { cat: 'grow',    name: 'Portable AC',         cost: 400, covers: 8,  power: 180, desc: 'Keeps the room cool: plants grow 10% faster' },
+    ac:       { cat: 'grow',    name: 'Portable AC',         cost: 400, covers: 8,  power: 1.92, desc: 'Keeps the room cool: plants grow 10% faster' },
     co2:      { cat: 'grow',    name: 'CO2 Kit',             cost: 500, covers: 20, desc: 'Tank + controller: +20% yield' },
     // Harvest
     rack:     { cat: 'harvest', name: 'Drying Rack',         cost: 30,  covers: 4,  desc: 'Hang buds properly: better quality (holds 4 harvests)' },
-    dehum:    { cat: 'harvest', name: 'Dehumidifier',        cost: 220, covers: 10, power: 55,  desc: 'Controlled humidity while drying: better quality, no mold' },
+    dehum:    { cat: 'harvest', name: 'Dehumidifier',        cost: 220, covers: 10, power: 0.58, desc: 'Controlled humidity while drying: better quality, no mold' },
     jars:     { cat: 'harvest', name: 'Curing Jars (set)',   cost: 30,  covers: 4,  desc: 'Cured buds sell for 10% more' },
     sealer:   { cat: 'harvest', name: 'Vacuum Sealer',       cost: 80,               desc: 'Stored weed keeps its quality (otherwise it slowly goes stale)' },
     trimmer:  { cat: 'harvest', name: 'Trimming Machine',    cost: 250,              desc: 'Trimming is 3x faster' },
     // Stealth
     bags:     { cat: 'stealth', name: 'Smell-Proof Bags',    cost: 15,               desc: 'Hide your stash: a bust finds 15% less of your weed' },
-    filter:   { cat: 'stealth', name: 'Carbon Filter + Fan', cost: 150, covers: 8,  power: 35,  desc: 'Kills the grow smell: base raids up to 30% less likely' },
+    filter:   { cat: 'stealth', name: 'Carbon Filter + Fan', cost: 150, covers: 8,  power: 0.38, desc: 'Kills the grow smell: base raids up to 30% less likely' },
   };
-  // Power bill: \$/day per unit while it runs. Real draw x \$0.16/kWh, scaled like grow time (a 24 h
-  // in-game grow stands for ~3 months), so one day's bill is about one real grow cycle's electricity:
-  // ~150 W light 15 h/day, ~1 kW AC, ~300 W dehumidifier, ~100 W inline fan, ~20 W clip fan.
+  // Power: \$ per real day per unit while it runs, at a real \$0.16/kWh: ~150 W light 15 h/day,
+  // ~20 W clip fan 24 h, ~1 kW AC 12 h, ~300 W dehumidifier 12 h, ~100 W inline fan 24 h.
+  // It adds up on the meter and is billed with the rent once a month (real clock).
   // Only the units needed for the plants you're growing run (spare gear stays unplugged).
   function powerPerDay(s) {
     const growing = s.pots.filter((p) => p.state === 'growing').length;
@@ -72,7 +72,7 @@
   const TOOL_CATS = { basics: 'Basics', grow: 'Grow', harvest: 'Harvest', stealth: 'Stealth' };
 
   // Bases: where you operate. Your base sets the limits: pot space, crew, which equipment fits,
-  // upgrade caps and lab space. Rent is real money per real hour (monthly rent / 720 hours).
+  // upgrade caps and lab space. Rent and power are billed monthly on the real clock (see Bills).
   // Small gear fits anywhere; bulky or power-hungry gear needs a bigger place.
   const SMALL = ['laptop', 'can', 'scissors', 'scale', 'timer', 'light', 'fan', 'hygro', 'ph', 'nutes', 'rack', 'jars', 'sealer', 'bags'];
   const BASES = [
@@ -117,34 +117,44 @@
     const L = s.listings.splice(k, 1)[0];
     s.cash = c2(s.cash - L.cost); s.base = L.type;
     s.prop = { name: L.name, rentMonth: L.rentMonth, pots: L.pots, crew: L.crew };
-    s.rent.due = RENT_MS; s.rent.late = 0; // move-in cost covers the first week
-    say(s, `Moved into the ${L.name}. ${L.pots} pot spaces, room for ${L.crew} crew, rent ${cash(rentWeek(s))}/week.`, 'base');
+    s.rent.due = MONTH_MS; s.rent.late = 0; // move-in cost covers the first month
+    say(s, `Moved into the ${L.name}. ${L.pots} pot spaces, room for ${L.crew} crew, rent ${cash(L.rentMonth)}/month (first month paid).`, 'base');
     return true;
   }
-  // ---- Rent ----
-  // Like grow time, the calendar runs fast: one real day is one week of rent. Rent is billed as a
-  // lump every 24 real hours (weekly rent = monthly x 12 / 52). Whatever you can't pay is owed and
-  // collected with the next bill. 3 missed bills in a row and the landlord evicts you.
-  const RENT_MS = 24 * 3600000, EVICT_AFTER = 3;
-  const rentWeek = (s) => c2(base(s).rentMonth * 12 / 52);
-  const rentPerHour = (s) => rentWeek(s) / 24; // average cost, for planning
+  // ---- Bills (real clock) ----
+  // Rent and power are billed together every 30 real days, like real monthly bills. Power is metered
+  // as you go. What you can't pay is owed and taken from your cash as soon as you have it. If you
+  // still owe 30 days after the bill was due, the landlord evicts you.
+  const MONTH_MS = 30 * 24 * 3600000, EVICT_MS = 30 * 24 * 3600000;
+  const rentPerHour = (s) => base(s).rentMonth / 720; // average cost, for planning
   function rentClock(s, ms) {
+    s.rent.power += powerPerDay(s) * ms / (24 * HOUR);
+    if (s.rent.owed > 0) { // pay down what you owe as soon as there's cash
+      const pay = Math.min(s.cash, s.rent.owed);
+      if (pay > 0) { s.cash = c2(s.cash - pay); s.rent.owed = c2(s.rent.owed - pay); s.stats.bills = c2((s.stats.bills || 0) + pay); }
+      if (s.rent.owed > 0) {
+        const before = s.rent.late; s.rent.late += ms;
+        if (before < EVICT_MS - 7 * 24 * HOUR && s.rent.late >= EVICT_MS - 7 * 24 * HOUR) say(s, `Eviction notice: pay the ${cash(s.rent.owed)} you owe within 7 days or you're out.`, 'base');
+        if (s.rent.late >= EVICT_MS) { evict(s); return; }
+      } else { s.rent.late = 0; say(s, 'Back rent paid off. The landlord is off your back.', 'base'); }
+    }
     s.rent.due -= ms;
     if (s.rent.due > 0) return;
-    s.rent.due += RENT_MS;
-    const bill = c2(rentWeek(s) + s.rent.owed), paid = Math.min(s.cash, bill);
-    s.cash = c2(s.cash - paid); s.rent.owed = c2(bill - paid); s.stats.bills = c2((s.stats.bills || 0) + paid);
-    if (!s.rent.owed) { s.rent.late = 0; say(s, `Paid ${cash(paid)} rent for the week.`, 'base'); return; }
-    s.rent.late++;
-    if (s.rent.late < EVICT_AFTER) { say(s, `Rent is late: you owe ${cash(s.rent.owed)}. ${EVICT_AFTER - s.rent.late} more missed and you're evicted.`, 'base'); return; }
-    evict(s);
+    s.rent.due += MONTH_MS;
+    const rent = base(s).rentMonth, power = c2(s.rent.power), bill = c2(rent + power), paid = Math.min(s.cash, bill);
+    s.rent.power = 0;
+    s.cash = c2(s.cash - paid); s.stats.bills = c2((s.stats.bills || 0) + paid);
+    if (paid >= bill) { say(s, `Paid this month's bills: ${cash(rent)} rent + ${cash(power)} power.`, 'base'); return; }
+    if (!s.rent.owed) s.rent.late = 0;
+    s.rent.owed = c2(s.rent.owed + bill - paid);
+    say(s, `Couldn't cover this month's bills (${cash(bill)}): you owe ${cash(s.rent.owed)}. Pay it within 30 days or you're evicted.`, 'base');
   }
   // Evicted: you're out with what you can carry. You land in a room with a closet again; extra pots
   // (and their plants) are sold off, crew you have no room for walk, base fixtures stay behind.
   // Gear that doesn't fit goes into storage. What you owe still follows you.
   function evict(s) {
     const from = base(s).name;
-    s.base = 0; s.prop = null; s.rent.late = 0; s.rent.due = RENT_MS; s.listings = [];
+    s.base = 0; s.prop = null; s.rent.late = 0; s.rent.due = MONTH_MS; s.listings = [];
     const keep = maxPots(s), extra = Math.max(0, s.pots.length - keep);
     if (extra) { s.pots.length = keep; s.cash = c2(s.cash + extra * GROW.potCost * RESALE); }
     if (s.task && POT_JOBS.includes(s.task.kind) && s.task.pot >= keep) s.task = null;
@@ -281,7 +291,7 @@
       base: 0,     // index into BASES (the type of place)
       prop: null,  // the listing you moved into: { name, rentMonth, pots, crew } (null = the starting closet)
       listings: [], // property listings from browsing on your phone
-      rent: { due: 2 * 24 * 3600000, owed: 0, late: 0 }, // first two weeks are paid up
+      rent: { due: 30 * 24 * 3600000, owed: 0, late: 0, power: 0 }, // bills every 30 real days; first month's rent is paid (late = ms overdue)
       task: null,   // { kind, pot, remaining, total }: what you're doing with your hands
       drying: [],   // [{ wet, remaining }]: wet = fresh-cut grams
       clients: [],  // [{ name, d, qty, want, wait, missed }]: want = ms left on their request (0 = no request), wait = ms until they text again
@@ -364,6 +374,7 @@
       if (s.tools.phone) { s.cash = c2(s.cash + 200); say(s, 'You browse listings on your own phone now: your smartphone was sold back for $200.00.', 'system'); }
       delete s.tools.phone; s.v = 17;
     }
+    if (s.v === 17) { s.rent = { due: 30 * 24 * 3600000, owed: s.rent.owed || 0, late: 0, power: 0 }; s.v = 18; } // monthly bills on the real clock
     return s;
   }
 
@@ -384,6 +395,7 @@
   function dur(ms) {
     const t = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, sec = t % 60;
     const two = (n) => String(n).padStart(2, '0');
+    if (h >= 48) return `${Math.floor(h / 24)}d ${two(h % 24)}h ${two(m)}m`;
     if (h) return `${h}h ${two(m)}m ${two(sec)}s`;
     if (m) return `${m}m ${two(sec)}s`;
     return sec + 's';
@@ -866,9 +878,6 @@
   function advance(s, ms, offline) {
     if (s.listings && s.listings.length) s.listings = s.listings.filter((L) => (L.expires -= ms) > 0);
     s.now = (s.now || Date.now()) + ms;
-    const power = powerPerDay(s) / 24 * ms / HOUR;
-    s.stats.bills = (s.stats.bills || 0) + Math.min(s.cash, power);
-    s.cash = Math.max(0, s.cash - power);
     rentClock(s, ms);
     heatClock(s, ms);
     clientClock(s, ms);
@@ -910,7 +919,7 @@
     s.lastSeen = now; s.now = now;
   }
 
-  const api = { rentWeek, rentClock, evict, RENT_MS, EVICT_AFTER, powerPerDay, heatFloor, bigMax, slotsUsed, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, copChance, cutOff, clientName, makeListing, moveBlock, moveTo, supplyPerDay, demandPerDay, canKeepUp, clientMax, baseRaidChance, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
+  const api = { rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, bigMax, slotsUsed, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, copChance, cutOff, clientName, makeListing, moveBlock, moveTo, supplyPerDay, demandPerDay, canKeepUp, clientMax, baseRaidChance, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
     sell, bustChance, productPrice, buyUpgrade, tick, catchUp, batchSize, jobTime, unlocked };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);

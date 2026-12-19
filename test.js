@@ -235,17 +235,19 @@ bs.cash = 100; assert(G.buyPot(bs) && G.buyPot(bs) && !G.buyPot(bs), 'closet fit
 bs.cash = 1000; assert(!G.buyTool(bs, 'tent'), 'no tent in a closet'); assert(G.buyTool(bs, 'light'));
 assert.strictEqual(G.upgradeCap(bs, 'stash'), 1); bs.cash = 1e4; assert(G.buyUpgrade(bs, 'stash') && !G.buyUpgrade(bs, 'stash'), 'upgrade capped by base');
 bs.tools.timer = 1; G.addClient(bs, 'docks'); bs.clients[0].bought = 5; assert(!G.canHire(bs, 0), 'no room for crew in a closet');
-assert.strictEqual(G.rentWeek(bs), 207.69, 'closet: $900/mo = $207.69/week');
-{ // rent: billed as a lump every 24 h (a week of rent), first bill after 48 h; unpaid rent is owed; 3 misses = eviction
-  const r = G.newState(); r.cash = 1000; r.prod.weed = 0; const t = (h) => { for (let x = 0; x < h; x++) G.tick(r, G.HOUR); };
-  t(47); assert.strictEqual(r.cash, 1000, 'first two weeks paid'); t(1); assert.strictEqual(r.cash, 792.31);
-  r.cash = 100; t(24); assert.strictEqual(r.cash, 0); assert.strictEqual(r.rent.owed, 107.69); assert.strictEqual(r.rent.late, 1);
-  r.cash = 500; t(24); assert.strictEqual(r.cash, 184.62, 'owed collected with the next bill'); assert.strictEqual(r.rent.late, 0);
+{ // bills: rent + metered power every 30 real days; unpaid is owed and paid from cash as it comes; evicted 30 days late
+  const r = G.newState(); r.cash = 2000; r.prod.weed = 0; const D = 24 * G.HOUR; const t = (days) => { for (let x = 0; x < days * 24; x++) { r.pots.forEach((p) => { p.water = 1; }); G.tick(r, G.HOUR); } };
+  r.tools.light = 1; r.pots = [{ state: 'growing', growth: 0, water: 1, health: 1 }];
+  t(29); assert.strictEqual(r.cash, 2000, 'first month paid, power only metered'); assert(Math.abs(r.rent.power - 29 * 0.36) < 0.01);
+  t(1); assert(Math.abs(r.cash - (2000 - 900 - 30 * 0.36)) < 0.05, 'month bill: $900 rent + real power'); assert.strictEqual(r.rent.power, 0);
+  r.pots = []; r.cash = 100; t(30); assert.strictEqual(r.cash, 0); assert.strictEqual(r.rent.owed, 800);
+  r.cash = 300; G.tick(r, G.MIN); assert.strictEqual(r.cash, 0); assert.strictEqual(r.rent.owed, 500, 'paid down as cash comes in');
   // eviction from a house: back to a closet, extra pots sold, crew walks, fixtures stay, debt follows
-  r.base = 2; r.prop = null; r.pots = Array(6).fill(0).map(() => ({ state: 'growing', growth: 0.5, water: 1, health: 1 })); r.up.drip = 2; r.up.lawyer = 3;
-  r.workers = [{ name: 'A', role: 'grower', task: null }]; r.cash = 0;
-  t(24 * 3); assert.strictEqual(G.base(r).id, 'closet'); assert.strictEqual(r.pots.length, 2); assert.strictEqual(r.cash, 16, '4 pots sold at half price');
-  assert(!r.workers.length && r.up.drip === 0 && r.up.lawyer === 1); assert(r.rent.owed > 1000 && r.rent.late === 0); assert(r.log.some((l) => /EVICTED/.test(l.msg)));
+  r.base = 2; r.prop = null; r.pots = Array(6).fill(0).map(() => ({ state: 'empty', growth: 0, water: 0, health: 1 })); r.up.drip = 2; r.up.lawyer = 3;
+  r.workers = [{ name: 'A', role: 'grower', task: null }];
+  t(25); assert(r.log.some((l) => /Eviction notice/.test(l.msg))); t(5);
+  assert.strictEqual(G.base(r).id, 'closet'); assert.strictEqual(r.pots.length, 2);
+  assert(!r.workers.length && r.up.drip === 0 && r.up.lawyer === 1); assert(r.rent.owed > 0 && r.rent.late === 0); assert(r.log.some((l) => /EVICTED/.test(l.msg)));
 }
 // moving: browse listings on your phone from the start, then pick one
 assert.strictEqual(G.taskBlock(bs, 'browse'), ''); bs.cash = 1e4; assert(!G.TOOLS.phone, 'no smartphone to buy');
