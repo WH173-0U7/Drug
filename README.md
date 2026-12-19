@@ -24,8 +24,8 @@ The loop: **buy gear and supplies (Shop) → grow weed (Grow) → sell to client
 | Tab | What you do |
 |---|---|
 | **Home** (opens first) | Your base and its limits, a getting-started checklist (until your first sale and harvest; ✕ Hide dismisses it), an overview (stock, plants, drying, clients waiting, crew, heat; tap to jump), recent activity, and **Property** listings to move to. |
-| **Grow** | Your pots, grouped: **needs you** (ready, thirsty, dead, empty, stuck without a timer) then **growing fine**; and the drying rack. |
-| **Shop** | Sub-tabs **Supplies** (seeds, soil), **Basics** (pots, can, scissors, scale, laptop), **Grow**, **Harvest**, **Stealth**. |
+| **Drugs** (tab id `grow`) | **Stock**: each product with amount, weed grade, street price (average over your districts), plug price, drought/flood tag, and its Selling switch (the only place to change what you sell; Chats shows a summary line); seeds on hand; what's still locked and at what REP. **Pots**: grouped **needs you** then **growing fine** (seed count on top; Premium tag). **Drying**: batches with their grade. |
+| **Shop** | By purpose: **Grow** (Essentials: pot, soil, a "seeds: text your plug" row, can, timer · Lights & climate · Plant care), **Harvest** (Cutting · Drying & curing), **Dealing** (Selling: scale, bags · Stealth: carbon filter · Online: laptop), plus **Lab** if cooking ever unlocks. Gear that doesn't fit your place is listed last under "Needs a bigger place". |
 | **Clients** | A phone messaging app. Sub-tabs **Chats** (what you're selling as toggles on top, your plug pinned, then one thread per number, waiting requests first, unread badge), **Contacts** (saved contacts A–Z, unknown numbers, how fast word of mouth brings people), **Crew** (book shifts). There's no way to go looking for clients: they find you. |
 
 Hidden for now: **Store** (cutting), only useful for cocaine/meth.
@@ -43,6 +43,14 @@ Hidden for now: **Store** (cutting), only useful for cocaine/meth.
 
 ### The plug (pinned in Clients › Chats)
 A supplier you text: a named contact with their own number (names are retired like everyone else's). The thread works like texting: **What you got?** (they reply with today's price per unit) and **Any deals?** (they reply with the bulk discounts: 10% off 50+, 20% off 100+, 30% off 500+, 1,000 max a drop). To order, pick the product, type how many and tap Send; they reply with the total, or tell you you're short. You pay up front and it's dropped off 2–4 real hours later (works while the app is closed; they text when it's dropped). Plug prices drift a little over time. Your first order of a product puts it on what you're selling (you can turn it off in Chats). Pills carry a bit less cop risk than weed for Adderall (0.8×); MDMA (1.3×) and LSD (1.2×) carry more. Settings live in `PLUG` / `PACKS` in `src/game.js`. Only one plug at a time; `newPlug()` makes a fresh one (name, number, empty thread), ready for a future "your plug got burned, find a new one" feature.
+
+**What the plug sells grows with your REP:** Adderall and regular seeds from the start; Xanax at REP 55, premium seeds at 58, LSD at 60, MDMA at 65 (`PLUG[r].rep`, `SEEDS[r].rep`). Once reached it stays unlocked (`s.unlocked`), and the plug texts you. Locked items can't be ordered or put on your selling menu.
+
+**Seeds come from the plug** (illegal, so not in the Shop): regular ($8, genetics 0.8, 50 max a drop) and premium ($22, genetics 0.95). Planting uses premium first.
+
+**Weed quality** (`s.purity.weed`, 0–1; graded Schwag < 0.66 ≤ Mids < 0.76 ≤ Good < 0.88 ≤ Top shelf): a batch = seed genetics × (0.75 + 0.25 × plant health) × drying (0.85, +0.075 rack, +0.075 dehumidifier). Batches mix into your stock's average; it goes stale toward 0.7 without a vacuum sealer. Weed price × (0.3 + 0.8 × quality); REP per sale (quality − 0.5) × 2. Clients react: top shelf sometimes gets talked about (extra buzz, they come back sooner); mids and schwag can get complaints (they wait longer). New games start with 5 g of Good (0.875).
+
+**Market** (`MARKET`): every 10-minute market tick there's a small chance a product hits a **drought** (street ×1.35, plug ×1.6, 100 max a drop) or a **flood** (street ×0.75, plug ×0.8) for 2–5 real days. The plug texts about pill events; weed events go in the news. Shown in Drugs › Stock.
 
 **Relationship** (`PLUG_REL`): trust 0–100 (starts 25), shown in the chat header as Cold / New / Solid / Tight. Each paid order builds it (+2, more for big orders); texting an order you can't pay for costs 2; going quiet over 14 days slowly drifts it down to 20. Cold (under 15) means prices 15% up; above 40 prices come down, to 10% off at 100. At 50+ the plug offers to **front** you when you're short (up to trust × $20, one front at a time): take it and you owe the full price in 3 days (**Pay back** in the chat, partial payments OK). Paying on time +5. Late: a text a day, −10 then −5 a day, and after a week they cut you off (trust 0, no orders) until you pay. No heat from any of this.
 

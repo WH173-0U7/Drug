@@ -54,7 +54,7 @@ const run = (ms) => { for (let i = 0; i < ms; i += 500) G.tick(g, 500); };
 const doTask = (kind, i) => { assert(G.startTask(g, kind, i), kind + ' should start: ' + G.taskBlock(g, kind, i)); run(G.ACTIONS[kind].ms); assert(!g.task); };
 assert(G.buyPot(g) && G.buyTool(g, 'can') && G.buyTool(g, 'scissors') && G.buyTool(g, 'timer'));
 assert(!G.buyTool(g, 'can'), 'tools are one-time');
-assert(G.buy(g, 'soil', 1) && G.buy(g, 'seeds', 1));
+assert(G.buy(g, 'soil', 1) && !G.buy(g, 'seeds', 1), 'seeds are not in the shop'); g.ing.seeds = 1;
 assert.strictEqual(G.taskBlock(g, 'plant', 0), 'No soil');
 doTask('fill', 0); assert.strictEqual(g.ing.soil, 0.5, 'one bag fills two pots');
 G.startTask(g, 'plant', 0); assert.strictEqual(G.taskBlock(g, 'water', 0), 'Busy', 'one chore at a time'); run(G.ACTIONS.plant.ms);
@@ -68,7 +68,7 @@ assert.strictEqual(g.drying[0].wet, G.GROW.yieldG * G.GROW.wetRatio, 'wet weight
 assert.strictEqual(G.taskBlock(g, 'trim', 0), 'Nothing dry');
 run(G.GROW.dryMs); doTask('trim', 0);
 assert.strictEqual(g.prod.weed, G.GROW.yieldG, 'healthy plant: ~100 g dry'); assert.strictEqual(g.drying.length, 0);
-assert(Math.abs(g.purity.weed - 0.85) < 0.005, 'dried without a rack or dehumidifier: 85% quality');
+assert(Math.abs(g.purity.weed - 0.8 * 0.85 * (0.75 + 0.25 * 1)) < 0.01, 'regular seeds, dried without a rack or dehumidifier'); assert.strictEqual(G.grade(g.purity.weed), 'Mids');
 // no 12/12 timer: the plant never flowers
 const nt = G.newState(); nt.pots = [{ state: 'growing', growth: 0.4, water: 1, health: 1 }]; nt.up.drip = 4;
 for (let i = 0; i < 6; i++) { nt.pots[0].water = 1; G.tick(nt, G.HOUR); } assert(nt.pots[0].growth < G.FLOWER_AT && G.plantStage(nt.pots[0]) === 'vegetative', 'stuck in veg');
@@ -182,14 +182,14 @@ assert(Math.abs(G.yieldAt(eq, 0) - 1.25 * 1.05 * 1.1 * 1.15) < 1e-9, 'yield gear
 assert(!G.buyTool(eq, 'co2'), 'CO2 needs a warehouse');
 // drying quality: rack + dehumidifier = top quality
 G.buyTool(eq, 'rack'); G.buyTool(eq, 'dehum'); eq.tools.can = eq.tools.scissors = 1;
-eq.pots[0].growth = 1; assert(G.startTask(eq, 'harvest', 0)); G.tick(eq, G.ACTIONS.harvest.ms);
-assert.strictEqual(eq.drying[0].q, 1, 'rack + dehumidifier: full quality');
+eq.pots[0].growth = 1; eq.pots[0].gen = G.SEEDS.pseeds.gen; assert(G.startTask(eq, 'harvest', 0)); G.tick(eq, G.ACTIONS.harvest.ms);
+assert.strictEqual(eq.drying[0].q, G.SEEDS.pseeds.gen, 'premium seeds + rack + dehumidifier: top quality'); assert.strictEqual(G.grade(eq.drying[0].q), 'Top shelf');
 // moisture meter warns once per dry spell
 const mm = G.newState(); mm.tools.hygro = 1; mm.tools.timer = 1; mm.pots = [{ state: 'growing', growth: 0.2, water: 0.16, health: 1 }];
 G.tick(mm, 0.02 * G.GROW.waterMs); assert(mm.log.some((l) => /getting dry/.test(l.msg))); const nlog = mm.log.length; G.tick(mm, G.MIN); assert.strictEqual(mm.log.length, nlog);
 // stale stock without a vacuum sealer
-const st = G.newState(); st.prod.weed = 100; G.tick(st, 24 * G.HOUR); assert(st.purity.weed < 0.98, 'goes stale');
-const st2 = G.newState(); st2.prod.weed = 100; st2.tools.sealer = 1; G.tick(st2, 24 * G.HOUR); assert.strictEqual(st2.purity.weed, 1, 'sealed: stays fresh');
+const st = G.newState(); st.prod.weed = 100; G.tick(st, 24 * G.HOUR); assert(st.purity.weed < 0.86, 'goes stale');
+const st2 = G.newState(); st2.prod.weed = 100; st2.tools.sealer = 1; G.tick(st2, 24 * G.HOUR); assert.strictEqual(st2.purity.weed, 0.875, 'sealed: stays fresh');
 // stealth
 const e2 = G.newState(); e2.cash = 5000; e2.base = 2; e2.pots = Array.from({ length: 8 }, () => ({ state: 'empty', growth: 0, water: 0, health: 1 }));
 for (const t of ['bags', 'filter']) assert(G.buyTool(e2, t), t);
@@ -384,7 +384,7 @@ console.log('ok bases');
   Math.random = () => 0.4;
   const p = G.newState(); p.cash = 20;
   assert(p.plug.name && p.plug.phone && p.plug.msgs.length === 1, 'plug says hi');
-  assert(G.plugAsk(p, 'menu') && /addy \$3\.00/.test(p.plug.msgs[p.plug.msgs.length - 1].text));
+  assert(G.plugAsk(p, 'menu') && /addy \$3\.00/.test(p.plug.msgs[p.plug.msgs.length - 2].text));
   assert(G.plugAsk(p, 'deals') && /50\+ 10% off/.test(p.plug.msgs[p.plug.msgs.length - 2].text));
   assert(!G.plugOrder(p, 'adderall', 10) && /short/.test(p.plug.msgs[p.plug.msgs.length - 1].text), 'plug tells you you are short');
   p.cash = 100; assert(G.plugOrder(p, 'adderall', 10)); G.tick(p, 5 * G.HOUR); assert.strictEqual(p.prod.adderall, 10);
@@ -395,7 +395,7 @@ console.log('ok bases');
 }
 // phone notifications: what's coming up while the app is closed
 { const st = G.newState(); st.cash = 1e5; assert.strictEqual(G.upcoming(st).length, 0);
-  G.plugOrder(st, 'xanax', 50); st.task = { kind: 'shift', remaining: 3 * G.HOUR, total: 4 * G.HOUR };
+  G.plugOrder(st, 'adderall', 50); st.task = { kind: 'shift', remaining: 3 * G.HOUR, total: 4 * G.HOUR };
   st.pots = [{ state: 'growing', growth: 0.5, water: 1, health: 1 }]; st.drying = [{ wet: 100, remaining: G.HOUR, q: 1 }];
   const u = G.upcoming(st), k = (x) => u.filter((e) => e.kind === x);
   assert.strictEqual(k('delivery').length, 1); assert.strictEqual(k('job')[0].ms, 3 * G.HOUR); assert.strictEqual(k('grow').length, 2);
@@ -411,17 +411,17 @@ console.log('ok bases');
 // plug relationship: trust, prices, fronts, debts
 { const st = G.newState(), P = st.plug, D = 24 * G.HOUR;
   assert.strictEqual(G.plugTrust(st), G.PLUG_REL.start); assert.strictEqual(G.plugMult(st), 1);
-  st.cash = 0; assert(!G.plugOrder(st, 'xanax', 10)); assert(G.plugTrust(st) < G.PLUG_REL.start, 'wasting their time costs trust'); assert(!P.front, 'no front for a new plug');
+  st.cash = 0; assert(!G.plugOrder(st, 'adderall', 10)); assert(G.plugTrust(st) < G.PLUG_REL.start, 'wasting their time costs trust'); assert(!P.front, 'no front for a new plug');
   P.trust = 10; assert(G.plugMult(st) > 1, 'cold plug charges more'); P.trust = 100; assert(G.plugMult(st) < 1, 'tight plug gives a break');
-  P.trust = 60; st.cash = 0; assert(!G.plugOrder(st, 'xanax', 10)); assert(P.front, 'solid plug offers a front');
+  P.trust = 60; st.cash = 0; assert(!G.plugOrder(st, 'adderall', 10)); assert(P.front, 'solid plug offers a front');
   const cost = P.front.cost; assert(G.takeFront(st, true)); assert.strictEqual(P.debt.amount, cost); assert.strictEqual(P.orders.length, 1);
-  assert(!G.plugOrder(st, 'xanax', 10) && !P.front, 'one front at a time');
+  assert(!G.plugOrder(st, 'adderall', 10) && !P.front, 'one front at a time');
   st.cash = cost; const t0 = G.plugTrust(st); assert(G.payPlug(st)); assert(!P.debt && G.plugTrust(st) > t0, 'paid on time');
   // late: nags, then cut off after a week, then paying fixes it
-  st.cash = 0; assert(!G.plugOrder(st, 'xanax', 10)); assert(G.takeFront(st, true));
+  st.cash = 0; assert(!G.plugOrder(st, 'adderall', 10)); assert(G.takeFront(st, true));
   const tBefore = G.plugTrust(st); G.plugClock(st, 3 * D + G.MIN); assert(G.plugTrust(st) < tBefore && P.debt.nags === 1);
   G.plugClock(st, 8 * D); assert(P.cut && G.plugTrust(st) === 0);
-  st.cash = 1e4; assert(!G.plugOrder(st, 'xanax', 10), 'cut off'); assert(G.payPlug(st)); assert(!P.cut && G.plugTrust(st) === 10); assert(G.plugOrder(st, 'xanax', 10));
+  st.cash = 1e4; assert(!G.plugOrder(st, 'adderall', 10), 'cut off'); assert(G.payPlug(st)); assert(!P.cut && G.plugTrust(st) === 10); assert(G.plugOrder(st, 'adderall', 10));
   assert(G.upcoming(st).some((e) => e.kind === 'delivery'));
   // migration from v21
   const old = JSON.parse(JSON.stringify(G.newState())); old.v = 21; for (const k of ['trust', 'idle', 'debt', 'cut', 'front']) delete old.plug[k]; old.plug.seen = { xanax: 100 };
@@ -434,3 +434,27 @@ console.log('ok bases');
   const st2 = G.newState(); st2.lastSeen = Date.now() - 6 * G.HOUR; st2.task = { kind: 'shift', remaining: G.HOUR, total: 4 * G.HOUR };
   G.catchUp(st2, Date.now()); assert(st2.away && st2.away.lines.some(([, t]) => /Day job/.test(t)), 'summary mentions the shift'); assert(!('_away' in st2));
   console.log('ok away'); }
+// REP unlocks, seeds from the plug, weed quality, market droughts and floods
+{ const st = G.newState(); st.cash = 1e4;
+  assert(G.plugHas(st, 'adderall') && G.plugHas(st, 'seeds') && !G.plugHas(st, 'xanax') && !G.plugHas(st, 'pseeds'), 'start: one pill and seeds');
+  assert(!G.plugOrder(st, 'xanax', 10), 'locked'); assert(!G.setMenu(st, 'xanax', true), "can't advertise locked");
+  st.rep = 56; G.tick(st, 1000); assert(G.plugHas(st, 'xanax') && !G.plugHas(st, 'lsd')); assert(/bars/.test(st.plug.msgs[st.plug.msgs.length - 1].text));
+  st.rep = 40; G.tick(st, 1000); assert(G.plugHas(st, 'xanax'), 'unlocks stay');
+  assert(!G.plugOrder(st, 'seeds', 51), 'seed max'); assert(G.plugOrder(st, 'seeds', 4)); G.tick(st, 5 * G.HOUR); assert.strictEqual(st.ing.seeds, 4); assert(!st.menu.seeds);
+  st.rep = 60; G.tick(st, 1000); assert(G.plugOrder(st, 'pseeds', 2)); G.tick(st, 5 * G.HOUR); assert.strictEqual(st.ing.pseeds, 2);
+  st.tools.can = 1; st.pots = [{ state: 'soil', growth: 0, water: 0, health: 1 }]; assert(G.startTask(st, 'plant', 0)); G.tick(st, G.ACTIONS.plant.ms);
+  assert.strictEqual(st.pots[0].gen, G.SEEDS.pseeds.gen, 'premium planted first'); assert.strictEqual(st.ing.pseeds, 1);
+  assert.strictEqual(G.grade(0.9), 'Top shelf'); assert.strictEqual(G.grade(0.6), 'Schwag');
+  const lo = G.newState(), hi = G.newState(); lo.purity.weed = 0.6; hi.purity.weed = 0.95; assert(G.productPrice(hi, 'weed', 'docks') > G.productPrice(lo, 'weed', 'docks') * 1.3, 'quality sets price');
+  // market
+  const m = G.newState(), base = G.productPrice(m, 'weed', 'docks'), pc = G.plugCost(m, 'adderall', 10);
+  m.market.weed = { kind: 'drought', left: G.HOUR }; m.market.adderall = { kind: 'drought', left: G.HOUR };
+  assert(G.productPrice(m, 'weed', 'docks') > base * 1.3 && G.plugCost(m, 'adderall', 10) > pc * 1.5);
+  m.cash = 1e5; assert(!G.plugOrder(m, 'adderall', 200), 'drought caps a drop'); assert(G.plugOrder(m, 'adderall', 100));
+  G.tick(m, 2 * G.HOUR); assert(!m.market.weed && !m.market.adderall, 'events end');
+  m.market.weed = { kind: 'flood', left: G.HOUR }; assert(G.productPrice(m, 'weed', 'docks') < base);
+  Math.random = () => 0.001; const e = G.newState(); G.marketEvent(e); assert(Object.keys(e.market).length === 1); Math.random = Math.random;
+  // migration from v22 keeps what you already deal
+  const old = JSON.parse(JSON.stringify(G.newState())); old.v = 22; delete old.unlocked; delete old.market; old.plug.seen = { mdma: 50 }; old.pots = [{ state: 'growing', growth: 0.3, water: 1, health: 1 }];
+  const mg = G.migrate(old); assert(mg.unlocked.mdma && mg.unlocked.adderall && !mg.unlocked.lsd && mg.pots[0].gen && mg.plug.prices.seeds);
+  console.log('ok unlocks/seeds/quality/market'); }

@@ -234,3 +234,10 @@ button.tile:active{transform:scale(.96)}
 #away .act{width:100%}
 .mood{font-weight:600}.mood.m-cold{color:#e5484d}.mood.m-new{color:var(--dim)}.mood.m-solid{color:#3dd68c}.mood.m-tight{color:var(--acc)}
 .due.late{color:#e5484d}
+
+/* Weed grades and market tags */
+em.gr,em.mk{font-style:normal;font-size:11px;font-weight:600;padding:1px 6px;border-radius:6px;margin-left:4px;vertical-align:1px}
+.gr.g-top{background:rgba(61,214,140,.16);color:#3dd68c}.gr.g-good{background:rgba(108,140,255,.16);color:var(--acc)}
+.gr.g-mids{background:var(--panel2);color:var(--dim)}.gr.g-bad{background:rgba(229,72,77,.15);color:#e5484d}
+.mk.drought{background:rgba(245,166,35,.16);color:#f5a623}.mk.flood{background:var(--panel2);color:var(--dim)}
+.pad.sub a,.selling a{color:var(--acc);text-decoration:underline;cursor:pointer}

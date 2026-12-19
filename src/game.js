@@ -1,6 +1,6 @@
 // Game logic (no DOM here, so it can be tested in Node).
 (function (root) {
-  const VERSION = 22; // older saves are migrated, not wiped (see migrate)
+  const VERSION = 23; // older saves are migrated, not wiped (see migrate)
   // Everything runs on the real clock (no in-game days).
   const MIN = 60000, HOUR = 60 * MIN;
   const MARKET_MS = 10 * MIN;            // prices, demand and story events refresh this often
@@ -12,7 +12,7 @@
     supplies:   { name: 'Lab Supplies', base: 14 },
     precursors: { name: 'Precursors',   base: 25 },
     // Grow supplies: real retail prices, fixed (store prices don't swing).
-    seeds:      { name: 'Seed',             base: 12, grow: true, fixed: true }, // ~$10-15 per seed
+    seeds:      { name: 'Seed',             base: 12, grow: true, fixed: true, plug: true }, // from the plug now (see SEEDS)
     soil:       { name: 'Potting soil bag', base: 18, grow: true, fixed: true }, // 50 L bag, fills 2 pots
   };
 
@@ -288,18 +288,71 @@
   const PLUG_MAX = 1000; // biggest single order
   const PLUG_MS = [2 * 3600000, 4 * 3600000];                  // delivery time
   const PLUG = {
-    adderall: { name: 'Adderall', unit: 'pill', cost: 3, price: 5.5, cop: 0.8, desc: 'Prescription stimulant. Students call it a study drug.',
+    adderall: { name: 'Adderall', rep: 0, unit: 'pill', cost: 3, price: 5.5, cop: 0.8, desc: 'Prescription stimulant. Students call it a study drug.',
       qty: { user: [2, 5, 10], regular: [10, 20, 30], dealer: [100, 200], wholesale: [500, 1000] }, bias: { docks: 0.6, downtown: 1.6, uptown: 1, darkweb: 1.2 } },
-    xanax:    { name: 'Xanax',    unit: 'bar',  cost: 2, price: 4, cop: 1,   desc: 'Prescription sedative, sold as bars.',
+    xanax:    { name: 'Xanax',    rep: 55, unit: 'bar',  cost: 2, price: 4, cop: 1,   desc: 'Prescription sedative, sold as bars.',
       qty: { user: [2, 5, 10], regular: [10, 20, 30], dealer: [100, 200], wholesale: [500, 1000] }, bias: { docks: 1.4, downtown: 1.1, uptown: 0.8, darkweb: 1.2 } },
-    mdma:     { name: 'MDMA',     unit: 'pill', cost: 6, price: 14, cop: 1.3, desc: 'Molly / ecstasy. Big on weekends and in clubs.',
+    mdma:     { name: 'MDMA',     rep: 65, unit: 'pill', cost: 6, price: 14, cop: 1.3, desc: 'Molly / ecstasy. Big on weekends and in clubs.',
       qty: { user: [1, 2, 3], regular: [5, 10], dealer: [50, 100], wholesale: [500] }, bias: { docks: 0.4, downtown: 1, uptown: 2.5, darkweb: 1.3 } },
-    lsd:      { name: 'LSD',      unit: 'tab',  cost: 3, price: 7, cop: 1.2, desc: 'Acid, on blotter tabs.',
+    lsd:      { name: 'LSD',      rep: 60, unit: 'tab',  cost: 3, price: 7, cop: 1.2, desc: 'Acid, on blotter tabs.',
       qty: { user: [1, 2, 5], regular: [5, 10, 20], dealer: [50, 100], wholesale: [500, 1000] }, bias: { docks: 0.5, downtown: 0.8, uptown: 1.5, darkweb: 1.5 } },
   };
   const itemOf = (c) => c.item || 'weed';
   const isWeed = (r) => r === 'weed';
   // "3.5 g" for weed, "10 Adderall pills" for the rest.
+  // Seeds come from the plug too (illegal). gen = genetics: the best quality a plant from them can reach.
+  const SEEDS = {
+    seeds:  { name: 'Weed seeds',    slang: 'seeds',     cost: 8,  gen: 0.8,  rep: 0,  max: 50, desc: 'Regular bag seeds. Decent weed at best.' },
+    pseeds: { name: 'Premium seeds', slang: 'fem seeds', cost: 22, gen: 0.95, rep: 58, max: 50, desc: 'Feminized, known genetics. Top-shelf potential.' },
+  };
+  // What the plug will sell you: Adderall and seeds from the start; more as your REP (your name) grows.
+  const plugHas = (s, r) => (!!PLUG[r] || !!SEEDS[r]) && !!(s.unlocked || {})[r];
+  const unlockAt = (r) => (PLUG[r] || SEEDS[r]).rep;
+  function unlockClock(s) {
+    s.unlocked = s.unlocked || {};
+    for (const r of [...Object.keys(PLUG), ...Object.keys(SEEDS)]) {
+      if (s.unlocked[r] || s.rep < unlockAt(r)) continue;
+      s.unlocked[r] = true;
+      if (unlockAt(r) === 0) continue;
+      plugSays(s, pick([`word is you're moving. I can get you ${SLANG[r]} now`, `people know your name now. I got ${SLANG[r]} for you if you want`]));
+      say(s, `Your plug can get you ${(PLUG[r] || SEEDS[r]).name} now (REP ${unlockAt(r)}).`, 'sale');
+    }
+  }
+  // Weed quality grades (street terms).
+  function grade(q) { return q >= 0.88 ? 'Top shelf' : q >= 0.76 ? 'Good' : q >= 0.66 ? 'Mids' : 'Schwag'; }
+  // Plug goods in words: "20 Adderall pills", "10 weed seeds".
+  function goods(r, n) { return SEEDS[r] ? `${n} ${SEEDS[r].name.toLowerCase()}` : amount(r, n); }
+
+  // ---- Market: droughts and floods ----
+  // Now and then a product dries up in town (street price up, the plug charges more and has less) or
+  // floods in (cheap everywhere). Each lasts 2-5 real days.
+  const MARKET = { chance: 1 / 220, minMs: 2 * 24 * HOUR, maxMs: 5 * 24 * HOUR,
+    street: { drought: 1.35, flood: 0.75 }, plug: { drought: 1.6, flood: 0.8 }, droughtMax: 100 };
+  const mkt = (s, r) => (s.market || {})[r];
+  const streetMult = (s, r) => mkt(s, r) ? MARKET.street[mkt(s, r).kind] : 1;
+  const plugMkt = (s, r) => PLUG[r] && mkt(s, r) ? MARKET.plug[mkt(s, r).kind] : 1;
+  const plugMaxFor = (s, r) => SEEDS[r] ? SEEDS[r].max : mkt(s, r) && mkt(s, r).kind === 'drought' ? MARKET.droughtMax : PLUG_MAX;
+  function marketClock(s, ms) {
+    s.market = s.market || {};
+    for (const r in s.market) {
+      if ((s.market[r].left -= ms) > 0) continue;
+      const was = s.market[r].kind; delete s.market[r];
+      if (r === 'weed') say(s, was === 'drought' ? 'Weed is easy to find again. Prices back to normal.' : 'The cheap weed dried up. Prices back to normal.', 'news');
+      else if (plugHas(s, r)) plugSays(s, was === 'drought' ? `${SLANG[r]} are back. normal prices` : `${SLANG[r]} glut is over. prices back up`);
+    }
+  }
+  function marketEvent(s) {
+    const free = ['weed', ...Object.keys(PLUG)].filter((r) => !mkt(s, r));
+    if (!free.length || Math.random() >= MARKET.chance * free.length / 5) return;
+    const r = pick(free), kind = Math.random() < 0.5 ? 'drought' : 'flood';
+    s.market[r] = { kind, left: rnd(MARKET.minMs, MARKET.maxMs) };
+    if (r === 'weed') say(s, kind === 'drought' ? 'Weed is dry all over town. Street prices are up.' : 'Town is flooded with cheap weed. Street prices are down.', 'news');
+    else if (plugHas(s, r)) {
+      plugSays(s, kind === 'drought' ? `heads up. ${SLANG[r]} dried up. costing me more, ${MARKET.droughtMax} max a drop till it passes` : `${SLANG[r]} everywhere right now. cheap. everybody's got em`);
+      say(s, `${PLUG[r].name} ${kind === 'drought' ? 'drought: hard to get, street price up' : 'flood: cheap everywhere, street price down'}.`, 'news');
+    }
+  }
+
   function amount(r, q) { if (isWeed(r)) return grams(q); const P = PLUG[r]; return `${q} ${P.name} ${P.unit}${q === 1 ? '' : 's'}`; }
   // Bulk discount for pills and tabs (weed uses bulk()).
   function bulkUnits(n) { return n <= 5 ? 1 : n <= 20 ? 0.9 : n <= 100 ? 0.75 : 0.6; }
@@ -312,13 +365,13 @@
   function plugMood(s) { const t = plugTrust(s); return t < 15 ? 'Cold' : t < 40 ? 'New' : t < 70 ? 'Solid' : 'Tight'; }
   // Cold: they charge you more. Solid and up: a little off, up to 10% at full trust.
   function plugMult(s) { const t = plugTrust(s); return t < 15 ? 1.15 : 1 - 0.1 * Math.max(0, (t - 40) / 60); }
-  const plugUnit = (s, r) => c2(s.plug.prices[r] * plugMult(s));
-  function plugCost(s, r, n) { return c2(s.plug.prices[r] * plugMult(s) * n * packMult(n)); }
+  const plugUnit = (s, r) => c2(s.plug.prices[r] * plugMult(s) * plugMkt(s, r));
+  function plugCost(s, r, n) { return c2(s.plug.prices[r] * plugMult(s) * plugMkt(s, r) * n * packMult(n)); }
   const frontMax = (s) => plugTrust(s) >= PLUG_REL.frontAt ? plugTrust(s) * PLUG_REL.frontPerTrust : 0;
   function canFront(s, cost) { return !s.plug.debt && !s.plug.cut && cost <= frontMax(s); }
   // Your plug is a contact you text. One plug at a time; if this one ever gets burned, you'd need a new
   // one (newPlug), with a new name and number.
-  const SLANG = { adderall: 'addy', xanax: 'bars', mdma: 'molly', lsd: 'tabs' };
+  const SLANG = { adderall: 'addy', xanax: 'bars', mdma: 'molly', lsd: 'tabs', seeds: 'seeds', pseeds: 'fem seeds' };
   function newPlug(s) {
     const id = clientName(s);
     Object.assign(s.plug, { name: id.name, nick: id.nick, phone: id.phone, msgs: [], unread: true, since: s.now || Date.now(), trust: PLUG_REL.start, idle: 0, debt: null, cut: false, front: null });
@@ -330,7 +383,10 @@
   function plugAsk(s, what) {
     if (what === 'menu') {
       plugMsg(s, true, pick(['what you got?', 'what you working with', "what's on the menu"]));
-      plugSays(s, 'got ' + Object.keys(PLUG).map((r) => `${SLANG[r]} ${cash(plugUnit(s, r))}`).join(', ') + ' each' + (plugMult(s) > 1 ? '. prices went up for you' : ''));
+      const has = [...Object.keys(PLUG), ...Object.keys(SEEDS)].filter((r) => plugHas(s, r));
+      plugSays(s, 'got ' + has.map((r) => `${SLANG[r]} ${cash(plugUnit(s, r))}`).join(', ') + ' each' + (plugMult(s) > 1 ? '. prices went up for you' : ''));
+      const next = Object.keys(PLUG).filter((r) => !plugHas(s, r)).sort((a, b) => PLUG[a].rep - PLUG[b].rep)[0];
+      if (next) plugSays(s, `can't get you ${SLANG[next]} yet. need to know you're legit first`);
     } else if (what === 'deals') {
       plugMsg(s, true, pick(['any deals?', 'better price if I get more?', 'what if I buy bulk']));
       const off = PACKS.slice(1).map(([n, m]) => `${n}+ ${Math.round((1 - m) * 100)}% off`).join(', ');
@@ -341,9 +397,11 @@
     return true;
   }
   function plugOrder(s, r, n) {
-    if (!PLUG[r] || !Number.isInteger(n) || n < 1 || n > PLUG_MAX) return false;
+    if (!(PLUG[r] || SEEDS[r]) || !Number.isInteger(n) || n < 1 || n > PLUG_MAX) return false;
     const cost = plugCost(s, r, n);
     plugMsg(s, true, pick([`need ${n} ${SLANG[r]}`, `can you do ${n} ${SLANG[r]}?`, `${n} ${SLANG[r]}`]));
+    if (!plugHas(s, r)) { plugSays(s, `can't get you ${SLANG[r]}. not yet`); return false; }
+    if (n > plugMaxFor(s, r)) { plugSays(s, `can't do that many. ${plugMaxFor(s, r)} max${mkt(s, r) ? ' right now' : ''}`); return false; }
     if (s.plug.cut) { plugSays(s, `nah. not till I get my ${cash(s.plug.debt.amount)}`); return false; }
     s.plug.front = null;
     if (s.cash < cost) {
@@ -353,13 +411,13 @@
     }
     s.cash = c2(s.cash - cost);
     plugSays(s, `${cash(cost)}, sent. ${pick(['dropping it off', 'be there', 'pulling up'])} in ~${Math.round(dispatch(s, r, n, cost) / HOUR)}h`);
-    say(s, `Texted ${s.plug.name} for ${amount(r, n)} (${cash(cost)}). Drop-off in a few hours.`, 'sale');
+    say(s, `Texted ${s.plug.name} for ${goods(r, n)} (${cash(cost)}). Drop-off in a few hours.`, 'sale');
     return true;
   }
   function dispatch(s, r, n, cost) {
     const eta = rnd(...PLUG_MS);
     s.plug.orders.push({ item: r, qty: n, eta });
-    if (!s.plug.seen[r] && !selling(s, r)) { s.menu[r] = true; say(s, `You're now selling ${PLUG[r].name} (turn it off in Clients › Chats).`, 'client'); } // first order: let people know
+    if (PLUG[r] && !s.plug.seen[r] && !selling(s, r)) { s.menu[r] = true; say(s, `You're now selling ${PLUG[r].name} (turn it off in Clients › Chats).`, 'client'); } // first order: let people know
     s.plug.seen[r] = Math.max(s.plug.seen[r] || 0, n); // your biggest order of it (unlocks bulk)
     trustBy(s, 2 + Math.min(6, cost / 250)); s.plug.idle = 0;
     return eta;
@@ -374,7 +432,7 @@
     plugMsg(s, true, pick(['bet, appreciate you', "say less. I'll have it back"]));
     s.plug.debt = { amount: f.cost, due: PLUG_REL.dueMs, nags: 0 };
     plugSays(s, `sent. ${cash(f.cost)}, 3 days. pulling up in ~${Math.round(dispatch(s, f.item, f.qty, f.cost) / HOUR)}h`);
-    say(s, `${s.plug.name} fronted you ${amount(f.item, f.qty)}. You owe ${cash(f.cost)} in 3 days.`, 'sale');
+    say(s, `${s.plug.name} fronted you ${goods(f.item, f.qty)}. You owe ${cash(f.cost)} in 3 days.`, 'sale');
     return true;
   }
   // Pay back what you owe (all of it, or what you have).
@@ -411,9 +469,9 @@
       o.eta -= ms;
       if (o.eta > 0) continue;
       s.plug.orders.splice(s.plug.orders.indexOf(o), 1);
-      s.prod[o.item] = (s.prod[o.item] || 0) + o.qty;
+      if (SEEDS[o.item]) s.ing[o.item] = (s.ing[o.item] || 0) + o.qty; else s.prod[o.item] = (s.prod[o.item] || 0) + o.qty;
       plugSays(s, pick(['outside', 'left it where we said', 'dropped. check the spot']) + ` (${o.qty} ${SLANG[o.item]})`);
-      say(s, `${s.plug.name || 'Your plug'} dropped off ${amount(o.item, o.qty)}.`, 'sale');
+      say(s, `${s.plug.name || 'Your plug'} dropped off ${goods(o.item, o.qty)}.`, 'sale');
     }
   }
 
@@ -508,9 +566,10 @@
     const st = {
       v: VERSION, cash: 200, heat: 0, marketClock: 0, lastSeen: Date.now(), now: Date.now(),
       walkIn: 30 * MIN, // until the next client finds you on their own
-      ing: { crop: 0, supplies: 0, precursors: 0, seeds: 0, soil: 0 },
+      ing: { crop: 0, supplies: 0, precursors: 0, seeds: 0, pseeds: 0, soil: 0 },
+      unlocked: { adderall: true, seeds: true }, market: {},
       prod: { weed: 5, cocaine: 0, meth: 0, adderall: 0, xanax: 0, mdma: 0, lsd: 0 }, // a little starter stash to sell while your first plants grow
-      purity: { weed: 1, cocaine: 1, meth: 1, adderall: 1, xanax: 1, mdma: 1, lsd: 1 },
+      purity: { weed: 0.875, cocaine: 1, meth: 1, adderall: 1, xanax: 1, mdma: 1, lsd: 1 },
       taint: { weed: 0, cocaine: 0, meth: 0, adderall: 0, xanax: 0, mdma: 0, lsd: 0 },
       agents: { babypowder: 0, bakingsoda: 0, creatine: 0, sketchy: 0 },
       rep: 50,
@@ -518,7 +577,7 @@
       demand: { weed: 1, cocaine: 1, meth: 1, adderall: 1, xanax: 1, mdma: 1, lsd: 1 },
       menu: { weed: true, adderall: false, xanax: false, mdma: false, lsd: false }, // what you're selling (clients only ask for these)
       buzz: 0, // recent sales: word of mouth (fades over a few days)
-      plug: { trust: PLUG_REL.start, idle: 0, debt: null, cut: false, front: null, orders: [], seen: {}, prices: { adderall: 3, xanax: 2, mdma: 6, lsd: 3 } }, // orders: [{ item, qty, eta }]; seen = biggest order per item
+      plug: { trust: PLUG_REL.start, idle: 0, debt: null, cut: false, front: null, orders: [], seen: {}, prices: { adderall: 3, xanax: 2, mdma: 6, lsd: 3, seeds: SEEDS.seeds.cost, pseeds: SEEDS.pseeds.cost } }, // orders: [{ item, qty, eta }]; seen = biggest order per item
       job: null, // { recipe, remaining }
       up: { speed: 0, batch: 0, lawyer: 0, stash: 0, drip: 0 },
       pots: [], tools: Object.fromEntries(Object.keys(TOOLS).map((k) => [k, 0])),
@@ -640,6 +699,15 @@
       Object.assign(P, { trust: Math.min(45, PLUG_REL.start + 5 * Object.keys(P.seen || {}).length + Math.min(10, big / 100)), idle: 0, debt: null, cut: false, front: null });
       s.v = 22;
     }
+    if (s.v === 22) { // REP unlocks what the plug sells; seeds come from the plug; weed quality; market events
+      s.unlocked = { adderall: true, seeds: true };
+      for (const r in PLUG) if (s.rep >= PLUG[r].rep || (s.plug.seen[r] || 0) > 0 || (s.prod[r] || 0) > 0 || s.plug.orders.some((o) => o.item === r) || s.menu[r]) s.unlocked[r] = true; // keep what you already deal
+      if (s.rep >= SEEDS.pseeds.rep) s.unlocked.pseeds = true;
+      s.plug.prices.seeds = SEEDS.seeds.cost; s.plug.prices.pseeds = SEEDS.pseeds.cost;
+      s.ing.pseeds = s.ing.pseeds || 0; s.market = {};
+      for (const p of s.pots) if (p.state === 'growing' && !p.gen) p.gen = 0.9; // planted before genetics mattered
+      s.v = 23;
+    }
     return s;
   }
 
@@ -676,7 +744,7 @@
   function districtOpen(s, d) { return s.stats.earned >= DISTRICTS[d].unlock && (!DISTRICTS[d].laptop || has(s, 'laptop')); }
 
   function buy(s, id, qty) {
-    if (!(id in s.ing) || !Number.isInteger(qty) || qty < 1) return false;
+    if (!(id in s.ing) || !Number.isInteger(qty) || qty < 1 || (INGREDIENTS[id] || {}).plug || !INGREDIENTS[id]) return false; // seeds: from the plug
     const cost = s.prices[id] * qty;
     if (cost > s.cash) return false;
     s.cash -= cost; s.ing[id] += qty; return true;
@@ -756,6 +824,7 @@
   const selling = (s, r) => !!(s.menu && s.menu[r]);
   function setMenu(s, r, on) {
     if (!(r in PLUG) && r !== 'weed') return false;
+    if (on && r !== 'weed' && !plugHas(s, r) && !(s.prod[r] > 0)) return false; // can't advertise what you can't get
     s.menu[r] = !!on; return true;
   }
   // Word of mouth: every sale adds buzz, which fades by half every 3 real days. More buzz (and more REP)
@@ -805,7 +874,7 @@
     const p = s.pots[i];
     switch (kind) {
       case 'fill': return p.state !== 'empty' ? 'Not empty' : s.ing.soil < GROW.soilPerPot - 1e-9 ? 'Need soil' : '';
-      case 'plant': return p.state !== 'soil' ? 'No soil' : s.ing.seeds < 1 ? 'Need seeds' : '';
+      case 'plant': return p.state !== 'soil' ? 'No soil' : s.ing.seeds < 1 && !(s.ing.pseeds >= 1) ? 'Need seeds' : '';
       case 'water': return p.state !== 'growing' || p.growth >= 1 ? 'Nothing to water' : !s.tools.can ? 'Need can' : p.water > 0.9 ? 'Not thirsty' : '';
       case 'harvest': return plantStage(p) !== 'ready' ? 'Not ready' : !s.tools.scissors ? 'Need scissors' : '';
       case 'clear': return p.state !== 'dead' ? 'Nothing to clear' : '';
@@ -819,8 +888,8 @@
   function startTask(s, kind, i, worker) {
     if (taskBlock(s, kind, i, worker)) return false;
     if (kind === 'fill') s.ing.soil = Math.max(0, Math.round((s.ing.soil - GROW.soilPerPot) * 100) / 100);
-    if (kind === 'plant') s.ing.seeds--;
     const ms = actionMs(s, kind), t = { kind, pot: i, remaining: ms, total: ms };
+    if (kind === 'plant') { const pr = s.ing.pseeds >= 1; s.ing[pr ? 'pseeds' : 'seeds']--; t.gen = SEEDS[pr ? 'pseeds' : 'seeds'].gen; } // best seeds first
     if (worker) worker.task = t; else s.task = t;
     return true;
   }
@@ -832,11 +901,13 @@
     if (kind === 'browse') { s.listings = [makeListing(s), makeListing(s), makeListing(s)]; say(s, 'Found 3 property listings (up for 24 h). See Home.', 'base'); return; }
     if (!p) return; // the pot is gone (seized in a raid)
     if (kind === 'fill') p.state = 'soil';
-    else if (kind === 'plant') Object.assign(p, { state: 'growing', growth: 0, water: 0, health: 1 });
+    else if (kind === 'plant') Object.assign(p, { state: 'growing', growth: 0, water: 0, health: 1, gen: t.gen || SEEDS.seeds.gen });
     else if (kind === 'water') { if (p.state === 'growing') { p.water = 1; p.warned = false; } }
     else if (kind === 'harvest') {
       const wet = g1(GROW.yieldG * yieldAt(s, pot) * GROW.wetRatio * (0.4 + 0.6 * p.health));
-      s.drying.push({ wet, remaining: GROW.dryMs, q: dryQuality(s, s.drying.length) });
+      // Quality: the seeds' genetics, how healthy the plant stayed, and how it's dried.
+      const q = Math.round((p.gen || 0.85) * (0.75 + 0.25 * p.health) * dryQuality(s, s.drying.length) * 1000) / 1000;
+      s.drying.push({ wet, remaining: GROW.dryMs, q });
       Object.assign(p, { state: 'empty', growth: 0, water: 0, health: 1 });
       say(s, `Harvested ${grams(wet)} wet. Hung up to dry (about ${grams(wet / GROW.wetRatio)} once dry).`, 'grow');
     } else if (kind === 'clear') Object.assign(p, { state: 'empty', growth: 0, water: 0, health: 1 });
@@ -1014,6 +1085,13 @@
       if (!byRunner) say(s, `Sold ${amount(r, qty)} to ${who(c)} for ${cash(e)}.`, 'sale'); });
     c.want = 0; c.missed = 0; c.bought = (c.bought || 0) + 1; c.wait = rnd(...tierOf(c).returnMs);
     s.buzz = (s.buzz || 0) + 1; // word gets around
+    // People notice what they smoke: fire gets talked about and they come back sooner; mids, not so much.
+    if (isWeed(r) && s.clients.includes(c)) {
+      const q = s.purity.weed;
+      if (q >= 0.88 && Math.random() < 0.3) { s.buzz += 1; c.wait *= 0.8; msg(c, false, pick(['yo this is fire 🔥', 'that was some good shit', 'telling my people about you']), s.now); }
+      else if (q < 0.66 && Math.random() < 0.5) { c.wait *= 1.6; msg(c, false, pick(['this is schwag bro', 'kinda dry and seedy ngl', 'not paying that for this again']), s.now); }
+      else if (q < 0.76 && Math.random() < 0.25) { c.wait *= 1.2; msg(c, false, pick(['mid but it works', "it's alright. had better"]), s.now); }
+    }
     // A cop who's still around: the more you deal with them, the more you notice.
     if (c.cop && s.clients.includes(c) && Math.random() < CLIENTS.copTellGrow) {
       const f = CLIENTS.tells.find((x) => !c.flags.includes(x) && !(c.vouch && x === CLIENTS.tells[1]));
@@ -1091,7 +1169,7 @@
     });
     for (const d of s.drying) d.remaining = Math.max(0, d.remaining - ms);
     // Stored weed slowly goes stale (dries out, loses smell and potency) unless vacuum sealed.
-    if (s.prod.weed > 0 && !has(s, 'sealer')) s.purity.weed = Math.max(0.7, s.purity.weed - 0.03 * ms / (24 * HOUR));
+    if (s.prod.weed > 0 && !has(s, 'sealer') && s.purity.weed > 0.7) s.purity.weed = Math.max(0.7, s.purity.weed - 0.03 * ms / (24 * HOUR));
   }
 
   // ---- Bases ----
@@ -1179,9 +1257,9 @@
 
   // Price per unit (per gram for weed), before bulk discount.
   function productPrice(s, r, d) {
-    const quality = 0.4 + 0.6 * s.purity[r];
+    const quality = r === 'weed' ? 0.3 + 0.8 * s.purity.weed : 0.4 + 0.6 * s.purity[r]; // weed: top shelf ~1.05x, mids ~0.85x
     const repMult = 0.7 + 0.6 * (s.rep / 100);
-    const p = (RECIPES[r] ? RECIPES[r].base : PLUG[r].price) * s.demand[r] * DISTRICTS[d].demand * quality * repMult * (r === 'weed' ? 1 + 0.1 * coverage(s, 'jars') : 1);
+    const p = (RECIPES[r] ? RECIPES[r].base : PLUG[r].price) * s.demand[r] * DISTRICTS[d].demand * quality * repMult * (r === 'weed' ? 1 + 0.1 * coverage(s, 'jars') : 1) * streetMult(s, r);
     return c2(p);
   }
   // What a client pays for qty grams of weed in district d.
@@ -1206,7 +1284,7 @@
     if (onSold) onSold(earn); // logged before anything the sale leads to
     // Saturating the market; reputation moves per sale. Pure product earns REP, cut product costs it.
     s.demand[r] = Math.max(0.5, s.demand[r] - (PLUG[r] ? 0.003 : RECIPES[r].grams ? 0.002 : 0.02) * qty);
-    const dRep = (s.purity[r] - 0.6) * 2; // good product builds REP, slower the bigger your name already is
+    const dRep = (s.purity[r] - (r === 'weed' ? 0.5 : 0.6)) * 2; // good product builds REP, slower the bigger your name already is
     s.rep = Math.max(0, Math.min(100, s.rep + (dRep > 0 && s.rep > 50 ? dRep * Math.pow((100 - s.rep) / 50, 3) : dRep)));
     if (Math.random() < s.taint[r] * Math.min(qty, 5) * 0.15) {
       s.rep = Math.max(0, s.rep - 25); s.heat = Math.min(100, s.heat + 35); s.stats.deaths = (s.stats.deaths || 0) + 1;
@@ -1264,6 +1342,7 @@
     for (const k in INGREDIENTS) s.prices[k] = INGREDIENTS[k].fixed ? INGREDIENTS[k].base : Math.max(2, Math.round(INGREDIENTS[k].base * rnd(0.6, 1.6)));
     for (const k in s.demand) s.demand[k] = Math.min(1.8, Math.max(0.5, s.demand[k] + rnd(-0.1, 0.18)));
     if (s.plug && Math.random() < 1 / 36) for (const k in PLUG) s.plug.prices[k] = c2(PLUG[k].cost * rnd(0.85, 1.2)); // the plug's prices move every few hours
+    marketEvent(s);
     if (!quiet && Math.random() < 0.25) { const e = EVENTS[Math.floor(Math.random() * EVENTS.length)]; say(s, e.run(s) || e.text, 'news'); }
   }
 
@@ -1285,6 +1364,8 @@
     s.now = (s.now || Date.now()) + ms;
     rentClock(s, ms);
     plugClock(s, ms);
+    marketClock(s, ms);
+    unlockClock(s);
     for (const r in PLUG) if (s.prod[r] % 1) s.prod[r] = Math.floor(s.prod[r] + 1e-6); // pills and tabs come whole
     heatClock(s, ms);
     clientClock(s, ms);
@@ -1349,7 +1430,7 @@
     s.lastSeen = now; s.now = now;
   }
 
-  const api = { plugClock, PLUG_REL, plugTrust, plugMood, plugMult, plugUnit, canFront, frontMax, takeFront, payPlug, nextText, awaySummary, upcoming, shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, PLUG_MAX, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, bigMax, slotsUsed, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, copChance, cutOff, clientName, makeListing, moveBlock, moveTo, clientMax, baseRaidChance, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
+  const api = { SEEDS, MARKET, plugHas, unlockAt, unlockClock, grade, goods, streetMult, plugMkt, plugMaxFor, marketEvent, marketClock, plugClock, PLUG_REL, plugTrust, plugMood, plugMult, plugUnit, canFront, frontMax, takeFront, payPlug, nextText, awaySummary, upcoming, shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, PLUG_MAX, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, bigMax, slotsUsed, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, copChance, cutOff, clientName, makeListing, moveBlock, moveTo, clientMax, baseRaidChance, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
     sell, bustChance, productPrice, buyUpgrade, tick, catchUp, batchSize, jobTime, unlocked };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);

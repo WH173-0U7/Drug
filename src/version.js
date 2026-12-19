@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 50;
+self.BUILD = 51;
 self.NOTES = [
+  {"build": 51, "notes": ["Your plug starts with Adderall and weed seeds; Xanax, LSD and MDMA unlock as your REP grows", "Seeds come from your plug now (premium seeds unlock at REP 58)", "Weed quality: Schwag, Mids, Good, Top shelf. Seeds, plant health and drying decide it; it sets your price and clients notice", "Market droughts and floods move prices for days at a time", "Grow is now Drugs: Stock (prices, quality, what you sell), Pots, Drying", "Shop sorted by what things are for: Grow, Harvest, Dealing"]},
   {"build": 50, "notes": ["Much faster start with a bad or no connection (no more long delay before the game loads offline)"]},
   {"build": 49, "notes": ["Your plug remembers you: steady orders get better prices, and once you're solid they'll front you when you're short. Pay back on time, or else", "Client texts now come as phone notifications while the app is closed (Settings › Phone)", "\"While you were away\" summary when you come back", "Fixed time away sometimes not counting"]},
   {"build": 48, "notes": ["Grow notifications are grouped: pots due around the same time come as one alert", "No grow alerts while a grower is on shift (they handle it)", "Fixed alerts clashing on big grows"]},
