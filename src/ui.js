@@ -57,7 +57,7 @@
   let chatSel = '', infoOpen = false; // which chat is open; whether its profile is expanded
   const hue = (t) => [...t].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 360, 7);
   const avatar = (c) => c.saved ? `<span class="av" style="--h:${hue(c.name)}">${c.name.split(' ').map((w) => w[0]).slice(0, 2).join('')}</span>` : '<span class="av unknown">#</span>';
-  const title = (c) => (c.saved ? `${c.name} <em>“${c.nick}”</em>` : c.phone);
+  const title = (c) => (c.saved ? `${c.name}${c.nick ? ` <em>“${c.nick}”</em>` : ''}` : c.phone);
   const prefs = (c) => (c.items || [G.itemOf(c)]).map((r) => G.amount(r, (c.usual || {})[r] || c.qty)).join(' or ');
   const when = (t) => new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   function chatView(c, k) {
@@ -68,10 +68,10 @@
     // Profile: what you know about them.
     const got = Object.entries(c.got || {}).map(([x, n]) => G.amount(x, n)).join(', ') || 'nothing yet';
     const facts = [['Prefers', prefs(c)], ['Known since', when(c.since || s.now)], ['Orders', c.bought || 0], ['Spent', money(c.spent || 0)], ['Bought', got],
-      ['Last deal', c.last ? ago(c.last) : 'never'], ['Ignored', `${c.missed || 0} of the last ${G.CLIENTS.maxMisses}`], ['Referred', `${c.refs || 0} friend${c.refs === 1 ? '' : 's'}`]];
+      ['Last deal', c.last ? ago(c.last) : 'never'], ['Ignored', `${c.missed || 0} of the last ${G.CLIENTS.maxMisses}`], ['Told no', `${c.turned || 0} time${c.turned === 1 ? '' : 's'}`], ['Referred', `${c.refs || 0} friend${c.refs === 1 ? '' : 's'}`]];
     if (c.vouch) facts.push(['Vouched by', (s.clients.find((x) => x.name === c.vouch) || { name: c.vouch }).saved ? c.vouch : 'a friend']);
     const flags = [...(c.flags || []).map((f) => `🚩 ${f}`), c.rumor ? '🚩 Street says they talk to cops' : ''].filter(Boolean);
-    h += `<div class="profile">${c.met ? `<p class="who">${c.saved ? '' : 'Says their name is '}<b>${c.name}</b>, goes by “${c.nick}”</p>` : '<p class="who dim">You don\'t know who this is yet.</p>'}`
+    h += `<div class="profile">${c.met ? `<p class="who">${c.saved ? '' : 'Says their name is '}<b>${c.name}</b>${c.nick ? `, goes by “${c.nick}”` : ''}</p>` : '<p class="who dim">You don\'t know who this is yet.</p>'}`
       + (infoOpen ? `<div class="facts">${facts.map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('')}</div>` : `<span class="sub">${prefs(c)} · ${c.bought || 0} orders · ${money(c.spent || 0)} spent</span>`)
       + flags.map((f) => `<span class="flag">${f}</span>`).join('<br>') + '</div>';
     // The thread.
@@ -79,8 +79,13 @@
     // What you can do.
     const full = G.fullOnly(c), short = q < c.qty, acts = [];
     if (rk >= 0) acts.push(`<span class="crew">🚗 ${s.workers[rk].name} is on the way · <span data-live="wtask:${rk}"></span></span>`);
-    else if (c.want > 0) acts.push(full && short ? btn(`data-client="${k}"`, `Need ${amt(c.qty)}`, false) : btn(`data-client="${k}"`, q ? `Send ${short ? amt(q) : G.amount(r, c.qty)} · ${money(G.orderPrice(s, c.d, q, r))}` : `No ${r === 'weed' ? 'weed' : G.PLUG[r].name}`, q > 0));
-    if (c.want > 0 && rk < 0) acts.push(`<span class="due">Waiting · <span data-live="client:${k}"></span> left</span>`);
+    else if (c.want > 0 && q > 0) acts.push(full && short ? btn(`data-client="${k}"`, `Need ${amt(c.qty)} (have ${amt(q)})`, false) : btn(`data-client="${k}"`, `Send ${short ? amt(q) : G.amount(r, c.qty)} · ${money(G.orderPrice(s, c.d, q, r))}`, true));
+    if (c.want > 0 && rk < 0) {
+      // Don't have it? Say so, or offer something else you've got (once per request).
+      acts.push(btn(`data-decline="${k}"`, "I'm out", true, 'ghost'));
+      for (const x of ['weed', ...Object.keys(G.PLUG)]) if (G.canOffer(s, k, x)) acts.push(btn(`data-offer="${k}:${x}"`, `Offer ${G.amount(x, G.offerAmount(c, x))}`, true, 'ghost'));
+      acts.push(`<span class="due">Waiting · <span data-live="client:${k}"></span> left</span>`);
+    }
     if (c.met && !c.saved) acts.push(btn(`data-save="${k}"`, 'Save contact', true, 'ghost'));
     if (trusted && c.saved) acts.push(G.canHire(s, k) ? (hireSel === c.name ? `<div class="btns">${btn(`data-hire="${k}:grower"`, 'Grower')}${btn(`data-hire="${k}:runner"`, 'Runner')}</div>` : btn(`data-hiresel="${c.name}"`, 'Hire', true, 'ghost')) : '<span class="dim">★ Trusted</span>');
     acts.push(btn(`data-cutoff="${k}"`, cutSel === c.name ? 'Sure? Block' : 'Block', true, cutSel === c.name ? 'danger' : 'ghost'));
@@ -204,6 +209,7 @@
       const runnerFor = (name) => s.workers.findIndex((w) => w.task && w.task.kind === 'deliver' && w.task.client === name);
       h += '<div class="list">';
       if (sub.clients === 'chats') {
+        h += `<div class="pad selling"><span class="sub">Selling (clients only ask for these):</span><div class="chips">${['weed', ...Object.keys(G.PLUG)].map((r) => `<button class="chip ${G.selling(s, r) ? 'on' : ''}" data-menu="${r}">${G.selling(s, r) ? '✓ ' : ''}${r === 'weed' ? 'Weed' : G.PLUG[r].name}</button>`).join('')}</div></div></div><div class="list">`;
         if (!s.clients.length) h += empty('No messages yet. People find your number over time, or go looking (Find).');
         const last = (c) => (c.msgs && c.msgs.length ? c.msgs[c.msgs.length - 1] : null);
         const rows = s.clients.map((c, k) => [c, k]).sort((a, b) => (b[0].want > 0) - (a[0].want > 0) || (a[0].want > 0 ? a[0].want - b[0].want : ((last(b[0]) || {}).t || 0) - ((last(a[0]) || {}).t || 0)));
@@ -219,7 +225,7 @@
         for (const c of saved) {
           const L = c.name[0].toUpperCase();
           if (L !== letter) { letter = L; h += `<div class="az">${L}</div>`; }
-          h += `<div class="chat" data-chat="${c.name}">${avatar(c)}<div class="main"><b>${c.name}${(c.bought || 0) >= G.CREW.trustBuys ? ' <em>★</em>' : ''}</b><span class="sub">“${c.nick}” · ${prefs(c)}</span></div></div>`;
+          h += `<div class="chat" data-chat="${c.name}">${avatar(c)}<div class="main"><b>${c.name}${(c.bought || 0) >= G.CREW.trustBuys ? ' <em>★</em>' : ''}</b><span class="sub">${c.nick ? `“${c.nick}” · ` : ''}${prefs(c)}</span></div></div>`;
         }
         if (unknown.length) {
           h += '</div>' + label(`Unknown numbers · ${unknown.length}`) + '<div class="list">';
@@ -235,7 +241,7 @@
           h += item(`${w.name} <em>${R[w.role].name}</em>`, `${doing}<br>${w.role === 'grower' ? money(R.grower.wagePerHour) + '/h' : R.runner.cut * 100 + '% cut'}`, btn(`data-fire="${k}"`, fireSel === w.name ? 'Sure?' : 'Let go', true, fireSel === w.name ? '' : 'ghost'));
         });
       } else if (sub.clients === 'plug') {
-        h += `<div class="pad"><b>📱 Your plug</b><span class="sub">Text an order, pay up front, it's dropped off in 2–4 h. Bigger orders are cheaper per unit. Once you have something, buyers for it start finding you (big buyers only after you've ordered about their size).</span></div>`;
+        h += `<div class="pad"><b>📱 Your plug</b><span class="sub">Text an order, pay up front, it's dropped off in 2–4 h. Bigger orders are cheaper per unit. Your first order of something puts it on what you're selling (Chats), so buyers for it start reaching out.</span></div>`;
         s.plug.orders.forEach((o, k) => { h += item(`📦 ${G.amount(o.item, o.qty)}`, 'On the way', `<span class="time" data-live="plug:${k}"></span>`); });
         for (const r in G.PLUG) {
           const P = G.PLUG[r], have = s.prod[r] || 0, unit = P.unit;
@@ -247,9 +253,7 @@
           for (const r in G.PLUG) { const n = G.PACKS[3][0]; h += item(`${G.amount(r, n)}`, `${money(G.plugCost(s, r, n) / n)} each`, btn(`data-plug="${r}:${n}"`, money(G.plugCost(s, r, n)), s.cash >= G.plugCost(s, r, n), 'sm')); }
         }
       } else {
-        const sup = G.supplyPerDay(s), dem = G.demandPerDay(s);
-        h += `<div class="pad"><b>Weed: can you keep up?</b><span class="sub">Supply ${G.grams(sup)}/day · demand ${G.grams(dem)}/day · Slots: ${G.slotsUsed(s).small}/${G.clientMax(s)} clients + ${G.slotsUsed(s).big}/${G.bigMax(s)} big buyers (REP sets both)<br>New clients only come while your pots (and stock) can cover their orders.</span>
-          <div class="bar"><i style="width:${sup ? Math.min(100, dem / sup * 100) : 100}%"></i></div></div>`;
+        h += `<div class="pad"><b>Word of mouth</b><span class="sub">Someone new reaches out about every ${G.dur(G.walkInMs(s)).replace(/ \d+s$/, '')}: sooner the more you sell and the higher your REP. Slots: ${G.slotsUsed(s).small}/${G.clientMax(s)} clients + ${G.slotsUsed(s).big}/${G.bigMax(s)} big buyers (REP sets both).</span></div>`;
         for (const d in G.DISTRICTS) {
           const D = G.DISTRICTS[d];
           if (!G.districtOpen(s, d)) { h += item(D.name, s.stats.earned < D.unlock ? `Opens at ${money(D.unlock)} earned${D.laptop ? ' · needs a laptop' : ''}` : 'Needs a laptop (Shop › Basics)', '', 'locked'); continue; }
@@ -295,8 +299,8 @@
       <li><b>Shop:</b> buy pots, a watering can and scissors once; seeds and soil (1 bag fills 2 pots) as you go.</li>
       <li><b>Grow:</b> fill → plant → water (lasts ~1 day) → harvest after ~7 days of watered growth → dry 1 day (a rack and dehumidifier keep quality up) → trim. ~100 g per healthy plant. 1 real hour ≈ 4 days of plant life.</li>
       <li>You do one chore at a time. A dry plant stops growing and dies after ~1 day (never while you're away).</li>
-      <li><b>Plug</b> (Clients › Plug): your supplier. Order Adderall, Xanax, MDMA or LSD, pay up front, it's dropped off in 2–4 h. Once you carry something, buyers for it find you. Something to sell while your weed grows.</li>
-      <li><b>Clients:</b> they text when they want something (users every 1–3 days, regulars weekly, big buyers every week or two) and wait a few hours for your answer. Most only want one product. New numbers are unknown until you deal with them; then you can save the contact (only saved contacts can be hired). Tap <b>i</b> in a chat for their profile. Ignore 3 times and they leave. Clients are capped by REP and by what you can keep supplied.</li>
+      <li><b>Plug</b> (Clients › Plug): your supplier. Order Adderall, Xanax, MDMA or LSD, pay up front, it's dropped off in 2–4 h. Your first order of something adds it to what you're selling. Something to sell while your weed grows.</li>
+      <li><b>Clients:</b> they text when they want something (users every 1–3 days, regulars weekly, big buyers every week or two) and wait a few hours for your answer. Most only want one product, and they only ask for what you're selling (toggle it at the top of Chats). Out of it? Tell them, or offer something else: they'll check back later. New numbers are unknown until you deal with them; then you can save the contact (only saved contacts can be hired). Tap <b>i</b> in a chat for their profile. Ignore 3 times and they leave. New people reach out faster the more you sell and the higher your REP; REP caps how many you can have.</li>
       <li><b>Your base</b> (Home) sets the limits: pot space, crew, which equipment fits, upgrade caps and lab space. Rent and power are billed together every 30 real days. If you can't pay, you owe it and it comes out of your cash as money comes in; still owing 30 days later gets you evicted back to a rented room. Lights, fans, AC, dehumidifiers and carbon filters also run up the power bill while plants are growing (real rates, shown on Home). To move, browse listings on your phone (Home): each place has its own price, rent and space.</li>
       <li><b>Gear</b> (Shop › Basics / Grow / Harvest / Stealth): a light timer is needed to flower. Bulky gear covers a few pots per unit, so bigger grows need more units. Bigger places fit bigger gear.</li>
       <li><b>Crew:</b> clients who've bought ${G.CREW.trustBuys}+ times (★) can be hired. Growers do chores for $${G.CREW.roles.grower.wagePerHour}/h; runners deliver for a ${G.CREW.roles.runner.cut * 100}% cut. They keep working while you're away.</li>
@@ -402,12 +406,15 @@
       render(); save(); return;
     }
     const ch = e.target.closest('[data-chat],[data-info],[data-save]');
-    if (ch && !e.target.closest('[data-client],[data-cutoff],[data-hire],[data-hiresel]')) {
+    if (ch && !e.target.closest('[data-client],[data-cutoff],[data-hire],[data-hiresel],[data-decline],[data-offer]')) {
       if (ch.dataset.info) infoOpen = !infoOpen;
       else if (ch.dataset.save) G.saveContact(s, +ch.dataset.save);
       else { chatSel = ch.dataset.chat; infoOpen = false; hireSel = ''; cutSel = ''; }
       render(); save(); if (ch.dataset.chat !== undefined) $('view').scrollTop = chatSel ? 1e6 : 0; return;
     }
+    const mn = e.target.closest('[data-menu]'); if (mn) { G.setMenu(s, mn.dataset.menu, !G.selling(s, mn.dataset.menu)); render(); save(); return; }
+    const dc = e.target.closest('[data-decline]'); if (dc) { G.decline(s, +dc.dataset.decline); render(); save(); $('view').scrollTop = 1e6; return; }
+    const of = e.target.closest('[data-offer]'); if (of) { const [k, r] = of.dataset.offer.split(':'); G.offer(s, +k, r); render(); save(); $('view').scrollTop = 1e6; return; }
     const pg = e.target.closest('[data-plug]'); if (pg) { const [r, n] = pg.dataset.plug.split(':'); G.plugOrder(s, r, +n); render(); save(); return; }
     const mv = e.target.closest('[data-move]'); if (mv) { G.moveTo(s, +mv.dataset.move); render(); save(); return; }
     const t = e.target.closest('[data-tab],[data-brew],[data-buy],[data-sell],[data-up],[data-abuy],[data-cut],[data-pot],[data-tool],[data-task],[data-client]');

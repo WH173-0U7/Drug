@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 37;
+self.BUILD = 38;
 self.NOTES = [
+  {"build": 38, "notes": ["Pick what you're selling: toggles at the top of Clients › Chats. People only ask for what you sell", "New clients come from your REP and how much you've been selling, not from your stock", "Out of something? Tap I'm out (they'll check back later), or offer them something else you have", "Not everyone has a nickname anymore"]},
   {"build": 37, "notes": ["The plug: text your supplier (Clients › Plug) for Adderall, Xanax, MDMA or LSD. Pay up front, dropped off in 2–4 h, bulk is cheaper", "Clients tab is now a messaging app: chats, contacts and unknown numbers. Save a number once you've dealt with them and trust them; only saved contacts can be hired", "Clients have full names and nicknames that never repeat, and most only want one product. Tap i in a chat for their profile: what they like, spent, bought", "More client slots as your REP grows"]},
   {"build": 36, "notes": ["Slower, more real income so bills matter: a grow takes ~7 days (water about once a day, dry 1 day)", "Clients buy on real habits: users re-up every 1–3 days, regulars weekly, dealers and wholesale every 1–3 weeks. New clients find you every ~6 h", "Plants already growing keep their progress"]},
   {"build": 35, "notes": ["Bills now run on the real clock: rent and power are billed together every 30 real days, at real monthly rent and real electricity rates", "Can't pay? You owe it and it comes out of your cash as money comes in. Still owing 30 days later gets you evicted"]},

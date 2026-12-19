@@ -1,6 +1,6 @@
 // Game logic (no DOM here, so it can be tested in Node).
 (function (root) {
-  const VERSION = 19; // older saves are migrated, not wiped (see migrate)
+  const VERSION = 20; // older saves are migrated, not wiped (see migrate)
   // Everything runs on the real clock (no in-game days).
   const MIN = 60000, HOUR = 60 * MIN;
   const MARKET_MS = 10 * MIN;            // prices, demand and story events refresh this often
@@ -187,7 +187,7 @@
 
   // Clients: you can only sell to people you know. Each buys a set amount, then comes back later.
   const CLIENTS = {
-    max: 60, // hard ceiling; the real cap comes from REP and supply (clientMax, canKeepUp)
+    max: 60, // hard ceiling; the real cap comes from REP (clientMax, bigMax)
     // What kind of buyer someone is never changes: a user stays a user. Bigger fish only show up as your
     // REP grows (and where they hang out). qty = grams per order (3.5 eighth, 28 ounce, 112 QP, 454 pound);
     // returnMs = how long until they text again; patienceMs = how long a request waits for you.
@@ -203,7 +203,8 @@
     tierBias: { docks: { user: 1.5, dealer: 0.5, wholesale: 0 }, downtown: {}, uptown: { regular: 1.5 }, darkweb: { user: 0.2, dealer: 2, wholesale: 2 } },
     maxMisses: 3,             // ignore this many requests in a row and they find another dealer
     walkInMs: 6 * 3600000,    // a new client finds you about this often (sooner with high REP)
-    referral: 0.15,           // chance a happy (good weed) client brings a friend
+    referral: 0.15,
+    nickChance: 0.35,         // share of people who go by a street nickname           // chance a happy (good weed) client brings a friend
     // Real people: a first and last name (unique for good: once someone is gone, that name never comes
     // back) plus the street nickname you know them by. 292 x 259 name combinations.
     first: [
@@ -310,7 +311,8 @@
     if (s.cash < cost) return false;
     s.cash = c2(s.cash - cost);
     s.plug.orders.push({ item: r, qty: n, eta: rnd(...PLUG_MS) });
-    s.plug.seen[r] = Math.max(s.plug.seen[r] || 0, n); // word gets around you have it (and how much)
+    if (!s.plug.seen[r] && !selling(s, r)) { s.menu[r] = true; say(s, `You're now selling ${PLUG[r].name} (turn it off in Clients › Chats).`, 'client'); } // first order: let people know
+    s.plug.seen[r] = Math.max(s.plug.seen[r] || 0, n); // your biggest order of it (unlocks bulk)
     say(s, `Texted your plug for ${amount(r, n)} (${cash(cost)}). Drop-off in a few hours.`, 'sale');
     return true;
   }
@@ -382,6 +384,8 @@
       rep: 50,
       prices: { crop: 8, supplies: 14, precursors: 25, seeds: 12, soil: 18 },
       demand: { weed: 1, cocaine: 1, meth: 1, adderall: 1, xanax: 1, mdma: 1, lsd: 1 },
+      menu: { weed: true, adderall: false, xanax: false, mdma: false, lsd: false }, // what you're selling (clients only ask for these)
+      buzz: 0, // recent sales: word of mouth (fades over a few days)
       plug: { orders: [], seen: {}, prices: { adderall: 3, xanax: 2, mdma: 6, lsd: 3 } }, // orders: [{ item, qty, eta }]; seen = biggest order per item
       job: null, // { recipe, remaining }
       up: { speed: 0, batch: 0, lawyer: 0, stash: 0, drip: 0 },
@@ -485,6 +489,13 @@
         since: s.now || Date.now(), spent: 0, got: {}, last: 0, refs: 0, msgs: [] });
       s.v = 19;
     }
+    if (s.v === 19) { // you pick what you sell; new clients come from REP and how much you sell; not everyone has a nickname
+      s.menu = { weed: true };
+      for (const r in PLUG) s.menu[r] = (s.prod[r] || 0) > 0 || (s.plug.seen[r] || 0) > 0 || s.plug.orders.some((o) => o.item === r) || s.clients.some((c) => (c.items || []).includes(r));
+      s.buzz = Math.min(12, s.clients.reduce((a, c) => a + (c.last && s.now - c.last < 3 * 24 * HOUR ? 1 : 0), 0));
+      for (const c of s.clients) if (Math.random() > CLIENTS.nickChance) c.nick = '';
+      s.v = 20;
+    }
     return s;
   }
 
@@ -585,9 +596,6 @@
   const isBig = (c) => BIG.includes(c.tier);
   function bigMax(s) { return Math.max(0, Math.floor((s.rep - 30) / 10)); }
   function slotsUsed(s) { const big = s.clients.filter(isBig).length; return { small: s.clients.length - big, big }; }
-  // Supply vs demand, in grams per real day. New clients only come while you can keep up:
-  // supply = what your pots can grow in a day (with your gear) + a third of your stock.
-  // demand = each client's order size x how often they reorder (about 6 times a day).
   const tierOf = (c) => CLIENTS.tiers[c.tier || 'user'];
   const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
   const ordersPerDay = (T) => 24 * HOUR / avg(T.returnMs);
@@ -599,20 +607,17 @@
     for (const k in w) w[k] *= b[k] ?? 1;
     return w;
   }
-  function supplyPerDay(s) {
-    // A pot without a light timer never flowers, so it supplies nothing.
-    const perDay = s.pots.reduce((a, p, i) => a + (covered(s, 'timer', i) ? yieldAt(s, i) * growAt(s, i) : 0), 0);
-    return g1(perDay * GROW.yieldG * (24 * HOUR / GROW.growMs) + s.prod.weed / 3);
+  // What you're selling right now (your "menu"): clients only ask for these, new ones only come for these.
+  const selling = (s, r) => !!(s.menu && s.menu[r]);
+  function setMenu(s, r, on) {
+    if (!(r in PLUG) && r !== 'weed') return false;
+    s.menu[r] = !!on; return true;
   }
-  function demandPerDay(s) { return g1(s.clients.reduce((a, c) => { const its = c.items || [itemOf(c)]; return its.includes('weed') ? a + ((c.usual && c.usual.weed) || c.qty) * ordersPerDay(tierOf(c)) / its.length : a; }, 0)); }
-  // Can you supply one more client of this kind (default: the smallest kind)?
-  function canKeepUp(s, d, tier = 'user') {
-    if (tier === 'user' && s.clients.filter((c) => (c.items || [itemOf(c)]).includes('weed')).length < 2 && (s.prod.weed > 0 || s.pots.length)) return true; // your first couple of clients: anything to sell will do
-    const T = CLIENTS.tiers[tier];
-    const sup = supplyPerDay(s);
-    if (fullOnly({ tier }) && avg(T.qty) > sup * 7) return false; // big buyers want a whole order: a week of your output must cover it
-    return demandPerDay(s) + avg(T.qty) * ordersPerDay(T) <= sup;
-  }
+  // Word of mouth: every sale adds buzz, which fades by half every 3 real days. More buzz (and more REP)
+  // brings new clients faster: about every 12 h when you're not selling, every 3-4 h when you're busy.
+  const BUZZ_HALF = 3 * 24 * HOUR;
+  const buzzMult = (s) => 0.5 + Math.min(1.5, (s.buzz || 0) / 8);
+  function walkInMs(s) { return CLIENTS.walkInMs * (1.5 - s.rep / 100) / buzzMult(s); }
   function upgradeCap(s, id) { return Math.min(UPGRADES[id].max, base(s).caps[id] ?? UPGRADES[id].max); }
   function actionMs(s, kind) { return kind === 'trim' && has(s, 'trimmer') ? ACTIONS.trim.ms / 3 : kind === 'deliver' ? CREW.roles.runner.deliverMs : ACTIONS[kind].ms; }
 
@@ -660,7 +665,7 @@
       case 'harvest': return plantStage(p) !== 'ready' ? 'Not ready' : !s.tools.scissors ? 'Need scissors' : '';
       case 'clear': return p.state !== 'dead' ? 'Nothing to clear' : '';
       case 'shift': case 'browse': return '';
-      case 'scout': return !districtOpen(s, i) ? 'Locked' : openItems(s, i).length ? '' : slotsUsed(s).small >= clientMax(s) && slotsUsed(s).big >= bigMax(s) ? 'Need more REP' : 'Grow or stock more first';
+      case 'scout': return !districtOpen(s, i) ? 'Locked' : openItems(s, i).length ? '' : !Object.keys(s.menu || {}).some((r) => selling(s, r)) ? 'Sell something first' : 'Need more REP';
       case 'trim': return !s.tools.scissors ? 'Need scissors' : !s.drying.some((d) => d.remaining <= 0) ? 'Nothing dry' : '';
     }
     return 'Unknown';
@@ -712,8 +717,12 @@
     // Practically never (75,000+ combinations): walk the lists for one that's free.
     for (let k = 0; used.has(name); k++) name = CLIENTS.first[k % CLIENTS.first.length] + ' ' + CLIENTS.last[Math.floor(k / CLIENTS.first.length) % CLIENTS.last.length] + (k >= CLIENTS.first.length * CLIENTS.last.length ? ' ' + (2 + Math.floor(k / (CLIENTS.first.length * CLIENTS.last.length))) : '');
     const nicks = new Set([...s.clients, ...s.workers].map((c) => c.nick));
-    let nick = pick(CLIENTS.nick);
-    for (let tries = 0; tries < 50 && nicks.has(nick); tries++) nick = pick(CLIENTS.nick);
+    let nick = '';
+    if (Math.random() < CLIENTS.nickChance) { // not everyone has a street name
+      nick = pick(CLIENTS.nick);
+      for (let tries = 0; tries < 50 && nicks.has(nick); tries++) nick = pick(CLIENTS.nick);
+      if (nicks.has(nick)) nick = '';
+    }
     (s.names = s.names || []).push(name);
     return { name, nick, phone: phoneNumber(s) };
   }
@@ -735,11 +744,12 @@
   const FIRST = ['hey, is this the plug? looking for {a}', 'got your number from a friend. need {a}', 'hey. heard you can help me out. {a}?', 'is this still the number? need {a}'];
   const VOUCHED = ['{v} gave me your number. need {a}', 'hey, friend of {v}. can I get {a}?'];
   const GAVEUP = ['nvm', 'forget it, found someone', '??', 'ok never mind', 'guess not'];
+  const callName = (c) => c.nick || c.name.split(' ')[0]; // what friends call them
   const fill = (t, o) => t.replace('{a}', o.a).replace('{v}', o.v || 'a friend');
   // A client's usual order for each thing they buy.
   function texts(s, c, first) {
     const a = amount(c.item, c.qty);
-    msg(c, false, fill(first ? (c.vouch ? pick(VOUCHED) : pick(FIRST)) : pick(ASK), { a, v: c.vouch && (s.clients.find((x) => x.name === c.vouch) || {}).nick }), s.now);
+    msg(c, false, fill(first ? (c.vouch ? pick(VOUCHED) : pick(FIRST)) : pick(ASK), { a, v: c.vouch && callName(s.clients.find((x) => x.name === c.vouch) || { name: c.vouch }) }), s.now);
   }
   // Share of new clients in district d who are undercover. Heat draws more of them; a referral
   // from an honest client is much safer (a cop's "friend" is usually another cop).
@@ -748,13 +758,12 @@
     const v = by ? (by.cop ? 3 : 0.25) : 1;
     return Math.min(0.6, DISTRICTS[d].risk * (1 + s.heat / 50) * v * CLIENTS.tiers[tier].cop * (PLUG[item] ? PLUG[item].cop : 1));
   }
-  // Kinds of buyer that could show up in district d right now: some chance, a free slot, and enough supply.
-  // For weed: your pots and stock must cover them. For plug products: once you've ordered it, word gets
-  // around; big buyers only once you've placed an order about their size.
+  // Kinds of buyer that could show up in district d right now for something you're selling:
+  // some chance there (REP and district) and a free slot (REP).
   function openTiers(s, d, item = 'weed') {
+    if (!selling(s, item)) return [];
     const w = tierWeights(s, d), u = slotsUsed(s);
-    const can = (k) => isWeed(item) ? canKeepUp(s, d, k) : (s.plug.seen[item] || 0) >= (BIG.includes(k) ? avg(PLUG[item].qty[k]) : 1);
-    return Object.keys(CLIENTS.tiers).filter((k) => w[k] > 0 && (BIG.includes(k) ? u.big < bigMax(s) : u.small < clientMax(s)) && can(k));
+    return Object.keys(CLIENTS.tiers).filter((k) => w[k] > 0 && (BIG.includes(k) ? u.big < bigMax(s) : u.small < clientMax(s)));
   }
   // What new clients in district d could be after (with how popular it is there).
   function openItems(s, d) {
@@ -777,7 +786,7 @@
     else { let r = Math.random() * open.reduce((a, k) => a + w[k], 0); for (const k of open) { r -= w[k]; tier = k; if (r <= 0) break; } }
     const id = clientName(s), name = id.name, qtyFor = (r) => { const o = isWeed(r) ? CLIENTS.tiers[tier].qty : PLUG[r].qty[tier]; return o[Math.floor(Math.random() * o.length)]; };
     // Most people only want one thing; about 1 in 4 also buys something else you carry.
-    const its = [item], other = items.filter(([r]) => r !== item && (isWeed(r) ? canKeepUp(s, d, tier) : openTiers(s, d, r).includes(tier)));
+    const its = [item], other = items.filter(([r]) => r !== item && openTiers(s, d, r).includes(tier));
     if (other.length && Math.random() < 0.25) its.push(pick(other)[0]);
     const usual = Object.fromEntries(its.map((r) => [r, qtyFor(r)]));
     const cop = Math.random() < copChance(s, d, by, tier, item);
@@ -809,17 +818,27 @@
           say(s, `${who(c)} gave up waiting.`, 'client');
         } else {
           if (c.wait > left) { c.wait -= left; break; }
-          left -= c.wait; c.wait = 0; c.want = tierOf(c).patienceMs;
-          if (c.items && c.items.length > 1) { c.item = pick(c.items); c.qty = c.usual[c.item]; } // what they're after this time
+          left -= c.wait; c.wait = 0;
+          // What they're after this time: only things you're selling. Nothing they use? They stay quiet,
+          // and after a few rounds of that they find someone else.
+          const on = (c.items || [itemOf(c)]).filter((r) => selling(s, r));
+          if (!on.length) {
+            c.wait = rnd(...tierOf(c).returnMs);
+            if (++c.missed >= CLIENTS.maxMisses) { s.clients.splice(s.clients.indexOf(c), 1); say(s, `${who(c)} stopped hitting you up: you don't sell what they use.`, 'client'); break; }
+            continue;
+          }
+          c.want = tierOf(c).patienceMs; c.offered = false;
+          c.item = pick(on); c.qty = (c.usual && c.usual[c.item]) || c.qty;
           texts(s, c);
           say(s, `${who(c)} texted: wants ${amount(itemOf(c), c.qty)}.`, 'client');
         }
       }
     }
     // New clients find you on their own; a bigger name (REP) brings them faster.
+    s.buzz = (s.buzz || 0) * Math.pow(0.5, ms / BUZZ_HALF);
     s.walkIn -= ms;
     while (s.walkIn <= 0) {
-      s.walkIn += CLIENTS.walkInMs * (1.5 - s.rep / 100) * rnd(0.7, 1.3);
+      s.walkIn += walkInMs(s) * rnd(0.7, 1.3);
       const open = Object.keys(DISTRICTS).filter((d) => districtOpen(s, d));
       if (addClient(s, open[Math.floor(Math.random() * open.length)])) say(s, 'Word got around. Someone new reached out.', 'client');
     }
@@ -841,6 +860,7 @@
       msg(c, true, `${byRunner ? 'Runner dropped off' : 'Sold'} ${amount(r, qty)} · ${cash(e)}`, s.now);
       if (!byRunner) say(s, `Sold ${amount(r, qty)} to ${who(c)} for ${cash(e)}.`, 'sale'); });
     c.want = 0; c.missed = 0; c.bought = (c.bought || 0) + 1; c.wait = rnd(...tierOf(c).returnMs);
+    s.buzz = (s.buzz || 0) + 1; // word gets around
     // A cop who's still around: the more you deal with them, the more you notice.
     if (c.cop && s.clients.includes(c) && Math.random() < CLIENTS.copTellGrow) {
       const f = CLIENTS.tells.find((x) => !c.flags.includes(x) && !(c.vouch && x === CLIENTS.tells[1]));
@@ -848,6 +868,50 @@
     }
     if (good && s.clients.includes(c) && Math.random() < CLIENTS.referral) addClient(s, c.d, c) && say(s, `${who(c)} liked the stuff and sent a friend your way.`, 'client');
     return earn;
+  }
+
+  // Answer a request without selling: you're out. They're fine with it (it's not ignoring them) and
+  // check back sooner than usual, sometimes much sooner.
+  const OUT = ['out right now, sorry', "don't have any rn", 'dry at the moment. soon'];
+  const OK = ['ok lmk', 'damn ok', 'all good', 'k hit me up when you do'];
+  const NAH = ["nah I'm good", 'not really my thing', "nah, I'll wait", 'pass'];
+  const YES = ['sure why not', 'ok yeah', "bet, I'll take that", 'yeah ok'];
+  function backOff(s, c) { c.want = 0; c.wait = rnd(...tierOf(c).returnMs) * rnd(0.25, 1); c.turned = (c.turned || 0) + 1; }
+  function decline(s, k) {
+    const c = s.clients[k];
+    if (!c || c.want <= 0) return false;
+    msg(c, true, pick(OUT), s.now); msg(c, false, pick(OK), s.now);
+    backOff(s, c); say(s, `Told ${who(c)} you're out.`, 'client');
+    return true;
+  }
+  // Offer something else you have instead. They might take it (likely if it's something they use,
+  // better odds if it's close to it); if not, they back off like you were out. One offer per request.
+  const GROUP = { adderall: 'pills', xanax: 'pills', mdma: 'party', lsd: 'party' };
+  function offerAmount(c, r) {
+    if (c.usual && c.usual[r]) return c.usual[r];
+    return (isWeed(r) ? CLIENTS.tiers[c.tier || 'user'].qty : PLUG[r].qty[c.tier || 'user'])[0];
+  }
+  function canOffer(s, k, r) {
+    const c = s.clients[k];
+    return !!c && c.want > 0 && !c.offered && r !== itemOf(c) && (r in PLUG || isWeed(r)) && (s.prod[r] || 0) >= (fullOnly(c) ? offerAmount(c, r) : isWeed(r) ? 0.1 : 1);
+  }
+  function offer(s, k, r) {
+    if (!canOffer(s, k, r)) return null;
+    const c = s.clients[k], q = offerAmount(c, r), uses = (c.items || []).includes(r);
+    msg(c, true, `out of that. got ${amount(r, q)} if you want`, s.now);
+    c.offered = true;
+    const base = { user: 0.35, regular: 0.3, dealer: 0.2, wholesale: 0.1 }[c.tier || 'user'];
+    const p = uses ? 0.9 : c.cop ? 0.7 : base + (GROUP[r] && GROUP[r] === GROUP[itemOf(c)] ? 0.2 : 0);
+    if (Math.random() < p) {
+      msg(c, false, pick(YES), s.now);
+      c.item = r; c.qty = q;
+      if (!uses && Math.random() < 0.35) { c.items = [...(c.items || [itemOf(c)]), r]; (c.usual = c.usual || {})[r] = q; } // might become a regular thing
+      say(s, `${who(c)} will take ${amount(r, q)} instead.`, 'client');
+      return true;
+    }
+    msg(c, false, pick(NAH), s.now); backOff(s, c);
+    say(s, `${who(c)} passed on ${PLUG[r] ? PLUG[r].name : 'weed'}.`, 'client');
+    return false;
   }
 
   // Plants grow only while watered. Dry plants lose health and can die (not while you're away).
@@ -882,7 +946,7 @@
   function saveContact(s, k) {
     const c = s.clients[k];
     if (!c || c.saved || !c.met) return false;
-    c.saved = true; say(s, `Saved ${c.phone} as ${c.name} ("${c.nick}").`, 'client'); return true;
+    c.saved = true; say(s, `Saved ${c.phone} as ${c.name}${c.nick ? ` ("${c.nick}")` : ''}.`, 'client'); return true;
   }
   function hire(s, k, role) {
     if (!canHire(s, k) || !CREW.roles[role]) return false;
@@ -1094,7 +1158,7 @@
     s.lastSeen = now; s.now = now;
   }
 
-  const api = { who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, bigMax, slotsUsed, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, copChance, cutOff, clientName, makeListing, moveBlock, moveTo, supplyPerDay, demandPerDay, canKeepUp, clientMax, baseRaidChance, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
+  const api = { setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, bigMax, slotsUsed, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, copChance, cutOff, clientName, makeListing, moveBlock, moveTo, clientMax, baseRaidChance, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
     sell, bustChance, productPrice, buyUpgrade, tick, catchUp, batchSize, jobTime, unlocked };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);

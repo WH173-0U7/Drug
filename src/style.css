@@ -189,3 +189,6 @@ button.tile:active{transform:scale(.96)}
 .actions{position:sticky;bottom:-20px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0 14px;background:linear-gradient(transparent,var(--bg) 30%)}
 .actions button.act:first-child{flex:1 1 100%}
 .seg .badge{margin-left:4px;vertical-align:1px}
+.selling .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{border:1px solid var(--line);background:var(--panel2);color:var(--dim);border-radius:999px;padding:6px 12px;font:inherit;font-size:13px}
+.chip.on{background:var(--acc);border-color:var(--acc);color:var(--acc-txt);font-weight:600}
