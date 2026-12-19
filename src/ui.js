@@ -66,7 +66,7 @@
       const steps = [
         ['Buy a pot', s.pots.length > 0], ['Buy a watering can and scissors', s.tools.can && s.tools.scissors], ['Buy a light timer (plants can\'t flower without one)', s.tools.timer > 0],
         ['Buy soil and a seed', (s.ing.soil > 0 && s.ing.seeds > 0) || grew], ['Fill a pot, plant and water it', s.pots.some((p) => p.state === 'growing' && (p.water > 0 || p.growth > 0)) || s.drying.length || s.stats.grown > 0],
-        ['Harvest (~24h of watered growth), dry (3h) and trim', s.stats.grown > 0], ['Sell your starter 5 g to a client', s.stats.earned > 0]];
+        ['Harvest (~7 days of watered growth), dry (1 day) and trim', s.stats.grown > 0], ['Sell your starter 5 g to a client', s.stats.earned > 0]];
       h += label('Getting started') + `<div class="list"><p class="pad intro">You start with <b>${money(200)}</b>, a closet with room for <b>2 pots</b>, <b>5 g of weed</b> to sell while your first plants grow, and no gear.</p>`
         + steps.map(([t, done]) => `<div class="step ${done ? 'done' : ''}">${done ? '✓' : '○'} ${t}</div>`).join('') + '</div>';
     }
@@ -252,9 +252,9 @@
   function helpHtml() {
     return `<div class="list help"><ul>
       <li><b>Shop:</b> buy pots, a watering can and scissors once; seeds and soil (1 bag fills 2 pots) as you go.</li>
-      <li><b>Grow:</b> fill → plant → water (lasts ~6 h) → harvest after ~24 h of watered growth → dry 3 h (a rack and dehumidifier keep quality up) → trim. ~100 g per healthy plant. 1 real hour ≈ 4 days of plant life.</li>
-      <li>You do one chore at a time. A dry plant stops growing and dies after ~6 h (never while you're away).</li>
-      <li><b>Clients:</b> they text when they want weed and wait up to 3 h. Ignore 3 times and they leave. New ones find you (Find speeds it up), but only as many as your REP allows and your pots and stock can keep supplied.</li>
+      <li><b>Grow:</b> fill → plant → water (lasts ~1 day) → harvest after ~7 days of watered growth → dry 1 day (a rack and dehumidifier keep quality up) → trim. ~100 g per healthy plant. 1 real hour ≈ 4 days of plant life.</li>
+      <li>You do one chore at a time. A dry plant stops growing and dies after ~1 day (never while you're away).</li>
+      <li><b>Clients:</b> they text when they want weed (users every 1–3 days, regulars weekly, big buyers every week or two) and wait a few hours for your answer. Ignore 3 times and they leave. New ones find you (Find speeds it up), but only as many as your REP allows and your pots and stock can keep supplied.</li>
       <li><b>Your base</b> (Home) sets the limits: pot space, crew, which equipment fits, upgrade caps and lab space. Rent and power are billed together every 30 real days. If you can't pay, you owe it and it comes out of your cash as money comes in; still owing 30 days later gets you evicted back to a rented room. Lights, fans, AC, dehumidifiers and carbon filters also run up the power bill while plants are growing (real rates, shown on Home). To move, browse listings on your phone (Home): each place has its own price, rent and space.</li>
       <li><b>Gear</b> (Shop › Basics / Grow / Harvest / Stealth): a light timer is needed to flower. Bulky gear covers a few pots per unit, so bigger grows need more units. Bigger places fit bigger gear.</li>
       <li><b>Crew:</b> clients who've bought ${G.CREW.trustBuys}+ times (★) can be hired. Growers do chores for $${G.CREW.roles.grower.wagePerHour}/h; runners deliver for a ${G.CREW.roles.runner.cut * 100}% cut. They keep working while you're away.</li>

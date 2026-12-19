@@ -23,12 +23,13 @@
     soilPerPot: 0.5,         // bags of soil to fill one pot
     yieldG: 100,      // grams of dried bud from a healthy indoor potted plant (real range ~50-150 g)
     wetRatio: 4,      // fresh-cut weight is ~4x dry: buds lose ~75% of their weight drying
-    // Time scale for the biology: 1 real hour ~ 4 days of plant life.
-    growMs: 24 * 3600000,  // seed to harvest while watered: 24 hours (real life: ~3-4 months:
-                           // seedling ~2 weeks, veg ~4-6 weeks, flower ~8-10 weeks)
-    waterMs: 6 * 3600000,  // a full 5-gallon pot stays moist ~6 hours (about 4 waterings per grow)
-    witherMs: 6 * 3600000, // a dry plant goes from full health to dead in 6 hours (not while you're away)
-    dryMs: 3 * 3600000,    // drying harvested buds: 3 hours (real life: 7-14 days hanging)
+    // Time scale for the biology: one real week covers a whole grow (real life ~3-4 months), so
+    // monthly bills on the real clock actually matter.
+    growMs: 7 * 24 * 3600000,  // seed to harvest while watered: 7 days (real life: seedling ~2 weeks,
+                               // veg ~4-6 weeks, flower ~8-10 weeks)
+    waterMs: 24 * 3600000,  // a full pot stays moist ~1 day (about 7 waterings per grow)
+    witherMs: 24 * 3600000, // a dry plant goes from full health to dead in 1 day (not while you're away)
+    dryMs: 24 * 3600000,    // drying harvested buds: 1 day (real life: 7-14 days hanging)
   };
   // Gear at real retail prices, in four groups. Bulky gear only covers so many pots per unit
   // (`covers`), so a bigger grow needs more units; small items are one per operation.
@@ -190,16 +191,18 @@
     // What kind of buyer someone is never changes: a user stays a user. Bigger fish only show up as your
     // REP grows (and where they hang out). qty = grams per order (3.5 eighth, 28 ounce, 112 QP, 454 pound);
     // returnMs = how long until they text again; patienceMs = how long a request waits for you.
+    // Real-clock buying habits: a user re-ups every 1-3 days, a regular weekly-ish, dealers and
+    // wholesale buyers every week or two. Patience = how long they wait for an answer to a text.
     tiers: {
-      user:      { name: 'User',      qty: [1, 2, 3.5],    returnMs: [2 * 3600000, 6 * 3600000],   patienceMs: 3 * 3600000, cop: 1 },
-      regular:   { name: 'Regular',   qty: [3.5, 7, 14],   returnMs: [4 * 3600000, 10 * 3600000],  patienceMs: 4 * 3600000, cop: 1 },
-      dealer:    { name: 'Dealer',    qty: [28, 56, 112],  returnMs: [8 * 3600000, 16 * 3600000],  patienceMs: 6 * 3600000, cop: 1.5 },
-      wholesale: { name: 'Wholesale', qty: [227, 454],     returnMs: [16 * 3600000, 30 * 3600000], patienceMs: 8 * 3600000, cop: 2 },
+      user:      { name: 'User',      qty: [1, 2, 3.5],    returnMs: [1 * 24 * 3600000, 3 * 24 * 3600000],   patienceMs: 4 * 3600000, cop: 1 },
+      regular:   { name: 'Regular',   qty: [3.5, 7, 14],   returnMs: [3 * 24 * 3600000, 7 * 24 * 3600000],   patienceMs: 6 * 3600000, cop: 1 },
+      dealer:    { name: 'Dealer',    qty: [28, 56, 112],  returnMs: [5 * 24 * 3600000, 10 * 24 * 3600000],  patienceMs: 12 * 3600000, cop: 1.5 },
+      wholesale: { name: 'Wholesale', qty: [227, 454],     returnMs: [10 * 24 * 3600000, 20 * 24 * 3600000], patienceMs: 24 * 3600000, cop: 2 },
     },
     // How likely each kind is, by district (multiplies the REP-based odds).
     tierBias: { docks: { user: 1.5, dealer: 0.5, wholesale: 0 }, downtown: {}, uptown: { regular: 1.5 }, darkweb: { user: 0.2, dealer: 2, wholesale: 2 } },
     maxMisses: 3,             // ignore this many requests in a row and they find another dealer
-    walkInMs: 90 * 60000,     // a new client finds you about this often (sooner with high REP)
+    walkInMs: 6 * 3600000,    // a new client finds you about this often (sooner with high REP)
     referral: 0.15,           // chance a happy (good weed) client brings a friend
     // Street names: a first name, sometimes with a nickname in front ("Big Lou", "Lil Dee").
     first: ['Mikey', 'Jen', 'Lou', 'Tasha', 'Rico', 'Dee', 'Kyle', 'Pam', 'Brad', 'Sal', 'Nova', 'Marco', 'Lena', 'Tony', 'Ray', 'Priya', 'Gus',
@@ -499,7 +502,9 @@
   function canKeepUp(s, d, tier = 'user') {
     if (tier === 'user' && s.clients.length < 2 && (s.prod.weed > 0 || s.pots.length)) return true; // your first couple of clients: anything to sell will do
     const T = CLIENTS.tiers[tier];
-    return demandPerDay(s) + avg(T.qty) * ordersPerDay(T) <= supplyPerDay(s);
+    const sup = supplyPerDay(s);
+    if (fullOnly({ tier }) && avg(T.qty) > sup * 7) return false; // big buyers want a whole order: a week of your output must cover it
+    return demandPerDay(s) + avg(T.qty) * ordersPerDay(T) <= sup;
   }
   function upgradeCap(s, id) { return Math.min(UPGRADES[id].max, base(s).caps[id] ?? UPGRADES[id].max); }
   function actionMs(s, kind) { return kind === 'trim' && has(s, 'trimmer') ? ACTIONS.trim.ms / 3 : kind === 'deliver' ? CREW.roles.runner.deliverMs : ACTIONS[kind].ms; }

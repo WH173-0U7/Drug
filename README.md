@@ -30,7 +30,7 @@ Hidden for now: **Store** (cutting), only useful for cocaine/meth.
 ### Products
 | Product | Needs | Cook time | Base price | Unlocks at |
 |---|---|---|---|---|
-| Weed | grown, see Grow room | ~24 hours + chores | $10 per gram | start |
+| Weed | grown, see Grow room | ~7 days + chores | $10 per gram | start |
 | Cocaine | 3 Raw Crop, 1 Precursors | 14s | $140 | **locked for now** |
 | Meth | 2 Lab Supplies, 2 Precursors | 22s | $300 | **locked for now** |
 
@@ -51,11 +51,11 @@ Weed is grown, not cooked, and works like a real (time-compressed) grow:
 | Trim & bag | 90s | scissors, buds dry |
 | Clear dead plant | 10s | |
 
-4. **Growing:** a plant only grows while it has water. Stages: Seedling → Vegetative → Flowering → Ready. Time scale: **1 real hour ≈ 4 days of plant life.** About **24 hours** of watered growth to harvest (3 to 4 months in real life: seedling ~2 weeks, veg ~4 to 6, flower ~8 to 10). One watering lasts about 6 hours, so a plant needs about 4 waterings (Drip Irrigation upgrade: +50% per level).
-5. **Drying out:** a sprouted plant with no water stops growing, loses health and dies after about 6 hours dry. A just-planted seed just waits for water. Plants don't wither while being watered or while you're away.
-6. **Harvest → dry → trim (real weights):** a healthy plant gives about **400 g wet**, which dries to about **100 g** (buds lose ~75% of their weight; real indoor potted plants yield roughly 50 to 150 g). Low health gives less (down to 40%). Buds dry for 3 hours (7 to 14 days hanging in real life), then Trim & bag adds the dry grams to your stock (quality 85% to 100% depending on drying gear).
+4. **Growing:** a plant only grows while it has water. Stages: Seedling → Vegetative → Flowering → Ready. Time scale: **one real week covers a whole grow.** About **7 days** of watered growth to harvest (3 to 4 months in real life: seedling ~2 weeks, veg ~4 to 6, flower ~8 to 10). One watering lasts about a day, so a plant needs about 7 waterings (Drip Irrigation upgrade: +50% per level).
+5. **Drying out:** a sprouted plant with no water stops growing, loses health and dies after about a day dry. A just-planted seed just waits for water. Plants don't wither while being watered or while you're away.
+6. **Harvest → dry → trim (real weights):** a healthy plant gives about **400 g wet**, which dries to about **100 g** (buds lose ~75% of their weight; real indoor potted plants yield roughly 50 to 150 g). Low health gives less (down to 40%). Buds dry for 1 day (7 to 14 days hanging in real life), then Trim & bag adds the dry grams to your stock (quality 85% to 100% depending on drying gear).
 
-Shortest first harvest from a fresh pot: about 27 hours (plant to bagged weed), less with gear. Balance: a healthy pot makes ~100 g a day, and new clients only come while you can supply them (see Clients). All timings are constants in `GROW` / `ACTIONS` in `src/game.js`.
+Shortest first harvest from a fresh pot: about 8 days (plant to bagged weed), less with gear; the starter 5 g and the side job carry you until then. Balance: a healthy pot makes ~100 g a week (~$1,000), so a 2-pot closet makes about $200 a day: real monthly rent and bills matter. Income was slowed on purpose (build 36) so bills on the real clock count; and new clients only come while you can supply them (see Clients). All timings are constants in `GROW` / `ACTIONS` in `src/game.js`.
 
 ### Bases (Home)
 Your base sets the limits and drives progression. **Bills run on the real clock:** rent (the listed monthly amount) plus the metered power are billed together every **30 real days**. You start with the first month's rent paid, and moving in pays the first month at the new place. If you can't cover a bill, you owe the rest and it comes out of your cash automatically as money comes in. **Still owing 30 days after the bill was due gets you evicted** (notice 7 days before): you land back in a rented room with a closet, extra pots (and their plants) are sold for half, crew you have no room for walk, Drip and Stash stay behind, gear that doesn't fit goes into storage, and what you owe still follows you. Home shows monthly rent, estimated power per month, power used so far and a countdown to the next bill. **Power:** gear that plugs in uses electricity while plants are growing, at real rates ($0.16/kWh), metered per real day: LED light $0.36, clip fan $0.08, portable AC $1.92, dehumidifier $0.58, carbon filter fan $0.38 per unit. Only the units your growing plants need run (spares stay unplugged). Pots, gear and crew come with you when you move.
@@ -110,20 +110,20 @@ It's an illegal business, so you can't hire strangers: **only trusted clients** 
 
 ### Clients
 You can only sell to clients, and only when they ask. Each client runs on their own real-time clock:
-- **They text you** when they want weed: "Mikey wants 3.5 g". The request **waits up to 3 real hours**. Sell before then (their usual amount, or whatever you have if you're short).
+- **They text you** when they want weed: "Mikey wants 3.5 g". The request **waits a few real hours** (longer for big buyers, see Waits). Sell before then (their usual amount, or whatever you have if you're short).
 - After buying, they go quiet for a while (depends on the kind of buyer, below), then text again.
 - **Kinds of buyer (fixed for life: a user stays a user):**
 
 | Kind | Order | Texts again after | Waits | Shows up |
 |---|---|---|---|---|
-| User | 1 g, 2 g, eighth | 2–6 h | 3 h | always |
-| Regular | eighth, quarter, half | 4–10 h | 4 h | more with REP |
-| Dealer | ounce, 2 oz, QP (112 g) | 8–16 h | 6 h | from 40 REP |
-| Wholesale | half pound, pound (454 g) | 16–30 h | 8 h | from 70 REP |
+| User | 1 g, 2 g, eighth | 1–3 days | 4 h | always |
+| Regular | eighth, quarter, half | 3–7 days | 6 h | more with REP |
+| Dealer | ounce, 2 oz, QP (112 g) | 5–10 days | 12 h | from 40 REP |
+| Wholesale | half pound, pound (454 g) | 10–20 days | 24 h | from 70 REP |
 
-  Districts tilt the odds (Docks: mostly users, no wholesale; Uptown: more regulars; Dark Web: mostly dealers and wholesale). A big buyer only shows up if your supply can cover them (otherwise you get a smaller one), and **dealers and wholesale buyers only take their full order**. 
+  Districts tilt the odds (Docks: mostly users, no wholesale; Uptown: more regulars; Dark Web: mostly dealers and wholesale). A big buyer only shows up if your supply can cover them (and a week of your output covers one full order) (otherwise you get a smaller one), and **dealers and wholesale buyers only take their full order**. 
 - **Ignore a request** and they give up until next time. **Ignore 3 in a row** and they find another dealer.
-- **New clients find you on their own:** the first after about 30 minutes, then roughly every 90 minutes at 50 REP (every 45 minutes at 100 REP, about 2h 15m at 0 REP).
+- **New clients find you on their own:** the first after about 30 minutes, then roughly every 6 hours at 50 REP (every 3 hours at 100 REP, about 9 hours at 0 REP).
 - **Or go looking:** "Find a client" is a 5-minute chore in a district (it uses your hands like the grow chores).
 - **Referrals:** selling good weed (80%+ purity) has a 15% chance the client sends you a friend in the same district.
 - **How many clients:** REP sets two caps: users and regulars (3 at 0 REP, 13 at 50, 23 at 100) and **big buyers** (dealers and wholesale) in their own slots (none under 40 REP, 2 at 50, 7 at 100), so small buyers never crowd out big ones. And demand only grows as far as you can keep up: a new client (walk-in, Find or referral) only comes if your **supply** (what your pots can grow per day with your gear, plus a third of your stock) covers everyone's **demand** (order size × ~6 reorders a day). Clients › Find shows both. Exception: your first 2 clients come as long as you have any weed or pots (so the starter 5 g can find buyers). Clients you keep missing leave.
@@ -212,7 +212,7 @@ Real drug names and crime-story events are fine. **Do not add real synthesis det
 - `src/ui.js`: rendering, input, save/load (localStorage key `backroom-save`, kept from the old name "Back Room" so saves carry over, bump `VERSION` and extend `migrate()` in game.js when the save format changes).
 - `src/theme.js`: color themes (6 presets, custom accent and "good" colors; saved per device in localStorage `burner-theme`, set in ☰ › Settings › Appearance).
 - `src/style.css`, `index.html`, `manifest.webmanifest`: the PWA. Icon and logo (a burner flip phone): `icon.svg`, `icon-192.png`, `icon-512.png`, `icon-maskable.png`, `logo.svg` (shown in the ☰ menu); the Android launcher icon is an adaptive icon in `android/app/src/main/res/mipmap-*`.
-- `src/version.js`: build number and release notes. **On every release bump `BUILD` (currently 35) and add a `NOTES` entry**: installed copies compare `BUILD` to offer the update, and show the notes in the menu.
+- `src/version.js`: build number and release notes. **On every release bump `BUILD` (currently 36) and add a `NOTES` entry**: installed copies compare `BUILD` to offer the update, and show the notes in the menu.
 - `sw.js`: service worker. Network-first (always tries the live site), falls back to the cache offline.
 - `test.js`: logic tests.
 - `android/`: Gradle project for a WebView app that loads `https://wh173-0u7.github.io/Drug/`. Signed with a fixed key committed in the repo (fine for sideloading, not for Play Store).
@@ -229,10 +229,10 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 - The game was renamed from "Back Room" to Burner in build 31. Internal ids keep the old name on purpose: the app id `com.backroom.game` and signing key (so the new APK installs over the old one) and the save key `backroom-save` (so saves carry over).
 
 ## Status / where we left off
-- Current build: **35** (see `NOTES` in `src/version.js` for per-build changes).
+- Current build: **36** (see `NOTES` in `src/version.js` for per-build changes).
 - Tests pass (`node test.js`). Every feature is checked in headless Chromium at Nothing Phone 2 size (412×915) with touch: 4 tabs, swiping, grow room, clients, the ☰ menu and the update flow, no console errors.
 - The owner has the APK installed. It loads the GitHub Pages site and updates itself (menu / auto-update), so the APK only needs reinstalling for `android/` changes.
-- Not yet played start to finish in real time: the hour-scale timings (24h grow, clients every few hours) need real playtesting.
+- Not yet played start to finish in real time: the real-clock timings (7-day grow, clients every few days, monthly bills) need real playtesting.
 
 ## Next ideas
 - **Owned properties on a procedurally generated map** (planned next): buy places instead of only renting, keep more than one, and fall back to another after a raid. Listings (build 23) are the first step.

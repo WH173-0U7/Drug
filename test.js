@@ -120,17 +120,17 @@ assert(cl.d === 'docks' && G.CLIENTS.tiers[cl.tier].qty.includes(cl.qty) && cl.w
 Math.random = () => 0.99; // no bust, no referral
 const cash0 = k.cash; assert(G.sellToClient(k, 0) > 0); assert.strictEqual(k.prod.weed, 20 - cl.qty); assert(k.cash > cash0);
 assert.strictEqual(cl.want, 0); assert.strictEqual(G.sellToClient(k, 0), 0, 'only sell when they ask');
-assert(cl.wait >= 2 * G.HOUR && cl.wait <= 6 * G.HOUR, 'they text again hours later');
+assert(cl.wait >= 24 * G.HOUR && cl.wait <= 7 * 24 * G.HOUR, 'they text again days later');
 G.tick(k, cl.wait); assert(cl.want > 0, 'they texted'); assert(/texted/.test(k.log.map((l) => l.msg).join()));
 // ignored requests: they give up, and after 3 in a row they leave
 G.tick(k, G.CLIENTS.tiers[cl.tier].patienceMs); assert.strictEqual(cl.want, 0); assert.strictEqual(cl.missed, 1);
-G.tick(k, 20 * G.HOUR); // two more ignored cycles (up to 6h quiet + 3h waiting each)
+for (let d = 0; d < 20; d++) G.tick(k, 24 * G.HOUR); // two more ignored cycles (up to 7 days quiet + hours waiting each)
 assert(!k.clients.includes(cl), 'ignored client found another dealer'); assert(/another dealer/.test(k.log.map((l) => l.msg).join()));
 // walk-ins find you on their own, faster with high REP
 const w = supply(G.newState()); w.rep = 50; Math.random = () => 0.5; G.tick(w, 30 * G.MIN); assert.strictEqual(w.clients.length, 1, 'first walk-in after 30 min');
 const lo = supply(G.newState(), 40), hi = supply(G.newState(), 40); lo.rep = 0; hi.rep = 100; lo.walkIn = hi.walkIn = 0;
-G.tick(lo, 10 * G.HOUR); G.tick(hi, 10 * G.HOUR); assert(hi.clients.length > lo.clients.length, 'REP brings more clients');
-assert(hi.clients.length <= G.clientMax(hi));
+for (let h = 0; h < 72; h++) { G.tick(lo, G.HOUR); G.tick(hi, G.HOUR); } assert(hi.clients.length > lo.clients.length, 'REP brings more clients');
+assert(hi.clients.length <= G.clientMax(hi) + G.bigMax(hi), 'slots: small + big buyers');
 // demand only grows as far as you can keep up
 const sd = G.newState(); assert(!G.addClient(sd, 'docks'), 'no pots, no stock: nobody to supply'); assert.strictEqual(G.taskBlock(sd, 'scout', 'docks'), 'Grow more first');
 supply(sd, 1); let added = 0; while (G.addClient(sd, 'docks')) added++;
@@ -225,7 +225,7 @@ assert(!cr.workers.some((w) => w.role === 'runner'), 'busted runner is arrested'
 Math.random = () => 0.99; cr.cash = 1; steps(cr, G.HOUR); assert.strictEqual(cr.workers.length, 0, 'unpaid grower quits');
 // crew works while you're away
 const aw = G.newState(); aw.walkIn = 1e12; aw.cash = 2000; aw.base = 1; aw.tools.can = aw.tools.scissors = true; supply(aw, 1); G.addClient(aw, 'docks'); aw.clients[0].bought = 3; G.hire(aw, 0, 'grower');
-aw.pots = [{ state: 'growing', growth: 0.2, water: 0, health: 1 }]; aw.lastSeen = Date.now() - 30 * G.HOUR; G.catchUp(aw, Date.now());
+aw.pots = [{ state: 'growing', growth: 0.95, water: 0, health: 1 }]; aw.lastSeen = Date.now() - 30 * G.HOUR; G.catchUp(aw, Date.now());
 assert(aw.drying.length || aw.prod.weed > 0 || G.allTasks(aw).some((t) => t.kind === 'trim'), 'grower harvested while you were away');
 console.log('ok crew');
 // bases set the limits; moving up costs money; rent is charged per real hour
