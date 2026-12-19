@@ -14,7 +14,7 @@
 
   function logHtml() { return '<div class="log">' + s.log.slice(0, 5).map((l) => '<div>' + l + '</div>').join('') + '</div>'; }
 
-  const secs = (ms) => Math.ceil(ms / 1000) + 's';
+  const secs = G.dur; // 45s, 12m, 2h 05m
   const STAGE = { empty: 'Empty', soil: 'Soil ready', seedling: 'Seedling', vegetative: 'Vegetative', flowering: 'Flowering', ready: 'Ready to harvest', dead: 'Dead' };
   const NEXT = { empty: 'fill', soil: 'plant', seedling: 'water', vegetative: 'water', flowering: 'water', ready: 'harvest', dead: 'clear' };
 
@@ -110,7 +110,7 @@
     },
     street() {
       let h = busy() + `<h2>Clients <small>${s.clients.length}/${G.CLIENTS.max} · ${s.prod.weed} weed bagged</small></h2>`;
-      if (!s.clients.length) h += '<p class="hint">You need clients before you can sell. Find one in a district below (takes a minute).</p>';
+      h += `<p class="hint">${s.clients.length ? '' : 'You need clients before you can sell. '}Clients text you when they want more and wait up to ${secs(G.CLIENTS.patienceMs)}. New ones find you on their own, or go look for one below.</p>`;
       for (const d in G.DISTRICTS) {
         const D = G.DISTRICTS[d];
         if (!G.districtOpen(s, d)) { h += `<div class="card"><h3>???</h3><p>Opens after earning ${money(D.unlock)} total.</p></div>`; continue; }
@@ -119,9 +119,10 @@
         s.clients.forEach((c, k) => {
           if (c.d !== d) return;
           const q = Math.min(c.qty, s.prod.weed);
-          h += `<div class="row client"><div>${c.name} <small>buys ${c.qty}</small></div>` + (c.wait > 0
-            ? `<small class="wait">back in <span data-live="client:${k}"></span></small>`
-            : `<button class="act" data-client="${k}" ${q ? '' : 'disabled'}>${q ? 'Sell ' + q + ' · ' + money(q * price) : 'Wants ' + c.qty}</button>`) + '</div>';
+          h += c.want > 0
+            ? `<div class="row client wants"><div>${c.name} <small>wants ${c.qty} · waits <span data-live="client:${k}"></span></small></div>
+              <button class="act" data-client="${k}" ${q ? '' : 'disabled'}>${q ? 'Sell ' + q + ' · ' + money(q * price) : 'No weed'}</button></div>`
+            : `<div class="row client"><div>${c.name} <small>buys ${c.qty}</small></div><small class="wait">Quiet</small></div>`;
         });
         const why = G.taskBlock(s, 'scout', d);
         h += `<button class="act find" data-task="scout:${d}" ${why ? 'disabled' : ''}>${why && why !== 'Busy' ? why : 'Find a client · ' + secs(G.ACTIONS.scout.ms)}</button></div>`;
@@ -142,7 +143,9 @@
 
   function render() {
     $('cash').textContent = money(s.cash);
-    $('day').textContent = s.day;
+    $('weed').textContent = s.prod.weed;
+    const asks = s.clients.filter((c) => c.want > 0).length;
+    $('streettab').textContent = asks ? `Street (${asks})` : 'Street';
     $('heat').textContent = Math.round(s.heat);
     $('rep').textContent = Math.round(s.rep);
     $('heatfill').style.width = s.heat + '%';
@@ -160,7 +163,7 @@
       else if (k === 'jobbar' && s.job) el.style.width = pct(1 - s.job.remaining / G.jobTime(s, s.job.recipe));
       else if (k === 'tasktime' && s.task) el.textContent = secs(s.task.remaining) + ' left';
       else if (k === 'taskbar' && s.task) el.style.width = pct(1 - s.task.remaining / s.task.total);
-      else if (k === 'client' && s.clients[+i]) el.textContent = secs(s.clients[+i].wait);
+      else if (k === 'client' && s.clients[+i]) el.textContent = secs(s.clients[+i].want);
       else if (k === 'dry' && s.drying[+i]) el.textContent = secs(s.drying[+i].remaining);
       else if (p && k in p) el.style.width = pct(p[k]);
     });

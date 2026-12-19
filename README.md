@@ -12,14 +12,14 @@ Offline-first mobile tycoon game about running a drug business. Real drug names 
 ## What's in the game (progress so far)
 **Current focus: weed only.** Cocaine and meth are locked for now.
 
-The loop: **buy gear and supplies (Market) → grow weed (Lab) → find clients and sell to them (Street) → buy upgrades.** One in-game day = 20 seconds. You start with $200, 50 REP, 0 heat.
+The loop: **buy gear and supplies (Market) → grow weed (Lab) → find clients and sell to them (Street) → buy upgrades.** **Everything runs on the real clock** (there are no in-game days). You start with $200, 50 REP, 0 heat. The header shows cash, bagged weed, REP and heat.
 
 ### Tabs
 | Tab | What you do |
 |---|---|
 | **Lab** | Grow room (weed), then the event log. The cooking section shows as locked. |
-| **Market** | Grow gear (pots, watering can, scissors: one-time) and grow supplies (seeds, soil). Supply prices change daily. |
-| **Street** | Your clients by district: find new ones and sell to them. Shows each district's price and real bust risk. |
+| **Market** | Grow gear (pots, watering can, scissors: one-time) and grow supplies (seeds, soil). Supply prices change every 10 real minutes. |
+| **Street** | Your clients by district: who's asking for weed (the tab shows a count, e.g. "Street (2)"), sell to them, or go find new ones. Shows each district's price and real bust risk. |
 | **Upgrades** | Spend cash on permanent upgrades. |
 
 ### Products
@@ -29,7 +29,7 @@ The loop: **buy gear and supplies (Market) → grow weed (Lab) → find clients 
 | Cocaine | 3 Raw Crop, 1 Precursors | 14s | $140 | **locked for now** |
 | Meth | 2 Lab Supplies, 2 Precursors | 22s | $300 | **locked for now** |
 
-Cocaine and meth are kept in the code with `locked: true` in `RECIPES` (src/game.js); remove that flag to bring one back (it previously unlocked at $500 / $3,000 earned). Each cook makes 4 units (+2 per Bigger Batches level). Ingredients: Raw Crop (~$8), Lab Supplies (~$14), Precursors (~$25), with daily price swings of 0.6× to 1.6×. Recipes are deliberately abstract.
+Cocaine and meth are kept in the code with `locked: true` in `RECIPES` (src/game.js); remove that flag to bring one back (it previously unlocked at $500 / $3,000 earned). Each cook makes 4 units (+2 per Bigger Batches level). Ingredients: Raw Crop (~$8), Lab Supplies (~$14), Precursors (~$25), with price swings of 0.6× to 1.6× every 10 minutes. Recipes are deliberately abstract.
 
 ### Grow room (weed)
 Weed is grown, not cooked, and works like a real (time-compressed) grow:
@@ -53,11 +53,15 @@ Weed is grown, not cooked, and works like a real (time-compressed) grow:
 Shortest first harvest from a fresh pot: about 8 to 9 minutes. All timings are constants in `GROW` / `ACTIONS` in `src/game.js`.
 
 ### Clients (Street)
-You can only sell to clients. Nobody buys from a stranger.
-- **Finding a client** is a chore (60s) in a district. It uses your hands like the grow chores. You can have up to 10 clients.
-- Each client lives in one district and **buys a set amount** each visit (or whatever you have if you're short). After buying they **come back in 2 to 4 in-game days** (40 to 80 seconds).
-- **Referrals:** when you sell good weed (80%+ purity), there's a 15% chance the client sends you a friend in the same district.
-- Each sale is one bust roll for that district.
+You can only sell to clients, and only when they ask. Each client runs on their own real-time clock:
+- **They text you** when they want weed: "Mikey wants 2". The request **waits up to 3 real hours**. Sell before then (their usual amount, or whatever you have if you're short).
+- After buying, they go **quiet for 2 to 6 real hours**, then text again.
+- **Ignore a request** and they give up until next time. **Ignore 3 in a row** and they find another dealer.
+- **New clients find you on their own:** the first after about 30 minutes, then roughly every 90 minutes at 50 REP (every 45 minutes at 100 REP, about 2h 15m at 0 REP).
+- **Or go looking:** "Find a client" is a 5-minute chore in a district (it uses your hands like the grow chores).
+- **Referrals:** selling good weed (80%+ purity) has a 15% chance the client sends you a friend in the same district.
+- Up to 10 clients. Each sale is one bust roll for that district.
+- Client timers keep running while the app is closed.
 
 ### Districts
 | District | Price multiplier | Base bust risk per sale | Client buys per visit | Unlocks at |
@@ -71,7 +75,7 @@ Real bust risk = base × (1 + heat ÷ 50), so at 50 heat it's doubled.
 
 ### Price formula
 Price = base × product demand × district multiplier × (0.4 + 0.6 × purity) × (0.7 + 0.6 × REP ÷ 100).
-- **Demand** per product drifts each day (0.5× to 1.8×) and drops a little with every unit you sell.
+- **Demand** per product drifts every 10 real minutes (0.5× to 1.8×) and drops a little with every unit you sell.
 
 ### Cutting (hidden for now)
 **Weed can't be cut** (people don't really do that). Cutting only applies to cocaine and meth, so the Store tab is hidden while they're locked. The code is still there. Each unit of filler adds one unit of product and lowers purity (cutting 1:1 halves purity, which is still more total money).
@@ -86,14 +90,14 @@ Dangerous filler can cause a **customer death** when you sell (see heat).
 
 ### Reputation (REP, 0 to 100)
 - Selling product above 60% purity raises REP, below 60% lowers it.
-- Higher REP means higher prices (up to 1.3×), but above 60 REP it also raises heat daily.
+- Higher REP means higher prices (up to 1.3×), but above 60 REP it also raises heat over time.
 
 ### Heat (0 to 100): only three sources, on purpose
 1. **Busts:** +20 heat, lose 80% of stock (less with Hidden Stash) and pay a 15% cash fine. **Busts only ever happen when you sell**, never from time passing or from heat alone.
-2. **High reputation:** above 60 REP, heat rises a little each day.
+2. **High reputation:** above 60 REP, heat rises over time (at 100 REP: +12 per real hour before cooling).
 3. **Deaths** from bad filler: +35 heat and −25 REP. (Can't happen right now, since weed can't be cut.)
 
-Selling volume adds no heat. Heat drops by 3 a day (+2 per Lawyer level) and from the bribe event.
+Selling volume adds no heat. Heat cools by 6 per real hour (+4 per Lawyer level), so a bust (+20) takes about 3 hours to cool off. The bribe event also cools it.
 
 ### Upgrades
 | Upgrade | Effect | Max level | First cost |
@@ -106,11 +110,11 @@ Selling volume adds no heat. Heat drops by 3 a day (+2 per Lawyer level) and fro
 
 Costs grow with each level.
 
-### Random story events (12% chance per day)
+### Random story events (25% chance every 10 real minutes, only while playing)
 Informant talking (your next sale has double bust risk; shown on Street) · Rival crew hits your stash (−30% product) · Border seizure (−40% ingredients) · Celebrity scandal (demand up) · Marketplace shutdown (+$150) · Bribed cop (pay $100, −20 heat).
 
 ### Saving and offline
-Auto-saves on the device. While the game is closed, up to 8 hours of time pass: the running cook and your current chore finish, plants grow as long as their water lasts, buds dry, clients come back and days advance. No events, busts or plant deaths happen while away. Saves from the previous version are upgraded automatically (your cash and stock are kept).
+Auto-saves on the device. While the game is closed, up to 7 days of real time count: your current chore finishes, plants grow as long as their water lasts, buds dry, clients text (and give up if you don't answer), new clients find you, heat cools and prices move. No events, busts or plant deaths happen while away. Saves from the previous version are upgraded automatically (your cash and stock are kept).
 
 ### Not built yet
 Customer types, eras, achievements, more products and districts, sound, a proper balance pass. See *Next ideas* below.
@@ -122,7 +126,7 @@ Real drug names and crime-story events are fine. **Do not add real synthesis det
 - `src/game.js`: all game logic and balance constants, no DOM (testable in Node).
 - `src/ui.js`: rendering, input, save/load (localStorage key `backroom-save`, bump `VERSION` and extend `migrate()` in game.js when the save format changes).
 - `src/style.css`, `index.html`, `manifest.webmanifest`, `icon.svg`: the PWA.
-- `src/version.js`: the build number. **Bump `BUILD` on every release** (currently 9): installed copies compare it to decide whether to reload.
+- `src/version.js`: the build number. **Bump `BUILD` on every release** (currently 10): installed copies compare it to decide whether to reload.
 - `sw.js`: service worker. Network-first (always tries the live site), falls back to the cache offline.
 - `test.js`: logic tests.
 - `android/`: Gradle project for a WebView app that loads `https://wh173-0u7.github.io/Drug/`. Signed with a fixed key committed in the repo (fine for sideloading, not for Play Store).
@@ -144,7 +148,8 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 ## Next ideas
 - Check the app on the phone.
 - Grow room ideas: seed strains with different yield/quality, grow lights, a bigger room, hiring a grower to do chores, making buying supplies take time too.
-- Clients: losing clients you keep waiting, clients with preferences (strain, quality), bigger orders as trust grows.
+- Clients: preferences (strain, quality), bigger orders as trust grows, phone notifications when a client texts (needs an APK change).
+- Balance: plants and chores run in minutes while clients run in hours; consider slowing growth to match.
 - Real-case "eras" (e.g. 1980s cartel era, marketplace era) at the level of public history and headlines.
 - More districts/products, achievements, balance pass (nothing has been playtested).
 - Optionally wrap with Capacitor for a bundled/offline-first build or a Play Store release.

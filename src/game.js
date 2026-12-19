@@ -1,8 +1,10 @@
 // Game logic (no DOM here, so it can be tested in Node).
 (function (root) {
-  const VERSION = 5; // older saves are migrated, not wiped (see migrate)
-  const DAY_MS = 20000; // one in-game day = 20 seconds
-  const MAX_OFFLINE_MS = 8 * 3600 * 1000;
+  const VERSION = 6; // older saves are migrated, not wiped (see migrate)
+  // Everything runs on the real clock (no in-game days).
+  const MIN = 60000, HOUR = 60 * MIN;
+  const MARKET_MS = 10 * MIN;            // prices, demand and story events refresh this often
+  const MAX_OFFLINE_MS = 7 * 24 * HOUR;  // time away that still counts
 
   // Real drug names for flavor, but production is abstract: generic inputs, no real chemistry.
   const INGREDIENTS = {
@@ -33,14 +35,17 @@
     harvest: { name: 'Harvest',            ms: 60000 },
     trim:    { name: 'Trim & bag',         ms: 90000 },
     clear:   { name: 'Clear dead plant',   ms: 10000 },
-    scout:   { name: 'Find a client',      ms: 60000 },
+    scout:   { name: 'Find a client',      ms: 5 * 60000 },
   };
 
   // Clients: you can only sell to people you know. Each buys a set amount, then comes back later.
   const CLIENTS = {
     max: 10,
     order: { docks: [1, 2], downtown: [1, 3], uptown: [2, 4], darkweb: [3, 6] }, // units per visit
-    returnMs: [40000, 80000], // they come back 2 to 4 in-game days after buying
+    returnMs: [2 * 3600000, 6 * 3600000], // after buying, they text again 2 to 6 real hours later
+    patienceMs: 3 * 3600000,  // how long a request waits for you before they give up
+    maxMisses: 3,             // ignore this many requests in a row and they find another dealer
+    walkInMs: 90 * 60000,     // a new client finds you about this often (sooner with high REP)
     referral: 0.15,           // chance a happy (good weed) client brings a friend
     names: ['Mikey', 'Jen', 'Big Lou', 'Tasha', 'Rico', 'Dee', 'Skater Kyle', 'Nurse Pam', 'Frat Brad', 'Old Sal', 'DJ Nova', 'Marco',
       'Lena', 'Tony Two', 'Chef Ray', 'Priya', 'Gus', 'Bea', 'Coach T', 'Moose', 'Ivy', 'Dante', 'Rosa', 'Teddy'],
@@ -94,7 +99,8 @@
 
   function newState() {
     return {
-      v: VERSION, cash: 200, day: 1, heat: 0, dayClock: 0, lastSeen: Date.now(),
+      v: VERSION, cash: 200, heat: 0, marketClock: 0, lastSeen: Date.now(),
+      walkIn: 30 * MIN, // until the next client finds you on their own
       ing: { crop: 0, supplies: 0, precursors: 0, seeds: 0, soil: 0 },
       prod: { weed: 0, cocaine: 0, meth: 0 },
       purity: { weed: 1, cocaine: 1, meth: 1 },
@@ -108,7 +114,7 @@
       pots: [], tools: { can: false, scissors: false },
       task: null,   // { kind, pot, remaining, total }: what you're doing with your hands
       drying: [],   // [{ units, remaining }]
-      clients: [],  // [{ name, d, qty, wait }]: wait = ms until they want more (0 = ready to buy)
+      clients: [],  // [{ name, d, qty, want, wait, missed }]: want = ms left on their request (0 = no request), wait = ms until they text again
       log: ['You rent a cramped back room. Every empire starts somewhere.'],
       stats: { earned: 0, raids: 0 },
     };
@@ -129,7 +135,21 @@
       if (s.job && !unlocked(s, s.job.recipe)) s.job = null; // cooking is locked for now
       s.v = 5;
     }
+    if (s.v === 5) { // real clock replaces in-game days; clients get request timers
+      delete s.day; delete s.dayClock; s.marketClock = 0; s.walkIn = 30 * MIN;
+      s.clients = s.clients.map((c) => ({ name: c.name, d: c.d, qty: c.qty, want: c.wait > 0 ? 0 : CLIENTS.patienceMs, wait: c.wait > 0 ? 30 * MIN : 0, missed: 0 }));
+      s.v = 6;
+    }
     return s;
+  }
+
+  // 45s, 12m, 2h 05m
+  function dur(ms) {
+    const sec = Math.ceil(ms / 1000);
+    if (sec < 60) return sec + 's';
+    const m = Math.ceil(sec / 60);
+    if (m < 60) return m + 'm';
+    return Math.floor(m / 60) + 'h ' + String(m % 60).padStart(2, '0') + 'm';
   }
 
   function say(s, msg) { s.log.unshift(msg); if (s.log.length > 30) s.log.pop(); }
@@ -250,19 +270,49 @@
     const free = CLIENTS.names.filter((n) => !used.has(n));
     const name = free[Math.floor(Math.random() * free.length)] || 'Someone';
     const [lo, hi] = CLIENTS.order[d];
-    const c = { name, d, qty: lo + Math.floor(Math.random() * (hi - lo + 1)), wait: 0 };
+    const c = { name, d, qty: lo + Math.floor(Math.random() * (hi - lo + 1)), want: CLIENTS.patienceMs, wait: 0, missed: 0 };
     s.clients.push(c);
-    say(s, `New client: ${name} (${DISTRICTS[d].name}), buys ${c.qty} at a time.`);
+    say(s, `New client: ${name} (${DISTRICTS[d].name}) wants ${c.qty}.`);
     return c;
+  }
+
+  // Run each client's own real-time clock: quiet -> texts you -> waits -> buys or gives up.
+  function clientClock(s, ms) {
+    for (const c of s.clients.slice()) {
+      let left = ms;
+      while (left > 0) {
+        if (c.want > 0) {
+          if (c.want > left) { c.want -= left; break; }
+          left -= c.want; c.want = 0; c.missed++;
+          c.wait = rnd(CLIENTS.returnMs[0], CLIENTS.returnMs[1]);
+          if (c.missed >= CLIENTS.maxMisses) {
+            s.clients.splice(s.clients.indexOf(c), 1);
+            say(s, `${c.name} got tired of waiting and found another dealer.`); break;
+          }
+          say(s, `${c.name} gave up waiting.`);
+        } else {
+          if (c.wait > left) { c.wait -= left; break; }
+          left -= c.wait; c.wait = 0; c.want = CLIENTS.patienceMs;
+          say(s, `${c.name} texted: wants ${c.qty}.`);
+        }
+      }
+    }
+    // New clients find you on their own; a bigger name (REP) brings them faster.
+    s.walkIn -= ms;
+    while (s.walkIn <= 0) {
+      s.walkIn += CLIENTS.walkInMs * (1.5 - s.rep / 100) * rnd(0.7, 1.3);
+      const open = Object.keys(DISTRICTS).filter((d) => districtOpen(s, d));
+      if (addClient(s, open[Math.floor(Math.random() * open.length)])) say(s, 'Word got around. Someone new reached out.');
+    }
   }
 
   // Sell a client their usual order (or whatever you have). One bust roll per sale.
   function sellToClient(s, k) {
     const c = s.clients[k];
-    if (!c || c.wait > 0 || !s.prod.weed) return 0;
+    if (!c || c.want <= 0 || !s.prod.weed) return 0;
     const qty = Math.min(c.qty, s.prod.weed), good = s.purity.weed >= 0.8;
     const earn = sell(s, 'weed', c.d, qty);
-    c.wait = rnd(CLIENTS.returnMs[0], CLIENTS.returnMs[1]);
+    c.want = 0; c.missed = 0; c.wait = rnd(CLIENTS.returnMs[0], CLIENTS.returnMs[1]);
     if (good && Math.random() < CLIENTS.referral) addClient(s, c.d) && say(s, `${c.name} liked the stuff and sent a friend your way.`);
     return earn;
   }
@@ -283,7 +333,6 @@
       }
     });
     for (const d of s.drying) d.remaining = Math.max(0, d.remaining - ms);
-    for (const c of s.clients) c.wait = Math.max(0, c.wait - ms);
   }
 
   function productPrice(s, r, d) {
@@ -330,18 +379,24 @@
     s.cash -= c; s.up[id]++; say(s, `Upgraded ${u.name} to level ${s.up[id]}.`); return true;
   }
 
-  function newDay(s, quiet) {
-    s.day++;
+  // Every MARKET_MS of real time: prices and demand move, and maybe a story event.
+  function marketUpdate(s, quiet) {
     for (const k in INGREDIENTS) s.prices[k] = Math.max(2, Math.round(INGREDIENTS[k].base * rnd(0.6, 1.6)));
     for (const k in s.demand) s.demand[k] = Math.min(1.8, Math.max(0.5, s.demand[k] + rnd(-0.1, 0.18)));
-    // Heat sources: busts, deaths, and a big name on the street (high rep). Lawyer + time cool it down.
-    if (s.rep > 60) s.heat = Math.min(100, s.heat + (s.rep - 60) * 0.1);
-    s.heat = Math.max(0, s.heat - (3 + 2 * s.up.lawyer));
-    if (!quiet && Math.random() < 0.12) { const e = EVENTS[Math.floor(Math.random() * EVENTS.length)]; e.run(s); say(s, e.text); }
+    if (!quiet && Math.random() < 0.25) { const e = EVENTS[Math.floor(Math.random() * EVENTS.length)]; e.run(s); say(s, e.text); }
   }
 
-  // Everything that runs on a clock except the calendar.
+  // Heat per real hour. Sources: busts, deaths, and a big name on the street (REP over 60).
+  // Time and the Lawyer cool it down.
+  function heatClock(s, ms) {
+    const perHour = (s.rep > 60 ? (s.rep - 60) * 0.3 : 0) - (6 + 4 * s.up.lawyer);
+    s.heat = Math.max(0, Math.min(100, s.heat + perHour * ms / HOUR));
+  }
+
+  // Everything that runs on the real clock except market updates.
   function advance(s, ms, offline) {
+    heatClock(s, ms);
+    clientClock(s, ms);
     if (s.task) { s.task.remaining -= ms; if (s.task.remaining <= 0) finishTask(s); }
     growPots(s, ms, offline);
     if (s.job) {
@@ -358,25 +413,26 @@
   }
 
   function tick(s, ms) {
-    s.dayClock += ms;
-    while (s.dayClock >= DAY_MS) { s.dayClock -= DAY_MS; newDay(s); }
+    s.marketClock += ms;
+    while (s.marketClock >= MARKET_MS) { s.marketClock -= MARKET_MS; marketUpdate(s); }
     advance(s, ms, false);
   }
 
   function catchUp(s, now) {
     const gap = Math.min(MAX_OFFLINE_MS, Math.max(0, now - s.lastSeen));
     if (gap > 5000) {
-      // Offline progress: finish the batch and your current chore, plants grow while they have water,
-      // days advance. No raids, events or plant deaths while away.
+      // Offline progress: chores and cooks finish, plants grow while they have water, clients keep
+      // their own clocks, prices move. No raids, story events or plant deaths while away.
       advance(s, gap, true);
-      const days = Math.floor(gap / DAY_MS);
-      for (let i = 0; i < Math.min(days, 200); i++) newDay(s, true);
-      say(s, `Welcome back. ${Math.round(gap / 60000)} min passed.`);
+      s.marketClock += gap;
+      let n = 0;
+      while (s.marketClock >= MARKET_MS) { s.marketClock -= MARKET_MS; if (n++ < 50) marketUpdate(s, true); }
+      say(s, `Welcome back. You were away ${dur(gap)}.`);
     }
     s.lastSeen = now;
   }
 
-  const api = { GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, DAY_MS, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
+  const api = { GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
     sell, bustChance, productPrice, buyUpgrade, tick, catchUp, batchSize, jobTime, unlocked };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);

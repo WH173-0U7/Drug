@@ -39,3 +39,4 @@ h2 small{text-transform:none;letter-spacing:0;color:#5c6680}
 .client .wait{color:#7c869c}
 button.find{width:100%;margin-top:10px;background:#2a3460}
 button.find:disabled{background:#1f2433}
+.client.wants small{color:#ffb84d}

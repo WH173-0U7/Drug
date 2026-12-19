@@ -15,7 +15,7 @@ assert(G.sell(s, 'cocaine', 'docks', 4) > 0 && s.cash > before);
 G.RECIPES.cocaine.locked = true;
 assert(!G.canBrew(s, 'meth'), 'meth locked');
 const t = G.newState(); t.lastSeen = Date.now() - 3600e3; G.catchUp(t, Date.now());
-assert(t.day > 100);
+assert(/away 1h 00m/.test(t.log[0]), t.log[0]);
 // cutting: more units, lower purity, still profitable
 const c = G.newState(); c.cash = 1000; c.prod.weed = 10; c.prod.cocaine = 10; Math.random = () => 0.99;
 assert(G.buyAgent(c, 'babypowder', 20));
@@ -31,8 +31,9 @@ const h = G.newState(); h.prod.weed = 10; Math.random = () => 0.99;
 G.sell(h, 'weed', 'uptown', 10); assert.strictEqual(h.heat, 0, 'selling alone adds no heat');
 Math.random = () => 0; h.prod.weed = 1; G.sell(h, 'weed', 'docks', 1); assert(h.heat >= 20, 'bust adds heat');
 Math.random = () => 0.99;
-const r = G.newState(); r.rep = 100; G.tick(r, G.DAY_MS); assert(r.heat > 0, 'high rep adds heat');
-const q = G.newState(); q.rep = 10; G.tick(q, G.DAY_MS); assert.strictEqual(q.heat, 0, 'low rep adds no heat');
+const r = G.newState(); r.rep = 100; G.tick(r, G.HOUR); assert(r.heat > 5, 'high rep adds heat');
+const q = G.newState(); q.rep = 10; G.tick(q, G.HOUR); assert.strictEqual(q.heat, 0, 'low rep adds no heat');
+const cool = G.newState(); cool.heat = 20; G.tick(cool, G.HOUR); assert(cool.heat < 20 && cool.heat > 0, 'heat cools over real hours');
 console.log('ok heat');
 // displayed bust risk matches the roll: base risk at 0 heat, scaled by heat, capped at 1
 const b = G.newState();
@@ -73,25 +74,43 @@ console.log('ok grow');
 // busts happen only on sales: no amount of idle time or heat triggers one
 Math.random = () => 0; // every random event fires, every roll "fails"
 const idle = G.newState(); idle.heat = 100; idle.prod.weed = 10; idle.cash = 1000;
-for (let i = 0; i < 50; i++) G.tick(idle, G.DAY_MS);
+for (let i = 0; i < 48; i++) G.tick(idle, G.HOUR); // two real days
 assert.strictEqual(idle.stats.raids, 0, 'no busts without selling');
 assert(idle.tipped, 'informant only warns');
 idle.heat = 0; assert.strictEqual(G.bustChance(idle, 'docks'), 2 * G.DISTRICTS.docks.risk);
 Math.random = () => 0.99; G.sell(idle, 'weed', 'docks', 1); assert(!idle.tipped, 'tip clears after one sale');
 console.log('ok bust-on-sale');
-// clients: you need one to sell; they buy their usual amount, then come back later
+// clients run on their own real-time clocks
 Math.random = () => 0.5;
-const k = G.newState(); k.prod.weed = 10;
+const k = G.newState(); k.prod.weed = 20; k.walkIn = 1e12; // walk-ins tested separately
 assert.strictEqual(G.sellToClient(k, 0), 0, 'no clients, no sales');
 assert(G.startTask(k, 'scout', 'docks')); assert.strictEqual(G.taskBlock(k, 'water', 0), 'Busy', 'scouting uses your hands');
-for (let i = 0; i < G.ACTIONS.scout.ms; i += 500) G.tick(k, 500);
+G.tick(k, G.ACTIONS.scout.ms);
 assert.strictEqual(k.clients.length, 1); const cl = k.clients[0];
-assert(cl.d === 'docks' && cl.qty >= 1 && cl.qty <= 2 && cl.wait === 0);
+assert(cl.d === 'docks' && cl.qty >= 1 && cl.qty <= 2 && cl.want > 0, 'a new client wants some right away');
 Math.random = () => 0.99; // no bust, no referral
-const cash0 = k.cash; assert(G.sellToClient(k, 0) > 0); assert.strictEqual(k.prod.weed, 10 - cl.qty); assert(k.cash > cash0);
-assert(cl.wait > 0); assert.strictEqual(G.sellToClient(k, 0), 0, 'client comes back later');
-G.tick(k, G.CLIENTS.returnMs[1]); assert.strictEqual(cl.wait, 0);
-Math.random = () => 0.01; // bust + referral
-k.heat = 0; const n0 = k.clients.length; G.sellToClient(k, 0); assert.strictEqual(k.clients.length, n0 + 1, 'referral');
-assert.strictEqual(G.taskBlock(k, 'scout', 'darkweb'), 'Locked');
+const cash0 = k.cash; assert(G.sellToClient(k, 0) > 0); assert.strictEqual(k.prod.weed, 20 - cl.qty); assert(k.cash > cash0);
+assert.strictEqual(cl.want, 0); assert.strictEqual(G.sellToClient(k, 0), 0, 'only sell when they ask');
+assert(cl.wait >= 2 * G.HOUR && cl.wait <= 6 * G.HOUR, 'they text again hours later');
+G.tick(k, cl.wait); assert(cl.want > 0, 'they texted'); assert(/texted/.test(k.log.join()));
+// ignored requests: they give up, and after 3 in a row they leave
+G.tick(k, G.CLIENTS.patienceMs); assert.strictEqual(cl.want, 0); assert.strictEqual(cl.missed, 1);
+G.tick(k, 20 * G.HOUR); // two more ignored cycles (up to 6h quiet + 3h waiting each)
+assert(!k.clients.includes(cl), 'ignored client found another dealer'); assert(/another dealer/.test(k.log.join()));
+// walk-ins find you on their own, faster with high REP
+const w = G.newState(); w.rep = 50; Math.random = () => 0.5; G.tick(w, 30 * G.MIN); assert.strictEqual(w.clients.length, 1, 'first walk-in after 30 min');
+const lo = G.newState(), hi = G.newState(); lo.rep = 0; hi.rep = 100; lo.walkIn = hi.walkIn = 0;
+G.tick(lo, 10 * G.HOUR); G.tick(hi, 10 * G.HOUR); assert(hi.clients.length > lo.clients.length, 'REP brings more clients');
+assert(hi.clients.length <= G.CLIENTS.max);
+// clients keep their clocks while the app is closed (beyond 8 hours)
+const away = G.newState(); away.walkIn = 1e12; G.addClient(away, 'docks'); away.clients[0].want = 0; away.clients[0].wait = 20 * G.HOUR;
+away.lastSeen = Date.now() - 21 * G.HOUR; G.catchUp(away, Date.now()); assert(away.clients[0].want > 0, 'texted while you were away');
+// referral on a good sale
+Math.random = () => 0.01; const ref = G.newState(); ref.prod.weed = 5; G.addClient(ref, 'docks'); G.sellToClient(ref, 0);
+assert.strictEqual(ref.clients.length, 2, 'referral');
+assert.strictEqual(G.taskBlock(ref, 'scout', 'darkweb'), 'Locked');
+// old v5 save migrates
+const v5 = G.newState(); v5.v = 5; v5.day = 9; v5.dayClock = 3; delete v5.walkIn; delete v5.marketClock; v5.clients = [{ name: 'Mikey', d: 'docks', qty: 2, wait: 0 }];
+G.migrate(v5); assert.strictEqual(v5.v, G.VERSION); assert(!('day' in v5)); assert(v5.clients[0].want > 0 && v5.clients[0].missed === 0); assert(v5.walkIn > 0);
+assert.strictEqual(G.dur(45000), '45s'); assert.strictEqual(G.dur(12 * G.MIN), '12m'); assert.strictEqual(G.dur(125 * G.MIN), '2h 05m');
 console.log('ok clients');
