@@ -215,7 +215,7 @@
       v: VERSION, cash: 200, heat: 0, marketClock: 0, lastSeen: Date.now(), now: Date.now(),
       walkIn: 30 * MIN, // until the next client finds you on their own
       ing: { crop: 0, supplies: 0, precursors: 0, seeds: 0, soil: 0 },
-      prod: { weed: 0, cocaine: 0, meth: 0 },
+      prod: { weed: 5, cocaine: 0, meth: 0 }, // a little starter stash to sell while your first plants grow
       purity: { weed: 1, cocaine: 1, meth: 1 },
       taint: { weed: 0, cocaine: 0, meth: 0 },
       agents: { babypowder: 0, bakingsoda: 0, creatine: 0, sketchy: 0 },
@@ -232,7 +232,7 @@
       task: null,   // { kind, pot, remaining, total }: what you're doing with your hands
       drying: [],   // [{ wet, remaining }]: wet = fresh-cut grams
       clients: [],  // [{ name, d, qty, want, wait, missed }]: want = ms left on their request (0 = no request), wait = ms until they text again
-      log: [{ t: Date.now(), cat: 'base', msg: 'You moved into a rented room. $200 and a closet: every empire starts somewhere.' }],
+      log: [{ t: Date.now(), cat: 'base', msg: 'You moved into a rented room. $200, a closet and 5 g to sell: every empire starts somewhere.' }],
       stats: { earned: 0, raids: 0 },
     };
   }
@@ -406,7 +406,10 @@
   }
   function demandPerDay(s) { return g1(s.clients.reduce((a, c) => a + c.qty * ORDERS_PER_DAY, 0)); }
   const avgOrder = (d) => CLIENTS.order[d].reduce((a, b) => a + b, 0) / CLIENTS.order[d].length;
-  function canKeepUp(s, d) { return demandPerDay(s) + avgOrder(d) * ORDERS_PER_DAY <= supplyPerDay(s); }
+  function canKeepUp(s, d) {
+    if (s.clients.length < 2 && (s.prod.weed > 0 || s.pots.length)) return true; // your first couple of clients: anything to sell will do
+    return demandPerDay(s) + avgOrder(d) * ORDERS_PER_DAY <= supplyPerDay(s);
+  }
   function upgradeCap(s, id) { return Math.min(UPGRADES[id].max, base(s).caps[id] ?? UPGRADES[id].max); }
   function actionMs(s, kind) { return kind === 'trim' && has(s, 'trimmer') ? ACTIONS.trim.ms / 3 : kind === 'deliver' ? CREW.roles.runner.deliverMs : ACTIONS[kind].ms; }
 
@@ -480,6 +483,7 @@
       s.purity.weed = (s.prod.weed * s.purity.weed + n * (d.q || 1)) / tot;
       s.taint.weed = (s.prod.weed * s.taint.weed) / tot;
       s.prod.weed = g1(tot);
+      s.stats.grown = g1((s.stats.grown || 0) + n);
       say(s, `Trimmed and bagged ${grams(n)} of weed.`, 'grow');
     }
   }

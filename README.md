@@ -12,7 +12,7 @@ Offline-first mobile tycoon game about running a drug business. Real drug names 
 ## What's in the game (progress so far)
 **Current focus: weed only.** Cocaine and meth are locked for now.
 
-The loop: **buy gear and supplies (Shop) → grow weed (Grow) → sell to clients (Clients) → buy upgrades.** **Everything runs on the real clock** (there are no in-game days). You start with **$200.00, a bedroom closet with room for 2 pots, and no gear** (50 REP, 0 heat). Money shows cents and weights show decimals. The header shows cash, bagged weed, REP and heat, plus the ☰ menu (**Activity** log with times, icons and filters, **Updates**, **Help**). Every log entry is timestamped and tagged (💵 sale, 🌱 grow, 💬 client, 👷 crew, 🚨 heat, 📰 news, 🏠 base). A strip at the top of every screen shows the chore you're doing. Timers show hours, minutes and seconds (e.g. `2h 05m 30s`).
+The loop: **buy gear and supplies (Shop) → grow weed (Grow) → sell to clients (Clients) → buy upgrades.** **Everything runs on the real clock** (there are no in-game days). You start with **$200.00, a bedroom closet with room for 2 pots, 5 g of weed to sell while your first plants grow, and no gear** (50 REP, 0 heat). Money shows cents and weights show decimals. The header shows cash, bagged weed, REP and heat, plus the ☰ menu (**Activity** log with times, icons and filters, **Updates**, **Help**). Every log entry is timestamped and tagged (💵 sale, 🌱 grow, 💬 client, 👷 crew, 🚨 heat, 📰 news, 🏠 base). A strip at the top of every screen shows the chore you're doing. Timers show hours, minutes and seconds (e.g. `2h 05m 30s`).
 
 ### Tabs
 Tap a tab, or **swipe left/right** to move between them.
@@ -116,7 +116,7 @@ You can only sell to clients, and only when they ask. Each client runs on their 
 - **New clients find you on their own:** the first after about 30 minutes, then roughly every 90 minutes at 50 REP (every 45 minutes at 100 REP, about 2h 15m at 0 REP).
 - **Or go looking:** "Find a client" is a 5-minute chore in a district (it uses your hands like the grow chores).
 - **Referrals:** selling good weed (80%+ purity) has a 15% chance the client sends you a friend in the same district.
-- **How many clients:** REP sets the cap (3 at 0 REP, 13 at 50, 23 at 100, max 40). And demand only grows as far as you can keep up: a new client (walk-in, Find or referral) only comes if your **supply** (what your pots can grow per day with your gear, plus a third of your stock) covers everyone's **demand** (order size × ~6 reorders a day). Clients › Find shows both. Clients you keep missing leave.
+- **How many clients:** REP sets the cap (3 at 0 REP, 13 at 50, 23 at 100, max 40). And demand only grows as far as you can keep up: a new client (walk-in, Find or referral) only comes if your **supply** (what your pots can grow per day with your gear, plus a third of your stock) covers everyone's **demand** (order size × ~6 reorders a day). Clients › Find shows both. Exception: your first 2 clients come as long as you have any weed or pots (so the starter 5 g can find buyers). Clients you keep missing leave.
 - Client timers keep running while the app is closed.
 - **Names:** ~90 first names, a third with a street nickname in front ("Big Lou", "Skinny Tommy", "Nurse Bianca"), always unique.
 
@@ -196,7 +196,7 @@ Real drug names and crime-story events are fine. **Do not add real synthesis det
 - `src/game.js`: all game logic and balance constants, no DOM (testable in Node).
 - `src/ui.js`: rendering, input, save/load (localStorage key `backroom-save`, bump `VERSION` and extend `migrate()` in game.js when the save format changes).
 - `src/style.css`, `index.html`, `manifest.webmanifest`, `icon.svg`: the PWA.
-- `src/version.js`: build number and release notes. **On every release bump `BUILD` (currently 25) and add a `NOTES` entry**: installed copies compare `BUILD` to offer the update, and show the notes in the menu.
+- `src/version.js`: build number and release notes. **On every release bump `BUILD` (currently 26) and add a `NOTES` entry**: installed copies compare `BUILD` to offer the update, and show the notes in the menu.
 - `sw.js`: service worker. Network-first (always tries the live site), falls back to the cache offline.
 - `test.js`: logic tests.
 - `android/`: Gradle project for a WebView app that loads `https://wh173-0u7.github.io/Drug/`. Signed with a fixed key committed in the repo (fine for sideloading, not for Play Store).
@@ -212,7 +212,7 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 - Only changes to `android/` (app name, icon, permissions) need a new APK install.
 
 ## Status / where we left off
-- Current build: **25** (see `NOTES` in `src/version.js` for per-build changes).
+- Current build: **26** (see `NOTES` in `src/version.js` for per-build changes).
 - Tests pass (`node test.js`). Every feature is checked in headless Chromium at Nothing Phone 2 size (412×915) with touch: 4 tabs, swiping, grow room, clients, the ☰ menu and the update flow, no console errors.
 - The owner has the APK installed. It loads the GitHub Pages site and updates itself (menu / auto-update), so the APK only needs reinstalling for `android/` changes.
 - Not yet played start to finish in real time: the hour-scale timings (24h grow, clients every few hours) need real playtesting.

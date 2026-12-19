@@ -1,6 +1,10 @@
 // Quick logic check: node test.js
 const G = require('./src/game.js');
 const assert = require('assert');
+// the real start: $200, a closet, 5 g to sell, and room for a first client
+{ const st = G.newState(); assert.strictEqual(st.prod.weed, 5); assert.strictEqual(st.cash, 200); assert(G.addClient(st, 'docks'), 'starter stash brings a first client'); }
+// the rest of the tests start from an empty stash
+const realNewState = G.newState; G.newState = () => { const x = realNewState(); x.prod.weed = 0; return x; };
 const s = G.newState(); s.stats.earned = 1e6; s.cash = 1000;
 assert(!G.brew(s, 'weed'), 'weed is grown, not cooked');
 assert(!G.unlocked(s, 'cocaine') && !G.unlocked(s, 'meth'), 'other drugs locked for now');

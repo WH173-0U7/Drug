@@ -59,13 +59,13 @@
       <div class="stats"><div><b>${s.pots.length}/${G.maxPots(s)}</b><span>pots</span></div><div><b>${s.workers.length}/${G.crewMax(s)}</b><span>crew</span></div>
       <div><b>${B.lab ? 'Yes' : 'No'}</b><span>lab space</span></div><div><b>${money(B.rentMonth)}</b><span>rent / mo</span></div></div></div></div>`;
     // First-time checklist: what you start with and what to do.
-    if (!s.stats.earned) {
-      const grew = s.pots.some((p) => p.state !== 'empty') || s.drying.length || s.prod.weed > 0;
+    if (!s.stats.earned || !s.stats.grown) {
+      const grew = s.pots.some((p) => p.state !== 'empty') || s.drying.length || s.stats.grown > 0;
       const steps = [
         ['Buy a pot', s.pots.length > 0], ['Buy a watering can and scissors', s.tools.can && s.tools.scissors], ['Buy a light timer (plants can\'t flower without one)', s.tools.timer > 0],
-        ['Buy soil and a seed', (s.ing.soil > 0 && s.ing.seeds > 0) || grew], ['Fill a pot, plant and water it', s.pots.some((p) => p.state === 'growing' && (p.water > 0 || p.growth > 0)) || s.drying.length || s.prod.weed > 0],
-        ['Harvest (~24h of watered growth), dry (3h) and trim', s.prod.weed > 0], ['Sell to a client', false]];
-      h += label('Getting started') + `<div class="list"><p class="pad intro">You start with <b>${money(200)}</b>, a closet with room for <b>2 pots</b>, and no gear.</p>`
+        ['Buy soil and a seed', (s.ing.soil > 0 && s.ing.seeds > 0) || grew], ['Fill a pot, plant and water it', s.pots.some((p) => p.state === 'growing' && (p.water > 0 || p.growth > 0)) || s.drying.length || s.stats.grown > 0],
+        ['Harvest (~24h of watered growth), dry (3h) and trim', s.stats.grown > 0], ['Sell your starter 5 g to a client', s.stats.earned > 0]];
+      h += label('Getting started') + `<div class="list"><p class="pad intro">You start with <b>${money(200)}</b>, a closet with room for <b>2 pots</b>, <b>5 g of weed</b> to sell while your first plants grow, and no gear.</p>`
         + steps.map(([t, done]) => `<div class="step ${done ? 'done' : ''}">${done ? '✓' : '○'} ${t}</div>`).join('') + '</div>';
     }
     const growing = s.pots.filter((p) => p.state === 'growing').length, ready = s.pots.filter((p) => G.plantStage(p) === 'ready').length;
