@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 32;
+self.BUILD = 33;
 self.NOTES = [
+  {"build": 33, "notes": ["Fresh look: icon tab bar, cleaner cards and buttons, a new slide-up menu", "Settings › Appearance: pick a theme (Burner, Midnight, Green Screen, Amber, Crimson, Daylight) and your own accent and good colors", "Works as an iPhone home-screen app: open the site in Safari › Share › Add to Home Screen"]},
   {"build": 32, "notes": ["Power bills: grow lights, fans, AC, dehumidifiers and carbon filters cost electricity while plants grow (Home shows power / day)", "REP climbs slower the higher it gets (about 80 after a week, 90 after two)", "Heat from a big name now levels off at 60 (lower with a Lawyer); only busts push it higher"]},
   {"build": 31, "notes": ["The game is now called Burner (reinstall the APK to see the new name on your home screen). Your save carries over."]},
   {"build": 30, "notes": ["New app icon and logo: the burner phone (reinstall the APK to see it on your home screen)"]},

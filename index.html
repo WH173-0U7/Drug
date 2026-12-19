@@ -2,16 +2,22 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Burner">
 <meta name="theme-color" content="#0d0f14">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>Burner</title>
 <link rel="stylesheet" href="src/style.css">
+<script src="src/theme.js"></script>
 </head>
 <body>
 <header>
+  <img class="hlogo" src="logo.svg" alt="">
   <div><small>CASH</small><b id="cash">$0</b></div>
   <div><small>WEED</small><b id="weed">0</b></div>
   <div><small>REP</small><b id="rep">50</b></div>
@@ -23,11 +29,11 @@
 <div id="menu" hidden></div>
 <main id="view"></main>
 <nav>
-  <button data-tab="home" class="on">Home</button>
-  <button data-tab="grow">Grow</button>
-  <button data-tab="shop">Shop</button>
-  <button data-tab="clients" id="clientstab">Clients</button>
-  <button data-tab="upgrades">Upgrades</button>
+  <button data-tab="home" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-6.5 8 6.5"/><path d="M6 9.5V19h4.5v-5h3v5H18V9.5"/></svg><span>Home</span></button>
+  <button data-tab="grow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20v-8"/><path d="M12 12c0-4 2.5-6.5 7-6.5 0 4.5-2.5 6.5-7 6.5z"/><path d="M12 14.5c0-3-2-5-5.5-5 0 3.5 2 5 5.5 5z"/></svg><span>Grow</span></button>
+  <button data-tab="shop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1.2 11.2a1 1 0 0 1-1 .8H7.2a1 1 0 0 1-1-.8z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/></svg><span>Shop</span></button>
+  <button data-tab="clients" id="clientstab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-7l-4 3.5V16H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01" stroke-width="2.4"/></svg><span>Clients</span></button>
+  <button data-tab="upgrades"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V6"/><path d="M6.5 11.5L12 6l5.5 5.5"/><path d="M6 20h12"/></svg><span>Upgrades</span></button>
 </nav>
 <script src="src/version.js"></script>
 <script src="src/game.js"></script>

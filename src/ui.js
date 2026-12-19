@@ -269,8 +269,10 @@
     $('cash').textContent = money(s.cash);
     $('weed').textContent = G.grams(s.prod.weed);
     const asks = s.clients.filter((c) => c.want > 0).length;
-    $('clientstab').innerHTML = 'Clients' + (asks ? ` <i class="badge">${asks}</i>` : '');
+    { const ct = $('clientstab'), b = ct.querySelector('.badge'), want = asks ? String(asks) : '';
+      if (want && !b) ct.insertAdjacentHTML('beforeend', `<i class="badge">${want}</i>`); else if (b && !want) b.remove(); else if (b && b.textContent !== want) b.textContent = want; }
     $('heat').textContent = Math.round(s.heat);
+    $('heat').className = s.heat >= 80 ? 'hot' : s.heat >= 50 ? 'warm' : '';
     $('rep').textContent = Math.round(s.rep);
     $('heatfill').style.width = s.heat + '%';
     // Only rebuild the view when it changed: replacing buttons mid-press drops clicks.
@@ -327,7 +329,7 @@
       else if (a === 'auto') localStorage.setItem('autoUpdate', m.checked ? '1' : '0');
       else if (a === 'erase') {
         if (!eraseSel) { eraseSel = true; renderUpdate(); setTimeout(() => { eraseSel = false; renderUpdate(); }, 4000); return; }
-        wiped = true; try { localStorage.removeItem(KEY); sessionStorage.clear(); } catch (err) {}
+        wiped = true; try { localStorage.removeItem(KEY); localStorage.removeItem('burner-theme'); sessionStorage.clear(); } catch (err) {}
         location.reload();
       }
       return;
@@ -428,22 +430,52 @@
     else if (!bar.dataset.toast) bar.hidden = true;
     if ($('menu').hidden) return;
     const status = { idle: 'Not checked yet', checking: 'Checking…', current: 'Up to date', offline: 'Offline, can\'t check right now', ready: `Build ${upd.live} is ready` }[upd.state];
-    let h = `<div class="sheet"><div class="row head"><span class="brand"><img src="logo.svg" alt=""><b>Burner</b></span><button class="act ghost sm" data-menu="close">Close</button></div>`
+    let h = `<div class="sheet"><div class="row head"><span class="brand"><img src="logo.svg" alt=""><span><b>Burner</b><small>Build ${self.BUILD}</small></span></span><button class="xbtn" data-menu="close" aria-label="Close">✕</button></div>`
       + seg('menu', [['activity', 'Activity'], ['updates', 'Settings' + (upd.state === 'ready' ? ' •' : '')], ['help', 'Help']]);
     if (sub.menu === 'activity') h += activityHtml();
     else if (sub.menu === 'help') h += helpHtml();
     else {
-      h += `<div class="list"><div class="pad"><b>Build ${self.BUILD}</b><span class="sub">${status}</span>
+      h += appearanceHtml();
+      h += label('Updates') + `<div class="list"><div class="pad"><b>Build ${self.BUILD}</b><span class="sub">${status}</span>
         <div class="btns" style="margin-top:10px">${upd.state === 'ready' ? btn('data-menu="update"', 'Update now') : ''}${btn('data-menu="check"', 'Check', true, upd.state === 'ready' ? 'ghost' : '')}</div>
         <label class="toggle"><input type="checkbox" data-menu="auto" ${autoOn() ? 'checked' : ''}> Update automatically when I open the app</label></div></div>`;
       if (upd.state === 'ready') h += label('Coming next') + `<div class="list"><div class="pad">${notesHtml(upd.notes, self.BUILD, upd.live) || 'No notes.'}</div></div>`;
-      h += label('Data') + `<div class="list"><div class="pad"><b>Erase all data</b><span class="sub">Deletes your save and starts a fresh game. This can't be undone.</span>
+      h += label('Data') + `<div class="list"><div class="pad"><b>Erase all data</b><span class="sub">Deletes your save and color settings and starts a fresh game. This can't be undone.</span>
         <div class="btns" style="margin-top:10px">${btn('data-menu="erase"', eraseSel ? 'Tap again to erase' : 'Erase all data', true, eraseSel ? 'danger' : 'ghost')}</div></div></div>`;
       h += label("What's new") + `<div class="list"><div class="pad">${notesHtml(self.NOTES || [], 0, self.BUILD)}</div></div>`;
     }
     h += '</div>';
     $('menu').innerHTML = h;
   }
+
+  // Settings › Appearance: theme presets, accent color, "good" color (bars, profits, ready).
+  function appearanceHtml() {
+    const T = window.Theme, cur = T.get(), P = T.PRESETS[cur.preset] || T.PRESETS.burner;
+    const acc = cur.acc || P.acc, ok = cur.ok || P.ok;
+    const themes = Object.entries(T.PRESETS).map(([id, t]) => `<button class="theme ${cur.preset === id ? 'on' : ''}" data-theme="preset:${id}">
+      <span class="pv" style="background:${t.bg}"><i style="background:${t.panel2}"></i><i style="background:${t.ok}"></i><em style="background:${cur.preset === id ? acc : t.acc}"></em></span><span>${t.name}</span></button>`).join('');
+    const swatches = (kind, val, base) => { const list = [...new Set([P[kind].toLowerCase(), ...base])]; return list.map((c) => `<button class="sw ${val.toLowerCase() === c ? 'on' : ''}" style="background:${c}" data-theme="${kind}:${c}" aria-label="${c}"></button>`).join('')
+      + `<label class="sw pick ${list.includes(val.toLowerCase()) ? '' : 'on'}" aria-label="Custom color"><input type="color" value="${val}" data-themepick="${kind}"></label>`
+      + (cur[kind] ? `<button class="sw reset" data-theme="${kind}:" aria-label="Reset">↺</button>` : ''); };
+    return label('Appearance') + `<div class="list"><div class="setrow">Theme<span>Background and panels</span></div><div class="themes">${themes}</div>
+      <div class="setrow">Accent<span>Buttons, tabs and highlights</span></div><div class="swatches">${swatches('acc', acc, T.ACCENTS)}</div>
+      <div class="setrow">Good color<span>Growth bars, profits, ready</span></div><div class="swatches">${swatches('ok', ok, ['#3ddc97', '#7cf0b8', '#9ad66b', '#2ec4d6', '#6c8cff', '#ffd166'])}</div>
+      <div class="pad" style="padding-top:2px"><button class="act ghost sm" data-theme="reset:">Reset colors</button></div></div>`;
+  }
+  // Theme taps and the custom color picker.
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-theme]'); if (!b) return;
+    const [k, v] = b.dataset.theme.split(':');
+    if (k === 'preset') window.Theme.set({ preset: v, acc: null, ok: null });
+    else if (k === 'reset') window.Theme.reset();
+    else window.Theme.set({ [k]: v || null });
+    renderUpdate();
+  });
+  document.addEventListener('input', (e) => {
+    const k = e.target.dataset && e.target.dataset.themepick; if (!k) return;
+    window.Theme.set({ [k]: e.target.value });
+  });
+  document.addEventListener('change', (e) => { if (e.target.dataset && e.target.dataset.themepick) renderUpdate(); });
 
   function toast(msg) {
     const bar = $('updbar'); bar.dataset.toast = '1'; bar.hidden = false; bar.className = 'toast'; delete bar.dataset.menu; bar.textContent = msg;

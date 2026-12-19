@@ -6,7 +6,7 @@ Offline-first mobile tycoon game about running a drug business. Real drug names 
 - **Android app (APK):** https://github.com/WH173-0U7/Drug/releases/download/latest/Burner.apk
   - Install once. After that the app updates itself from the website whenever it opens (see *How updates work*).
   - If Chrome blocks it, open the release page instead, https://github.com/WH173-0U7/Drug/releases/tag/latest, tap `Burner.apk`, then tap **Keep** / **Download anyway**. Open it from Files and allow "Install unknown apps" for Chrome or Files when asked.
-- **In a browser:** https://wh173-0u7.github.io/Drug/ (on Android Chrome: menu → Add to Home screen).
+- **In a browser / iPhone:** https://wh173-0u7.github.io/Drug/ (share this link with Apple users). On iPhone/iPad open it in **Safari** → Share → **Add to Home Screen**: it gets the Burner icon, opens full screen, works offline and updates itself. Saves stay on that device. On Android Chrome: menu → Add to Home screen.
 - **Locally:** `python3 -m http.server`, then open `http://localhost:8000`. Tests: `node test.js`.
 
 ## What's in the game (progress so far)
@@ -211,8 +211,9 @@ Real drug names and crime-story events are fine. **Do not add real synthesis det
 ## Files
 - `src/game.js`: all game logic and balance constants, no DOM (testable in Node).
 - `src/ui.js`: rendering, input, save/load (localStorage key `backroom-save`, kept from the old name "Back Room" so saves carry over, bump `VERSION` and extend `migrate()` in game.js when the save format changes).
+- `src/theme.js`: color themes (6 presets, custom accent and "good" colors; saved per device in localStorage `burner-theme`, set in ☰ › Settings › Appearance).
 - `src/style.css`, `index.html`, `manifest.webmanifest`: the PWA. Icon and logo (a burner flip phone): `icon.svg`, `icon-192.png`, `icon-512.png`, `icon-maskable.png`, `logo.svg` (shown in the ☰ menu); the Android launcher icon is an adaptive icon in `android/app/src/main/res/mipmap-*`.
-- `src/version.js`: build number and release notes. **On every release bump `BUILD` (currently 32) and add a `NOTES` entry**: installed copies compare `BUILD` to offer the update, and show the notes in the menu.
+- `src/version.js`: build number and release notes. **On every release bump `BUILD` (currently 33) and add a `NOTES` entry**: installed copies compare `BUILD` to offer the update, and show the notes in the menu.
 - `sw.js`: service worker. Network-first (always tries the live site), falls back to the cache offline.
 - `test.js`: logic tests.
 - `android/`: Gradle project for a WebView app that loads `https://wh173-0u7.github.io/Drug/`. Signed with a fixed key committed in the repo (fine for sideloading, not for Play Store).
@@ -229,7 +230,7 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 - The game was renamed from "Back Room" to Burner in build 31. Internal ids keep the old name on purpose: the app id `com.backroom.game` and signing key (so the new APK installs over the old one) and the save key `backroom-save` (so saves carry over).
 
 ## Status / where we left off
-- Current build: **32** (see `NOTES` in `src/version.js` for per-build changes).
+- Current build: **33** (see `NOTES` in `src/version.js` for per-build changes).
 - Tests pass (`node test.js`). Every feature is checked in headless Chromium at Nothing Phone 2 size (412×915) with touch: 4 tabs, swiping, grow room, clients, the ☰ menu and the update flow, no console errors.
 - The owner has the APK installed. It loads the GitHub Pages site and updates itself (menu / auto-update), so the APK only needs reinstalling for `android/` changes.
 - Not yet played start to finish in real time: the hour-scale timings (24h grow, clients every few hours) need real playtesting.
