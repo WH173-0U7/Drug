@@ -38,14 +38,14 @@
     hygro:    { name: 'Thermo-Hygrometer', cost: 15,  desc: 'Spot problems early: dry plants wither 25% slower' },
     timer:    { name: 'Outlet Timer',      cost: 12,  desc: 'Steady light schedule: plants grow 10% faster' },
     ph:       { name: 'pH Meter',          cost: 20,  desc: 'Balanced soil: +10% yield' },
-    scale:    { name: 'Digital Scale',     cost: 25,  desc: 'Honest weights: clients come back 25% sooner' },
+    scale:    { name: 'Digital Scale',     cost: 25,  desc: 'Exact weights: without one you eyeball bags and give away ~10% extra' },
     bags:     { name: 'Smell-Proof Bags',  cost: 15,  desc: 'Bust risk on sales -10%' },
     jars:     { name: 'Curing Jars',       cost: 40,  desc: 'Cured buds sell for 10% more' },
     light:    { name: 'LED Grow Light',    cost: 150, desc: 'Plants grow 25% faster' },
     tent:     { name: 'Grow Tent',         cost: 120, desc: 'Room for 4 more pots' },
     nutes:    { name: 'Nutrient Kit',      cost: 45,  desc: 'Feeding schedule: +15% yield' },
     rack:     { name: 'Drying Rack',       cost: 30,  desc: 'Buds dry 25% faster' },
-    filter:   { name: 'Carbon Filter',     cost: 90,  desc: 'Kills the smell: bust risk -15%' },
+    filter:   { name: 'Carbon Filter',     cost: 90,  desc: 'Kills the grow smell: base raids 30% less likely' },
     dehum:    { name: 'Dehumidifier',      cost: 180, desc: 'Buds dry 40% faster' },
     trimmer:  { name: 'Trimming Machine',  cost: 250, desc: 'Trimming is 3x faster' },
     sealer:   { name: 'Vacuum Sealer',     cost: 120, desc: 'Busts take 10% less of your stock' },
@@ -438,9 +438,13 @@
   function sellToClient(s, k, byRunner) {
     const c = s.clients[k];
     if (!c || c.want <= 0 || !s.prod.weed) return 0;
-    const qty = g1(Math.min(c.qty, s.prod.weed)), good = s.purity.weed >= 0.8;
-    const earn = sell(s, 'weed', c.d, qty, bulk(qty), (e) => { if (!byRunner) say(s, `Sold ${grams(qty)} to ${c.name} for ${cash(e)}.`, 'sale'); });
-    c.want = 0; c.missed = 0; c.bought = (c.bought || 0) + 1; c.wait = rnd(CLIENTS.returnMs[0], CLIENTS.returnMs[1]) * (has(s, 'scale') ? 0.75 : 1);
+    // Without a scale you eyeball it and over-pour about 10%: the client pays for qty, your stock loses more.
+    const pour = has(s, 'scale') ? 1 : 1.1;
+    const qty = g1(Math.min(c.qty, s.prod.weed / pour)), good = s.purity.weed >= 0.8;
+    if (qty <= 0) return 0;
+    const extra = g1(qty * (pour - 1));
+    const earn = sell(s, 'weed', c.d, qty, bulk(qty), (e) => { s.prod.weed = Math.max(0, g1(s.prod.weed - extra)); if (!byRunner) say(s, `Sold ${grams(qty)} to ${c.name} for ${cash(e)}.`, 'sale'); });
+    c.want = 0; c.missed = 0; c.bought = (c.bought || 0) + 1; c.wait = rnd(CLIENTS.returnMs[0], CLIENTS.returnMs[1]);
     if (good && Math.random() < CLIENTS.referral) addClient(s, c.d) && say(s, `${c.name} liked the stuff and sent a friend your way.`, 'client');
     return earn;
   }
@@ -548,7 +552,7 @@
   function orderPrice(s, d, qty) { return c2(productPrice(s, 'weed', d) * qty * bulk(qty)); }
 
   // Busts only ever happen on a sale. Heat raises the odds; an informant tip doubles the next sale's.
-  function bustChance(s, d) { return Math.min(1, DISTRICTS[d].risk * (1 + s.heat / 50) * (s.tipped ? 2 : 1) * (has(s, 'bags') ? 0.9 : 1) * (has(s, 'filter') ? 0.85 : 1)); }
+  function bustChance(s, d) { return Math.min(1, DISTRICTS[d].risk * (1 + s.heat / 50) * (s.tipped ? 2 : 1) * (has(s, 'bags') ? 0.9 : 1)); }
 
   // qty is grams for weed, units for cooked drugs. mult = bulk discount.
   function sell(s, r, d, qty, mult = 1, onSold) {
@@ -583,7 +587,7 @@
 
   // A bust can lead the police back to your base, but only when the heat is already high:
   // 0% under 50 heat, rising to 30% at 100. Rolled on the heat before this bust.
-  function baseRaidChance(s) { return s.heat <= 50 ? 0 : Math.min(0.3, (s.heat - 50) / 50 * 0.3); }
+  function baseRaidChance(s) { return (s.heat <= 50 ? 0 : Math.min(0.3, (s.heat - 50) / 50 * 0.3)) * (has(s, 'filter') ? 0.7 : 1); }
 
   // Base raid: everything at the base is seized. You keep your cash, your clients, your runners and the lease.
   function baseRaid(s) {

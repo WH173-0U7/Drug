@@ -77,14 +77,14 @@ Lab space is for cooking later (cocaine/meth are locked for now). Old saves were
 | Thermo-Hygrometer | $15 | dry plants wither 25% slower |
 | Outlet Timer | $12 | plants grow 10% faster |
 | pH Meter | $20 | +10% yield |
-| Digital Scale | $25 | clients come back 25% sooner |
+| Digital Scale | $25 | exact weights: without one you eyeball bags and give away ~10% extra |
 | Smell-Proof Bags | $15 | bust risk −10% |
 | Curing Jars | $40 | weed sells 10% higher |
 | LED Grow Light | $150 | plants grow 25% faster |
 | Grow Tent | $120 | +4 pot spaces |
 | Nutrient Kit | $45 | +15% yield |
 | Drying Rack | $30 | buds dry 25% faster |
-| Carbon Filter | $90 | bust risk −15% |
+| Carbon Filter | $90 | kills the grow smell: base raids 30% less likely |
 | Dehumidifier | $180 | buds dry 40% faster |
 | Trimming Machine | $250 | trimming 3× faster (90s → 30s) |
 | Vacuum Sealer | $120 | busts take 10% less stock |
@@ -145,7 +145,7 @@ Dangerous filler can cause a **customer death** when you sell (see heat).
 
 ### Heat (0 to 100): only three sources, on purpose
 1. **Busts:** +20 heat, lose 80% of stock (less with Hidden Stash / Vacuum Sealer) and pay a 15% cash fine. **Busts only ever happen when you sell**, never from time passing or from heat alone.
-   - **Base raid:** if the heat was over 50 when you got busted, police may follow it back to your base (0% at 50 heat → 30% at 100; shown on Home). They seize **everything at the base**: all product, plants, pots, drying buds, seeds, soil, equipment and upgrades; growers get arrested and heat goes to 100. You keep cash, clients, runners and the lease.
+   - **Base raid:** if the heat was over 50 when you got busted, police may follow it back to your base (0% at 50 heat → 30% at 100, ×0.7 with a Carbon Filter; shown on Home). They seize **everything at the base**: all product, plants, pots, drying buds, seeds, soil, equipment and upgrades; growers get arrested and heat goes to 100. You keep cash, clients, runners and the lease.
 2. **High reputation:** above 60 REP, heat rises over time (at 100 REP: +12 per real hour before cooling).
 3. **Deaths** from bad filler: +35 heat and −25 REP. (Can't happen right now, since weed can't be cut.)
 
@@ -178,7 +178,7 @@ Real drug names and crime-story events are fine. **Do not add real synthesis det
 - `src/game.js`: all game logic and balance constants, no DOM (testable in Node).
 - `src/ui.js`: rendering, input, save/load (localStorage key `backroom-save`, bump `VERSION` and extend `migrate()` in game.js when the save format changes).
 - `src/style.css`, `index.html`, `manifest.webmanifest`, `icon.svg`: the PWA.
-- `src/version.js`: build number and release notes. **On every release bump `BUILD` (currently 21) and add a `NOTES` entry**: installed copies compare `BUILD` to offer the update, and show the notes in the menu.
+- `src/version.js`: build number and release notes. **On every release bump `BUILD` (currently 22) and add a `NOTES` entry**: installed copies compare `BUILD` to offer the update, and show the notes in the menu.
 - `sw.js`: service worker. Network-first (always tries the live site), falls back to the cache offline.
 - `test.js`: logic tests.
 - `android/`: Gradle project for a WebView app that loads `https://wh173-0u7.github.io/Drug/`. Signed with a fixed key committed in the repo (fine for sideloading, not for Play Store).
@@ -194,7 +194,7 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 - Only changes to `android/` (app name, icon, permissions) need a new APK install.
 
 ## Status / where we left off
-- Current build: **21** (see `NOTES` in `src/version.js` for per-build changes).
+- Current build: **22** (see `NOTES` in `src/version.js` for per-build changes).
 - Tests pass (`node test.js`). Every feature is checked in headless Chromium at Nothing Phone 2 size (412×915) with touch: 4 tabs, swiping, grow room, clients, the ☰ menu and the update flow, no console errors.
 - The owner has the APK installed. It loads the GitHub Pages site and updates itself (menu / auto-update), so the APK only needs reinstalling for `android/` changes.
 - Not yet played start to finish in real time: the hour-scale timings (1h grow, clients every few hours) need real playtesting.
