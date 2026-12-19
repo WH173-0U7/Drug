@@ -12,17 +12,17 @@ Offline-first mobile tycoon game about running a drug business. Real drug names 
 ## What's in the game (progress so far)
 **Current focus: weed only.** Cocaine and meth are locked for now.
 
-The loop: **buy gear and supplies (Market) → grow weed (Lab) → find clients and sell to them (Street) → buy upgrades.** **Everything runs on the real clock** (there are no in-game days). You start with $200, 50 REP, 0 heat. The header shows cash, bagged weed, REP and heat, plus the ☰ menu (updates, what's new). Timers show hours, minutes and seconds (e.g. `2h 05m 30s`).
+The loop: **buy gear and supplies (Shop) → grow weed (Grow) → sell to clients (Clients) → buy upgrades.** **Everything runs on the real clock** (there are no in-game days). You start with $200, 50 REP, 0 heat. The header shows cash, bagged weed, REP and heat, plus the ☰ menu (**Activity** log, **Updates**, **Help**). A strip at the top of every screen shows the chore you're doing. Timers show hours, minutes and seconds (e.g. `2h 05m 30s`).
 
 ### Tabs
 Tap a tab, or **swipe left/right** to move between them.
 
 | Tab | What you do |
 |---|---|
-| **Lab** | Grow room (weed), then the event log. The cooking section shows as locked. |
-| **Market** | Grow gear (pots, watering can, scissors: one-time) and grow supplies (seeds, soil). Supply prices change every 10 real minutes. |
-| **Street** | Your clients by district: who's asking for weed (the tab shows a count, e.g. "Street (2)"), sell to them, or go find new ones. Shows each district's price and real bust risk. |
-| **Upgrades** | Spend cash on permanent upgrades. |
+| **Grow** | Your pots (stage, thin growth/water/health bars, next action) and the drying rack. |
+| **Shop** | Sub-tabs **Supplies** (seeds, soil) and **Gear** (pots, watering can, scissors). |
+| **Clients** | Sub-tabs **Waiting** (who wants weed now, sell), **All** (everyone), **Find** (districts: price, bust risk, find a client). The tab shows a count badge. |
+| **Upgrades** | Permanent upgrades. |
 
 Hidden for now: **Store** (cutting), only useful for cocaine/meth.
 
@@ -37,13 +37,13 @@ Cocaine and meth are kept in the code with `locked: true` in `RECIPES` (src/game
 
 ### Grow room (weed)
 Weed is grown, not cooked, and works like a real (time-compressed) grow:
-1. **Gear (one-time):** Pots ($25 each, max 6, each holds one plant and is reusable), Watering Can ($15), Trimming Scissors ($12).
-2. **Supplies (used up):** Seeds (~$10) and Potting Soil (~$6) per plant.
+1. **Gear (one-time, real retail prices):** Pots ($12, 5-gallon fabric, max 6, reusable), Watering Can ($15), Trimming Scissors ($15).
+2. **Supplies (used up, fixed prices):** Seed $12 each; potting soil $18 per 50 L bag, which fills 2 pots.
 3. **Chores take real time and you do one at a time** (you're one person):
 
 | Chore | Takes | Needs |
 |---|---|---|
-| Fill pot with soil | 45s | 1 soil |
+| Fill pot with soil | 45s | half a bag of soil |
 | Plant seed | 15s | 1 seed |
 | Water | 30s | watering can |
 | Harvest | 60s | scissors, plant ready |
@@ -133,7 +133,7 @@ Real drug names and crime-story events are fine. **Do not add real synthesis det
 - `src/game.js`: all game logic and balance constants, no DOM (testable in Node).
 - `src/ui.js`: rendering, input, save/load (localStorage key `backroom-save`, bump `VERSION` and extend `migrate()` in game.js when the save format changes).
 - `src/style.css`, `index.html`, `manifest.webmanifest`, `icon.svg`: the PWA.
-- `src/version.js`: build number and release notes. **On every release bump `BUILD` (currently 15) and add a `NOTES` entry**: installed copies compare `BUILD` to offer the update, and show the notes in the menu.
+- `src/version.js`: build number and release notes. **On every release bump `BUILD` (currently 16) and add a `NOTES` entry**: installed copies compare `BUILD` to offer the update, and show the notes in the menu.
 - `sw.js`: service worker. Network-first (always tries the live site), falls back to the cache offline.
 - `test.js`: logic tests.
 - `android/`: Gradle project for a WebView app that loads `https://wh173-0u7.github.io/Drug/`. Signed with a fixed key committed in the repo (fine for sideloading, not for Play Store).

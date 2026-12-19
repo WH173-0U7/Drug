@@ -50,7 +50,7 @@ assert(G.buyPot(g) && G.buyTool(g, 'can') && G.buyTool(g, 'scissors'));
 assert(!G.buyTool(g, 'can'), 'tools are one-time');
 assert(G.buy(g, 'soil', 1) && G.buy(g, 'seeds', 1));
 assert.strictEqual(G.taskBlock(g, 'plant', 0), 'No soil');
-doTask('fill', 0); assert.strictEqual(g.ing.soil, 0);
+doTask('fill', 0); assert.strictEqual(g.ing.soil, 0.5, 'one bag fills two pots');
 G.startTask(g, 'plant', 0); assert.strictEqual(G.taskBlock(g, 'water', 0), 'Busy', 'one chore at a time'); run(G.ACTIONS.plant.ms);
 assert.strictEqual(G.plantStage(g.pots[0]), 'seedling');
 run(10000); assert.strictEqual(g.pots[0].growth, 0, 'no growth without water');
@@ -124,3 +124,8 @@ const paid = G.sellToClient(gm, 0); assert.strictEqual(gm.prod.weed, 0, 'short: 
 const v6 = G.newState(); v6.v = 6; v6.prod.weed = 4; v6.drying = [{ units: 8, remaining: 0 }]; v6.clients = [{ name: 'A', d: 'docks', qty: 2, want: 0, wait: 1, missed: 0 }];
 G.migrate(v6); assert.strictEqual(v6.prod.weed, 14); assert.strictEqual(v6.drying[0].wet, 112); assert(G.CLIENTS.order.docks.includes(v6.clients[0].qty));
 console.log('ok grams');
+// realistic fixed store prices
+const pr = G.newState(); Math.random = () => 0.99; G.tick(pr, G.HOUR);
+assert.strictEqual(pr.prices.seeds, 12); assert.strictEqual(pr.prices.soil, 18); assert.strictEqual(G.GROW.potCost, 12);
+const v7 = G.newState(); v7.v = 7; v7.ing.soil = 4; v7.prices.seeds = 6; G.migrate(v7); assert.strictEqual(v7.ing.soil, 2); assert.strictEqual(v7.prices.seeds, 12);
+console.log('ok prices');

@@ -1,6 +1,6 @@
 // Game logic (no DOM here, so it can be tested in Node).
 (function (root) {
-  const VERSION = 7; // older saves are migrated, not wiped (see migrate)
+  const VERSION = 8; // older saves are migrated, not wiped (see migrate)
   // Everything runs on the real clock (no in-game days).
   const MIN = 60000, HOUR = 60 * MIN;
   const MARKET_MS = 10 * MIN;            // prices, demand and story events refresh this often
@@ -11,14 +11,16 @@
     crop:       { name: 'Raw Crop',     base: 8 },
     supplies:   { name: 'Lab Supplies', base: 14 },
     precursors: { name: 'Precursors',   base: 25 },
-    seeds:      { name: 'Seeds',        base: 10, grow: true },
-    soil:       { name: 'Potting Soil', base: 6,  grow: true },
+    // Grow supplies: real retail prices, fixed (store prices don't swing).
+    seeds:      { name: 'Seed',             base: 12, grow: true, fixed: true }, // ~$10-15 per seed
+    soil:       { name: 'Potting soil bag', base: 18, grow: true, fixed: true }, // 50 L bag, fills 2 pots
   };
 
   // Grow room (weed). Hands-on actions take real time and you can only do one at a time.
   // Short chores use roughly real durations; the long biology (growing, drying) is compressed.
   const GROW = {
-    potCost: 25, maxPots: 6,
+    potCost: 12, maxPots: 6, // 5-gallon fabric pot
+    soilPerPot: 0.5,         // bags of soil to fill one pot
     yieldG: 100,      // grams of dried bud from a healthy indoor potted plant (real range ~50-150 g)
     wetRatio: 4,      // fresh-cut weight is ~4x dry: buds lose ~75% of their weight drying
     growMs: 60 * 60000,   // seed to harvest while watered: 1 hour (real life: months)
@@ -28,7 +30,7 @@
   };
   const TOOLS = {
     can:      { name: 'Watering Can',      cost: 15 },
-    scissors: { name: 'Trimming Scissors', cost: 12 },
+    scissors: { name: 'Trimming Scissors', cost: 15 },
   };
   const ACTIONS = {
     fill:    { name: 'Fill pot with soil', ms: 45000 },
@@ -109,7 +111,7 @@
       taint: { weed: 0, cocaine: 0, meth: 0 },
       agents: { babypowder: 0, bakingsoda: 0, creatine: 0, sketchy: 0 },
       rep: 50,
-      prices: { crop: 8, supplies: 14, precursors: 25, seeds: 10, soil: 6 },
+      prices: { crop: 8, supplies: 14, precursors: 25, seeds: 12, soil: 18 },
       demand: { weed: 1, cocaine: 1, meth: 1 },
       job: null, // { recipe, remaining }
       up: { speed: 0, batch: 0, lawyer: 0, stash: 0, drip: 0 },
@@ -147,6 +149,11 @@
       s.drying = s.drying.map((d) => ({ wet: g1((d.units || 0) * 3.5 * GROW.wetRatio), remaining: d.remaining }));
       s.clients.forEach((c) => { const o = CLIENTS.order[c.d]; c.qty = o[Math.floor(Math.random() * o.length)]; });
       s.v = 7;
+    }
+    if (s.v === 7) { // fixed real prices; soil is now counted in 50 L bags (2 pots each)
+      s.prices.seeds = INGREDIENTS.seeds.base; s.prices.soil = INGREDIENTS.soil.base;
+      s.ing.soil = s.ing.soil * GROW.soilPerPot;
+      s.v = 8;
     }
     return s;
   }
@@ -238,7 +245,7 @@
     if (s.task) return 'Busy';
     const p = s.pots[i];
     switch (kind) {
-      case 'fill': return p.state !== 'empty' ? 'Not empty' : s.ing.soil < 1 ? 'Need soil' : '';
+      case 'fill': return p.state !== 'empty' ? 'Not empty' : s.ing.soil < GROW.soilPerPot - 1e-9 ? 'Need soil' : '';
       case 'plant': return p.state !== 'soil' ? 'No soil' : s.ing.seeds < 1 ? 'Need seeds' : '';
       case 'water': return p.state !== 'growing' || p.growth >= 1 ? 'Nothing to water' : !s.tools.can ? 'Need can' : p.water > 0.9 ? 'Not thirsty' : '';
       case 'harvest': return plantStage(p) !== 'ready' ? 'Not ready' : !s.tools.scissors ? 'Need scissors' : '';
@@ -251,7 +258,7 @@
 
   function startTask(s, kind, i) {
     if (taskBlock(s, kind, i)) return false;
-    if (kind === 'fill') s.ing.soil--;
+    if (kind === 'fill') s.ing.soil = Math.max(0, Math.round((s.ing.soil - GROW.soilPerPot) * 100) / 100);
     if (kind === 'plant') s.ing.seeds--;
     const ms = ACTIONS[kind].ms;
     s.task = { kind, pot: i, remaining: ms, total: ms };
@@ -405,7 +412,7 @@
 
   // Every MARKET_MS of real time: prices and demand move, and maybe a story event.
   function marketUpdate(s, quiet) {
-    for (const k in INGREDIENTS) s.prices[k] = Math.max(2, Math.round(INGREDIENTS[k].base * rnd(0.6, 1.6)));
+    for (const k in INGREDIENTS) s.prices[k] = INGREDIENTS[k].fixed ? INGREDIENTS[k].base : Math.max(2, Math.round(INGREDIENTS[k].base * rnd(0.6, 1.6)));
     for (const k in s.demand) s.demand[k] = Math.min(1.8, Math.max(0.5, s.demand[k] + rnd(-0.1, 0.18)));
     if (!quiet && Math.random() < 0.25) { const e = EVENTS[Math.floor(Math.random() * EVENTS.length)]; e.run(s); say(s, e.text); }
   }
