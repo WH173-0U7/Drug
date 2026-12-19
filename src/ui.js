@@ -220,10 +220,16 @@
     render(); save();
   });
 
-  let last = Date.now();
-  setInterval(() => {
-    const now = Date.now(); G.tick(s, now - last); last = now; render();
-  }, 500);
+  // Smooth clock: the game ticks and bars/timers update every animation frame (~60/s);
+  // the heavier full re-render runs 4 times a second.
+  let last = Date.now(), lastRender = 0;
+  function frame() {
+    const now = Date.now();
+    if (now > last) { G.tick(s, Math.min(now - last, 5000)); last = now; }
+    if (now - lastRender >= 250) { render(); lastRender = now; } else updateLive();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
   setInterval(save, 5000);
   // ---- Updates ----
   // The live site's src/version.js says which build is out. We check on launch, on resume and every

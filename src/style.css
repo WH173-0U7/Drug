@@ -60,3 +60,4 @@ main{touch-action:pan-y}
 .slide-l{animation:slideL .2s ease-out}.slide-r{animation:slideR .2s ease-out}
 @keyframes slideL{from{transform:translateX(40px);opacity:.4}to{transform:none;opacity:1}}
 @keyframes slideR{from{transform:translateX(-40px);opacity:.4}to{transform:none;opacity:1}}
+#heatfill{transition:width .4s ease-out}
