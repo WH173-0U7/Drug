@@ -188,7 +188,8 @@ const st2 = G.newState(); st2.prod.weed = 100; st2.tools.sealer = 1; G.tick(st2,
 // stealth
 const e2 = G.newState(); e2.cash = 5000; e2.base = 2; e2.pots = Array.from({ length: 8 }, () => ({ state: 'empty', growth: 0, water: 0, health: 1 }));
 for (const t of ['bags', 'filter']) assert(G.buyTool(e2, t), t);
-assert(Math.abs(G.bustChance(e2, { cop: true }) - G.CLIENTS.copBust * 0.9) < 1e-9, 'smell-proof bags: less evidence');
+{ const bz = G.newState(); bz.prod.weed = 100; bz.tools.bags = 1; G.raid(bz); const nb = G.newState(); nb.prod.weed = 100; G.raid(nb);
+  assert(Math.abs(bz.prod.weed - 35) < 0.11 && Math.abs(nb.prod.weed - 20) < 0.11, 'smell-proof bags hide 15% more from a bust'); }
 e2.heat = 100; assert(Math.abs(G.baseRaidChance(e2) - 0.3 * 0.7) < 1e-9, 'carbon filter covering all pots: raids 30% less likely');
 e2.pots.push(...e2.pots.slice()); assert(G.baseRaidChance(e2) > 0.3 * 0.7, 'filter too small for 16 pots'); e2.heat = 0;
 // no scale: you over-pour ~10%

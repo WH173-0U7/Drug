@@ -55,7 +55,7 @@
     sealer:   { cat: 'harvest', name: 'Vacuum Sealer',       cost: 80,               desc: 'Stored weed keeps its quality (otherwise it slowly goes stale)' },
     trimmer:  { cat: 'harvest', name: 'Trimming Machine',    cost: 250,              desc: 'Trimming is 3x faster' },
     // Stealth
-    bags:     { cat: 'stealth', name: 'Smell-Proof Bags',    cost: 15,               desc: 'Bust risk on sales -10%' },
+    bags:     { cat: 'stealth', name: 'Smell-Proof Bags',    cost: 15,               desc: 'Hide your stash: a bust finds 15% less of your weed' },
     filter:   { cat: 'stealth', name: 'Carbon Filter + Fan', cost: 150, covers: 8,  desc: 'Kills the grow smell: base raids up to 30% less likely' },
   };
   const TOOL_CATS = { basics: 'Basics', grow: 'Grow', harvest: 'Harvest', stealth: 'Stealth' };
@@ -572,7 +572,7 @@
       p.water = Math.max(0, p.water - ms / waterMs);
       const cap = covered(s, 'timer', i) ? 1 : FLOWER_AT - 0.001; // stuck in veg without a 12/12 timer
       p.growth = Math.max(p.growth, Math.min(cap, p.growth + wet * growAt(s, i) / GROW.growMs));
-      if (has(s, 'hygro') && p.water > 0 && p.water < 0.15 && !p.warned) { p.warned = true; say(s, `Pot ${i + 1} is getting dry.`, 'grow'); }
+      if (!offline && has(s, 'hygro') && p.water > 0 && p.water < 0.15 && !p.warned) { p.warned = true; say(s, `Pot ${i + 1} is getting dry.`, 'grow'); }
       const beingWatered = allTasks(s).some((t) => t.kind === 'water' && t.pot === i);
       if (!offline && sprouted && !beingWatered && ms > wet) {
         p.health -= (ms - wet) / GROW.witherMs;
@@ -661,8 +661,8 @@
   // What a client pays for qty grams of weed in district d.
   function orderPrice(s, d, qty) { return c2(productPrice(s, 'weed', d) * qty * bulk(qty)); }
 
-  // Selling to a cop: they move in once they have enough (each sale). Smell-proof bags leave less evidence.
-  function bustChance(s, c) { return c && c.cop ? CLIENTS.copBust * (has(s, 'bags') ? 0.9 : 1) : 0; }
+  // Selling to a cop: each sale, they may decide they have enough and move in.
+  function bustChance(s, c) { return c && c.cop ? CLIENTS.copBust : 0; }
   // Cut a client off: they're gone (a good way to drop someone who looks like a cop).
   function cutOff(s, k) {
     const c = s.clients[k]; if (!c) return false;
@@ -695,7 +695,7 @@
   }
 
   function raid(s) {
-    const keep = Math.min(0.8, 0.2 + 0.12 * s.up.stash);
+    const keep = Math.min(0.9, 0.2 + 0.12 * s.up.stash + (has(s, 'bags') ? 0.15 : 0)); // share of stock the cops don't find
     let lost = 0;
     const lostBy = {};
     for (const r in s.prod) { const l = g1(s.prod[r] * (1 - keep)); s.prod[r] = g1(s.prod[r] - l); lostBy[r] = l; lost += l; }
@@ -791,7 +791,7 @@
     s.lastSeen = now; s.now = now;
   }
 
-  const api = { copChance, cutOff, clientName, makeListing, moveBlock, moveTo, supplyPerDay, demandPerDay, canKeepUp, clientMax, baseRaidChance, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
+  const api = { raid, copChance, cutOff, clientName, makeListing, moveBlock, moveTo, supplyPerDay, demandPerDay, canKeepUp, clientMax, baseRaidChance, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
     sell, bustChance, productPrice, buyUpgrade, tick, catchUp, batchSize, jobTime, unlocked };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);
