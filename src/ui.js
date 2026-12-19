@@ -19,7 +19,7 @@
   const ICON = { fill: '🪴', plant: '🌱', water: '💧', harvest: '✂️', trim: '✂️', clear: '🗑️', scout: '🔎', deliver: '🚗', browse: '📱', shift: '💼' };
   const VERB = { fill: 'Fill', plant: 'Plant', water: 'Water', harvest: 'Harvest', trim: 'Trim', clear: 'Clear', scout: 'Find', browse: 'Browse', shift: 'Work' };
   const cooking = () => Object.keys(G.RECIPES).some((r) => !G.RECIPES[r].grown && G.unlocked(s, r));
-  const sub = { shop: 'supplies', clients: 'chats', menu: 'activity', log: 'all' }; // sub-tab per screen
+  const sub = { home: 'base', shop: 'supplies', clients: 'chats', menu: 'activity', log: 'all' }; // sub-tab per screen
   let hireSel = '', fireSel = '', cutSel = '', sellSel = ''; // open Hire options / pending 'Let go' confirm (no browser dialogs: the Android app can't show them)
   // Which crew member (index) is working on pot i, if any.
   const crewOn = (i) => s.workers.findIndex((w) => w.task && w.task.pot === i && w.task.kind !== 'deliver' && w.task.kind !== 'trim');
@@ -28,7 +28,9 @@
   // Small building blocks: section label, a row, a segmented control.
   const label = (t, extra = '<span></span>') => `<div class="lbl"><span>${t}</span>${extra}</div>`;
   const item = (main, subtxt, right = '', cls = '') => `<div class="item ${cls}"><div class="main"><b>${main}</b>${subtxt ? `<span class="sub">${subtxt}</span>` : ''}</div>${right}</div>`;
-  const seg = (key, opts) => '<div class="seg">' + opts.map(([v, t]) => `<button data-sub="${key}:${v}" class="${sub[key] === v ? 'on' : ''}">${t}</button>`).join('') + '</div>';
+  // Shop and Clients sections live on the dial's outer ring instead of a tab strip.
+  const SEGS = {}, ON_DIAL = ['home', 'shop', 'clients'];
+  const seg = (key, opts) => ON_DIAL.includes(key) ? ((SEGS[key] = opts), '') : '<div class="seg">' + opts.map(([v, t]) => `<button data-sub="${key}:${v}" class="${sub[key] === v ? 'on' : ''}">${t}</button>`).join('') + '</div>';
   const btn = (attr, text, ok = true, cls = '') => `<button class="act ${cls}" ${attr} ${ok ? '' : 'disabled'}>${text}</button>`;
   const empty = (t) => `<p class="empty">${t}</p>`;
 
@@ -170,7 +172,8 @@
   }
 
   const views = {
-    home: homeView,
+    // Home has two sections on the dial: your base, and upgrades.
+    home() { const h = seg('home', [['base', 'Base'], ['upgrades', 'Upgrades']]); return h + (sub.home === 'upgrades' ? views.upgrades() : homeView()); },
     grow() {
       let h = label(`Pots ${s.pots.length}/${G.maxPots(s)}`, `<span>${G.base(s).name} · ~${G.GROW.yieldG} g each</span>`) + '<div class="list">';
       if (!s.pots.length) h += item('No pots yet', 'Buy pots, soil, seeds and a watering can', btn('data-goto="shop:basics"', 'Shop'));
@@ -335,8 +338,7 @@
     $('cash').textContent = money(s.cash);
     $('weed').textContent = G.grams(s.prod.weed);
     const asks = s.clients.filter((c) => c.want > 0).length;
-    { const ct = $('clientstab'), b = ct.querySelector('.badge'), want = asks ? String(asks) : '';
-      if (want && !b) ct.insertAdjacentHTML('beforeend', `<i class="badge">${want}</i>`); else if (b && !want) b.remove(); else if (b && b.textContent !== want) b.textContent = want; }
+    document.querySelectorAll('.wbadge').forEach((b) => { const want = asks ? String(asks) : ''; if (b.textContent !== want) b.textContent = want; });
     $('heat').textContent = Math.round(s.heat);
     $('heat').className = s.heat >= 80 ? 'hot' : s.heat >= 50 ? 'warm' : '';
     $('rep').textContent = Math.round(s.rep);
@@ -345,6 +347,7 @@
     const html = busy() + views[tab]();
     const f = document.activeElement, typing = f && f.dataset && f.dataset.q && f.tagName === 'INPUT' && $('view').contains(f);
     if (html !== lastHtml && !typing) { $('view').innerHTML = html; lastHtml = html; }
+    syncDial();
     updateLive();
   }
 
@@ -368,9 +371,33 @@
     });
   }
 
+  // ---- The dial (bottom menu): main tabs on the inner ring, the tab's sections on the outer ring ----
+  const TABS = [
+    ['home', 'Home', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-6.5 8 6.5"/><path d="M6 9.5V19h4.5v-5h3v5H18V9.5"/></svg>'],
+    ['grow', 'Grow', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20v-8"/><path d="M12 12c0-4 2.5-6.5 7-6.5 0 4.5-2.5 6.5-7 6.5z"/><path d="M12 14.5c0-3-2-5-5.5-5 0 3.5 2 5 5.5 5z"/></svg>'],
+    ['shop', 'Shop', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1.2 11.2a1 1 0 0 1-1 .8H7.2a1 1 0 0 1-1-.8z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/></svg>'],
+    ['clients', 'Clients', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-7l-4 3.5V16H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01" stroke-width="2.4"/></svg>'],
+  ];
+  const TAB_IDS = TABS.map((t) => t[0]);
+  const dial = window.Wheel.Dial($('dial'), {
+    inner: 92, outer: 146, drop: 8,
+    onMain: (id) => { if (id !== tab) { setTab(id, TAB_IDS.indexOf(id) > TAB_IDS.indexOf(tab) ? 1 : -1); render(); save(); } },
+    onSub: (id) => { if (sub[tab] !== id) { sub[tab] = id; chatSel = ''; $('view').scrollTop = 0; render(); save(); } },
+  });
+  const mainItems = () => TABS.map(([id, name, svg]) => ({ id, html: `${svg}<b>${name}</b>${id === 'clients' ? '<i class="badge wbadge"></i>' : ''}` }));
+  dial.setMain(mainItems(), tab);
+  let dialAt = '';
+  function syncDial() {
+    const subs = SEGS[tab] && ON_DIAL.includes(tab) ? SEGS[tab].map(([id, html]) => ({ id, html })) : [];
+    dial.setSubs(subs, sub[tab]);
+    const want = tab + ':' + sub[tab]; // only steer the ring when the section changed elsewhere (never fight a spin)
+    if (subs.length && want !== dialAt) dial.selectSub(sub[tab]);
+    dialAt = want;
+    const t = TABS.find((x) => x[0] === tab); dial.hub(t[2]);
+  }
   function setTab(next, dir) {
     tab = next;
-    document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+    dial.selectMain(tab);
     const v = $('view');
     v.classList.remove('slide-l', 'slide-r'); void v.offsetWidth; // restart the animation
     if (dir) v.classList.add(dir > 0 ? 'slide-l' : 'slide-r');
@@ -383,7 +410,7 @@
   $('view').addEventListener('touchend', (e) => {
     const p = e.changedTouches[0], dx = p.clientX - sx, dy = p.clientY - sy;
     if (!$('menu').hidden || Math.abs(dx) < 60 || Math.abs(dx) < 1.5 * Math.abs(dy) || Date.now() - st > 800) return;
-    const tabs = [...document.querySelectorAll('nav button')].map((b) => b.dataset.tab);
+    const tabs = TAB_IDS;
     const i = tabs.indexOf(tab) + (dx < 0 ? 1 : -1);
     if (i < 0 || i >= tabs.length) return;
     setTab(tabs[i], dx < 0 ? 1 : -1); render(); save();
@@ -591,8 +618,9 @@
     const r = JSON.parse(sessionStorage.getItem('resume') || 'null');
     sessionStorage.removeItem('resume');
     if (r) {
-      tab = { lab: 'grow', market: 'shop', street: 'clients' }[r.tab] || r.tab || tab;
-      document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+      tab = { lab: 'grow', market: 'shop', street: 'clients', upgrades: 'home' }[r.tab] || r.tab || tab;
+      if (r.tab === 'upgrades') sub.home = 'upgrades';
+      dial.selectMain(tab);
       setTimeout(() => toast(self.BUILD > r.from ? `Updated to build ${self.BUILD} ✓` : 'Update didn\'t load yet. Close the app fully and reopen it.'), 0);
     }
   } catch (e) {}

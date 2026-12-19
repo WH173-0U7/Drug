@@ -15,7 +15,7 @@ Offline-first mobile tycoon game about running a drug business. Real drug names 
 The loop: **buy gear and supplies (Shop) → grow weed (Grow) → sell to clients (Clients) → buy upgrades.** **Everything runs on the real clock** (there are no in-game days). You start with **$200.00, a bedroom closet with room for 2 pots, 5 g of weed to sell while your first plants grow, and no gear** (50 REP, 0 heat). Money shows cents and weights show decimals. The header shows cash, bagged weed, REP and heat, plus the ☰ menu (**Activity** log with times, icons and filters, **Updates**, **Help**). Every log entry is timestamped and tagged (💵 sale, 🌱 grow, 💬 client, 👷 crew, 🚨 heat, 📰 news, 🏠 base). A strip at the top of every screen shows the chore you're doing. Timers show hours, minutes and seconds (e.g. `2h 05m 30s`).
 
 ### Tabs
-Tap a tab, or **swipe left/right** to move between them.
+**The dial** (`src/wheel.js`): the menu is a half wheel floating at the bottom, spun like a roulette. The inner ring holds the 4 tabs, the outer ring the open tab's sections (Home: Base / Upgrades; Shop: Supplies / Basics / Grow / Harvest / Stealth; Clients: Chats / Contacts / Crew). Turn it with your thumb: it's notched, so it sticks at each section and clicks over to the next (a phone haptic tick per notch, a firmer click when it locks in), keeps some momentum on a flick, and whatever stops under the pointer at the top opens. Tap an item to spin it there. Swiping left/right on the page still changes tabs. The Android app's haptics come from a small `BurnerHaptics` bridge in `MainActivity.java` (system haptic feedback, no permission); in a browser it falls back to a short vibration where supported.
 
 | Tab | What you do |
 |---|---|
@@ -23,7 +23,6 @@ Tap a tab, or **swipe left/right** to move between them.
 | **Grow** | Your pots, grouped: **needs you** (ready, thirsty, dead, empty, stuck without a timer) then **growing fine**; and the drying rack. |
 | **Shop** | Sub-tabs **Supplies** (seeds, soil), **Basics** (pots, can, scissors, scale, laptop), **Grow**, **Harvest**, **Stealth**. |
 | **Clients** | A phone messaging app. Sub-tabs **Chats** (what you're selling as toggles on top, your plug pinned, then one thread per number, waiting requests first, unread badge), **Contacts** (saved contacts A–Z, unknown numbers, how fast word of mouth brings people), **Crew** (book shifts). There's no way to go looking for clients: they find you. |
-| **Upgrades** | Permanent upgrades. |
 
 Hidden for now: **Store** (cutting), only useful for cocaine/meth.
 
@@ -191,7 +190,7 @@ Dangerous filler can cause a **customer death** when you sell (see heat).
 
 Selling volume adds no heat. Heat cools by 6 per real hour (+4 per Lawyer level) down to the REP floor, so a bust (+20) takes about 3 hours to cool off. The bribe event also cools it.
 
-### Upgrades
+### Upgrades (Home › Upgrades)
 | Upgrade | Effect | Max level | First cost |
 |---|---|---|---|
 | Faster Gear | Cooking 15% faster per level (hidden while cooking is locked) | 8 | $150 |
