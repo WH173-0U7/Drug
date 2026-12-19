@@ -58,7 +58,7 @@ Weed is grown, not cooked, and works like a real (time-compressed) grow:
 Shortest first harvest from a fresh pot: about 27 hours (plant to bagged weed), less with gear. Balance: a healthy pot makes ~100 g a day, and new clients only come while you can supply them (see Clients). All timings are constants in `GROW` / `ACTIONS` in `src/game.js`.
 
 ### Bases (Home)
-Your base sets the limits and drives progression. Rent is charged per real hour (monthly rent ÷ 720). Move up from Home when you can afford the move-in cost; pots, gear and crew come with you.
+Your base sets the limits and drives progression. Rent is charged per real hour (monthly rent ÷ 720). Pots, gear and crew come with you when you move.
 
 **Moving (no straight upgrade):** buy a **Smartphone** ($200, Shop › Gear), then **Browse listings** on Home (a 10-minute chore). You get 3 listings, each up for 24 hours, mostly one type up, sometimes two, sometimes the same type. Each listing has its own move-in cost, rent and pot space (about ±20% around the type's typical numbers below). You can't move somewhere too small for your pots or crew. The type sets which equipment fits, upgrade caps and lab space.
 
