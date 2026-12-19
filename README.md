@@ -19,10 +19,10 @@ Tap a tab, or **swipe left/right** to move between them.
 
 | Tab | What you do |
 |---|---|
-| **Home** (opens first) | Your base and its limits, a getting-started checklist (until your first sale), an overview (stock, plants, drying, clients waiting, crew, heat; tap to jump), recent activity, and **Property** listings to move to. |
+| **Home** (opens first) | Your base and its limits, a getting-started checklist (until your first sale and harvest; ✕ Hide dismisses it), an overview (stock, plants, drying, clients waiting, crew, heat; tap to jump), recent activity, and **Property** listings to move to. |
 | **Grow** | Your pots, grouped: **needs you** (ready, thirsty, dead, empty, stuck without a timer) then **growing fine**; and the drying rack. |
 | **Shop** | Sub-tabs **Supplies** (seeds, soil), **Basics** (pots, can, scissors, scale, laptop), **Grow**, **Harvest**, **Stealth**. |
-| **Clients** | A phone messaging app. Sub-tabs **Chats** (what you're selling as toggles on top, then one thread per number, waiting requests first, unread badge), **Contacts** (saved contacts A–Z, then unknown numbers), **Find** (how often new people reach out, slots, districts: price, bust risk, find a client), **Plug** (order pills from your supplier), **Crew** (your workers). |
+| **Clients** | A phone messaging app. Sub-tabs **Chats** (what you're selling as toggles on top, your plug pinned, then one thread per number, waiting requests first, unread badge), **Contacts** (saved contacts A–Z, unknown numbers, how fast word of mouth brings people), **Crew** (book shifts). There's no way to go looking for clients: they find you. |
 | **Upgrades** | Permanent upgrades. |
 
 Hidden for now: **Store** (cutting), only useful for cocaine/meth.
@@ -38,8 +38,8 @@ Hidden for now: **Store** (cutting), only useful for cocaine/meth.
 | Cocaine | 3 Raw Crop, 1 Precursors | 14s | $140 | **locked for now** |
 | Meth | 2 Lab Supplies, 2 Precursors | 22s | $300 | **locked for now** |
 
-### The plug (Clients › Plug)
-A supplier you text. Type how many Adderall, Xanax, MDMA or LSD you want (1 to 1,000); bigger orders are cheaper per unit (10% off 50+, 20% off 100+, 30% off 500+). You pay up front and it's dropped off 2–4 real hours later (works while the app is closed). Plug prices drift a little over time. Your first order of a product puts it on what you're selling (you can turn it off in Chats). Pills carry a bit less cop risk than weed for Adderall (0.8×); MDMA (1.3×) and LSD (1.2×) carry more. Settings live in `PLUG` / `PACKS` in `src/game.js`.
+### The plug (pinned in Clients › Chats)
+A supplier you text: a named contact with their own number (names are retired like everyone else's). The thread works like texting: **What you got?** (they reply with today's price per unit) and **Any deals?** (they reply with the bulk discounts: 10% off 50+, 20% off 100+, 30% off 500+, 1,000 max a drop). To order, pick the product, type how many and tap Send; they reply with the total, or tell you you're short. You pay up front and it's dropped off 2–4 real hours later (works while the app is closed; they text when it's dropped). Plug prices drift a little over time. Your first order of a product puts it on what you're selling (you can turn it off in Chats). Pills carry a bit less cop risk than weed for Adderall (0.8×); MDMA (1.3×) and LSD (1.2×) carry more. Settings live in `PLUG` / `PACKS` in `src/game.js`. Only one plug at a time; `newPlug()` makes a fresh one (name, number, empty thread), ready for a future "your plug got burned, find a new one" feature.
 
 Cocaine and meth are kept in the code with `locked: true` in `RECIPES` (src/game.js); remove that flag to bring one back (it previously unlocked at $500 / $3,000 earned). Each cook makes 4 units (+2 per Bigger Batches level). Ingredients: Raw Crop (~$8), Lab Supplies (~$14), Precursors (~$25), with price swings of 0.6× to 1.6× every 10 minutes. Recipes are deliberately abstract.
 
@@ -69,7 +69,7 @@ Your base sets the limits and drives progression. **Bills run on the real clock:
 
 **Moving (no straight upgrade):** **Browse listings** on Home from the start (a 10-minute chore on your phone: the phone you're playing on is the dealer's phone). You get 3 listings, each up for 24 hours, mostly one type up, sometimes two, sometimes the same type. Each listing has its own move-in cost, rent and pot space (about ±20% around the type's typical numbers below). You can't move somewhere too small for your pots or crew. The type sets which equipment fits, upgrade caps and lab space.
 
-| Type (typical numbers) | Move-in | Rent / month | Pots | Crew | Equipment that fits | Lab space | Upgrade caps |
+| Type (typical numbers) | Move-in | Rent / month | Pots | (old crew room, unused) | Equipment that fits | Lab space | Upgrade caps |
 |---|---|---|---|---|---|---|---|
 | Bedroom closet (start) | — | $900 | 2 | 0 | small gear (all Basics, timer, light, fan, meters, nutrients, rack, jars, sealer, bags) | no | Drip 1, Stash 1, Lawyer 1 |
 | One-bed apartment | $5,000 | $1,400 | 4 (+4 per tent, 1 tent) | 1 | + tent, carbon filter, dehumidifier | no | Drip 1, Stash 2, Lawyer 2 |
@@ -109,10 +109,10 @@ Bulky gear **covers a set number of pots per unit**, so a bigger grow needs more
 - Yield effects stack (multiply). Small gear fits anywhere; tents, carbon filter and dehumidifier need an apartment; trimming machine and AC a house; CO2 a warehouse.
 
 ### Crew (Clients › Crew)
-It's an illegal business, so you can't hire strangers: **only trusted clients** (★, 3+ purchases from you) can be hired, from a saved contact's chat. Hiring takes them off your client list. How many you can have depends on your base (none in the closet).
-- **Grower** ($15 per real hour): does grow chores on their own, most urgent first: harvest, water thirsty plants, trim dry buds, clear dead plants, plant, fill pots. Uses your supplies and tools, works alongside you, and never on the same pot as someone else.
-- **Runner** (keeps 15% of each sale): delivers to the client who's been waiting longest. A delivery takes 15 minutes. Runners don't screen clients (except rumored ones): if they deliver to a cop and it's a bust, the runner is arrested.
-- If you can't pay a grower's wage, they quit. Let someone go with **Let go** (tap twice).
+It's an illegal business, so you can't hire strangers: **only trusted clients** (★, 3+ purchases from you, saved contact) can be hired, from their chat. Hiring takes them off your client list. Crew **don't live at your place**, so your base doesn't limit them (up to 8 people). Instead you **book paid shifts** when you need help: type the hours (1–12 at a time, more can be added while on shift) and pay up front. Off shift they do nothing and cost nothing; when a shift ends they finish the job in hand and go home.
+- **Grower** ($15/h): does grow chores on their own, most urgent first: harvest, water thirsty plants, trim dry buds, clear dead plants, plant, fill pots. Uses your supplies and tools, works alongside you, and never on the same pot as someone else.
+- **Runner** ($12/h): delivers to the client who's been waiting longest. A delivery takes 15 minutes. Runners don't screen clients (except rumored ones): if they deliver to a cop and it's a bust, the runner is arrested.
+- Let someone go with **Let go** (tap twice).
 - Your crew keeps working while the app is closed.
 
 ### Clients
@@ -134,9 +134,9 @@ You can only sell to clients, and only when they ask. Each client runs on their 
 
   Districts tilt the odds (Docks: mostly users, no wholesale; Uptown: more regulars; Dark Web: mostly dealers and wholesale). **Dealers and wholesale buyers only take their full order.** 
 - **Ignore a request** and they give up until next time. **Ignore 3 in a row** and they find another dealer.
-- **New clients find you on their own:** the first after about 30 minutes, then based on REP and how much you've been selling (word of mouth: each sale adds buzz that fades by half every 3 days). Selling nothing at 50 REP: about every 12 hours; selling steadily: every 3–4 hours; faster with high REP. Stock doesn't matter: they come for what you say you sell.
-- **Or go looking:** "Find a client" is a 5-minute chore in a district (it uses your hands like the grow chores).
-- **Referrals:** selling good weed (80%+ purity) has a 15% chance the client sends you a friend in the same district.
+- **New clients find you on their own:** the first after about 30 minutes, then based on REP and how much you've been selling (word of mouth: each sale adds buzz that fades by half every 3 days). Selling nothing at 50 REP: about every 12 hours; selling steadily: every 2–3 hours; faster with high REP. Stock doesn't matter: they come for what you say you sell.
+- **No going out looking:** clients only come by word of mouth (walk-ins and referrals).
+- **Referrals:** selling good product (80%+ purity) has a 30% chance the client sends you a friend in the same district.
 - **How many clients:** REP sets two caps: users and regulars (5 at 0 REP, 21 at 50, 38 at 100) and **big buyers** (dealers and wholesale) in their own slots (none under 40 REP, 2 at 50, 7 at 100), so small buyers never crowd out big ones. Clients you keep missing leave.
 - Client timers keep running while the app is closed.
 - **Names:** every client and worker has a full name (~290 first × ~260 last names) and about a third also go by a nickname (~150). A full name is never used twice in a save, even after that person dies, leaves or is blocked; nicknames are unique among the people you currently know.
@@ -148,7 +148,7 @@ Some new clients are **undercover cops**. A cop **builds a case**: 15% chance th
 - **Referrals are safer:** a friend vouched for by an honest client is a cop ¼ as often (a cop's "friend" is 3× as likely).
 - **Cut off** (Clients › All, or on Waiting for flagged clients, tap twice) drops a client for good. Ignoring them also works (3 misses and they leave).
 - Hiring a cop as crew = instant bust.
-- Share of new clients who are cops = district base × (1 + heat ÷ 50), max 60%. Clients › Find shows it.
+- Share of new clients who are cops = district base × (1 + heat ÷ 50), max 60%.
 
 ### Districts
 | District | Price multiplier | Undercover share of new clients | Buyers | Unlocks at |

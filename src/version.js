@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 40;
+self.BUILD = 41;
 self.NOTES = [
+  {"build": 41, "notes": ["Your plug is now a named contact pinned in Chats: ask what they've got and about deals, then text an order", "Crew don't need room at your place: book them for paid shifts (Clients › Crew). Off shift they cost nothing. Existing crew start off shift", "No more Find: clients only come by word of mouth. Selling more and good product bring people faster, and happy clients send friends more often", "Getting started can be hidden"]},
   {"build": 40, "notes": ["Fix: the Selling toggles at the top of Chats now work", "Fix: buttons in a chat always act on that person, even if your client list changed while you were typing"]},
   {"build": 39, "notes": ["Type amounts instead of tapping preset buttons: plug orders (1 to 1,000, bulk discount at 50+, 100+, 500+), seeds and soil, and offers to clients"]},
   {"build": 38, "notes": ["Pick what you're selling: toggles at the top of Clients › Chats. People only ask for what you sell", "New clients come from your REP and how much you've been selling, not from your stock", "Out of something? Tap I'm out (they'll check back later), or offer them something else you have", "Not everyone has a nickname anymore"]},

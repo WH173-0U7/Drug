@@ -199,3 +199,8 @@ button.tile:active{transform:scale(.96)}
 .qtyrow select{flex:1;max-width:140px}
 .qtyrow.offer{flex:1 1 100%}
 .qtyrow.offer .act{flex:1}
+.chat.pinned{background:color-mix(in srgb,var(--acc) 7%,var(--panel))}
+.av.plug{box-shadow:0 0 0 2px var(--acc)}
+.crewrow .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.crewrow .qtyrow{margin-top:8px}
+.actions .chips{display:flex;gap:6px;flex:1 1 100%}

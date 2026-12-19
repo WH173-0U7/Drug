@@ -1,6 +1,6 @@
 // Game logic (no DOM here, so it can be tested in Node).
 (function (root) {
-  const VERSION = 20; // older saves are migrated, not wiped (see migrate)
+  const VERSION = 21; // older saves are migrated, not wiped (see migrate)
   // Everything runs on the real clock (no in-game days).
   const MIN = 60000, HOUR = 60 * MIN;
   const MARKET_MS = 10 * MIN;            // prices, demand and story events refresh this often
@@ -110,7 +110,6 @@
     if (s.cash < L.cost) return 'Need ' + cash(L.cost);
     const tent = (!BASES[L.type].tools || BASES[L.type].tools.includes('tent')) ? 4 * Math.min(+s.tools.tent || 0, BASES[L.type].tents || 0) : 0;
     if (s.pots.length > L.pots + tent) return 'Too many pots';
-    if (s.workers.length > L.crew) return 'Too much crew';
     return '';
   }
   function moveTo(s, k) {
@@ -119,7 +118,7 @@
     s.cash = c2(s.cash - L.cost); s.base = L.type;
     s.prop = { name: L.name, rentMonth: L.rentMonth, pots: L.pots, crew: L.crew };
     s.rent.due = MONTH_MS; s.rent.late = 0; // move-in cost covers the first month
-    say(s, `Moved into the ${L.name}. ${L.pots} pot spaces, room for ${L.crew} crew, rent ${cash(L.rentMonth)}/month (first month paid).`, 'base');
+    say(s, `Moved into the ${L.name}. ${L.pots} pot spaces, rent ${cash(L.rentMonth)}/month (first month paid).`, 'base');
     return true;
   }
   // ---- Bills (real clock) ----
@@ -159,17 +158,17 @@
     const keep = maxPots(s), extra = Math.max(0, s.pots.length - keep);
     if (extra) { s.pots.length = keep; s.cash = c2(s.cash + extra * GROW.potCost * RESALE); }
     if (s.task && POT_JOBS.includes(s.task.kind) && s.task.pot >= keep) s.task = null;
-    const left = s.workers.splice(crewMax(s));
     s.up.drip = 0; s.up.stash = 0; s.up.lawyer = Math.min(s.up.lawyer, upgradeCap(s, 'lawyer'));
-    say(s, `EVICTED from the ${from.toLowerCase()} for unpaid rent. You moved into a rented room with a closet.${extra ? ` Sold ${extra} pots you had no room for.` : ''}${left.length ? ' ' + left.map((w) => w.name).join(', ') + ' walked.' : ''} You still owe ${cash(s.rent.owed)}.`, 'base');
+    say(s, `EVICTED from the ${from.toLowerCase()} for unpaid rent. You moved into a rented room with a closet.${extra ? ` Sold ${extra} pots you had no room for.` : ''} You still owe ${cash(s.rent.owed)}.`, 'base');
   }
 
   // Crew: only trusted clients (bought from you a few times) can be hired. It's an illegal business.
   const CREW = {
-    max: 3, trustBuys: 3,
+    // Crew don't live at your place: you book them for paid shifts (paid up front) when you need help.
+    max: 8, trustBuys: 3, maxShiftH: 12,
     roles: {
       grower: { name: 'Grower', wagePerHour: 15, desc: 'Does grow chores on their own' },
-      runner: { name: 'Runner', cut: 0.15, deliverMs: 15 * 60000, desc: 'Delivers to waiting clients' },
+      runner: { name: 'Runner', wagePerHour: 12, deliverMs: 15 * 60000, desc: 'Delivers to waiting clients' },
     },
   };
   const ACTIONS = {
@@ -203,7 +202,7 @@
     tierBias: { docks: { user: 1.5, dealer: 0.5, wholesale: 0 }, downtown: {}, uptown: { regular: 1.5 }, darkweb: { user: 0.2, dealer: 2, wholesale: 2 } },
     maxMisses: 3,             // ignore this many requests in a row and they find another dealer
     walkInMs: 6 * 3600000,    // a new client finds you about this often (sooner with high REP)
-    referral: 0.15,           // chance a happy client (good product) brings a friend
+    referral: 0.3,            // chance a happy client (good product) brings a friend: word of mouth is how you grow
     nickChance: 0.35,         // share of people who go by a street nickname
     // Real people: a first and last name (unique for good: once someone is gone, that name never comes
     // back) plus the street nickname you know them by. 292 x 259 name combinations.
@@ -306,15 +305,40 @@
   function bulkUnits(n) { return n <= 5 ? 1 : n <= 20 ? 0.9 : n <= 100 ? 0.75 : 0.6; }
   const packMult = (n) => (PACKS.slice().reverse().find(([u]) => n >= u) || PACKS[0])[1];
   function plugCost(s, r, n) { return c2(s.plug.prices[r] * n * packMult(n)); }
+  // Your plug is a contact you text. One plug at a time; if this one ever gets burned, you'd need a new
+  // one (newPlug), with a new name and number.
+  const SLANG = { adderall: 'addy', xanax: 'bars', mdma: 'molly', lsd: 'tabs' };
+  function newPlug(s) {
+    const id = clientName(s);
+    Object.assign(s.plug, { name: id.name, nick: id.nick, phone: id.phone, msgs: [], unread: true, since: s.now || Date.now() });
+    plugSays(s, `yo it's ${id.nick || id.name.split(' ')[0]}. heard you need a plug. ask what I got`);
+  }
+  function plugMsg(s, me, text) { msg(s.plug, me, text, s.now || Date.now()); if (!me) s.plug.unread = true; }
+  const plugSays = (s, text) => plugMsg(s, false, text);
+  // Ask the plug something: 'menu' (what they have, per-unit prices) or 'deals' (bulk discounts).
+  function plugAsk(s, what) {
+    if (what === 'menu') {
+      plugMsg(s, true, pick(['what you got?', 'what you working with', "what's on the menu"]));
+      plugSays(s, 'got ' + Object.keys(PLUG).map((r) => `${SLANG[r]} ${cash(s.plug.prices[r])}`).join(', ') + ' each');
+    } else if (what === 'deals') {
+      plugMsg(s, true, pick(['any deals?', 'better price if I get more?', 'what if I buy bulk']));
+      const off = PACKS.slice(1).map(([n, m]) => `${n}+ ${Math.round((1 - m) * 100)}% off`).join(', ');
+      plugSays(s, `${off}. ${PLUG_MAX.toLocaleString('en-US')} max a drop`);
+    } else return false;
+    return true;
+  }
   function plugOrder(s, r, n) {
     if (!PLUG[r] || !Number.isInteger(n) || n < 1 || n > PLUG_MAX) return false;
     const cost = plugCost(s, r, n);
-    if (s.cash < cost) return false;
+    plugMsg(s, true, pick([`need ${n} ${SLANG[r]}`, `can you do ${n} ${SLANG[r]}?`, `${n} ${SLANG[r]}`]));
+    if (s.cash < cost) { plugSays(s, `that's ${cash(cost)}. you're short. hit me when you got it`); return false; }
     s.cash = c2(s.cash - cost);
-    s.plug.orders.push({ item: r, qty: n, eta: rnd(...PLUG_MS) });
+    const eta = rnd(...PLUG_MS);
+    s.plug.orders.push({ item: r, qty: n, eta });
+    plugSays(s, `${cash(cost)}, sent. ${pick(['dropping it off', 'be there', 'pulling up'])} in ~${Math.round(eta / HOUR)}h`);
     if (!s.plug.seen[r] && !selling(s, r)) { s.menu[r] = true; say(s, `You're now selling ${PLUG[r].name} (turn it off in Clients › Chats).`, 'client'); } // first order: let people know
     s.plug.seen[r] = Math.max(s.plug.seen[r] || 0, n); // your biggest order of it (unlocks bulk)
-    say(s, `Texted your plug for ${amount(r, n)} (${cash(cost)}). Drop-off in a few hours.`, 'sale');
+    say(s, `Texted ${s.plug.name} for ${amount(r, n)} (${cash(cost)}). Drop-off in a few hours.`, 'sale');
     return true;
   }
   function plugClock(s, ms) {
@@ -323,7 +347,8 @@
       if (o.eta > 0) continue;
       s.plug.orders.splice(s.plug.orders.indexOf(o), 1);
       s.prod[o.item] = (s.prod[o.item] || 0) + o.qty;
-      say(s, `Your plug dropped off ${amount(o.item, o.qty)}.`, 'sale');
+      plugSays(s, pick(['outside', 'left it where we said', 'dropped. check the spot']) + ` (${o.qty} ${SLANG[o.item]})`);
+      say(s, `${s.plug.name || 'Your plug'} dropped off ${amount(o.item, o.qty)}.`, 'sale');
     }
   }
 
@@ -374,7 +399,7 @@
   };
 
   function newState() {
-    return {
+    const st = {
       v: VERSION, cash: 200, heat: 0, marketClock: 0, lastSeen: Date.now(), now: Date.now(),
       walkIn: 30 * MIN, // until the next client finds you on their own
       ing: { crop: 0, supplies: 0, precursors: 0, seeds: 0, soil: 0 },
@@ -402,6 +427,8 @@
       log: [{ t: Date.now(), cat: 'base', msg: 'You moved into a rented room. $200, a closet and 5 g to sell: every empire starts somewhere.' }],
       stats: { earned: 0, raids: 0 },
     };
+    newPlug(st);
+    return st;
   }
 
   // Bring an older save up to date instead of wiping it.
@@ -497,6 +524,11 @@
       for (const c of s.clients) if (Math.random() > CLIENTS.nickChance) c.nick = '';
       s.v = 20;
     }
+    if (s.v === 20) { // the plug is a named contact you text
+      if (!s.plug.name) newPlug(s);
+      for (const w of s.workers) w.shift = 0; // crew now work booked, paid shifts
+      s.v = 21;
+    }
     return s;
   }
 
@@ -590,7 +622,7 @@
   const FLOWER_AT = 0.45; // growth where flowering starts (needs a 12/12 light timer)
   // Drying quality: hung on a rack and dried at controlled humidity = top quality.
   const dryQuality = (s, k) => Math.round((0.85 + (covered(s, 'rack', k) ? 0.075 : 0) + (covered(s, 'dehum', k) ? 0.075 : 0)) * 1000) / 1000;
-  function crewMax(s) { return base(s).crew; }
+  function crewMax() { return CREW.max; } // how many people you can have on call
   // How many regulars word of mouth can bring: set by REP (3 at 0 REP, 13 at 50, 23 at 100).
   function clientMax(s) { return Math.min(CLIENTS.max, 5 + Math.floor(s.rep / 3)); } // 21 at 50 REP, 38 at 100
   // Big buyers (dealers, wholesale) don't take up those slots: they get their own, from 40 REP (2 at 50, 7 at 100).
@@ -616,9 +648,9 @@
     s.menu[r] = !!on; return true;
   }
   // Word of mouth: every sale adds buzz, which fades by half every 3 real days. More buzz (and more REP)
-  // brings new clients faster: about every 12 h when you're not selling, every 3-4 h when you're busy.
+  // brings new clients faster: about every 12 h when you're not selling, every 2-3 h when you're busy.
   const BUZZ_HALF = 3 * 24 * HOUR;
-  const buzzMult = (s) => 0.5 + Math.min(1.5, (s.buzz || 0) / 8);
+  const buzzMult = (s) => 0.5 + Math.min(2.5, (s.buzz || 0) / 6);
   function walkInMs(s) { return CLIENTS.walkInMs * (1.5 - s.rep / 100) / buzzMult(s); }
   function upgradeCap(s, id) { return Math.min(UPGRADES[id].max, base(s).caps[id] ?? UPGRADES[id].max); }
   function actionMs(s, kind) { return kind === 'trim' && has(s, 'trimmer') ? ACTIONS.trim.ms / 3 : kind === 'deliver' ? CREW.roles.runner.deliverMs : ACTIONS[kind].ms; }
@@ -959,8 +991,21 @@
     if (!canHire(s, k) || !CREW.roles[role]) return false;
     const c = s.clients.splice(k, 1)[0];
     if (c.cop) { say(s, `${c.name} was an undercover cop, and you just showed them everything.`, 'heat'); raid(s); return false; }
-    s.workers.push({ name: c.name, d: c.d, role, task: null });
-    say(s, `${c.name} now works for you as a ${CREW.roles[role].name.toLowerCase()}.`, 'crew');
+    s.workers.push({ name: c.name, nick: c.nick, d: c.d, role, task: null, shift: 0 });
+    say(s, `${c.name} now works for you as a ${CREW.roles[role].name.toLowerCase()}. Book them for a shift when you need help.`, 'crew');
+    return true;
+  }
+  // Book someone for h hours (paid up front). Adds to a shift already running, up to 12 h at a time.
+  function shiftCost(s, k, h) { const w = s.workers[k]; return w ? c2(CREW.roles[w.role].wagePerHour * h) : 0; }
+  function canBook(s, k, h) {
+    const w = s.workers[k];
+    return !!w && Number.isInteger(h) && h >= 1 && (w.shift || 0) + h * HOUR <= CREW.maxShiftH * HOUR + 1 && s.cash >= shiftCost(s, k, h);
+  }
+  function bookShift(s, k, h) {
+    if (!canBook(s, k, h)) return false;
+    const w = s.workers[k], cost = shiftCost(s, k, h);
+    s.cash = c2(s.cash - cost); w.shift = (w.shift || 0) + h * HOUR;
+    say(s, `Booked ${w.name} for ${h} h (${cash(cost)}).`, 'crew');
     return true;
   }
   function fire(s, k) {
@@ -995,24 +1040,21 @@
     const k = s.clients.findIndex((c) => c.name === w.task.client);
     w.task = null;
     if (k < 0 || s.clients[k].want <= 0) return;
-    const raids = s.stats.raids, earn = sellToClient(s, k, true), cut = c2(earn * CREW.roles.runner.cut);
-    s.cash -= cut;
+    const raids = s.stats.raids, earn = sellToClient(s, k, true);
     if (s.stats.raids > raids) { s.workers.splice(s.workers.indexOf(w), 1); say(s, `${w.name} got arrested on a delivery.`, 'heat'); }
-    else if (earn) say(s, `${w.name} delivered to ${s.clients[k] ? who(s.clients[k]) : 'a client'}: ${cash(earn - cut)} after their cut.`, 'sale');
+    else if (earn) say(s, `${w.name} delivered to ${s.clients[k] ? who(s.clients[k]) : 'a client'}: ${cash(earn)}.`, 'sale');
   }
 
   function crewClock(s, ms) {
     for (const w of s.workers.slice()) {
       if (!s.workers.includes(w)) continue; // arrested earlier in this loop (a runner's bust can raid the base)
-      if (w.role === 'grower') {
-        s.cash -= CREW.roles.grower.wagePerHour * ms / HOUR;
-        if (s.cash < 0) { s.cash = 0; s.workers.splice(s.workers.indexOf(w), 1); say(s, `${w.name} quit: you couldn't pay them.`, 'crew'); continue; }
-      }
+      // Shift clock: they finish the job in hand, then head home.
+      if (w.shift > 0) { w.shift -= ms; if (w.shift <= 0) { w.shift = 0; say(s, `${w.name}'s shift is over.`, 'crew'); } }
       if (w.task) {
         w.task.remaining -= ms;
         if (w.task.remaining <= 0) { if (w.task.kind === 'deliver') finishDelivery(s, w); else { const t = w.task; w.task = null; finishTask(s, t); } }
       }
-      if (!w.task && s.workers.includes(w)) (w.role === 'grower' ? growerPick : runnerPick)(s, w);
+      if (!w.task && w.shift > 0 && s.workers.includes(w)) (w.role === 'grower' ? growerPick : runnerPick)(s, w);
     }
   }
 
@@ -1165,7 +1207,7 @@
     s.lastSeen = now; s.now = now;
   }
 
-  const api = { setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, PLUG_MAX, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, bigMax, slotsUsed, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, copChance, cutOff, clientName, makeListing, moveBlock, moveTo, clientMax, baseRaidChance, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
+  const api = { shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, PLUG_MAX, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, bigMax, slotsUsed, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, copChance, cutOff, clientName, makeListing, moveBlock, moveTo, clientMax, baseRaidChance, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
     sell, bustChance, productPrice, buyUpgrade, tick, catchUp, batchSize, jobTime, unlocked };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);
