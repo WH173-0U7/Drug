@@ -82,3 +82,6 @@ button.act.sm{padding:5px 10px;font-size:12px;letter-spacing:0;text-transform:no
 .slide-l{animation:slideL .2s ease-out}.slide-r{animation:slideR .2s ease-out}
 @keyframes slideL{from{transform:translateX(40px);opacity:.4}to{transform:none;opacity:1}}
 @keyframes slideR{from{transform:translateX(-40px);opacity:.4}to{transform:none;opacity:1}}
+.crew{color:var(--acc);font-size:12px;text-align:right;font-variant-numeric:tabular-nums}
+.crewl{color:var(--acc);text-transform:none;letter-spacing:0}
+.seg button{white-space:nowrap}

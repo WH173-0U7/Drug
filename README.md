@@ -20,8 +20,8 @@ Tap a tab, or **swipe left/right** to move between them.
 | Tab | What you do |
 |---|---|
 | **Grow** | Your pots (stage, thin growth/water/health bars, next action) and the drying rack. |
-| **Shop** | Sub-tabs **Supplies** (seeds, soil) and **Gear** (pots, watering can, scissors). |
-| **Clients** | Sub-tabs **Waiting** (who wants weed now, sell), **All** (everyone), **Find** (districts: price, bust risk, find a client). The tab shows a count badge. |
+| **Shop** | Sub-tabs **Supplies** (seeds, soil) and **Gear** (pots, watering can, scissors, equipment). |
+| **Clients** | Sub-tabs **Waiting** (who wants weed now, sell), **All** (everyone, trust ★, hire), **Find** (districts: price, bust risk, find a client), **Crew** (your workers). The tab shows a count badge. |
 | **Upgrades** | Permanent upgrades. |
 
 Hidden for now: **Store** (cutting), only useful for cocaine/meth.
@@ -56,7 +56,23 @@ Weed is grown, not cooked, and works like a real (time-compressed) grow:
 
 Shortest first harvest from a fresh pot: about 1 hour 20 minutes (plant to bagged weed). All timings are constants in `GROW` / `ACTIONS` in `src/game.js`.
 
-### Clients (Street)
+### Equipment (Shop › Gear, one-time, real retail prices)
+| Item | Price | Effect |
+|---|---|---|
+| Clip Fan | $25 | dry plants wither half as fast |
+| Grow Tent | $120 | +4 pot spaces (6 → 10) |
+| LED Grow Light | $150 | plants grow 25% faster |
+| Dehumidifier | $180 | buds dry 40% faster |
+| Trimming Machine | $250 | trimming 3× faster (90s → 30s) |
+
+### Crew (Clients › Crew)
+It's an illegal business, so you can't hire strangers: **only trusted clients** (★, 3+ purchases from you) can be hired, from Clients › All. Hiring takes them off your client list. Up to 3 workers.
+- **Grower** ($15 per real hour): does grow chores on their own, most urgent first: harvest, water thirsty plants, trim dry buds, clear dead plants, plant, fill pots. Uses your supplies and tools, works alongside you, and never on the same pot as someone else.
+- **Runner** (keeps 15% of each sale): delivers to the client who's been waiting longest. A delivery takes 15 minutes. A sale by a runner is a normal sale (one bust roll); if it's a bust, the runner is arrested.
+- If you can't pay a grower's wage, they quit. Let someone go with **Let go** (tap twice).
+- Your crew keeps working while the app is closed.
+
+### Clients
 You can only sell to clients, and only when they ask. Each client runs on their own real-time clock:
 - **They text you** when they want weed: "Mikey wants 3.5 g". The request **waits up to 3 real hours**. Sell before then (their usual amount, or whatever you have if you're short).
 - After buying, they go **quiet for 2 to 6 real hours**, then text again.
@@ -118,10 +134,10 @@ Selling volume adds no heat. Heat cools by 6 per real hour (+4 per Lawyer level)
 Costs grow with each level.
 
 ### Random story events (25% chance every 10 real minutes, only while playing)
-Informant talking (your next sale has double bust risk; shown on Street) · Rival crew hits your stash (−30% product) · Border seizure (−40% ingredients) · Celebrity scandal (demand up) · Marketplace shutdown (+$150) · Bribed cop (pay $100, −20 heat).
+Informant talking (your next sale has double bust risk; shown on Clients) · Rival crew hits your stash (−30% product) · Border seizure (−40% ingredients) · Celebrity scandal (demand up) · Marketplace shutdown (+$150) · Bribed cop (pay $100, −20 heat).
 
 ### Saving and offline
-Auto-saves on the device. While the game is closed, up to 7 days of real time count: your current chore finishes, plants grow as long as their water lasts, buds dry, clients text (and give up if you don't answer), new clients find you, heat cools and prices move. No events, busts or plant deaths happen while away. Saves from the previous version are upgraded automatically (your cash and stock are kept).
+Auto-saves on the device. While the game is closed, up to 7 days of real time count (simulated minute by minute): your current chore finishes, your crew keeps working, plants grow as long as their water lasts, buds dry, clients text (and give up if you don't answer), new clients find you, heat cools and prices move. No events, busts or plant deaths happen while away. Saves from the previous version are upgraded automatically (your cash and stock are kept).
 
 ### Not built yet
 Seed strains, eras, achievements, more products and districts, sound, phone notifications, a proper balance pass. See *Next ideas* below.
@@ -133,7 +149,7 @@ Real drug names and crime-story events are fine. **Do not add real synthesis det
 - `src/game.js`: all game logic and balance constants, no DOM (testable in Node).
 - `src/ui.js`: rendering, input, save/load (localStorage key `backroom-save`, bump `VERSION` and extend `migrate()` in game.js when the save format changes).
 - `src/style.css`, `index.html`, `manifest.webmanifest`, `icon.svg`: the PWA.
-- `src/version.js`: build number and release notes. **On every release bump `BUILD` (currently 16) and add a `NOTES` entry**: installed copies compare `BUILD` to offer the update, and show the notes in the menu.
+- `src/version.js`: build number and release notes. **On every release bump `BUILD` (currently 17) and add a `NOTES` entry**: installed copies compare `BUILD` to offer the update, and show the notes in the menu.
 - `sw.js`: service worker. Network-first (always tries the live site), falls back to the cache offline.
 - `test.js`: logic tests.
 - `android/`: Gradle project for a WebView app that loads `https://wh173-0u7.github.io/Drug/`. Signed with a fixed key committed in the repo (fine for sideloading, not for Play Store).
@@ -156,7 +172,8 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 
 ## Next ideas
 - Playtest on the phone and tune timings and prices.
-- Grow room ideas: seed strains with different yield/quality, grow lights, a bigger room, hiring a grower to do chores, making buying supplies take time too.
+- Grow ideas: seed strains with different yield/quality, nutrients, a second grow room, making buying supplies take time too.
+- Crew ideas: worker loyalty/skill, a trimmer role, workers stealing or snitching.
 - Clients: preferences (strain, quality), bigger orders as trust grows, phone notifications when a client texts (needs an APK change).
 - Real-case "eras" (e.g. 1980s cartel era, marketplace era) at the level of public history and headlines.
 - More districts/products, achievements, balance pass (nothing has been playtested).

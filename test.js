@@ -129,3 +129,40 @@ const pr = G.newState(); Math.random = () => 0.99; G.tick(pr, G.HOUR);
 assert.strictEqual(pr.prices.seeds, 12); assert.strictEqual(pr.prices.soil, 18); assert.strictEqual(G.GROW.potCost, 12);
 const v7 = G.newState(); v7.v = 7; v7.ing.soil = 4; v7.prices.seeds = 6; G.migrate(v7); assert.strictEqual(v7.ing.soil, 2); assert.strictEqual(v7.prices.seeds, 12);
 console.log('ok prices');
+// equipment boosts production
+Math.random = () => 0.99;
+const eq = G.newState(); eq.cash = 1000;
+for (const t of ['tent', 'light', 'fan', 'dehum', 'trimmer']) assert(G.buyTool(eq, t), t);
+assert.strictEqual(G.maxPots(eq), 10, 'tent adds 4 pots');
+assert.strictEqual(G.actionMs(eq, 'trim'), G.ACTIONS.trim.ms / 3, 'trimming machine');
+eq.pots = [{ state: 'growing', growth: 0.1, water: 1, health: 1 }, { state: 'growing', growth: 0.5, water: 0, health: 1 }];
+const plain = JSON.parse(JSON.stringify(eq)); plain.tools = G.newState().tools;
+G.tick(eq, 10 * G.MIN); G.tick(plain, 10 * G.MIN);
+assert(eq.pots[0].growth > plain.pots[0].growth, 'grow light'); assert(eq.pots[1].health > plain.pots[1].health, 'fan');
+eq.drying = [{ wet: 100, remaining: G.GROW.dryMs }]; G.tick(eq, 0.6 * G.GROW.dryMs); assert.strictEqual(eq.drying[0].remaining, 0, 'dehumidifier');
+// crew: hire only trusted clients; growers do chores and get paid; runners deliver for a cut
+const cr = G.newState(); cr.walkIn = 1e12; cr.cash = 1000; cr.tools.can = cr.tools.scissors = true;
+G.addClient(cr, 'docks'); G.addClient(cr, 'docks');
+assert(!G.hire(cr, 0, 'grower'), 'strangers cannot be hired');
+cr.clients[0].bought = 3; cr.clients[1].bought = 3;
+const gname = cr.clients[0].name; assert(G.hire(cr, 0, 'grower')); assert.strictEqual(cr.workers[0].name, gname); assert.strictEqual(cr.clients.length, 1);
+cr.pots = [{ state: 'growing', growth: 0.5, water: 0.1, health: 1 }, { state: 'empty', growth: 0, water: 0, health: 1 }]; cr.ing.soil = 1; cr.ing.seeds = 1;
+G.tick(cr, 1000); assert.strictEqual(cr.workers[0].task.kind, 'water', 'grower waters the thirsty plant first');
+assert(G.startTask(cr, 'fill', 1), 'you can work another pot at the same time'); assert(!G.startTask(cr, 'water', 0), 'busy');
+assert.strictEqual(G.taskBlock(cr, 'water', 0, {}), 'Taken', 'two people never work the same pot');
+const cash1 = cr.cash; const steps = (st, ms) => { for (let t = 0; t < ms; t += G.MIN) G.tick(st, G.MIN); }; steps(cr, G.HOUR); assert(cr.cash < cash1 && cash1 - cr.cash <= 16, 'grower paid ~$15/h');
+assert.strictEqual(cr.pots[1].state, 'growing', 'pot was filled and planted');
+G.hire(cr, 0, 'runner'); cr.prod.weed = 50; cr.clients = []; G.addClient(cr, 'docks');
+const stock0 = cr.prod.weed; G.tick(cr, 1000); assert.strictEqual(cr.workers[1].task.kind, 'deliver');
+steps(cr, G.CREW.roles.runner.deliverMs);
+assert(cr.prod.weed < stock0, "runner delivered"); assert(/after their cut/.test(cr.log.join()));
+// runner bust: arrested
+cr.clients[0].want = 1e6; Math.random = () => 0.001; cr.workers.forEach((w) => { w.task = null; }); G.tick(cr, 1000); steps(cr, G.CREW.roles.runner.deliverMs);
+assert(!cr.workers.some((w) => w.role === 'runner'), 'busted runner is arrested'); assert(cr.stats.raids > 0);
+// can't pay: grower quits
+Math.random = () => 0.99; cr.cash = 1; steps(cr, G.HOUR); assert.strictEqual(cr.workers.length, 0, 'unpaid grower quits');
+// crew works while you're away
+const aw = G.newState(); aw.walkIn = 1e12; aw.cash = 500; aw.tools.can = aw.tools.scissors = true; G.addClient(aw, 'docks'); aw.clients[0].bought = 3; G.hire(aw, 0, 'grower');
+aw.pots = [{ state: 'growing', growth: 0.2, water: 0, health: 1 }]; aw.lastSeen = Date.now() - 3 * G.HOUR; G.catchUp(aw, Date.now());
+assert(aw.drying.length || aw.prod.weed > 0 || G.allTasks(aw).some((t) => t.kind === 'trim'), 'grower harvested while you were away');
+console.log('ok crew');

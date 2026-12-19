@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 16;
+self.BUILD = 17;
 self.NOTES = [
+  {"build": 17, "notes": ["Equipment in Shop › Gear: grow light, clip fan, grow tent, dehumidifier, trimming machine", "Crew: hire trusted clients (3+ purchases) as growers ($15/h) or runners (15% cut)", "Your crew keeps working while you're away"]},
   {"build": 16, "notes": ["Cleaner, minimal layout: tabs Grow, Shop, Clients, Upgrades with sub-tabs", "Menu now has Activity, Updates and Help", "Real prices: seed $12, soil $18 per bag (fills 2 pots), pot $12, scissors $15"]},
   {"build": 15, "notes": ["Timers and progress bars move smoothly"]},
   {"build": 14, "notes": ["Weed is now in grams: a healthy plant gives ~400 g wet, ~100 g dry", "Clients order real amounts (1 g up to 2 oz) at real street prices with bulk discounts", "Your old weed was converted to grams"]},

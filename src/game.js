@@ -1,6 +1,6 @@
 // Game logic (no DOM here, so it can be tested in Node).
 (function (root) {
-  const VERSION = 8; // older saves are migrated, not wiped (see migrate)
+  const VERSION = 9; // older saves are migrated, not wiped (see migrate)
   // Everything runs on the real clock (no in-game days).
   const MIN = 60000, HOUR = 60 * MIN;
   const MARKET_MS = 10 * MIN;            // prices, demand and story events refresh this often
@@ -28,9 +28,24 @@
     witherMs: 20 * 60000, // a dry plant goes from full health to dead in 20 minutes
     dryMs: 15 * 60000,    // drying harvested buds: 15 minutes (real life: 1-2 weeks)
   };
+  // Gear: one-time buys at real retail prices. The first two are required; the rest boost production.
   const TOOLS = {
-    can:      { name: 'Watering Can',      cost: 15 },
-    scissors: { name: 'Trimming Scissors', cost: 15 },
+    can:      { name: 'Watering Can',      cost: 15,  desc: 'Needed to water' },
+    scissors: { name: 'Trimming Scissors', cost: 15,  desc: 'Needed to harvest and trim' },
+    fan:      { name: 'Clip Fan',          cost: 25,  desc: 'Airflow: dry plants wither half as fast' },
+    tent:     { name: 'Grow Tent',         cost: 120, desc: 'Room for 4 more pots' },
+    light:    { name: 'LED Grow Light',    cost: 150, desc: 'Plants grow 25% faster' },
+    dehum:    { name: 'Dehumidifier',      cost: 180, desc: 'Buds dry 40% faster' },
+    trimmer:  { name: 'Trimming Machine',  cost: 250, desc: 'Trimming is 3x faster' },
+  };
+
+  // Crew: only trusted clients (bought from you a few times) can be hired. It's an illegal business.
+  const CREW = {
+    max: 3, trustBuys: 3,
+    roles: {
+      grower: { name: 'Grower', wagePerHour: 15, desc: 'Does grow chores on their own' },
+      runner: { name: 'Runner', cut: 0.15, deliverMs: 15 * 60000, desc: 'Delivers to waiting clients' },
+    },
   };
   const ACTIONS = {
     fill:    { name: 'Fill pot with soil', ms: 45000 },
@@ -40,6 +55,7 @@
     trim:    { name: 'Trim & bag',         ms: 90000 },
     clear:   { name: 'Clear dead plant',   ms: 10000 },
     scout:   { name: 'Find a client',      ms: 5 * 60000 },
+    deliver: { name: 'Delivering',         ms: 15 * 60000 },
   };
 
   // Clients: you can only sell to people you know. Each buys a set amount, then comes back later.
@@ -115,7 +131,8 @@
       demand: { weed: 1, cocaine: 1, meth: 1 },
       job: null, // { recipe, remaining }
       up: { speed: 0, batch: 0, lawyer: 0, stash: 0, drip: 0 },
-      pots: [], tools: { can: false, scissors: false },
+      pots: [], tools: { can: false, scissors: false, fan: false, tent: false, light: false, dehum: false, trimmer: false },
+      workers: [], // [{ name, d, role, task }]
       task: null,   // { kind, pot, remaining, total }: what you're doing with your hands
       drying: [],   // [{ wet, remaining }]: wet = fresh-cut grams
       clients: [],  // [{ name, d, qty, want, wait, missed }]: want = ms left on their request (0 = no request), wait = ms until they text again
@@ -154,6 +171,11 @@
       s.prices.seeds = INGREDIENTS.seeds.base; s.prices.soil = INGREDIENTS.soil.base;
       s.ing.soil = s.ing.soil * GROW.soilPerPot;
       s.v = 8;
+    }
+    if (s.v === 8) { // equipment + crew; clients count purchases
+      s.tools = Object.assign(newState().tools, s.tools); s.workers = [];
+      s.clients.forEach((c) => { c.bought = c.bought || 0; });
+      s.v = 9;
     }
     return s;
   }
@@ -224,8 +246,11 @@
   }
 
   // ---- Grow room ----
+  function maxPots(s) { return GROW.maxPots + (s.tools.tent ? 4 : 0); }
+  function actionMs(s, kind) { return kind === 'trim' && s.tools.trimmer ? ACTIONS.trim.ms / 3 : kind === 'deliver' ? CREW.roles.runner.deliverMs : ACTIONS[kind].ms; }
+
   function buyPot(s) {
-    if (s.pots.length >= GROW.maxPots || s.cash < GROW.potCost) return false;
+    if (s.pots.length >= maxPots(s) || s.cash < GROW.potCost) return false;
     s.cash -= GROW.potCost; s.pots.push({ state: 'empty', growth: 0, water: 0, health: 1 }); return true;
   }
 
@@ -241,8 +266,15 @@
   }
 
   // Why an action can't be done right now ('' means it can).
-  function taskBlock(s, kind, i) {
-    if (s.task) return 'Busy';
+  // Every chore in progress: yours and your crew's.
+  function allTasks(s) { return [s.task, ...s.workers.map((w) => w.task)].filter(Boolean); }
+  const POT_JOBS = ['fill', 'plant', 'water', 'harvest', 'clear'];
+
+  // Why a chore can't be done right now ('' means it can). worker = a crew member doing it instead of you.
+  function taskBlock(s, kind, i, worker) {
+    if (!worker && s.task) return 'Busy';
+    if (POT_JOBS.includes(kind) && allTasks(s).some((t) => t.pot === i && POT_JOBS.includes(t.kind))) return 'Taken';
+    if (kind === 'trim' && s.drying.filter((d) => d.remaining <= 0).length <= allTasks(s).filter((t) => t.kind === 'trim').length) return !s.tools.scissors ? 'Need scissors' : 'Nothing dry';
     const p = s.pots[i];
     switch (kind) {
       case 'fill': return p.state !== 'empty' ? 'Not empty' : s.ing.soil < GROW.soilPerPot - 1e-9 ? 'Need soil' : '';
@@ -256,18 +288,17 @@
     return 'Unknown';
   }
 
-  function startTask(s, kind, i) {
-    if (taskBlock(s, kind, i)) return false;
+  function startTask(s, kind, i, worker) {
+    if (taskBlock(s, kind, i, worker)) return false;
     if (kind === 'fill') s.ing.soil = Math.max(0, Math.round((s.ing.soil - GROW.soilPerPot) * 100) / 100);
     if (kind === 'plant') s.ing.seeds--;
-    const ms = ACTIONS[kind].ms;
-    s.task = { kind, pot: i, remaining: ms, total: ms };
+    const ms = actionMs(s, kind), t = { kind, pot: i, remaining: ms, total: ms };
+    if (worker) worker.task = t; else s.task = t;
     return true;
   }
 
-  function finishTask(s) {
-    const { kind, pot } = s.task, p = s.pots[pot];
-    s.task = null;
+  function finishTask(s, t) {
+    const { kind, pot } = t, p = s.pots[pot];
     if (kind === 'scout') { addClient(s, pot); return; }
     if (kind === 'fill') p.state = 'soil';
     else if (kind === 'plant') Object.assign(p, { state: 'growing', growth: 0, water: 0, health: 1 });
@@ -291,11 +322,11 @@
 
   function addClient(s, d) {
     if (s.clients.length >= CLIENTS.max) return null;
-    const used = new Set(s.clients.map((c) => c.name));
+    const used = new Set([...s.clients, ...s.workers].map((c) => c.name));
     const free = CLIENTS.names.filter((n) => !used.has(n));
     const name = free[Math.floor(Math.random() * free.length)] || 'Someone';
     const o = CLIENTS.order[d];
-    const c = { name, d, qty: o[Math.floor(Math.random() * o.length)], want: CLIENTS.patienceMs, wait: 0, missed: 0 };
+    const c = { name, d, qty: o[Math.floor(Math.random() * o.length)], want: CLIENTS.patienceMs, wait: 0, missed: 0, bought: 0 };
     s.clients.push(c);
     say(s, `New client: ${name} (${DISTRICTS[d].name}) wants ${grams(c.qty)}.`);
     return c;
@@ -337,7 +368,7 @@
     if (!c || c.want <= 0 || !s.prod.weed) return 0;
     const qty = g1(Math.min(c.qty, s.prod.weed)), good = s.purity.weed >= 0.8;
     const earn = sell(s, 'weed', c.d, qty, bulk(qty));
-    c.want = 0; c.missed = 0; c.wait = rnd(CLIENTS.returnMs[0], CLIENTS.returnMs[1]);
+    c.want = 0; c.missed = 0; c.bought = (c.bought || 0) + 1; c.wait = rnd(CLIENTS.returnMs[0], CLIENTS.returnMs[1]);
     if (good && Math.random() < CLIENTS.referral) addClient(s, c.d) && say(s, `${c.name} liked the stuff and sent a friend your way.`);
     return earn;
   }
@@ -350,14 +381,78 @@
       const wet = Math.min(ms, p.water * waterMs);
       const sprouted = p.growth > 0; // a seed in dry soil just waits; it can't wither yet
       p.water = Math.max(0, p.water - ms / waterMs);
-      p.growth = Math.min(1, p.growth + wet / GROW.growMs);
-      const beingWatered = s.task && s.task.kind === 'water' && s.task.pot === i;
+      p.growth = Math.min(1, p.growth + wet * (s.tools.light ? 1.25 : 1) / GROW.growMs);
+      const beingWatered = allTasks(s).some((t) => t.kind === 'water' && t.pot === i);
       if (!offline && sprouted && !beingWatered && ms > wet) {
-        p.health -= (ms - wet) / GROW.witherMs;
+        p.health -= (ms - wet) / GROW.witherMs / (s.tools.fan ? 2 : 1);
         if (p.health <= 0) { p.state = 'dead'; p.health = 0; say(s, 'A plant dried out and died. Keep them watered.'); }
       }
     });
-    for (const d of s.drying) d.remaining = Math.max(0, d.remaining - ms);
+    for (const d of s.drying) d.remaining = Math.max(0, d.remaining - ms * (s.tools.dehum ? 1 / 0.6 : 1));
+  }
+
+  // ---- Crew ----
+  function canHire(s, k) {
+    const c = s.clients[k];
+    return !!c && (c.bought || 0) >= CREW.trustBuys && s.workers.length < CREW.max;
+  }
+  function hire(s, k, role) {
+    if (!canHire(s, k) || !CREW.roles[role]) return false;
+    const c = s.clients.splice(k, 1)[0];
+    s.workers.push({ name: c.name, d: c.d, role, task: null });
+    say(s, `${c.name} now works for you as a ${CREW.roles[role].name.toLowerCase()}.`);
+    return true;
+  }
+  function fire(s, k) {
+    const w = s.workers[k];
+    if (!w) return false;
+    s.workers.splice(k, 1); say(s, `You let ${w.name} go.`); return true;
+  }
+
+  // A grower picks the most urgent chore nobody is doing yet.
+  function growerPick(s, w) {
+    const tryAll = (kind, ok) => s.pots.some((p, i) => ok(p) && startTask(s, kind, i, w));
+    return tryAll('harvest', (p) => plantStage(p) === 'ready')
+      || tryAll('water', (p) => p.state === 'growing' && p.growth < 1 && p.water < 0.35)
+      || startTask(s, 'trim', 0, w)
+      || tryAll('clear', (p) => p.state === 'dead')
+      || tryAll('plant', (p) => p.state === 'soil')
+      || tryAll('fill', (p) => p.state === 'empty');
+  }
+
+  // A runner takes the client who's been waiting longest (least time left), if you have weed.
+  function runnerPick(s, w) {
+    if (s.prod.weed <= 0) return false;
+    const busy = new Set(s.workers.filter((x) => x.task && x.task.kind === 'deliver').map((x) => x.task.client));
+    const c = s.clients.filter((c) => c.want > 0 && !busy.has(c.name)).sort((a, b) => a.want - b.want)[0];
+    if (!c) return false;
+    const ms = actionMs(s, 'deliver');
+    w.task = { kind: 'deliver', client: c.name, remaining: ms, total: ms };
+    return true;
+  }
+
+  function finishDelivery(s, w) {
+    const k = s.clients.findIndex((c) => c.name === w.task.client);
+    w.task = null;
+    if (k < 0 || s.clients[k].want <= 0) return;
+    const raids = s.stats.raids, earn = sellToClient(s, k), cut = Math.round(earn * CREW.roles.runner.cut);
+    s.cash -= cut;
+    if (s.stats.raids > raids) { s.workers.splice(s.workers.indexOf(w), 1); say(s, `${w.name} got arrested on a delivery.`); }
+    else if (earn) say(s, `${w.name} delivered to ${s.clients[k] ? s.clients[k].name : 'a client'}: $${earn - cut} after their cut.`);
+  }
+
+  function crewClock(s, ms) {
+    for (const w of s.workers.slice()) {
+      if (w.role === 'grower') {
+        s.cash -= CREW.roles.grower.wagePerHour * ms / HOUR;
+        if (s.cash < 0) { s.cash = 0; s.workers.splice(s.workers.indexOf(w), 1); say(s, `${w.name} quit: you couldn't pay them.`); continue; }
+      }
+      if (w.task) {
+        w.task.remaining -= ms;
+        if (w.task.remaining <= 0) { if (w.task.kind === 'deliver') finishDelivery(s, w); else { const t = w.task; w.task = null; finishTask(s, t); } }
+      }
+      if (!w.task && s.workers.includes(w)) (w.role === 'grower' ? growerPick : runnerPick)(s, w);
+    }
   }
 
   // Price per unit (per gram for weed), before bulk discount.
@@ -428,7 +523,8 @@
   function advance(s, ms, offline) {
     heatClock(s, ms);
     clientClock(s, ms);
-    if (s.task) { s.task.remaining -= ms; if (s.task.remaining <= 0) finishTask(s); }
+    if (s.task) { s.task.remaining -= ms; if (s.task.remaining <= 0) { const t = s.task; s.task = null; finishTask(s, t); } }
+    crewClock(s, ms);
     growPots(s, ms, offline);
     if (s.job) {
       s.job.remaining -= ms;
@@ -454,7 +550,8 @@
     if (gap > 5000) {
       // Offline progress: chores and cooks finish, plants grow while they have water, clients keep
       // their own clocks, prices move. No raids, story events or plant deaths while away.
-      advance(s, gap, true);
+      // In 1-minute steps so your crew keeps working while you're away.
+      for (let left = gap; left > 0; left -= MIN) advance(s, Math.min(MIN, left), true);
       s.marketClock += gap;
       let n = 0;
       while (s.marketClock >= MARKET_MS) { s.marketClock -= MARKET_MS; if (n++ < 50) marketUpdate(s, true); }
@@ -463,7 +560,7 @@
     s.lastSeen = now;
   }
 
-  const api = { grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
+  const api = { CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
     sell, bustChance, productPrice, buyUpgrade, tick, catchUp, batchSize, jobTime, unlocked };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);
