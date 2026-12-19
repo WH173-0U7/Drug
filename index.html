@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#0d0f14">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<title>Back Room</title>
+<link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+<header>
+  <div><small>CASH</small><b id="cash">$0</b></div>
+  <div><small>DAY</small><b id="day">1</b></div>
+  <div><small>HEAT</small><b id="heat">0</b></div>
+</header>
+<div id="heatbar"><i id="heatfill"></i></div>
+<main id="view"></main>
+<nav>
+  <button data-tab="lab" class="on">Lab</button>
+  <button data-tab="market">Market</button>
+  <button data-tab="street">Street</button>
+  <button data-tab="upgrades">Upgrades</button>
+</nav>
+<script src="src/game.js"></script>
+<script src="src/ui.js"></script>
+</body>
+</html>
