@@ -229,7 +229,7 @@ Real drug names and crime-story events are fine. **Do not add real synthesis det
 - `src/theme.js`: color themes (6 presets, custom accent and "good" colors; saved per device in localStorage `burner-theme`, set in ☰ › Settings › Appearance).
 - `src/style.css`, `index.html`, `manifest.webmanifest`: the PWA. Icon and logo (a burner flip phone): `icon.svg`, `icon-192.png`, `icon-512.png`, `icon-maskable.png`, `logo.svg` (shown in the ☰ menu); the Android launcher icon is an adaptive icon in `android/app/src/main/res/mipmap-*`.
 - `src/version.js`: build number and release notes. **On every release bump `BUILD` (currently 36) and add a `NOTES` entry**: installed copies compare `BUILD` to offer the update, and show the notes in the menu.
-- `sw.js`: service worker. Network-first (always tries the live site), falls back to the cache offline.
+- `sw.js`: service worker. Network-first (tries the live site), but falls back to the cache right away when the phone is offline, or after 1.2 s if the connection hangs (then skips the network for 30 s); late answers still refresh the cache.
 - `test.js`: logic tests.
 - `android/`: Gradle project for a WebView app that loads `https://wh173-0u7.github.io/Drug/`. Signed with a fixed key committed in the repo (fine for sideloading, not for Play Store).
 - `.github/workflows/build-apk.yml`: on every push to `main`, builds the APK and republishes it as the `latest` release.

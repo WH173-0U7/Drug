@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 49;
+self.BUILD = 50;
 self.NOTES = [
+  {"build": 50, "notes": ["Much faster start with a bad or no connection (no more long delay before the game loads offline)"]},
   {"build": 49, "notes": ["Your plug remembers you: steady orders get better prices, and once you're solid they'll front you when you're short. Pay back on time, or else", "Client texts now come as phone notifications while the app is closed (Settings › Phone)", "\"While you were away\" summary when you come back", "Fixed time away sometimes not counting"]},
   {"build": 48, "notes": ["Grow notifications are grouped: pots due around the same time come as one alert", "No grow alerts while a grower is on shift (they handle it)", "Fixed alerts clashing on big grows"]},
   {"build": 47, "notes": ["Phone notifications while the app is closed: grow (harvest ready, pot dry, drying done), plug deliveries, and the end of your day job shift", "Turn each one on or off in ☰ › Settings › Phone", "Needs the new APK once"]},
