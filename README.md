@@ -2,26 +2,88 @@
 
 Offline-first mobile tycoon game about running a drug business. Real drug names and story events loosely based on real cases; production itself is abstract.
 
-## Run it
-- Any static server: `python3 -m http.server`, then open `http://localhost:8000`.
-- Hosted on GitHub Pages: https://wh173-0u7.github.io/Drug/
-- Android app: https://github.com/WH173-0U7/Drug/releases/download/latest/BackRoom.apk (a WebView wrapper that loads the Pages site; see below).
-- Tests: `node test.js`
+## Play it
+- **Android app (APK):** https://github.com/WH173-0U7/Drug/releases/download/latest/BackRoom.apk
+  - If Chrome blocks it, open the release page instead, https://github.com/WH173-0U7/Drug/releases/tag/latest, tap `BackRoom.apk`, then tap **Keep** / **Download anyway**. Open it from Files and allow "Install unknown apps" for Chrome or Files when asked.
+  - The app loads the live website, so it needs internet the first time; after that it updates by itself.
+- **In a browser:** https://wh173-0u7.github.io/Drug/ (on Android Chrome: menu → Add to Home screen).
+- **Locally:** `python3 -m http.server`, then open `http://localhost:8000`. Tests: `node test.js`.
 
-## How the game works
-Buy ingredients (Market) → cook product (Lab) → optionally cut it with filler (Store) → sell in districts (Street).
+## What's in the game (progress so far)
+The loop: **buy ingredients (Market) → cook (Lab) → optionally cut (Store) → sell (Street) → buy upgrades.** One in-game day = 20 seconds. You start with $200, 50 REP, 0 heat.
 
-- **Products:** Weed, Cocaine, Meth. They unlock as total earnings grow.
-- **Districts:** Docks, Downtown, Uptown Club, Dark Web Market (unlocks at $5,000 earned). Higher demand also means higher bust risk.
-- **Cutting:** each filler unit adds one unit of product and lowers purity. Price = base × demand × district × (0.4 + 0.6 × purity) × reputation multiplier. Cutting 1:1 halves purity and is still profitable.
-- **Reputation (REP):** rises when selling high-purity product, falls when selling cut product.
-- **Heat** rises ONLY from these three things (the owner was specific about this):
-  1. **Getting busted:** +20 heat, plus lost product and a fine. Bust chance per sale scales with district risk and current heat. The informant event also triggers a bust.
-  2. **High reputation:** above 60 REP, heat creeps up each in-game day (the bigger your name, the more attention).
-  3. **Deaths:** a bad batch (from dangerous filler) kills a customer: +35 heat and −25 REP.
-  Selling volume does NOT add heat. Heat cools via the Lawyer upgrade, the bribe event and time.
-- **Events:** random daily story events (informant, rival crew, border seizure, celebrity scandal, marketplace shutdown, bribe). They are skipped during offline catch-up.
-- **Offline progress:** up to 8 hours, no events or raids while away.
+### Tabs
+| Tab | What you do |
+|---|---|
+| **Lab** | Cook a batch (one at a time). Shows stock, purity, timer and the event log. |
+| **Market** | Buy ingredients (+1 / +10). Prices change every day. |
+| **Store** | Buy cutting agents and cut your product. |
+| **Street** | Sell in a district (Sell 1 / All). Shows price and the real bust risk. |
+| **Upgrades** | Spend cash on permanent upgrades. |
+
+### Products
+| Product | Needs | Cook time | Base price | Unlocks at |
+|---|---|---|---|---|
+| Weed | 2 Raw Crop, 1 Lab Supplies | 8s | $45 | start |
+| Cocaine | 3 Raw Crop, 1 Precursors | 14s | $140 | $500 earned |
+| Meth | 2 Lab Supplies, 2 Precursors | 22s | $300 | $3,000 earned |
+
+Each batch makes 4 units (+2 per Bigger Batches level). Ingredients: Raw Crop (~$8), Lab Supplies (~$14), Precursors (~$25), with daily price swings of 0.6× to 1.6×. Recipes are deliberately abstract.
+
+### Districts
+| District | Price multiplier | Base bust risk per sale | Unlocks at |
+|---|---|---|---|
+| The Docks | 1.0× | 4% | start |
+| Downtown | 1.4× | 10% | start |
+| Uptown Club | 2.0× | 18% | start |
+| Dark Web Market | 1.7× | 7% | $5,000 earned |
+
+Real bust risk = base × (1 + heat ÷ 50), so at 50 heat it's doubled.
+
+### Price formula
+Price = base × product demand × district multiplier × (0.4 + 0.6 × purity) × (0.7 + 0.6 × REP ÷ 100).
+- **Demand** per product drifts each day (0.5× to 1.8×) and drops a little with every unit you sell.
+
+### Cutting (Store)
+Each unit of filler adds one unit of product and lowers purity (cutting 1:1 halves purity, which is still more total money).
+| Agent | Cost | Danger |
+|---|---|---|
+| Baby Powder | $3 | none |
+| Baking Soda | $4 | low |
+| Creatine | $9 | very low |
+| Sketchy Filler | $1 | high |
+
+Dangerous filler can cause a **customer death** when you sell (see heat).
+
+### Reputation (REP, 0 to 100)
+- Selling product above 60% purity raises REP, below 60% lowers it.
+- Higher REP means higher prices (up to 1.3×), but above 60 REP it also raises heat daily.
+
+### Heat (0 to 100): only three sources, on purpose
+1. **Busts:** +20 heat, lose 80% of stock (less with Hidden Stash) and pay a 15% cash fine.
+2. **High reputation:** above 60 REP, heat rises a little each day.
+3. **Deaths** from bad filler: +35 heat and −25 REP.
+
+Selling volume adds no heat. Heat drops by 3 a day (+2 per Lawyer level) and from the bribe event.
+
+### Upgrades
+| Upgrade | Effect | Max level | First cost |
+|---|---|---|---|
+| Faster Gear | Batches 15% faster per level | 8 | $150 |
+| Bigger Batches | +2 units per batch | 8 | $200 |
+| Lawyer | Heat cools faster | 6 | $300 |
+| Hidden Stash | Busts take less stock | 5 | $250 |
+
+Costs grow with each level.
+
+### Random story events (12% chance per day)
+Informant flips (you get busted) · Rival crew hits your stash (−30% product) · Border seizure (−40% ingredients) · Celebrity scandal (demand up) · Marketplace shutdown (+$150) · Bribed cop (pay $100, −20 heat).
+
+### Saving and offline
+Auto-saves on the device. While the game is closed, up to 8 hours of time pass: the running batch finishes and days advance, but no events or busts happen.
+
+### Not built yet
+Customer types, eras, achievements, more products and districts, sound, a proper balance pass. See *Next ideas* below.
 
 ## Content rule (important)
 Real drug names and crime-story events are fine. **Do not add real synthesis details** (real chemicals, quantities, steps) or real-world guidance on which substances cut which drugs or in what amounts. Recipes use generic inputs (Raw Crop, Lab Supplies, Precursors). Cutting-agent numbers are arbitrary game balance.
