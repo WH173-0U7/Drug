@@ -12,15 +12,19 @@ Offline-first mobile tycoon game about running a drug business. Real drug names 
 ## What's in the game (progress so far)
 **Current focus: weed only.** Cocaine and meth are locked for now.
 
-The loop: **buy gear and supplies (Market) → grow weed (Lab) → find clients and sell to them (Street) → buy upgrades.** **Everything runs on the real clock** (there are no in-game days). You start with $200, 50 REP, 0 heat. The header shows cash, bagged weed, REP and heat.
+The loop: **buy gear and supplies (Market) → grow weed (Lab) → find clients and sell to them (Street) → buy upgrades.** **Everything runs on the real clock** (there are no in-game days). You start with $200, 50 REP, 0 heat. The header shows cash, bagged weed, REP and heat, plus the ☰ menu (updates, what's new). Timers show hours, minutes and seconds (e.g. `2h 05m 30s`).
 
 ### Tabs
+Tap a tab, or **swipe left/right** to move between them.
+
 | Tab | What you do |
 |---|---|
 | **Lab** | Grow room (weed), then the event log. The cooking section shows as locked. |
 | **Market** | Grow gear (pots, watering can, scissors: one-time) and grow supplies (seeds, soil). Supply prices change every 10 real minutes. |
 | **Street** | Your clients by district: who's asking for weed (the tab shows a count, e.g. "Street (2)"), sell to them, or go find new ones. Shows each district's price and real bust risk. |
 | **Upgrades** | Spend cash on permanent upgrades. |
+
+Hidden for now: **Store** (cutting), only useful for cocaine/meth.
 
 ### Products
 | Product | Needs | Cook time | Base price | Unlocks at |
@@ -117,7 +121,7 @@ Informant talking (your next sale has double bust risk; shown on Street) · Riva
 Auto-saves on the device. While the game is closed, up to 7 days of real time count: your current chore finishes, plants grow as long as their water lasts, buds dry, clients text (and give up if you don't answer), new clients find you, heat cools and prices move. No events, busts or plant deaths happen while away. Saves from the previous version are upgraded automatically (your cash and stock are kept).
 
 ### Not built yet
-Customer types, eras, achievements, more products and districts, sound, a proper balance pass. See *Next ideas* below.
+Seed strains, eras, achievements, more products and districts, sound, phone notifications, a proper balance pass. See *Next ideas* below.
 
 ## Content rule (important)
 Real drug names and crime-story events are fine. **Do not add real synthesis details** (real chemicals, quantities, steps) or real-world guidance on which substances cut which drugs or in what amounts. Recipes use generic inputs (Raw Crop, Lab Supplies, Precursors). Cutting-agent numbers are arbitrary game balance.
@@ -142,13 +146,13 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 - Only changes to `android/` (app name, icon, permissions) need a new APK install.
 
 ## Status / where we left off
-- Game logic and tests pass (`node test.js`). The UI was checked in headless Chromium at Nothing Phone 2 size (412×915): all 5 tabs lay out without overflow, no console errors, cook/buy/sell flow works. Fixed: the 500 ms re-render was replacing buttons mid-press (dropped mouse clicks); Street now shows the real heat-adjusted bust risk. Still not tried on the actual phone.
-- GitHub Pages was enabled by the owner. The Pages build succeeded; the site itself wasn't reachable from the dev sandbox, so it's unverified.
-- The APK built successfully and is on the `latest` release (about 8 KB). The owner **could not download it on their phone** (Nothing Phone 2, Android, Chrome). Likely causes: Chrome's unsafe-file block, or the link opened in another app. Not yet resolved. They needed to try the release page and tap Keep. Waiting on exact error wording.
-- The APK has never been installed or run, so the WebView wrapper is untested.
+- Current build: **13** (see `NOTES` in `src/version.js` for per-build changes).
+- Tests pass (`node test.js`). Every feature is checked in headless Chromium at Nothing Phone 2 size (412×915) with touch: 4 tabs, swiping, grow room, clients, the ☰ menu and the update flow, no console errors.
+- The owner has the APK installed. It loads the GitHub Pages site and updates itself (menu / auto-update), so the APK only needs reinstalling for `android/` changes.
+- Not yet played start to finish in real time: the hour-scale timings (1h grow, clients every few hours) need real playtesting.
 
 ## Next ideas
-- Check the app on the phone.
+- Playtest on the phone and tune timings and prices.
 - Grow room ideas: seed strains with different yield/quality, grow lights, a bigger room, hiring a grower to do chores, making buying supplies take time too.
 - Clients: preferences (strain, quality), bigger orders as trust grows, phone notifications when a client texts (needs an APK change).
 - Real-case "eras" (e.g. 1980s cartel era, marketplace era) at the level of public history and headlines.
