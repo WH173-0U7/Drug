@@ -1,14 +1,52 @@
 # Back Room
 
-Offline-first mobile tycoon game: buy generic ingredients, cook product, sell it across districts while managing heat. Uses real drug names and story events loosely based on real cases, but production is abstract (generic inputs, no real chemistry).
+Offline-first mobile tycoon game about running a drug business. Real drug names and story events loosely based on real cases; production itself is abstract.
 
-## Run
-Any static server works, e.g. `python3 -m http.server` then open `http://localhost:8000`.
-On Android, open the hosted URL in Chrome and use **Add to Home screen**; it then runs fully offline.
+## Run it
+- Any static server: `python3 -m http.server`, then open `http://localhost:8000`.
+- Hosted on GitHub Pages: https://wh173-0u7.github.io/Drug/
+- Android app: https://github.com/WH173-0U7/Drug/releases/download/latest/BackRoom.apk (a WebView wrapper that loads the Pages site; see below).
+- Tests: `node test.js`
 
-## Ship an update
-Edit the code, bump `CACHE` in `sw.js`, push to GitHub. Installed copies pick up the new version the next time they're opened online.
-(Enable GitHub Pages on the main branch to host it.)
+## How the game works
+Buy ingredients (Market) → cook product (Lab) → optionally cut it with filler (Store) → sell in districts (Street).
 
-## Test
-`node test.js`
+- **Products:** Weed, Cocaine, Meth. They unlock as total earnings grow.
+- **Districts:** Docks, Downtown, Uptown Club, Dark Web Market (unlocks at $5,000 earned). Higher demand also means higher bust risk.
+- **Cutting:** each filler unit adds one unit of product and lowers purity. Price = base × demand × district × (0.4 + 0.6 × purity) × reputation multiplier. Cutting 1:1 halves purity and is still profitable.
+- **Reputation (REP):** rises when selling high-purity product, falls when selling cut product.
+- **Heat** rises ONLY from these three things (the owner was specific about this):
+  1. **Getting busted:** +20 heat, plus lost product and a fine. Bust chance per sale scales with district risk and current heat. The informant event also triggers a bust.
+  2. **High reputation:** above 60 REP, heat creeps up each in-game day (the bigger your name, the more attention).
+  3. **Deaths:** a bad batch (from dangerous filler) kills a customer: +35 heat and −25 REP.
+  Selling volume does NOT add heat. Heat cools via the Lawyer upgrade, the bribe event and time.
+- **Events:** random daily story events (informant, rival crew, border seizure, celebrity scandal, marketplace shutdown, bribe). They are skipped during offline catch-up.
+- **Offline progress:** up to 8 hours, no events or raids while away.
+
+## Content rule (important)
+Real drug names and crime-story events are fine. **Do not add real synthesis details** (real chemicals, quantities, steps) or real-world guidance on which substances cut which drugs or in what amounts. Recipes use generic inputs (Raw Crop, Lab Supplies, Precursors). Cutting-agent numbers are arbitrary game balance.
+
+## Files
+- `src/game.js`: all game logic and balance constants, no DOM (testable in Node).
+- `src/ui.js`: rendering, input, save/load (localStorage key `backroom-save`, bump `VERSION` in game.js to reset saves).
+- `src/style.css`, `index.html`, `manifest.webmanifest`, `icon.svg`: the PWA.
+- `sw.js`: service worker for offline. **Bump `CACHE` on every release** (currently `backroom-v5`) or installed copies won't update.
+- `test.js`: logic tests.
+- `android/`: Gradle project for a WebView app that loads `https://wh173-0u7.github.io/Drug/`. Signed with a fixed key committed in the repo (fine for sideloading, not for Play Store).
+- `.github/workflows/build-apk.yml`: on every push to `main`, builds the APK and republishes it as the `latest` release.
+
+## How updates work
+Push to `main` → Pages redeploys → the installed app picks up the new version when opened online (service worker caches it for offline). Only changes to `android/` (name, icon, permissions) need a new APK install.
+
+## Status / where we left off
+- Game logic and tests pass (`node test.js`). **The UI has never been opened in a real browser or on a phone**, so layout bugs are likely (especially the Store tab and 5-item nav on small screens).
+- GitHub Pages was enabled by the owner. The Pages build succeeded; the site itself wasn't reachable from the dev sandbox, so it's unverified.
+- The APK built successfully and is on the `latest` release (about 8 KB). The owner **could not download it on their phone** (Nothing Phone 2, Android, Chrome). Likely causes: Chrome's unsafe-file block, or the link opened in another app. Not yet resolved. They needed to try the release page and tap Keep. Waiting on exact error wording.
+- The APK has never been installed or run, so the WebView wrapper is untested.
+
+## Next ideas
+- Verify the game in a browser and fix UI issues; check the app on the phone.
+- Customer types who care about purity; a taste-test mechanic.
+- Real-case "eras" (e.g. 1980s cartel era, marketplace era) at the level of public history and headlines.
+- More districts/products, achievements, balance pass (nothing has been playtested).
+- Optionally wrap with Capacitor for a bundled/offline-first build or a Play Store release.
