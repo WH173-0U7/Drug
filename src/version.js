@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 44;
+self.BUILD = 45;
 self.NOTES = [
+  {"build": 45, "notes": ["Tidier sections: Home › Base / Property / Upgrades / Activity, Grow › Pots / Drying, Shop › Supplies / Basics / Grow / Gear", "The ☰ menu now only has Settings and Help (the activity log moved to Home › Activity)"]},
   {"build": 44, "notes": ["Android app: crisper dial clicks using the phone's vibration motor, and groundwork for notifications (you'll only be asked when the game first needs them). Install the new APK to get this"]},
   {"build": 43, "notes": ["The menu dial is now two horizontal reels: swipe sideways, it clicks into each item and stops at the ends (no endless looping)"]},
   {"build": 42, "notes": ["New menu: a dial at the bottom you spin like a roulette. Inner ring = tabs, outer ring = that tab's sections. It clicks into each section and locks in", "Phone haptics on the dial (install the new APK to feel them)", "Upgrades moved into Home (Home › Upgrades)"]},

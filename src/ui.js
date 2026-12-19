@@ -19,7 +19,7 @@
   const ICON = { fill: '🪴', plant: '🌱', water: '💧', harvest: '✂️', trim: '✂️', clear: '🗑️', scout: '🔎', deliver: '🚗', browse: '📱', shift: '💼' };
   const VERB = { fill: 'Fill', plant: 'Plant', water: 'Water', harvest: 'Harvest', trim: 'Trim', clear: 'Clear', scout: 'Find', browse: 'Browse', shift: 'Work' };
   const cooking = () => Object.keys(G.RECIPES).some((r) => !G.RECIPES[r].grown && G.unlocked(s, r));
-  const sub = { home: 'base', shop: 'supplies', clients: 'chats', menu: 'activity', log: 'all' }; // sub-tab per screen
+  const sub = { home: 'base', shop: 'supplies', clients: 'chats', menu: 'updates', log: 'all', grow: 'pots' }; // sub-tab per screen
   let hireSel = '', fireSel = '', cutSel = '', sellSel = ''; // open Hire options / pending 'Let go' confirm (no browser dialogs: the Android app can't show them)
   // Which crew member (index) is working on pot i, if any.
   const crewOn = (i) => s.workers.findIndex((w) => w.task && w.task.pot === i && w.task.kind !== 'deliver' && w.task.kind !== 'trim');
@@ -29,7 +29,7 @@
   const label = (t, extra = '<span></span>') => `<div class="lbl"><span>${t}</span>${extra}</div>`;
   const item = (main, subtxt, right = '', cls = '') => `<div class="item ${cls}"><div class="main"><b>${main}</b>${subtxt ? `<span class="sub">${subtxt}</span>` : ''}</div>${right}</div>`;
   // Shop and Clients sections live on the dial's outer ring instead of a tab strip.
-  const SEGS = {}, ON_DIAL = ['home', 'shop', 'clients'];
+  const SEGS = {}, ON_DIAL = ['home', 'grow', 'shop', 'clients'];
   const seg = (key, opts) => ON_DIAL.includes(key) ? ((SEGS[key] = opts), '') : '<div class="seg">' + opts.map(([v, t]) => `<button data-sub="${key}:${v}" class="${sub[key] === v ? 'on' : ''}">${t}</button>`).join('') + '</div>';
   const btn = (attr, text, ok = true, cls = '') => `<button class="act ${cls}" ${attr} ${ok ? '' : 'disabled'}>${text}</button>`;
   const empty = (t) => `<p class="empty">${t}</p>`;
@@ -149,17 +149,20 @@
     const waiting = s.clients.filter((c) => c.want > 0).length;
     const heatTxt = s.heat < 20 ? 'Low' : s.heat < 50 ? 'Warm' : s.heat < 80 ? 'High' : 'Very high';
     const tile = (go, v, t) => `<button class="tile" data-goto="${go}"><b>${v}</b><span>${t}</span></button>`;
-    h += label('Overview') + '<div class="tiles">' + tile('grow:', `${G.grams(s.prod.weed)}${plugStock() ? ` <em>+ ${plugStock()} pills/tabs</em>` : ''}`, 'in stock') + tile('grow:', `${growing}${ready ? ` <em>${ready} ready</em>` : ''}`, 'plants')
-      + tile('grow:', s.drying.length, 'drying') + tile('clients:chats', waiting, 'clients waiting') + tile('clients:crew', `${s.workers.filter((w) => w.shift > 0).length}/${s.workers.length}`, 'crew on shift')
+    h += label('Overview') + '<div class="tiles">' + tile('grow:', `${G.grams(s.prod.weed)}${plugStock() ? ` <em>+ ${plugStock()} pills/tabs</em>` : ''}`, 'in stock') + tile('grow:pots', `${growing}${ready ? ` <em>${ready} ready</em>` : ''}`, 'plants')
+      + tile('grow:drying', s.drying.length, 'drying') + tile('clients:chats', waiting, 'clients waiting') + tile('clients:crew', `${s.workers.filter((w) => w.shift > 0).length}/${s.workers.length}`, 'crew on shift')
       + `<div class="tile"><b>${heatTxt}</b><span>heat${G.baseRaidChance(s) ? ` · raid ${Math.round(G.baseRaidChance(s) * 100)}% if busted` : ''}</span></div></div>`;
-    h += label('Recent', '<button class="act sm ghost" data-goto="menu:activity">All</button>') + '<div class="list">' + s.log.slice(0, 5).map(logRow).join('') + '</div>';
+    h += label('Recent', '<button class="act sm ghost" data-goto="home:activity">All</button>') + '<div class="list">' + s.log.slice(0, 5).map(logRow).join('') + '</div>';
     // A way out of zero: a legit shift for some cash.
     if (s.cash < 500) {
       const why = G.taskBlock(s, 'shift');
       h += label('Side job') + '<div class="list">' + item('Work a shift', `4 h of your time · +${money(G.ACTIONS.shift.pay)}. For when you're broke.`, btn('data-task="shift:0"', why ? 'Busy' : `💼 ${secs(G.ACTIONS.shift.ms)}`, !why)) + '</div>';
     }
-    // Moving: no straight upgrade. Browse listings on your phone and pick a place.
-    h += label('Property', btn('data-task="browse:0"', G.taskBlock(s, 'browse') ? 'Busy' : `📱 Browse ${secs(G.ACTIONS.browse.ms)}`, !G.taskBlock(s, 'browse'), 'sm ghost')) + '<div class="list">';
+    return h;
+  }
+  // Home › Property: browse listings on your phone and pick a place (no straight upgrade).
+  function propertyView() {
+    let h = label('Property', btn('data-task="browse:0"', G.taskBlock(s, 'browse') ? 'Busy' : `📱 Browse ${secs(G.ACTIONS.browse.ms)}`, !G.taskBlock(s, 'browse'), 'sm ghost')) + '<div class="list">';
     if (!(s.listings || []).length) h += empty('No listings. Browse to see what\'s for rent (10 min, listings stay up 24 h).');
     else s.listings.forEach((L, k) => {
       const T = G.BASES[L.type], why = G.moveBlock(s, k);
@@ -173,9 +176,21 @@
 
   const views = {
     // Home has two sections on the dial: your base, and upgrades.
-    home() { const h = seg('home', [['base', 'Base'], ['upgrades', 'Upgrades']]); return h + (sub.home === 'upgrades' ? views.upgrades() : homeView()); },
+    home() {
+      const h = seg('home', [['base', 'Base'], ['property', 'Property' + ((s.listings || []).length ? ` <i class="badge">${s.listings.length}</i>` : '')], ['upgrades', 'Upgrades'], ['activity', 'Activity']]);
+      return h + ({ property: propertyView, upgrades: views.upgrades, activity: activityHtml }[sub.home] || homeView)();
+    },
     grow() {
-      let h = label(`Pots ${s.pots.length}/${G.maxPots(s)}`, `<span>${G.base(s).name} · ~${G.GROW.yieldG} g each</span>`) + '<div class="list">';
+      let h = seg('grow', [['pots', `Pots ${s.pots.filter((p) => G.plantStage(p) === 'ready' || p.state === 'dead').length ? '<i class="badge">!</i>' : ''}`], ['drying', `Drying${s.drying.length ? ` <i class="badge">${s.drying.length}</i>` : ''}`]]);
+      if (sub.grow === 'drying') {
+        if (!s.drying.length) return h + `<div class="list">${empty('Nothing drying. Harvest a ready plant (Pots) and the buds hang here for ~1 day, then trim and bag them.')}</div>`;
+        const why = G.taskBlock(s, 'trim', 0);
+        const trimmers = s.workers.filter((w) => w.task && w.task.kind === 'trim').map((w) => w.name);
+        h += label('Drying' + (trimmers.length ? ` <span class="crewl">👷 ${trimmers.join(', ')} trimming</span>` : ''), btn('data-task="trim:0"', why && why !== 'Busy' ? why : `✂️ Trim ${secs(G.actionMs(s, 'trim'))}`, !why, 'sm')) + '<div class="list">';
+        s.drying.forEach((d, k) => { h += item(`${G.grams(d.wet)} wet`, `→ ~${G.grams(d.wet / G.GROW.wetRatio)} dry`, d.remaining > 0 ? `<span class="time" data-live="dry:${k}"></span>` : '<span class="ok">Dry ✓</span>'); });
+        return h + '</div>';
+      }
+      h += label(`Pots ${s.pots.length}/${G.maxPots(s)}`, `<span>${G.base(s).name} · ~${G.GROW.yieldG} g each</span>`) + '<div class="list">';
       if (!s.pots.length) h += item('No pots yet', 'Buy pots, soil, seeds and a watering can', btn('data-goto="shop:basics"', 'Shop'));
       // Two groups: pots that need you now, then pots that are fine.
       const stuck = (p, i) => p.state === 'growing' && p.growth >= G.FLOWER_AT - 0.002 && p.growth < 1 && !G.covered(s, 'timer', i);
@@ -194,19 +209,15 @@
       });
       h += '</div>';
       if (s.pots.some((p) => p.state === 'growing')) h += '<p class="legend"><i class="dot"></i>growth <i class="dot water"></i>water <i class="dot health"></i>health</p>';
-      if (s.drying.length) {
-        const why = G.taskBlock(s, 'trim', 0);
-        const trimmers = s.workers.filter((w) => w.task && w.task.kind === 'trim').map((w) => w.name);
-        h += label('Drying' + (trimmers.length ? ` <span class="crewl">👷 ${trimmers.join(', ')} trimming</span>` : ''), btn('data-task="trim:0"', why && why !== 'Busy' ? why : `✂️ Trim ${secs(G.ACTIONS.trim.ms)}`, !why, 'sm')) + '<div class="list">';
-        s.drying.forEach((d, k) => { h += item(`${G.grams(d.wet)} wet`, `→ ~${G.grams(d.wet / G.GROW.wetRatio)} dry`, d.remaining > 0 ? `<span class="time" data-live="dry:${k}"></span>` : '<span class="ok">Dry ✓</span>'); });
-        h += '</div>';
-      }
+      if (s.drying.length) h += `<p class="legend">${s.drying.length} batch${s.drying.length === 1 ? '' : 'es'} drying: see Drying.</p>`;
       if (cooking()) h += cookSection();
       return h;
     },
     shop() {
-      if (!['supplies', ...Object.keys(G.TOOL_CATS)].includes(sub.shop)) sub.shop = 'basics';
-      let h = seg('shop', [['supplies', 'Supplies'], ...Object.entries(G.TOOL_CATS)]) + '<div class="list">';
+      // Sections: Supplies, Basics, Grow, and Gear (harvest + stealth equipment together).
+      const SECS = { basics: ['basics'], grow: ['grow'], gear: ['harvest', 'stealth'] };
+      if (!['supplies', ...Object.keys(SECS)].includes(sub.shop)) sub.shop = 'gear';
+      let h = seg('shop', [['supplies', 'Supplies'], ['basics', 'Basics'], ['grow', 'Grow'], ['gear', 'Gear']]) + '<div class="list">';
       if (sub.shop === 'supplies') {
         for (const id in G.INGREDIENTS) {
           const I = G.INGREDIENTS[id], p = s.prices[id];
@@ -230,8 +241,11 @@
         const potSell = G.canSellPot(s) ? btn('data-sellgear="pot"', sellSel === 'pot' ? 'Sure?' : `Sell ${money(G.GROW.potCost / 2)}`, true, sellSel === 'pot' ? 'danger sm' : 'ghost sm') : '';
         h += item(`Pot <em>${s.pots.length}/${G.maxPots(s)}</em>`, `${money(G.GROW.potCost)} · 5-gallon fabric pot`, `<div class="btns col">${full ? '<span class="ok">Full</span>' : btn('data-pot="1"', '+1', s.cash >= G.GROW.potCost)}${potSell}</div>`);
       }
-      const ids = Object.keys(G.TOOLS).filter((id) => G.TOOLS[id].cat === sub.shop);
-      ids.filter((id) => G.toolFits(s, id)).forEach((id) => { h += tool(id); });
+      const cats = SECS[sub.shop], ids = Object.keys(G.TOOLS).filter((id) => cats.includes(G.TOOLS[id].cat));
+      cats.forEach((cat, n) => {
+        if (cats.length > 1) h += '</div>' + label(G.TOOL_CATS[cat]) + '<div class="list">';
+        ids.filter((id) => G.TOOLS[id].cat === cat && G.toolFits(s, id)).forEach((id) => { h += tool(id); });
+      });
       const later = ids.filter((id) => !G.toolFits(s, id));
       if (later.length) h += '</div>' + label('Needs a bigger place') + '<div class="list">' + later.map(tool).join('');
       return h + '</div>';
@@ -323,8 +337,8 @@
       <li>You do one chore at a time. A dry plant stops growing and dies after ~1 day (never while you're away).</li>
       <li><b>Plug</b> (pinned in Clients › Chats): your supplier, a contact you text. Ask what they've got and about deals, then text an order (Adderall, Xanax, MDMA or LSD); you pay up front and it's dropped off in 2–4 h. Your first order of something adds it to what you're selling. Something to sell while your weed grows.</li>
       <li><b>Clients:</b> they text when they want something (users every 1–3 days, regulars weekly, big buyers every week or two) and wait a few hours for your answer. Most only want one product, and they only ask for what you're selling (toggle it at the top of Chats). Out of it? Tell them, or offer something else: they'll check back later. New numbers are unknown until you deal with them; then you can save the contact (only saved contacts can be hired). Tap <b>i</b> in a chat for their profile. Ignore 3 times and they leave. New people reach out faster the more you sell and the higher your REP; REP caps how many you can have.</li>
-      <li><b>Your base</b> (Home) sets the limits: pot space, crew, which equipment fits, upgrade caps and lab space. Rent and power are billed together every 30 real days. If you can't pay, you owe it and it comes out of your cash as money comes in; still owing 30 days later gets you evicted back to a rented room. Lights, fans, AC, dehumidifiers and carbon filters also run up the power bill while plants are growing (real rates, shown on Home). To move, browse listings on your phone (Home): each place has its own price, rent and space.</li>
-      <li><b>Gear</b> (Shop › Basics / Grow / Harvest / Stealth): a light timer is needed to flower. Bulky gear covers a few pots per unit, so bigger grows need more units. Bigger places fit bigger gear.</li>
+      <li><b>Your base</b> (Home) sets the limits: pot space, crew, which equipment fits, upgrade caps and lab space. Rent and power are billed together every 30 real days. If you can't pay, you owe it and it comes out of your cash as money comes in; still owing 30 days later gets you evicted back to a rented room. Lights, fans, AC, dehumidifiers and carbon filters also run up the power bill while plants are growing (real rates, shown on Home). To move, browse listings on your phone (Home › Property): each place has its own price, rent and space.</li>
+      <li><b>Gear</b> (Shop › Basics / Grow / Gear): a light timer is needed to flower. Bulky gear covers a few pots per unit, so bigger grows need more units. Bigger places fit bigger gear.</li>
       <li><b>Crew:</b> saved contacts who've bought ${G.CREW.trustBuys}+ times (★) can be hired. They don't need room at your place: book them for paid shifts (Clients › Crew, up to ${G.CREW.maxShiftH} h, paid up front). Growers do chores ($${G.CREW.roles.grower.wagePerHour}/h), runners deliver ($${G.CREW.roles.runner.wagePerHour}/h). They keep working while you're away.</li>
       <li><b>Buyers</b> are users, regulars, dealers or wholesale, and never change. Dealers come from 40 REP and wholesale from 70 REP (more on the dark web, which needs a laptop), and only if you can supply them. Big buyers get their own slots. Bigger orders, lower price per gram.</li>
       <li><b>Undercover cops</b> pose as clients (big buyers more often). Each sale to one is riskier than the last, and you notice more 🚩 red flags the more you deal with them. Cut shady clients off. Referrals from good clients are safer.</li>
@@ -442,7 +456,7 @@
       if (v) sub[key] = v;
       if (sb.dataset.goto && key === 'menu') { $('menu').hidden = false; renderUpdate(); return; }
       if (sb.dataset.goto) setTab(key);
-      if (key === 'menu' || key === 'log') renderUpdate(); else render();
+      if (key === 'menu') renderUpdate(); else render();
       return;
     }
     const sg = e.target.closest('[data-sellgear]');
@@ -553,9 +567,8 @@
     if ($('menu').hidden) return;
     const status = { idle: 'Not checked yet', checking: 'Checking…', current: 'Up to date', offline: 'Offline, can\'t check right now', ready: `Build ${upd.live} is ready` }[upd.state];
     let h = `<div class="sheet"><div class="row head"><span class="brand"><img src="logo.svg" alt=""><span><b>Burner</b><small>Build ${self.BUILD}</small></span></span><button class="xbtn" data-menu="close" aria-label="Close">✕</button></div>`
-      + seg('menu', [['activity', 'Activity'], ['updates', 'Settings' + (upd.state === 'ready' ? ' •' : '')], ['help', 'Help']]);
-    if (sub.menu === 'activity') h += activityHtml();
-    else if (sub.menu === 'help') h += helpHtml();
+      + seg('menu', [['updates', 'Settings' + (upd.state === 'ready' ? ' •' : '')], ['help', 'Help']]);
+    if (sub.menu === 'help') h += helpHtml();
     else {
       h += appearanceHtml();
       h += label('Updates') + `<div class="list"><div class="pad"><b>Build ${self.BUILD}</b><span class="sub">${status}</span>
