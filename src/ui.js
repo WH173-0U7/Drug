@@ -480,6 +480,7 @@
       else { chatSel = ch.dataset.chat; infoOpen = false; hireSel = ''; cutSel = ''; }
       render(); save(); if (ch.dataset.chat !== undefined) $('view').scrollTop = chatSel ? 1e6 : 0; return;
     }
+    const al = e.target.closest('[data-alert]'); if (al) { const k = al.dataset.alert; localStorage.setItem('alert:' + k, alertOn(k) ? 'off' : 'on'); renderUpdate(); return; }
     const mn = e.target.closest("[data-selling]"); if (mn) { G.setMenu(s, mn.dataset.selling, !G.selling(s, mn.dataset.selling)); render(); save(); return; }
     const dc = e.target.closest('[data-decline]'); if (dc) { G.decline(s, ck(dc.dataset.decline)); render(); save(); $('view').scrollTop = 1e6; return; }
     const dm = e.target.closest('[data-dismiss]'); if (dm) { s.introHidden = true; render(); save(); return; }
@@ -591,6 +592,15 @@
   // Settings › Phone: is the Android app's bridge there (vibration, notifications)? Test buttons.
   const inApp = /; wv\)/.test(navigator.userAgent) || !!window.BurnerHaptics;
   const notifyOk = () => { try { return !!window.BurnerNotify && window.BurnerNotify.allowed(); } catch (e) { return false; } };
+  // Alerts while the app is closed: handed to the phone when you leave, cleared when you're back.
+  const ALERTS = { grow: 'Grow', delivery: 'Deliveries', job: 'Day job' };
+  const alertOn = (k) => localStorage.getItem('alert:' + k) !== 'off';
+  function scheduleAlerts() {
+    const N = window.BurnerNotify;
+    if (!N || !N.schedule) return;
+    try { N.clear(); if (!notifyOk()) return; for (const e of G.upcoming(s)) if (alertOn(e.kind)) N.schedule(e.id, e.ms, e.title, e.text); } catch (err) {}
+  }
+  function clearAlerts() { try { if (window.BurnerNotify && window.BurnerNotify.clear) window.BurnerNotify.clear(); } catch (err) {} }
   function phoneHtml() {
     const H = window.BurnerHaptics, N = window.BurnerNotify;
     const v = H ? 1 : 0;
@@ -599,8 +609,11 @@
       <div class="btns" style="margin-top:10px">${btn('data-menu="buzz"', 'Test vibration', true, 'ghost')}</div></div></div>`;
     if (!v) return label('Phone') + `<div class="list"><div class="pad"><b>Old app version</b><span class="sub">Vibration and notifications need a newer APK. Install it over this one (your save is kept):</span>
       <div class="btns" style="margin-top:10px"><a class="act" href="${apk}">Download the latest APK</a></div></div></div>`;
+    const canSchedule = !!(N && N.schedule);
+    const alerts = !canSchedule ? `<span class="sub" style="margin-top:10px">Alerts for harvests, deliveries and your day job need the newest APK: <a href="${apk}">download it</a> and install it over this one (your save is kept).</span>`
+      : notifyOk() ? `<span class="sub" style="margin-top:10px">Notify me while the app is closed:</span><div class="chips">${Object.entries(ALERTS).map(([k, n]) => `<button class="chip ${alertOn(k) ? 'on' : ''}" data-alert="${k}">${alertOn(k) ? '✓ ' : ''}${n}</button>`).join('')}</div>` : '';
     return label('Phone') + `<div class="list"><div class="pad"><b>App connected ✓</b><span class="sub">Vibration: on · Notifications: ${notifyOk() ? 'allowed ✓' : 'not allowed'}</span>
-      <div class="btns" style="margin-top:10px">${btn('data-menu="buzz"', 'Test vibration', true, 'ghost')}${N && !notifyOk() ? btn('data-menu="notify"', 'Allow notifications') : ''}${N && notifyOk() ? btn('data-menu="testnote"', 'Test notification', true, 'ghost') : ''}</div></div></div>`;
+      <div class="btns" style="margin-top:10px">${btn('data-menu="buzz"', 'Test vibration', true, 'ghost')}${N && !notifyOk() ? btn('data-menu="notify"', 'Allow notifications') : ''}${N && notifyOk() ? btn('data-menu="testnote"', 'Test notification', true, 'ghost') : ''}</div>${alerts}</div></div>`;
   }
   function appearanceHtml() {
     const T = window.Theme, cur = T.get(), P = T.PRESETS[cur.preset] || T.PRESETS.burner;
@@ -660,9 +673,10 @@
   try { if (window.BurnerNotify && !notifyOk() && !localStorage.getItem('askedNotify')) { localStorage.setItem('askedNotify', '1'); setTimeout(() => window.BurnerNotify.ask(), 1500); } } catch (e) {}
 
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) save(); else { G.catchUp(s, Date.now()); last = Date.now(); render(); checkForUpdate('resume'); }
+    if (document.hidden) { save(); scheduleAlerts(); } else { clearAlerts(); G.catchUp(s, Date.now()); last = Date.now(); render(); checkForUpdate('resume'); }
   });
 
+  clearAlerts();
   render();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
   checkForUpdate('resume');

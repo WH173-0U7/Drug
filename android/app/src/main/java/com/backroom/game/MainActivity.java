@@ -1,13 +1,7 @@
 package com.backroom.game;
 
 import android.app.Activity;
-import android.app.Notification;
-import android.app.NotificationChannel;
-import android.app.NotificationManager;
-import android.app.PendingIntent;
 import android.content.Context;
-import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.VibrationEffect;
@@ -22,7 +16,6 @@ public class MainActivity extends Activity {
     // The game is served from GitHub Pages. Pushing to GitHub updates the app; the
     // service worker caches it, so it also works offline after the first launch.
     private static final String URL = "https://wh173-0u7.github.io/Drug/";
-    private static final String CHANNEL = "burner";
     private static final String NOTIFY_PERMISSION = "android.permission.POST_NOTIFICATIONS";
     private WebView web;
 
@@ -37,7 +30,7 @@ public class MainActivity extends Activity {
         web.setBackgroundColor(0xFF0D0F14);
         web.setWebViewClient(new WebViewClient());
         web.addJavascriptInterface(new Haptics(), "BurnerHaptics"); // the dial's clicks
-        web.addJavascriptInterface(new Notify(), "BurnerNotify");   // for game notifications (later)
+        web.addJavascriptInterface(new Notify(), "BurnerNotify");   // game notifications
         if (b == null) web.loadUrl(URL); else web.restoreState(b);
     }
 
@@ -59,25 +52,16 @@ public class MainActivity extends Activity {
         }
     }
 
-    // Notifications, ready for the game to use: it asks for permission only when it first needs it.
+    // Notifications: permission, a one-off now, and ones scheduled for while the app is closed (see Alarms).
     private class Notify {
-        @JavascriptInterface public boolean allowed() {
-            return Build.VERSION.SDK_INT < 33 || checkSelfPermission(NOTIFY_PERMISSION) == PackageManager.PERMISSION_GRANTED;
-        }
+        @JavascriptInterface public int version() { return 2; } // 2 = can schedule
+        @JavascriptInterface public boolean allowed() { return Alarms.allowed(MainActivity.this); }
         @JavascriptInterface public void ask() {
             if (Build.VERSION.SDK_INT >= 33 && !allowed()) runOnUiThread(() -> requestPermissions(new String[] { NOTIFY_PERMISSION }, 1));
         }
-        @JavascriptInterface public void show(int id, String title, String text) {
-            if (!allowed()) return;
-            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-            if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CHANNEL) == null)
-                nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Burner", NotificationManager.IMPORTANCE_DEFAULT));
-            Intent open = new Intent(MainActivity.this, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
-            PendingIntent tap = PendingIntent.getActivity(MainActivity.this, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-            Notification.Builder n = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(MainActivity.this, CHANNEL) : new Notification.Builder(MainActivity.this);
-            n.setSmallIcon(R.mipmap.ic_launcher).setContentTitle(title).setContentText(text).setContentIntent(tap).setAutoCancel(true);
-            nm.notify(id, n.build());
-        }
+        @JavascriptInterface public void show(int id, String title, String text) { Alarms.show(MainActivity.this, id, title, text); }
+        @JavascriptInterface public void schedule(int id, double delayMs, String title, String text) { Alarms.schedule(MainActivity.this, id, (long) delayMs, title, text); }
+        @JavascriptInterface public void clear() { Alarms.clear(MainActivity.this); }
     }
 
     @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); web.saveState(b); }

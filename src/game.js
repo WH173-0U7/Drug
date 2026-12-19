@@ -352,6 +352,27 @@
     }
   }
 
+  // ---- Phone notifications ----
+  // What will happen while the app is closed, and when: the app schedules these with the phone when
+  // you leave and cancels them when you come back. kind: grow | delivery | job. ms = time from now.
+  function upcoming(s) {
+    const out = [], waterMs = GROW.waterMs * Math.pow(1.5, s.up.drip || 0);
+    const growerUntil = Math.max(0, ...s.workers.filter((w) => w.role === 'grower').map((w) => w.shift || 0));
+    s.pots.forEach((p, i) => {
+      if (p.state !== 'growing' || p.growth >= 1) return;
+      const wet = p.water * waterMs, rate = growAt(s, i) / GROW.growMs;
+      if (!(rate > 0)) return;
+      const toReady = (1 - p.growth) / rate;
+      if (covered(s, 'timer', i) && toReady <= wet) out.push({ kind: 'grow', id: 100 + i, ms: toReady, title: 'Grow', text: `Pot ${i + 1} is ready to harvest.` });
+      else if (wet > 0 && wet > growerUntil) out.push({ kind: 'grow', id: 100 + i, ms: wet, title: 'Grow', text: `Pot ${i + 1} is dry. Water it to keep it growing.` });
+    });
+    s.drying.forEach((d, i) => { if (d.remaining > 0) out.push({ kind: 'grow', id: 140 + i, ms: d.remaining, title: 'Grow', text: `A batch (${grams(d.wet / GROW.wetRatio)}) is done drying. Trim and bag it.` }); });
+    s.plug.orders.forEach((o, i) => out.push({ kind: 'delivery', id: 200 + i, ms: o.eta, title: s.plug.name || 'Your plug',
+      text: `${pick(['outside', 'dropped. check the spot', 'left it where we said'])} (${o.qty} ${SLANG[o.item]})` }));
+    if (s.task && s.task.kind === 'shift') out.push({ kind: 'job', id: 300, ms: s.task.remaining, title: 'Day job', text: `Shift's over. +${cash(ACTIONS.shift.pay)}.` });
+    return out.filter((e) => e.ms > 0 && e.ms <= MAX_OFFLINE_MS);
+  }
+
   // Cutting agents: arbitrary game balance. danger = chance weight of an "incident" per sale.
   const AGENTS = {
     babypowder: { name: 'Baby Powder',  cost: 3, danger: 0.00, blurb: 'Cheap and harmless filler' },
@@ -1207,7 +1228,7 @@
     s.lastSeen = now; s.now = now;
   }
 
-  const api = { shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, PLUG_MAX, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, bigMax, slotsUsed, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, copChance, cutOff, clientName, makeListing, moveBlock, moveTo, clientMax, baseRaidChance, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
+  const api = { upcoming, shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, PLUG_MAX, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, bigMax, slotsUsed, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, copChance, cutOff, clientName, makeListing, moveBlock, moveTo, clientMax, baseRaidChance, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
     sell, bustChance, productPrice, buyUpgrade, tick, catchUp, batchSize, jobTime, unlocked };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);

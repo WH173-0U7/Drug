@@ -393,3 +393,11 @@ console.log('ok bases');
   assert(o.v === G.VERSION && o.plug.name && o.workers[0].shift === 0);
   console.log('ok plug chat');
 }
+// phone notifications: what's coming up while the app is closed
+{ const st = G.newState(); st.cash = 1e5; assert.strictEqual(G.upcoming(st).length, 0);
+  G.plugOrder(st, 'xanax', 50); st.task = { kind: 'shift', remaining: 3 * G.HOUR, total: 4 * G.HOUR };
+  st.pots = [{ state: 'growing', growth: 0.5, water: 1, health: 1 }]; st.drying = [{ wet: 100, remaining: G.HOUR, q: 1 }];
+  const u = G.upcoming(st), k = (x) => u.filter((e) => e.kind === x);
+  assert.strictEqual(k('delivery').length, 1); assert.strictEqual(k('job')[0].ms, 3 * G.HOUR); assert.strictEqual(k('grow').length, 2);
+  assert(new Set(u.map((e) => e.id)).size === u.length, 'unique ids');
+  console.log('ok notifications'); }

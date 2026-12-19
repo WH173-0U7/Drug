@@ -15,5 +15,7 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- Fires scheduled game notifications (harvest ready, deliveries, shift over) -->
+        <receiver android:name=".Alarms" android:exported="false"/>
     </application>
 </manifest>

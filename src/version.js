@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 46;
+self.BUILD = 47;
 self.NOTES = [
+  {"build": 47, "notes": ["Phone notifications while the app is closed: grow (harvest ready, pot dry, drying done), plug deliveries, and the end of your day job shift", "Turn each one on or off in ☰ › Settings › Phone", "Needs the new APK once"]},
   {"build": 46, "notes": ["Settings › Phone: check vibration and notifications, with test buttons", "If the app is too old for them, it links to the latest APK"]},
   {"build": 45, "notes": ["Tidier sections: Home › Base / Property / Upgrades / Activity, Grow › Pots / Drying, Shop › Supplies / Basics / Grow / Gear", "The ☰ menu now only has Settings and Help (the activity log moved to Home › Activity)"]},
   {"build": 44, "notes": ["Android app: crisper dial clicks using the phone's vibration motor, and groundwork for notifications (you'll only be asked when the game first needs them). Install the new APK to get this"]},
