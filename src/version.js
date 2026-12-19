@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 26;
+self.BUILD = 27;
 self.NOTES = [
+  {"build": 27, "notes": ["Smell-Proof Bags now hide your stash: a bust finds 15% less of your weed", "Fix: the moisture meter no longer floods the log with warnings while you're away"]},
   {"build": 26, "notes": ["New games start with 5 g of weed to sell while your first plants grow, and your first 2 clients can find you right away"]},
   {"build": 25, "notes": ["Undercover cops: busts now only come from selling to a cop posing as a client", "Watch for 🚩 red flags and street rumors, and Cut off shady clients (tap twice). Referrals from good clients are safer", "Clients › Find shows how many new clients in each district are undercover; heat brings more", "Many more client names, with street nicknames"]},
   {"build": 24, "notes": ["Realistic gear: a light timer is needed to flower; LED light, fan, pH meter, nutrients and CO2 raise yield; rack and dehumidifier raise drying quality; vacuum sealer keeps stock fresh; moisture meter warns before plants dry out", "Bulky gear covers a set number of pots per unit, so bigger grows need more units. Tents: +4 pots each, as many as your place fits", "Real retail prices (pots $8, LED $100, AC $400, CO2 $500, ...)", "Shop split into Supplies / Basics / Grow / Harvest / Stealth; Grow tab groups pots that need you; clients grouped by district", "Base raids no longer take your phone or your Lawyer"]},

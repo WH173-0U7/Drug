@@ -95,7 +95,7 @@ Bulky gear **covers a set number of pots per unit**, so a bigger grow needs more
 | | Curing Jars (set) | $30 | 4 pots | weed sells up to 10% higher (share of pots covered) |
 | | Vacuum Sealer | $80 | | stock stays fresh; without it stored weed slowly goes stale (−3% quality per real day, down to 70%) |
 | | Trimming Machine | $250 | | trimming 3× faster (90s → 30s) |
-| Stealth | Smell-Proof Bags | $15 | | bust risk on sales −10% |
+| Stealth | Smell-Proof Bags | $15 | | hide your stash: a bust finds 15% less of your weed |
 | | Carbon Filter + Fan | $150 | 8 pots | hides the grow smell: base raids up to 30% less likely (share of pots covered) |
 
 - **Drying quality:** buds dried without gear come out at 85% quality; a drying rack adds 7.5% and a dehumidifier 7.5% (100% with both). Quality sets price and REP.
@@ -121,7 +121,7 @@ You can only sell to clients, and only when they ask. Each client runs on their 
 - **Names:** ~90 first names, a third with a street nickname in front ("Big Lou", "Skinny Tommy", "Nurse Bianca"), always unique.
 
 ### Undercover cops (the only way to get busted)
-Some new clients are **undercover cops**. Selling to one has a 50% chance per sale that they move in (−10% with Smell-Proof Bags); the cop is then gone. Honest clients never bust you. You get some control:
+Some new clients are **undercover cops**. Selling to one has a 50% chance per sale that they move in; the cop is then gone. Honest clients never bust you. You get some control:
 - **🚩 Red flags:** 85% of cops show one or two tells ("Asks a lot of questions", "Pushes for a bigger deal", "Asks who your supplier is", ...), but 20% of honest clients show one too.
 - **Street rumors:** the informant event names a client ("talks to cops"): right 70% of the time when there's a cop. Runners won't deliver to a rumored client.
 - **Referrals are safer:** a friend vouched for by an honest client is a cop ¼ as often (a cop's "friend" is 3× as likely).
@@ -162,7 +162,7 @@ Dangerous filler can cause a **customer death** when you sell (see heat).
 - Higher REP means higher prices (up to 1.3×), but above 60 REP it also raises heat over time.
 
 ### Heat (0 to 100): only three sources, on purpose
-1. **Busts:** +20 heat, lose 80% of stock (less with Hidden Stash) and pay a 15% cash fine. **Busts only ever happen when you sell to an undercover cop** (see above), never from time passing or from heat alone.
+1. **Busts:** +20 heat, lose 80% of stock (less with Hidden Stash and Smell-Proof Bags) and pay a 15% cash fine. **Busts only ever happen when you sell to an undercover cop** (see above), never from time passing or from heat alone.
    - **Base raid:** if the heat was over 50 when you got busted, police may follow it back to your base (0% at 50 heat → 30% at 100, up to 30% less with Carbon Filters; shown on Home). They seize **everything at the base**: all product, plants, pots, drying buds, seeds, soil, equipment and base upgrades; growers get arrested and heat goes to 100. You keep cash, your phone, your Lawyer, clients, runners and the lease.
 2. **High reputation:** above 60 REP, heat rises over time (at 100 REP: +12 per real hour before cooling).
 3. **Deaths** from bad filler: +35 heat and −25 REP. (Can't happen right now, since weed can't be cut.)
@@ -184,7 +184,7 @@ Costs grow with each level.
 Informant talking (names a client who talks to cops: usually right) · Rival crew hits your stash (−30% product) · Border seizure (−40% ingredients) · Celebrity scandal (demand up) · Marketplace shutdown (+$150) · Bribed cop (pay $100, −20 heat).
 
 ### Saving and offline
-Auto-saves on the device. While the game is closed, up to 7 days of real time count (simulated minute by minute): your current chore finishes, your crew keeps working, plants grow as long as their water lasts, buds dry, clients text (and give up if you don't answer), new clients find you, heat cools and prices move. No events, busts or plant deaths happen while away. Saves from the previous version are upgraded automatically (your cash and stock are kept).
+Auto-saves on the device. While the game is closed, up to 7 days of real time count (simulated minute by minute): your current chore finishes, your crew keeps working, plants grow as long as their water lasts, buds dry, clients text (and give up if you don't answer), new clients find you, heat cools and prices move. No events or plant deaths happen while away, and you make no sales yourself; your runners keep delivering, so a runner can still sell to a cop and get busted. Saves from the previous version are upgraded automatically (your cash and stock are kept).
 
 ### Not built yet
 Seed strains, eras, achievements, more products and districts, sound, phone notifications, a proper balance pass. See *Next ideas* below.
@@ -196,7 +196,7 @@ Real drug names and crime-story events are fine. **Do not add real synthesis det
 - `src/game.js`: all game logic and balance constants, no DOM (testable in Node).
 - `src/ui.js`: rendering, input, save/load (localStorage key `backroom-save`, bump `VERSION` and extend `migrate()` in game.js when the save format changes).
 - `src/style.css`, `index.html`, `manifest.webmanifest`, `icon.svg`: the PWA.
-- `src/version.js`: build number and release notes. **On every release bump `BUILD` (currently 26) and add a `NOTES` entry**: installed copies compare `BUILD` to offer the update, and show the notes in the menu.
+- `src/version.js`: build number and release notes. **On every release bump `BUILD` (currently 27) and add a `NOTES` entry**: installed copies compare `BUILD` to offer the update, and show the notes in the menu.
 - `sw.js`: service worker. Network-first (always tries the live site), falls back to the cache offline.
 - `test.js`: logic tests.
 - `android/`: Gradle project for a WebView app that loads `https://wh173-0u7.github.io/Drug/`. Signed with a fixed key committed in the repo (fine for sideloading, not for Play Store).
@@ -212,7 +212,7 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 - Only changes to `android/` (app name, icon, permissions) need a new APK install.
 
 ## Status / where we left off
-- Current build: **26** (see `NOTES` in `src/version.js` for per-build changes).
+- Current build: **27** (see `NOTES` in `src/version.js` for per-build changes).
 - Tests pass (`node test.js`). Every feature is checked in headless Chromium at Nothing Phone 2 size (412×915) with touch: 4 tabs, swiping, grow room, clients, the ☰ menu and the update flow, no console errors.
 - The owner has the APK installed. It loads the GitHub Pages site and updates itself (menu / auto-update), so the APK only needs reinstalling for `android/` changes.
 - Not yet played start to finish in real time: the hour-scale timings (24h grow, clients every few hours) need real playtesting.
