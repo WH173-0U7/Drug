@@ -124,6 +124,8 @@
     return Math.round(RECIPES[r].base * s.demand[r] * DISTRICTS[d].demand * quality * repMult);
   }
 
+  function bustChance(s, d) { return Math.min(1, DISTRICTS[d].risk * (1 + s.heat / 50)); }
+
   function sell(s, r, d, qty) {
     qty = Math.min(qty, s.prod[r]);
     if (qty <= 0) return 0;
@@ -136,7 +138,7 @@
       s.rep = Math.max(0, s.rep - 25); s.heat = Math.min(100, s.heat + 35); s.stats.deaths = (s.stats.deaths || 0) + 1;
       say(s, 'A customer died from bad product. It made the news and the heat is on.');
     }
-    if (Math.random() < DISTRICTS[d].risk * (1 + s.heat / 50)) raid(s);
+    if (Math.random() < bustChance(s, d)) raid(s);
     return earn;
   }
 
@@ -196,6 +198,6 @@
   }
 
   const api = { VERSION, DAY_MS, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
-    sell, productPrice, buyUpgrade, tick, catchUp, batchSize, jobTime, unlocked };
+    sell, bustChance, productPrice, buyUpgrade, tick, catchUp, batchSize, jobTime, unlocked };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);

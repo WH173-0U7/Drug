@@ -29,3 +29,9 @@ Math.random = () => 0.99;
 const r = G.newState(); r.rep = 100; G.tick(r, G.DAY_MS); assert(r.heat > 0, 'high rep adds heat');
 const q = G.newState(); q.rep = 10; G.tick(q, G.DAY_MS); assert.strictEqual(q.heat, 0, 'low rep adds no heat');
 console.log('ok heat');
+// displayed bust risk matches the roll: base risk at 0 heat, scaled by heat, capped at 1
+const b = G.newState();
+assert.strictEqual(G.bustChance(b, 'docks'), G.DISTRICTS.docks.risk);
+b.heat = 50; assert(Math.abs(G.bustChance(b, 'docks') - 2 * G.DISTRICTS.docks.risk) < 1e-9);
+b.heat = 100; assert(G.bustChance(b, 'uptown') <= 1);
+console.log('ok risk');

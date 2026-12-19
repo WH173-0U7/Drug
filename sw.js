@@ -1,5 +1,5 @@
 // Offline-first: serve from cache, refresh in the background. Bump CACHE on each release.
-const CACHE = 'backroom-v5';
+const CACHE = 'backroom-v6';
 const FILES = ['./', 'index.html', 'src/style.css', 'src/game.js', 'src/ui.js', 'manifest.webmanifest', 'icon.svg'];
 
 self.addEventListener('install', (e) => {

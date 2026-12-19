@@ -6,7 +6,7 @@
   if (!s || s.v !== G.VERSION) s = G.newState();
   G.catchUp(s, Date.now());
 
-  let tab = 'lab';
+  let tab = 'lab', lastHtml = '';
   const $ = (id) => document.getElementById(id);
   const money = (n) => '$' + Math.round(n).toLocaleString();
   const save = () => { s.lastSeen = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} };
@@ -17,9 +17,10 @@
     lab() {
       let h = '';
       if (s.job) {
-        const r = G.RECIPES[s.job.recipe], t = G.jobTime(s, s.job.recipe);
-        h += `<div class="card"><h3>Cooking ${r.name}</h3><p>${Math.ceil(s.job.remaining / 1000)}s left</p>
-          <div class="bar"><i style="width:${100 - (s.job.remaining / t) * 100}%"></i></div></div>`;
+        const r = G.RECIPES[s.job.recipe];
+        // Timer and bar are filled in by updateJob() so the HTML stays stable while cooking.
+        h += `<div class="card"><h3>Cooking ${r.name}</h3><p id="jobtime"></p>
+          <div class="bar"><i id="jobbar"></i></div></div>`;
       }
       for (const id in G.RECIPES) {
         const r = G.RECIPES[id];
@@ -62,7 +63,7 @@
       for (const d in G.DISTRICTS) {
         const D = G.DISTRICTS[d];
         if (!G.districtOpen(s, d)) { h += `<div class="card"><h3>???</h3><p>Opens after earning ${money(D.unlock)} total.</p></div>`; continue; }
-        h += `<div class="card"><h3>${D.name}</h3><p>Risk ${Math.round(D.risk * 100)}% per sale</p>`;
+        h += `<div class="card"><h3>${D.name}</h3><p>Bust risk ${Math.round(G.bustChance(s, d) * 100)}% per sale${s.heat >= 1 ? ' (heat raises it)' : ''}</p>`;
         for (const r in G.RECIPES) {
           if (!G.unlocked(s, r)) continue;
           h += `<div class="row" style="margin-top:8px"><div>${G.RECIPES[r].name} <small>x${s.prod[r]} @ ${money(G.productPrice(s, r, d))}</small></div>
@@ -90,7 +91,18 @@
     $('heat').textContent = Math.round(s.heat);
     $('rep').textContent = Math.round(s.rep);
     $('heatfill').style.width = s.heat + '%';
-    $('view').innerHTML = views[tab]();
+    // Only rebuild the view when it changed: replacing buttons mid-press drops clicks.
+    const html = views[tab]();
+    if (html !== lastHtml) { $('view').innerHTML = html; lastHtml = html; }
+    updateJob();
+  }
+
+  function updateJob() {
+    const tm = $('jobtime'), bar = $('jobbar');
+    if (!s.job || !tm || !bar) return;
+    const t = G.jobTime(s, s.job.recipe);
+    tm.textContent = Math.ceil(s.job.remaining / 1000) + 's left';
+    bar.style.width = Math.max(0, 100 - (s.job.remaining / t) * 100) + '%';
   }
 
   document.addEventListener('click', (e) => {
