@@ -25,7 +25,7 @@
         const r = G.RECIPES[id];
         if (!G.unlocked(s, id)) { h += `<div class="card"><h3>??? </h3><p>Unlocks after earning ${money(r.unlock)} total.</p></div>`; continue; }
         const needs = Object.entries(r.needs).map(([k, v]) => `${v} ${G.INGREDIENTS[k].name}`).join(', ');
-        h += `<div class="card"><div class="row"><div><h3>${r.name} <small>(x${s.prod[id]})</small></h3><p>${needs} → ${G.batchSize(s)} units</p></div>
+        h += `<div class="card"><div class="row"><div><h3>${r.name} <small>(x${s.prod[id]}, ${Math.round(s.purity[id] * 100)}% pure)</small></h3><p>${needs} → ${G.batchSize(s)} units</p></div>
           <button class="act" data-brew="${id}" ${G.canBrew(s, id) ? '' : 'disabled'}>Cook</button></div></div>`;
       }
       return h + logHtml();
@@ -37,6 +37,23 @@
         h += `<div class="card"><div class="row"><div><h3>${G.INGREDIENTS[id].name} <small>(have ${s.ing[id]})</small></h3><p>${money(p)} each</p></div>
           <div class="btns"><button class="act" data-buy="${id}:1" ${s.cash >= p ? '' : 'disabled'}>+1</button>
           <button class="act" data-buy="${id}:10" ${s.cash >= p * 10 ? '' : 'disabled'}>+10</button></div></div></div>`;
+      }
+      return h;
+    },
+    store() {
+      let h = '';
+      for (const id in G.AGENTS) {
+        const a = G.AGENTS[id];
+        h += `<div class="card"><div class="row"><div><h3>${a.name} <small>(have ${s.agents[id]})</small></h3><p>${a.blurb} · ${money(a.cost)} each</p></div>
+          <div class="btns"><button class="act" data-abuy="${id}:1" ${s.cash >= a.cost ? '' : 'disabled'}>+1</button>
+          <button class="act" data-abuy="${id}:10" ${s.cash >= a.cost * 10 ? '' : 'disabled'}>+10</button></div></div></div>`;
+      }
+      h += '<div class="card"><h3>Cut product</h3><p>Stretch stock with filler: more units, lower purity. Low purity cuts your price and reputation.</p></div>';
+      for (const r in G.RECIPES) {
+        if (!G.unlocked(s, r) || !s.prod[r]) continue;
+        h += `<div class="card"><h3>${G.RECIPES[r].name} <small>x${s.prod[r]}, ${Math.round(s.purity[r] * 100)}% pure</small></h3><div class="btns" style="flex-wrap:wrap;margin-top:8px">`;
+        for (const id in G.AGENTS) h += `<button class="act" data-cut="${r}:${id}" ${s.agents[id] ? '' : 'disabled'}>Cut: ${G.AGENTS[id].name}</button>`;
+        h += '</div></div>';
       }
       return h;
     },
@@ -71,12 +88,13 @@
     $('cash').textContent = money(s.cash);
     $('day').textContent = s.day;
     $('heat').textContent = Math.round(s.heat);
+    $('rep').textContent = Math.round(s.rep);
     $('heatfill').style.width = s.heat + '%';
     $('view').innerHTML = views[tab]();
   }
 
   document.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-tab],[data-brew],[data-buy],[data-sell],[data-up]');
+    const t = e.target.closest('[data-tab],[data-brew],[data-buy],[data-sell],[data-up],[data-abuy],[data-cut]');
     if (!t) return;
     if (t.dataset.tab) {
       tab = t.dataset.tab;
@@ -86,7 +104,9 @@
     else if (t.dataset.sell) {
       const [r, d, q] = t.dataset.sell.split(':');
       G.sell(s, r, d, q === 'all' ? s.prod[r] : +q);
-    } else if (t.dataset.up) G.buyUpgrade(s, t.dataset.up);
+    } else if (t.dataset.abuy) { const [i, q] = t.dataset.abuy.split(':'); G.buyAgent(s, i, +q); }
+    else if (t.dataset.cut) { const [r, a] = t.dataset.cut.split(':'); G.cut(s, r, a, Math.min(s.prod[r], s.agents[a])); }
+    else if (t.dataset.up) G.buyUpgrade(s, t.dataset.up);
     render(); save();
   });
 

@@ -1,6 +1,6 @@
 // Game logic (no DOM here, so it can be tested in Node).
 (function (root) {
-  const VERSION = 2;
+  const VERSION = 3;
   const DAY_MS = 20000; // one in-game day = 20 seconds
   const MAX_OFFLINE_MS = 8 * 3600 * 1000;
 
@@ -15,6 +15,14 @@
     weed:    { name: 'Weed',    needs: { crop: 2, supplies: 1 },       time: 8000,  base: 45,  unlock: 0 },
     cocaine: { name: 'Cocaine', needs: { crop: 3, precursors: 1 },     time: 14000, base: 140, unlock: 500 },
     meth:    { name: 'Meth',    needs: { supplies: 2, precursors: 2 }, time: 22000, base: 300, unlock: 3000 },
+  };
+
+  // Cutting agents: arbitrary game balance. danger = chance weight of an "incident" per sale.
+  const AGENTS = {
+    babypowder: { name: 'Baby Powder',  cost: 3, danger: 0.00, blurb: 'Cheap and harmless filler' },
+    bakingsoda: { name: 'Baking Soda',  cost: 4, danger: 0.02, blurb: 'Common household filler' },
+    creatine:   { name: 'Creatine',     cost: 9, danger: 0.01, blurb: 'Pricier, customers rarely notice' },
+    sketchy:    { name: 'Sketchy Filler', cost: 1, danger: 0.35, blurb: 'Dirt cheap. Dangerous. Bad idea.' },
   };
 
   const DISTRICTS = {
@@ -52,6 +60,10 @@
       v: VERSION, cash: 200, day: 1, heat: 0, dayClock: 0, lastSeen: Date.now(),
       ing: { crop: 0, supplies: 0, precursors: 0 },
       prod: { weed: 0, cocaine: 0, meth: 0 },
+      purity: { weed: 1, cocaine: 1, meth: 1 },
+      taint: { weed: 0, cocaine: 0, meth: 0 },
+      agents: { babypowder: 0, bakingsoda: 0, creatine: 0, sketchy: 0 },
+      rep: 50,
       prices: { crop: 8, supplies: 14, precursors: 25 },
       demand: { weed: 1, cocaine: 1, meth: 1 },
       job: null, // { recipe, remaining }
@@ -75,6 +87,23 @@
     s.cash -= cost; s.ing[id] += qty; return true;
   }
 
+  function buyAgent(s, id, qty) {
+    const cost = AGENTS[id].cost * qty;
+    if (cost > s.cash) return false;
+    s.cash -= cost; s.agents[id] += qty; return true;
+  }
+
+  // Add `qty` units of filler to existing product: more units, lower purity.
+  function cut(s, r, id, qty) {
+    qty = Math.min(qty, s.prod[r], s.agents[id]);
+    if (qty <= 0) return 0;
+    const total = s.prod[r] + qty;
+    s.purity[r] = (s.prod[r] * s.purity[r]) / total;
+    s.taint[r] = (s.prod[r] * s.taint[r] + qty * AGENTS[id].danger) / total;
+    s.prod[r] = total; s.agents[id] -= qty;
+    return qty;
+  }
+
   function canBrew(s, r) {
     if (s.job || !unlocked(s, r)) return false;
     const need = RECIPES[r].needs;
@@ -90,7 +119,9 @@
   }
 
   function productPrice(s, r, d) {
-    return Math.round(RECIPES[r].base * s.demand[r] * DISTRICTS[d].demand);
+    const quality = 0.4 + 0.6 * s.purity[r];
+    const repMult = 0.7 + 0.6 * (s.rep / 100);
+    return Math.round(RECIPES[r].base * s.demand[r] * DISTRICTS[d].demand * quality * repMult);
   }
 
   function sell(s, r, d, qty) {
@@ -99,6 +130,12 @@
     const earn = productPrice(s, r, d) * qty;
     s.prod[r] -= qty; s.cash += earn; s.stats.earned += earn;
     s.demand[r] = Math.max(0.5, s.demand[r] - 0.02 * qty); // saturating the market
+    // Customers notice quality: watered-down product costs reputation, pure product earns it.
+    s.rep = Math.max(0, Math.min(100, s.rep + (s.purity[r] - 0.6) * qty * 0.5));
+    if (Math.random() < s.taint[r] * Math.min(qty, 5) * 0.15) {
+      s.rep = Math.max(0, s.rep - 20); s.heat = Math.min(100, s.heat + 30);
+      say(s, 'A customer got sick from bad product. It made the news and the heat is on.');
+    }
     s.heat = Math.min(100, s.heat + qty * DISTRICTS[d].risk * 4);
     if (Math.random() < DISTRICTS[d].risk * (1 + s.heat / 50)) raid(s);
     return earn;
@@ -136,7 +173,10 @@
       s.job.remaining -= ms;
       if (s.job.remaining <= 0) {
         const n = batchSize(s), r = s.job.recipe;
-        s.prod[r] += n; s.job = null;
+        const tot = s.prod[r] + n;
+        s.purity[r] = (s.prod[r] * s.purity[r] + n) / tot;
+        s.taint[r] = (s.prod[r] * s.taint[r]) / tot;
+        s.prod[r] = tot; s.job = null;
         say(s, `Batch done: ${n} ${RECIPES[r].name}.`);
       }
     }
@@ -154,7 +194,7 @@
     s.lastSeen = now;
   }
 
-  const api = { VERSION, DAY_MS, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, districtOpen, newState, buy, brew, canBrew,
+  const api = { VERSION, DAY_MS, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
     sell, productPrice, buyUpgrade, tick, catchUp, batchSize, jobTime, unlocked };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);
