@@ -106,3 +106,4 @@ header div:first-child{flex:1.4}
 .btns.col{flex-direction:column;align-items:flex-end}
 .tier{font-size:11px;padding:1px 6px;border-radius:8px;background:#232a3a;color:var(--dim)}
 .t-regular{color:var(--txt)}.t-dealer{color:var(--warn)}.t-wholesale{color:var(--ok);background:#173027}
+.brand{display:flex;align-items:center;gap:10px}.brand img{height:36px;width:auto;filter:drop-shadow(0 0 6px rgba(61,220,151,.35))}.brand b{font-size:17px}

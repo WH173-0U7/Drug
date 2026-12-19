@@ -210,8 +210,8 @@ Real drug names and crime-story events are fine. **Do not add real synthesis det
 ## Files
 - `src/game.js`: all game logic and balance constants, no DOM (testable in Node).
 - `src/ui.js`: rendering, input, save/load (localStorage key `backroom-save`, bump `VERSION` and extend `migrate()` in game.js when the save format changes).
-- `src/style.css`, `index.html`, `manifest.webmanifest`, `icon.svg`: the PWA.
-- `src/version.js`: build number and release notes. **On every release bump `BUILD` (currently 29) and add a `NOTES` entry**: installed copies compare `BUILD` to offer the update, and show the notes in the menu.
+- `src/style.css`, `index.html`, `manifest.webmanifest`: the PWA. Icon and logo (a burner flip phone): `icon.svg`, `icon-192.png`, `icon-512.png`, `icon-maskable.png`, `logo.svg` (shown in the ☰ menu); the Android launcher icon is an adaptive icon in `android/app/src/main/res/mipmap-*`.
+- `src/version.js`: build number and release notes. **On every release bump `BUILD` (currently 30) and add a `NOTES` entry**: installed copies compare `BUILD` to offer the update, and show the notes in the menu.
 - `sw.js`: service worker. Network-first (always tries the live site), falls back to the cache offline.
 - `test.js`: logic tests.
 - `android/`: Gradle project for a WebView app that loads `https://wh173-0u7.github.io/Drug/`. Signed with a fixed key committed in the repo (fine for sideloading, not for Play Store).
@@ -227,7 +227,7 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 - Only changes to `android/` (app name, icon, permissions) need a new APK install.
 
 ## Status / where we left off
-- Current build: **29** (see `NOTES` in `src/version.js` for per-build changes).
+- Current build: **30** (see `NOTES` in `src/version.js` for per-build changes).
 - Tests pass (`node test.js`). Every feature is checked in headless Chromium at Nothing Phone 2 size (412×915) with touch: 4 tabs, swiping, grow room, clients, the ☰ menu and the update flow, no console errors.
 - The owner has the APK installed. It loads the GitHub Pages site and updates itself (menu / auto-update), so the APK only needs reinstalling for `android/` changes.
 - Not yet played start to finish in real time: the hour-scale timings (24h grow, clients every few hours) need real playtesting.

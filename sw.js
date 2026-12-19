@@ -2,7 +2,7 @@
 // The cache name comes from src/version.js (bump BUILD there on every release, not here).
 importScripts('src/version.js');
 const CACHE = 'backroom-' + self.BUILD;
-const FILES = ['./', 'index.html', 'src/style.css', 'src/version.js', 'src/game.js', 'src/ui.js', 'manifest.webmanifest', 'icon.svg'];
+const FILES = ['./', 'index.html', 'src/style.css', 'src/version.js', 'src/game.js', 'src/ui.js', 'manifest.webmanifest', 'icon.svg', 'logo.svg', 'icon-192.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))));

@@ -428,7 +428,7 @@
     else if (!bar.dataset.toast) bar.hidden = true;
     if ($('menu').hidden) return;
     const status = { idle: 'Not checked yet', checking: 'Checking…', current: 'Up to date', offline: 'Offline, can\'t check right now', ready: `Build ${upd.live} is ready` }[upd.state];
-    let h = `<div class="sheet"><div class="row head"><b>Menu</b><button class="act ghost sm" data-menu="close">Close</button></div>`
+    let h = `<div class="sheet"><div class="row head"><span class="brand"><img src="logo.svg" alt=""><b>Back Room</b></span><button class="act ghost sm" data-menu="close">Close</button></div>`
       + seg('menu', [['activity', 'Activity'], ['updates', 'Settings' + (upd.state === 'ready' ? ' •' : '')], ['help', 'Help']]);
     if (sub.menu === 'activity') h += activityHtml();
     else if (sub.menu === 'help') h += helpHtml();
