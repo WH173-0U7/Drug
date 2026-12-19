@@ -1,6 +1,6 @@
 // Game logic (no DOM here, so it can be tested in Node).
 (function (root) {
-  const VERSION = 21; // older saves are migrated, not wiped (see migrate)
+  const VERSION = 22; // older saves are migrated, not wiped (see migrate)
   // Everything runs on the real clock (no in-game days).
   const MIN = 60000, HOUR = 60 * MIN;
   const MARKET_MS = 10 * MIN;            // prices, demand and story events refresh this often
@@ -304,13 +304,24 @@
   // Bulk discount for pills and tabs (weed uses bulk()).
   function bulkUnits(n) { return n <= 5 ? 1 : n <= 20 ? 0.9 : n <= 100 ? 0.75 : 0.6; }
   const packMult = (n) => (PACKS.slice().reverse().find(([u]) => n >= u) || PACKS[0])[1];
-  function plugCost(s, r, n) { return c2(s.plug.prices[r] * n * packMult(n)); }
+  // How the plug feels about you (trust 0-100). Steady orders and paying back on time build it; wasting their
+  // time, going quiet for weeks and owing money late wear it down. It sets your price and whether they'll front.
+  const PLUG_REL = { start: 25, frontAt: 50, frontPerTrust: 20, dueMs: 3 * 24 * HOUR, idleMs: 14 * 24 * HOUR, cutDays: 7 };
+  const plugTrust = (s) => s.plug.trust == null ? PLUG_REL.start : s.plug.trust;
+  function trustBy(s, d) { s.plug.trust = Math.max(0, Math.min(100, plugTrust(s) + d)); }
+  function plugMood(s) { const t = plugTrust(s); return t < 15 ? 'Cold' : t < 40 ? 'New' : t < 70 ? 'Solid' : 'Tight'; }
+  // Cold: they charge you more. Solid and up: a little off, up to 10% at full trust.
+  function plugMult(s) { const t = plugTrust(s); return t < 15 ? 1.15 : 1 - 0.1 * Math.max(0, (t - 40) / 60); }
+  const plugUnit = (s, r) => c2(s.plug.prices[r] * plugMult(s));
+  function plugCost(s, r, n) { return c2(s.plug.prices[r] * plugMult(s) * n * packMult(n)); }
+  const frontMax = (s) => plugTrust(s) >= PLUG_REL.frontAt ? plugTrust(s) * PLUG_REL.frontPerTrust : 0;
+  function canFront(s, cost) { return !s.plug.debt && !s.plug.cut && cost <= frontMax(s); }
   // Your plug is a contact you text. One plug at a time; if this one ever gets burned, you'd need a new
   // one (newPlug), with a new name and number.
   const SLANG = { adderall: 'addy', xanax: 'bars', mdma: 'molly', lsd: 'tabs' };
   function newPlug(s) {
     const id = clientName(s);
-    Object.assign(s.plug, { name: id.name, nick: id.nick, phone: id.phone, msgs: [], unread: true, since: s.now || Date.now() });
+    Object.assign(s.plug, { name: id.name, nick: id.nick, phone: id.phone, msgs: [], unread: true, since: s.now || Date.now(), trust: PLUG_REL.start, idle: 0, debt: null, cut: false, front: null });
     plugSays(s, `yo it's ${id.nick || id.name.split(' ')[0]}. heard you need a plug. ask what I got`);
   }
   function plugMsg(s, me, text) { msg(s.plug, me, text, s.now || Date.now()); if (!me) s.plug.unread = true; }
@@ -319,11 +330,13 @@
   function plugAsk(s, what) {
     if (what === 'menu') {
       plugMsg(s, true, pick(['what you got?', 'what you working with', "what's on the menu"]));
-      plugSays(s, 'got ' + Object.keys(PLUG).map((r) => `${SLANG[r]} ${cash(s.plug.prices[r])}`).join(', ') + ' each');
+      plugSays(s, 'got ' + Object.keys(PLUG).map((r) => `${SLANG[r]} ${cash(plugUnit(s, r))}`).join(', ') + ' each' + (plugMult(s) > 1 ? '. prices went up for you' : ''));
     } else if (what === 'deals') {
       plugMsg(s, true, pick(['any deals?', 'better price if I get more?', 'what if I buy bulk']));
       const off = PACKS.slice(1).map(([n, m]) => `${n}+ ${Math.round((1 - m) * 100)}% off`).join(', ');
+      const t = plugTrust(s);
       plugSays(s, `${off}. ${PLUG_MAX.toLocaleString('en-US')} max a drop`);
+      plugSays(s, t < 15 ? "honestly you ain't been good to me. prices are what they are" : t < 40 ? 'keep it steady and I look after you' : t < PLUG_REL.frontAt ? "you're good people. keep it up and I'll front you sometimes" : `you're good with me. I can front you up to ${cash(frontMax(s))} if you're ever short`);
     } else return false;
     return true;
   }
@@ -331,17 +344,69 @@
     if (!PLUG[r] || !Number.isInteger(n) || n < 1 || n > PLUG_MAX) return false;
     const cost = plugCost(s, r, n);
     plugMsg(s, true, pick([`need ${n} ${SLANG[r]}`, `can you do ${n} ${SLANG[r]}?`, `${n} ${SLANG[r]}`]));
-    if (s.cash < cost) { plugSays(s, `that's ${cash(cost)}. you're short. hit me when you got it`); return false; }
+    if (s.plug.cut) { plugSays(s, `nah. not till I get my ${cash(s.plug.debt.amount)}`); return false; }
+    s.plug.front = null;
+    if (s.cash < cost) {
+      if (canFront(s, cost)) { s.plug.front = { item: r, qty: n, cost }; plugSays(s, `that's ${cash(cost)}. you're short but you're good with me. I can front it, ${cash(cost)} back in 3 days`); return false; }
+      plugSays(s, pick([`that's ${cash(cost)}. you're short. don't hit me till you got it`, `${cash(cost)}. you don't have it. stop wasting my time`]));
+      trustBy(s, -2); return false;
+    }
     s.cash = c2(s.cash - cost);
-    const eta = rnd(...PLUG_MS);
-    s.plug.orders.push({ item: r, qty: n, eta });
-    plugSays(s, `${cash(cost)}, sent. ${pick(['dropping it off', 'be there', 'pulling up'])} in ~${Math.round(eta / HOUR)}h`);
-    if (!s.plug.seen[r] && !selling(s, r)) { s.menu[r] = true; say(s, `You're now selling ${PLUG[r].name} (turn it off in Clients › Chats).`, 'client'); } // first order: let people know
-    s.plug.seen[r] = Math.max(s.plug.seen[r] || 0, n); // your biggest order of it (unlocks bulk)
+    plugSays(s, `${cash(cost)}, sent. ${pick(['dropping it off', 'be there', 'pulling up'])} in ~${Math.round(dispatch(s, r, n, cost) / HOUR)}h`);
     say(s, `Texted ${s.plug.name} for ${amount(r, n)} (${cash(cost)}). Drop-off in a few hours.`, 'sale');
     return true;
   }
+  function dispatch(s, r, n, cost) {
+    const eta = rnd(...PLUG_MS);
+    s.plug.orders.push({ item: r, qty: n, eta });
+    if (!s.plug.seen[r] && !selling(s, r)) { s.menu[r] = true; say(s, `You're now selling ${PLUG[r].name} (turn it off in Clients › Chats).`, 'client'); } // first order: let people know
+    s.plug.seen[r] = Math.max(s.plug.seen[r] || 0, n); // your biggest order of it (unlocks bulk)
+    trustBy(s, 2 + Math.min(6, cost / 250)); s.plug.idle = 0;
+    return eta;
+  }
+  // Answer a front offer: take it (you owe the full price in 3 days) or pass.
+  function takeFront(s, yes) {
+    const f = s.plug.front;
+    if (!f) return false;
+    s.plug.front = null;
+    if (!yes) { plugMsg(s, true, pick(["nah I'm good", "I'll wait till I got it"])); plugSays(s, 'bet'); return true; }
+    if (!canFront(s, f.cost)) return false;
+    plugMsg(s, true, pick(['bet, appreciate you', "say less. I'll have it back"]));
+    s.plug.debt = { amount: f.cost, due: PLUG_REL.dueMs, nags: 0 };
+    plugSays(s, `sent. ${cash(f.cost)}, 3 days. pulling up in ~${Math.round(dispatch(s, f.item, f.qty, f.cost) / HOUR)}h`);
+    say(s, `${s.plug.name} fronted you ${amount(f.item, f.qty)}. You owe ${cash(f.cost)} in 3 days.`, 'sale');
+    return true;
+  }
+  // Pay back what you owe (all of it, or what you have).
+  function payPlug(s) {
+    const d = s.plug.debt;
+    if (!d || s.cash <= 0) return false;
+    const pay = c2(Math.min(s.cash, d.amount));
+    s.cash = c2(s.cash - pay); d.amount = c2(d.amount - pay);
+    plugMsg(s, true, `sent you ${cash(pay)}`);
+    say(s, `Paid ${s.plug.name} ${cash(pay)}.`, 'sale');
+    if (d.amount > 0) { plugSays(s, `got it. still ${cash(d.amount)}`); return true; }
+    s.plug.debt = null;
+    if (s.plug.cut) { s.plug.cut = false; trustBy(s, Math.max(0, 10 - plugTrust(s))); plugSays(s, "we good. don't do that to me again"); }
+    else if (d.due > 0) { trustBy(s, 5); plugSays(s, pick(['appreciate you. good doing business', 'on time. that\'s what I like'])); }
+    else { trustBy(s, 1); plugSays(s, 'about time'); }
+    return true;
+  }
   function plugClock(s, ms) {
+    const P = s.plug;
+    // Going quiet for weeks: they move on a little (not below "New").
+    P.idle = (P.idle || 0) + ms;
+    if (P.idle > PLUG_REL.idleMs && plugTrust(s) > 20) P.trust = Math.max(20, plugTrust(s) - ms / (24 * HOUR));
+    const d = P.debt;
+    if (d) {
+      d.due -= ms;
+      // Late: a text a day, trust drops, and after a week they stop serving you until you pay.
+      while (d.due <= 0 && d.nags < Math.floor(-d.due / (24 * HOUR)) + 1 && !P.cut) {
+        d.nags++;
+        if (d.nags > PLUG_REL.cutDays) { P.cut = true; P.trust = 0; plugSays(s, `you're cut off till I get my ${cash(d.amount)}`); say(s, `${P.name} cut you off over the ${cash(d.amount)} you owe.`, 'sale'); }
+        else { trustBy(s, d.nags === 1 ? -10 : -5); plugSays(s, d.nags === 1 ? `it's been 3 days. where's my ${cash(d.amount)}?` : pick([`${cash(d.amount)}. today.`, "you ignoring me?", `I'm not playing. ${cash(d.amount)}`])); say(s, `${P.name} wants the ${cash(d.amount)} you owe.`, 'sale'); }
+      }
+    }
     for (const o of s.plug.orders.slice()) {
       o.eta -= ms;
       if (o.eta > 0) continue;
@@ -384,6 +449,11 @@
     group(dried, 3000, (g) => g.length === 1 ? 'A batch is done drying. Trim and bag it.' : `${g.length} batches are done drying. Trim and bag them.`);
     s.plug.orders.forEach((o, i) => out.push({ kind: 'delivery', id: 4000 + i, ms: o.eta, title: s.plug.name || 'Your plug',
       text: `${pick(['outside', 'dropped. check the spot', 'left it where we said'])} (${o.qty} ${SLANG[o.item]})` }));
+    const P = s.plug;
+    if (P.debt && !P.cut && P.debt.nags === 0) out.push({ kind: 'delivery', id: 4100, ms: P.debt.due, title: P.name || 'Your plug', text: `it's been 3 days. where's my ${cash(P.debt.amount)}?` });
+    // Clients who'll text you (their next request), soonest first.
+    s.clients.filter((c) => !(c.want > 0) && c.wait > 0 && nextText(s, c)).sort((a, b) => a.wait - b.wait).slice(0, 12)
+      .forEach((c, i) => out.push({ kind: 'client', id: 6000 + i, ms: c.wait, title: who(c), text: c.next.text }));
     if (s.task && s.task.kind === 'shift') out.push({ kind: 'job', id: 5000, ms: s.task.remaining, title: 'Day job', text: `Shift's over. +${cash(ACTIONS.shift.pay)}.` });
     return out.filter((e) => e.ms > 0 && e.ms <= MAX_OFFLINE_MS);
   }
@@ -448,7 +518,7 @@
       demand: { weed: 1, cocaine: 1, meth: 1, adderall: 1, xanax: 1, mdma: 1, lsd: 1 },
       menu: { weed: true, adderall: false, xanax: false, mdma: false, lsd: false }, // what you're selling (clients only ask for these)
       buzz: 0, // recent sales: word of mouth (fades over a few days)
-      plug: { orders: [], seen: {}, prices: { adderall: 3, xanax: 2, mdma: 6, lsd: 3 } }, // orders: [{ item, qty, eta }]; seen = biggest order per item
+      plug: { trust: PLUG_REL.start, idle: 0, debt: null, cut: false, front: null, orders: [], seen: {}, prices: { adderall: 3, xanax: 2, mdma: 6, lsd: 3 } }, // orders: [{ item, qty, eta }]; seen = biggest order per item
       job: null, // { recipe, remaining }
       up: { speed: 0, batch: 0, lawyer: 0, stash: 0, drip: 0 },
       pots: [], tools: Object.fromEntries(Object.keys(TOOLS).map((k) => [k, 0])),
@@ -565,6 +635,11 @@
       for (const w of s.workers) w.shift = 0; // crew now work booked, paid shifts
       s.v = 21;
     }
+    if (s.v === 21) { // the plug relationship: trust, fronts and debts
+      const P = s.plug, big = Object.values(P.seen || {}).reduce((a, n) => a + n, 0);
+      Object.assign(P, { trust: Math.min(45, PLUG_REL.start + 5 * Object.keys(P.seen || {}).length + Math.min(10, big / 100)), idle: 0, debt: null, cut: false, front: null });
+      s.v = 22;
+    }
     return s;
   }
 
@@ -592,7 +667,7 @@
   }
 
   // Log entry with game-clock time and a category: sale, grow, client, crew, heat, news, base, system.
-  function say(s, msg, cat = 'news') { s.log.unshift({ t: s.now || Date.now(), cat, msg }); if (s.log.length > 100) s.log.pop(); }
+  function say(s, msg, cat = 'news') { s.log.unshift({ t: s.now || Date.now(), cat, msg }); if (s.log.length > 100) s.log.pop(); if (s._away) s._away.push({ cat, msg }); }
   const rnd = (a, b) => a + Math.random() * (b - a);
 
   function batchSize(s) { return 4 + 2 * s.up.batch; }
@@ -817,6 +892,13 @@
   const callName = (c) => c.nick || c.name.split(' ')[0]; // what friends call them
   const fill = (t, o) => t.replace('{a}', o.a).replace('{v}', o.v || 'a friend');
   // A client's usual order for each thing they buy.
+  // Decide now what a client's next text will say, so a phone notification can show it ahead of time.
+  function nextText(s, c) {
+    const on = (c.items || [itemOf(c)]).filter((r) => selling(s, r));
+    if (!on.length) return null;
+    if (!c.next || !on.includes(c.next.item)) { const item = pick(on); c.next = { item, text: fill(pick(ASK), { a: amount(item, (c.usual && c.usual[item]) || c.qty) }) }; }
+    return c.next.text;
+  }
   function texts(s, c, first) {
     const a = amount(c.item, c.qty);
     msg(c, false, fill(first ? (c.vouch ? pick(VOUCHED) : pick(FIRST)) : pick(ASK), { a, v: c.vouch && callName(s.clients.find((x) => x.name === c.vouch) || { name: c.vouch }) }), s.now);
@@ -898,8 +980,9 @@
             continue;
           }
           c.want = tierOf(c).patienceMs; c.offered = false;
-          c.item = pick(on); c.qty = (c.usual && c.usual[c.item]) || c.qty;
-          texts(s, c);
+          const nx = c.next && on.includes(c.next.item) ? c.next : null; delete c.next; // what the phone notification already said
+          c.item = nx ? nx.item : pick(on); c.qty = (c.usual && c.usual[c.item]) || c.qty;
+          if (nx) msg(c, false, nx.text, s.now); else texts(s, c);
           say(s, `${who(c)} texted: wants ${amount(itemOf(c), c.qty)}.`, 'client');
         }
       }
@@ -1119,7 +1202,7 @@
     qty = Math.min(qty, s.prod[r]);
     if (qty <= 0) return 0;
     const earn = c2(productPrice(s, r, d) * qty * mult);
-    s.prod[r] = g1(s.prod[r] - qty); s.cash += earn; s.stats.earned += earn;
+    s.prod[r] = g1(s.prod[r] - qty); s.cash += earn; s.stats.earned += earn; s.stats.sales = (s.stats.sales || 0) + 1;
     if (onSold) onSold(earn); // logged before anything the sale leads to
     // Saturating the market; reputation moves per sale. Pure product earns REP, cut product costs it.
     s.demand[r] = Math.max(0.5, s.demand[r] - (PLUG[r] ? 0.003 : RECIPES[r].grams ? 0.002 : 0.02) * qty);
@@ -1227,23 +1310,46 @@
     advance(s, ms, false);
   }
 
+  // "While you were away": what happened, and what's waiting for you now.
+  function awaySummary(s, gap, was, got) {
+    const L = [], n = (k, w) => `${k} ${w}${k === 1 ? '' : 's'}`, has = (re) => got.filter((e) => re.test(e.msg));
+    const sales = (s.stats.sales || 0) - was.sales, earned = c2(s.stats.earned - was.earned);
+    if (sales > 0) L.push(['💵', `Sold ${n(sales, 'order')} for ${cash(earned)}`]);
+    const job = has(/^Worked a shift/).length; if (job) L.push(['🧾', `Day job: ${n(job, 'shift')} done, +${cash(job * ACTIONS.shift.pay)}`]);
+    const bills = c2((s.stats.bills || 0) - was.bills); if (bills > 0) L.push(['🏠', `Paid ${cash(bills)} in rent and bills`]);
+    for (const e of has(/dropped off/)) L.push(['📦', e.msg]);
+    for (const e of has(/fronted|wants the|cut you off/)) L.push(['🤝', e.msg]);
+    const fresh = s.clients.filter((c) => !was.clients.has(c.name)).length; if (fresh) L.push(['📱', `${n(fresh, 'new client')} reached out`]);
+    const lost = has(/found another dealer|stopped hitting you up/).length; if (lost) L.push(['👋', `Lost ${n(lost, 'client')}`]);
+    const waiting = s.clients.filter((c) => c.want > 0).length; if (waiting) L.push(['💬', `${n(waiting, 'text')} waiting on an answer`]);
+    const ready = s.pots.filter((p) => plantStage(p) === 'ready').length; if (ready) L.push(['🌿', `${n(ready, 'plant')} ready to harvest`]);
+    const dryPots = s.pots.filter((p) => p.state === 'growing' && p.growth < 1 && p.water <= 0 && p.growth > 0).length; if (dryPots) L.push(['💧', `${n(dryPots, 'pot')} dried out and stopped growing`]);
+    const dried = s.drying.filter((d) => d.remaining <= 0).length; if (dried) L.push(['✂️', `${dried === 1 ? 'A batch is' : dried + ' batches are'} done drying, ready to trim`]);
+    for (const e of got.filter((x) => x.cat === 'crew' || x.cat === 'heat')) L.push([e.cat === 'heat' ? '🚨' : '👥', e.msg]);
+    const net = c2(s.cash - was.cash);
+    return { gap, net, lines: L.slice(0, 14) };
+  }
   function catchUp(s, now) {
     const gap = Math.min(MAX_OFFLINE_MS, Math.max(0, now - s.lastSeen));
     if (gap > 5000) {
       // Offline progress: chores and cooks finish, plants grow while they have water, clients keep
       // their own clocks, prices move. No raids, story events or plant deaths while away.
       s.now = s.lastSeen;
+      const was = { cash: s.cash, earned: s.stats.earned, sales: s.stats.sales || 0, bills: s.stats.bills || 0, clients: new Set(s.clients.map((c) => c.name)) };
+      s._away = [];
       // In 1-minute steps so your crew keeps working while you're away.
       for (let left = gap; left > 0; left -= MIN) advance(s, Math.min(MIN, left), true);
       s.marketClock += gap;
       let n = 0;
       while (s.marketClock >= MARKET_MS) { s.marketClock -= MARKET_MS; if (n++ < 50) marketUpdate(s, true); }
+      const got = s._away; delete s._away;
+      if (gap >= 15 * MIN) s.away = awaySummary(s, gap, was, got);
       say(s, `Welcome back. You were away ${dur(gap)}.`, 'system');
     }
     s.lastSeen = now; s.now = now;
   }
 
-  const api = { upcoming, shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, PLUG_MAX, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, bigMax, slotsUsed, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, copChance, cutOff, clientName, makeListing, moveBlock, moveTo, clientMax, baseRaidChance, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
+  const api = { plugClock, PLUG_REL, plugTrust, plugMood, plugMult, plugUnit, canFront, frontMax, takeFront, payPlug, nextText, awaySummary, upcoming, shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, PLUG_MAX, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, bigMax, slotsUsed, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, copChance, cutOff, clientName, makeListing, moveBlock, moveTo, clientMax, baseRaidChance, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
     sell, bustChance, productPrice, buyUpgrade, tick, catchUp, batchSize, jobTime, unlocked };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);

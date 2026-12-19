@@ -385,7 +385,7 @@ console.log('ok bases');
   const p = G.newState(); p.cash = 20;
   assert(p.plug.name && p.plug.phone && p.plug.msgs.length === 1, 'plug says hi');
   assert(G.plugAsk(p, 'menu') && /addy \$3\.00/.test(p.plug.msgs[p.plug.msgs.length - 1].text));
-  assert(G.plugAsk(p, 'deals') && /50\+ 10% off/.test(p.plug.msgs[p.plug.msgs.length - 1].text));
+  assert(G.plugAsk(p, 'deals') && /50\+ 10% off/.test(p.plug.msgs[p.plug.msgs.length - 2].text));
   assert(!G.plugOrder(p, 'adderall', 10) && /short/.test(p.plug.msgs[p.plug.msgs.length - 1].text), 'plug tells you you are short');
   p.cash = 100; assert(G.plugOrder(p, 'adderall', 10)); G.tick(p, 5 * G.HOUR); assert.strictEqual(p.prod.adderall, 10);
   assert(p.names.includes(p.plug.name), 'plug name is retired too');
@@ -408,3 +408,29 @@ console.log('ok bases');
   st.workers.push({ name: 'G', role: 'grower', shift: 48 * G.HOUR, task: null });
   assert.strictEqual(G.upcoming(st).filter((e) => e.kind === 'grow').length, 0, 'grower on shift handles it');
   console.log('ok notifications'); }
+// plug relationship: trust, prices, fronts, debts
+{ const st = G.newState(), P = st.plug, D = 24 * G.HOUR;
+  assert.strictEqual(G.plugTrust(st), G.PLUG_REL.start); assert.strictEqual(G.plugMult(st), 1);
+  st.cash = 0; assert(!G.plugOrder(st, 'xanax', 10)); assert(G.plugTrust(st) < G.PLUG_REL.start, 'wasting their time costs trust'); assert(!P.front, 'no front for a new plug');
+  P.trust = 10; assert(G.plugMult(st) > 1, 'cold plug charges more'); P.trust = 100; assert(G.plugMult(st) < 1, 'tight plug gives a break');
+  P.trust = 60; st.cash = 0; assert(!G.plugOrder(st, 'xanax', 10)); assert(P.front, 'solid plug offers a front');
+  const cost = P.front.cost; assert(G.takeFront(st, true)); assert.strictEqual(P.debt.amount, cost); assert.strictEqual(P.orders.length, 1);
+  assert(!G.plugOrder(st, 'xanax', 10) && !P.front, 'one front at a time');
+  st.cash = cost; const t0 = G.plugTrust(st); assert(G.payPlug(st)); assert(!P.debt && G.plugTrust(st) > t0, 'paid on time');
+  // late: nags, then cut off after a week, then paying fixes it
+  st.cash = 0; assert(!G.plugOrder(st, 'xanax', 10)); assert(G.takeFront(st, true));
+  const tBefore = G.plugTrust(st); G.plugClock(st, 3 * D + G.MIN); assert(G.plugTrust(st) < tBefore && P.debt.nags === 1);
+  G.plugClock(st, 8 * D); assert(P.cut && G.plugTrust(st) === 0);
+  st.cash = 1e4; assert(!G.plugOrder(st, 'xanax', 10), 'cut off'); assert(G.payPlug(st)); assert(!P.cut && G.plugTrust(st) === 10); assert(G.plugOrder(st, 'xanax', 10));
+  assert(G.upcoming(st).some((e) => e.kind === 'delivery'));
+  // migration from v21
+  const old = JSON.parse(JSON.stringify(G.newState())); old.v = 21; for (const k of ['trust', 'idle', 'debt', 'cut', 'front']) delete old.plug[k]; old.plug.seen = { xanax: 100 };
+  const m = G.migrate(old); assert.strictEqual(m.v, G.VERSION); assert(m.plug.trust > G.PLUG_REL.start && m.plug.debt === null);
+  console.log('ok plug relationship'); }
+// client texts as notifications, and the away summary
+{ const st = G.newState(); st.cash = 0; G.addClient(st, 'docks'); const c = st.clients[0]; c.want = 0; c.wait = G.HOUR;
+  const e = G.upcoming(st).find((x) => x.kind === 'client'); assert(e && e.ms === G.HOUR && e.text);
+  G.tick(st, G.HOUR + G.MIN); assert(c.want > 0 && c.msgs[c.msgs.length - 1].text === e.text, 'the text matches the notification');
+  const st2 = G.newState(); st2.lastSeen = Date.now() - 6 * G.HOUR; st2.task = { kind: 'shift', remaining: G.HOUR, total: 4 * G.HOUR };
+  G.catchUp(st2, Date.now()); assert(st2.away && st2.away.lines.some(([, t]) => /Day job/.test(t)), 'summary mentions the shift'); assert(!('_away' in st2));
+  console.log('ok away'); }

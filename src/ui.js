@@ -11,7 +11,8 @@
   const $ = (id) => document.getElementById(id);
   const money = G.cash; // $1,234.56
   let wiped = false, eraseSel = false;
-  const save = () => { if (wiped) return; s.lastSeen = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} };
+  const save = () => { if (wiped) return; s.lastSeen = Math.min(Date.now(), s.now || Date.now()); // how far the game has actually run, so a paused app catches up later
+    try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} };
 
   const secs = G.dur; // 45s, 12m 05s, 2h 05m 30s
   const STAGE = { empty: 'Empty', soil: 'Soil ready', seedling: 'Seedling', vegetative: 'Vegetative', flowering: 'Flowering', ready: 'Ready', dead: 'Dead' };
@@ -83,10 +84,13 @@
   // Your plug: a text thread. Ask what they've got, ask about deals, or text an order (product + how many).
   function plugView() {
     const P = s.plug; P.unread = false;
-    let h = `<div class="chathead"><button class="back" data-chat="">‹</button>${plugAvatar()}<div class="main"><b>${P.name}${P.nick ? ` <em>“${P.nick}”</em>` : ''}</b><span class="sub">${P.phone} · <span class="tier">Plug</span></span></div></div>`;
+    let h = `<div class="chathead"><button class="back" data-chat="">‹</button>${plugAvatar()}<div class="main"><b>${P.name}${P.nick ? ` <em>“${P.nick}”</em>` : ''}</b><span class="sub">${P.phone} · <span class="tier">Plug</span> · <span class="mood m-${G.plugMood(s).toLowerCase()}">${G.plugMood(s)}</span></span></div></div>`;
     h += '<div class="thread">' + (P.msgs || []).map((m) => `<div class="bub ${m.me ? 'me' : ''}">${m.text}<i>${ago(m.t)}</i></div>`).join('') + '</div>';
     const acts = [];
     P.orders.forEach((o, k) => acts.push(`<span class="due">📦 ${G.amount(o.item, o.qty)} · <span data-live="plug:${k}"></span></span>`));
+    if (P.front) acts.push(`<div class="btns">${btn('data-front="1"', `Take the front · owe ${money(P.front.cost)}`)}${btn('data-front="0"', 'Nah', true, 'ghost')}</div>`);
+    if (P.debt) acts.push(`<span class="due ${P.debt.due <= 0 ? 'late' : ''}">💸 You owe ${money(P.debt.amount)} · ${P.cut ? "cut off till it's paid" : P.debt.due > 0 ? 'due in <span data-live="plugdebt"></span>' : 'late'}</span>`,
+      btn('data-payplug="1"', s.cash >= P.debt.amount ? `Pay back ${money(P.debt.amount)}` : `Pay ${money(s.cash)} of it`, s.cash > 0));
     acts.push(`<div class="chips">${btn('data-plugask="menu"', 'What you got?', true, 'ghost sm')}${btn('data-plugask="deals"', 'Any deals?', true, 'ghost sm')}</div>`);
     if (!G.PLUG[qin.plugr]) qin.plugr = 'adderall';
     acts.push(`<div class="qtyrow offer"><select data-q="plugr">${Object.keys(G.PLUG).map((r) => `<option value="${r}" ${qin.plugr === r ? 'selected' : ''}>${G.PLUG[r].name} (${s.prod[r] || 0})</option>`).join('')}</select>${qtyRow('plugo', 10, 1, G.PLUG_MAX, 1)}</div>`);
@@ -363,6 +367,20 @@
     if (html !== lastHtml && !typing) { $('view').innerHTML = html; lastHtml = html; }
     syncDial();
     updateLive();
+    awayView();
+  }
+  // "While you were away" card, shown once after time away until you close it.
+  let awayShown = null;
+  const roughly = (ms) => { const m = Math.round(ms / 60000), h = Math.floor(m / 60), d = Math.floor(h / 24); return d ? `${d}d ${h % 24}h` : h ? `${h}h ${m % 60}m` : `${m}m`; };
+  function awayView() {
+    const A = s.away || null;
+    if (A === awayShown) return;
+    awayShown = A;
+    const el = $('away');
+    if (!A) { el.hidden = true; el.innerHTML = ''; return; }
+    el.innerHTML = `<div class="card"><b>While you were away</b><span class="sub">${roughly(A.gap)} · cash ${A.net >= 0 ? '+' : ''}${money(A.net)}</span>
+      <ul>${A.lines.length ? A.lines.map(([i, t]) => `<li><span>${i}</span>${t}</li>`).join('') : '<li><span>😴</span>Quiet. Nothing much happened.</li>'}</ul>${btn('data-away="1"', 'Got it')}</div>`;
+    el.hidden = false;
   }
 
   const pct = (f) => Math.max(0, Math.min(100, f * 100)) + '%';
@@ -378,6 +396,7 @@
       else if (k === 'dry' && s.drying[+i]) el.textContent = secs(s.drying[+i].remaining);
       else if (k === 'listing' && s.listings && s.listings[+i]) el.textContent = secs(s.listings[+i].expires);
       else if (k === 'rentdue') el.textContent = secs(s.rent.due);
+      else if (k === 'plugdebt' && s.plug.debt) el.textContent = secs(s.plug.debt.due);
       else if (k === 'plug' && s.plug.orders[+i]) el.textContent = secs(s.plug.orders[+i].eta);
       else if (k === 'shift' && s.workers[+i]) el.textContent = secs(s.workers[+i].shift);
       else if (k === 'evict') el.textContent = secs(G.EVICT_MS - s.rent.late);
@@ -484,6 +503,9 @@
     const mn = e.target.closest("[data-selling]"); if (mn) { G.setMenu(s, mn.dataset.selling, !G.selling(s, mn.dataset.selling)); render(); save(); return; }
     const dc = e.target.closest('[data-decline]'); if (dc) { G.decline(s, ck(dc.dataset.decline)); render(); save(); $('view').scrollTop = 1e6; return; }
     const dm = e.target.closest('[data-dismiss]'); if (dm) { s.introHidden = true; render(); save(); return; }
+    const fr = e.target.closest('[data-front]'); if (fr) { G.takeFront(s, fr.dataset.front === '1'); render(); save(); $('view').scrollTop = 1e6; return; }
+    if (e.target.closest('[data-payplug]')) { G.payPlug(s); render(); save(); $('view').scrollTop = 1e6; return; }
+    if (e.target.closest('[data-away]')) { s.away = null; save(); render(); return; }
     const pa = e.target.closest('[data-plugask]'); if (pa) { G.plugAsk(s, pa.dataset.plugask); render(); save(); $('view').scrollTop = 1e6; return; }
     const qg = e.target.closest('[data-qgo]');
     if (qg) {
@@ -519,7 +541,8 @@
   let last = Date.now(), lastRender = 0;
   function frame() {
     const now = Date.now();
-    if (now > last) { G.tick(s, Math.min(now - last, 5000)); last = now; }
+    if (now - last > 5000) { s.lastSeen = s.now; G.catchUp(s, now); last = now; } // the phone paused us: catch up properly
+    else if (now > last) { G.tick(s, now - last); last = now; }
     if (now - lastRender >= 250) { render(); lastRender = now; } else updateLive();
     requestAnimationFrame(frame);
   }
@@ -593,7 +616,7 @@
   const inApp = /; wv\)/.test(navigator.userAgent) || !!window.BurnerHaptics;
   const notifyOk = () => { try { return !!window.BurnerNotify && window.BurnerNotify.allowed(); } catch (e) { return false; } };
   // Alerts while the app is closed: handed to the phone when you leave, cleared when you're back.
-  const ALERTS = { grow: 'Grow', delivery: 'Deliveries', job: 'Day job' };
+  const ALERTS = { client: 'Client texts', grow: 'Grow', delivery: 'Plug', job: 'Day job' };
   const alertOn = (k) => localStorage.getItem('alert:' + k) !== 'off';
   function scheduleAlerts() {
     const N = window.BurnerNotify;
@@ -610,7 +633,7 @@
     if (!v) return label('Phone') + `<div class="list"><div class="pad"><b>Old app version</b><span class="sub">Vibration and notifications need a newer APK. Install it over this one (your save is kept):</span>
       <div class="btns" style="margin-top:10px"><a class="act" href="${apk}">Download the latest APK</a></div></div></div>`;
     const canSchedule = !!(N && N.schedule);
-    const alerts = !canSchedule ? `<span class="sub" style="margin-top:10px">Alerts for harvests, deliveries and your day job need the newest APK: <a href="${apk}">download it</a> and install it over this one (your save is kept).</span>`
+    const alerts = !canSchedule ? `<span class="sub" style="margin-top:10px">Alerts for client texts, harvests, the plug and your day job need the newest APK: <a href="${apk}">download it</a> and install it over this one (your save is kept).</span>`
       : notifyOk() ? `<span class="sub" style="margin-top:10px">Notify me while the app is closed:</span><div class="chips">${Object.entries(ALERTS).map(([k, n]) => `<button class="chip ${alertOn(k) ? 'on' : ''}" data-alert="${k}">${alertOn(k) ? '✓ ' : ''}${n}</button>`).join('')}</div>` : '';
     return label('Phone') + `<div class="list"><div class="pad"><b>App connected ✓</b><span class="sub">Vibration: on · Notifications: ${notifyOk() ? 'allowed ✓' : 'not allowed'}</span>
       <div class="btns" style="margin-top:10px">${btn('data-menu="buzz"', 'Test vibration', true, 'ghost')}${N && !notifyOk() ? btn('data-menu="notify"', 'Allow notifications') : ''}${N && notifyOk() ? btn('data-menu="testnote"', 'Test notification', true, 'ghost') : ''}</div>${alerts}</div></div>`;

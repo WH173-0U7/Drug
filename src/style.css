@@ -222,3 +222,15 @@ button.tile:active{transform:scale(.96)}
 #dial .needle{position:absolute;left:50%;top:0;margin-left:-6px;border:6px solid transparent;border-top:7px solid var(--acc);border-bottom:0;pointer-events:none;transform-origin:50% 0}
 #dial.tick .window{animation:tick .12s ease-out}
 @keyframes tick{40%{transform:scaleX(1.06)}}
+
+/* "While you were away" */
+#away{position:fixed;inset:0;z-index:11;background:rgba(3,5,10,.6);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:20px;animation:fade .2s ease-out}
+#away[hidden]{display:none}
+#away .card{background:var(--bg);border:1px solid var(--line);border-radius:20px;padding:18px 16px;width:100%;max-width:380px;max-height:80vh;overflow-y:auto;box-shadow:0 10px 40px rgba(0,0,0,.4);animation:up .25s cubic-bezier(.2,.8,.2,1)}
+#away .card>b{font-size:18px;display:block}
+#away ul{list-style:none;margin:12px 0 14px;padding:0}
+#away li{display:flex;gap:10px;padding:7px 0;border-top:1px solid var(--line);font-size:14px}
+#away li span{flex:none;width:22px;text-align:center}
+#away .act{width:100%}
+.mood{font-weight:600}.mood.m-cold{color:#e5484d}.mood.m-new{color:var(--dim)}.mood.m-solid{color:#3dd68c}.mood.m-tight{color:var(--acc)}
+.due.late{color:#e5484d}
