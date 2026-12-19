@@ -57,7 +57,7 @@
     const B = G.base(s), next = G.BASES[(s.base || 0) + 1];
     let h = label('Your base') + `<div class="list"><div class="pad"><b>🏠 ${B.name}</b><span class="sub">${B.desc}</span>
       <div class="stats"><div><b>${s.pots.length}/${G.maxPots(s)}</b><span>pots</span></div><div><b>${s.workers.length}/${G.crewMax(s)}</b><span>crew</span></div>
-      <div><b>${B.lab ? 'Yes' : 'No'}</b><span>lab space</span></div><div><b>${money(B.rentMonth)}</b><span>rent / mo</span></div></div></div></div>`;
+      <div><b>${money(G.powerPerDay(s))}</b><span>power / day</span></div><div><b>${money(B.rentMonth)}</b><span>rent / mo</span></div></div></div></div>`;
     // First-time checklist: what you start with and what to do.
     if (!s.stats.earned || !s.stats.grown) {
       const grew = s.pots.some((p) => p.state !== 'empty') || s.drying.length || s.stats.grown > 0;
@@ -145,7 +145,7 @@
         // Sell back used (half price), two taps.
         const sellB = n ? btn(`data-sellgear="${id}"`, sellSel === id ? 'Sure?' : `Sell ${money(T.cost / 2)}`, true, sellSel === id ? 'danger sm' : 'ghost sm') : '';
         if (!T.covers && id !== 'tent') return item(T.name, `${money(T.cost)} · ${T.desc}`, n ? `<div class="btns col"><span class="ok">Owned ✓</span>${sellB}</div>` : btn(`data-tool="${id}"`, 'Buy', s.cash >= T.cost));
-        const cov = T.covers ? `<br>Each covers ${T.covers} pots · ${Math.min(s.pots.length, n * T.covers)}/${s.pots.length} of your pots covered` : `<br>${n}/${max} tents fit here`;
+        const cov = T.covers ? `<br>Each covers ${T.covers} pots${T.power ? ` · power ${money(T.power)}/day while running` : ''} · ${Math.min(s.pots.length, n * T.covers)}/${s.pots.length} of your pots covered` : `<br>${n}/${max} tents fit here`;
         return item(`${T.name} <em>${n}${T.covers ? '' : '/' + max}</em>`, `${money(T.cost)} each · ${T.desc}${cov}`, `<div class="btns col">${n >= max ? '<span class="ok">Enough ✓</span>' : btn(`data-tool="${id}"`, '+1', s.cash >= T.cost)}${sellB}</div>`);
       };
       if (sub.shop === 'basics') {
@@ -254,13 +254,13 @@
       <li><b>Grow:</b> fill → plant → water (lasts ~6 h) → harvest after ~24 h of watered growth → dry 3 h (a rack and dehumidifier keep quality up) → trim. ~100 g per healthy plant. 1 real hour ≈ 4 days of plant life.</li>
       <li>You do one chore at a time. A dry plant stops growing and dies after ~6 h (never while you're away).</li>
       <li><b>Clients:</b> they text when they want weed and wait up to 3 h. Ignore 3 times and they leave. New ones find you (Find speeds it up), but only as many as your REP allows and your pots and stock can keep supplied.</li>
-      <li><b>Your base</b> (Home) sets the limits: pot space, crew, which equipment fits, upgrade caps and lab space. Rent is charged by the hour. To move, buy a smartphone and browse listings: each place has its own price, rent and space.</li>
+      <li><b>Your base</b> (Home) sets the limits: pot space, crew, which equipment fits, upgrade caps and lab space. Rent is charged by the hour. Lights, fans, AC, dehumidifiers and carbon filters also run up a power bill while plants are growing (shown on Home). To move, buy a smartphone and browse listings: each place has its own price, rent and space.</li>
       <li><b>Gear</b> (Shop › Basics / Grow / Harvest / Stealth): a light timer is needed to flower. Bulky gear covers a few pots per unit, so bigger grows need more units. Bigger places fit bigger gear.</li>
       <li><b>Crew:</b> clients who've bought ${G.CREW.trustBuys}+ times (★) can be hired. Growers do chores for $${G.CREW.roles.grower.wagePerHour}/h; runners deliver for a ${G.CREW.roles.runner.cut * 100}% cut. They keep working while you're away.</li>
       <li><b>Buyers</b> are users, regulars, dealers or wholesale, and never change. Dealers come from 40 REP and wholesale from 70 REP (more on the dark web, which needs a laptop), and only if you can supply them. Big buyers get their own slots. Bigger orders, lower price per gram.</li>
       <li><b>Undercover cops</b> pose as clients (big buyers more often). Each sale to one is riskier than the last, and you notice more 🚩 red flags the more you deal with them. Cut shady clients off. Referrals from good clients are safer.</li>
       <li><b>Broke?</b> Work a shift (Home) or sell gear back for half (Shop).</li>
-      <li><b>Heat</b> only rises from busts and REP over 80; more heat means more undercover cops. It cools over time; Lawyer helps.</li>
+      <li><b>Heat</b> only rises from busts, deaths and REP over 80; more heat means more undercover cops. A big name (REP over 80) keeps heat at a floor of up to 60; only busts push it higher, where base raids get likely. It cools over time; Lawyer helps. REP climbs slower the higher it gets.</li>
       <li><b>Raids:</b> above 50 heat, a bust can lead police to your base (up to 30%). They seize all product, plants, pots, supplies, equipment and upgrades. Keep the heat down.</li>
       <li>Swipe left/right to change tabs.</li></ul></div>`;
   }

@@ -58,7 +58,7 @@ Weed is grown, not cooked, and works like a real (time-compressed) grow:
 Shortest first harvest from a fresh pot: about 27 hours (plant to bagged weed), less with gear. Balance: a healthy pot makes ~100 g a day, and new clients only come while you can supply them (see Clients). All timings are constants in `GROW` / `ACTIONS` in `src/game.js`.
 
 ### Bases (Home)
-Your base sets the limits and drives progression. Rent is charged per real hour (monthly rent ÷ 720). Pots, gear and crew come with you when you move.
+Your base sets the limits and drives progression. Rent is charged per real hour (monthly rent ÷ 720). **Power bill:** gear that plugs in also costs electricity per real day while plants are growing, scaled like grow time (one in-game day ≈ one real grow cycle's bill): LED light $40, clip fan $8, portable AC $180, dehumidifier $55, carbon filter fan $35 per unit. Only the units your growing plants need are counted (spares stay unplugged). Home shows power / day next to rent. Pots, gear and crew come with you when you move.
 
 **Moving (no straight upgrade):** buy a **Smartphone** ($200, Shop › Gear), then **Browse listings** on Home (a 10-minute chore). You get 3 listings, each up for 24 hours, mostly one type up, sometimes two, sometimes the same type. Each listing has its own move-in cost, rent and pot space (about ±20% around the type's typical numbers below). You can't move somewhere too small for your pots or crew. The type sets which equipment fits, upgrade caps and lab space.
 
@@ -171,14 +171,15 @@ Dangerous filler can cause a **customer death** when you sell (see heat).
 ### Reputation (REP, 0 to 100)
 - Each sale of product above 60% purity raises REP (+0.8 for pure weed), below 60% lowers it.
 - Higher REP means higher prices (up to 1.3×), but above 80 REP it also raises heat over time.
+- REP gains slow down the higher it gets (above 50, each sale's gain × ((100 − REP) ÷ 50)³): about REP 80 after a week of steady sales and 90 after two; 100 is rare.
 
 ### Heat (0 to 100): only three sources, on purpose
 1. **Busts:** +20 heat, lose 80% of stock (less with Hidden Stash and Smell-Proof Bags) and pay a 15% cash fine. **Busts only ever happen when you sell to an undercover cop** (see above), never from time passing or from heat alone.
    - **Base raid:** if the heat was over 50 when you got busted, police may follow it back to your base (0% at 50 heat → 30% at 100, up to 30% less with Carbon Filters; shown on Home). They seize **everything at the base**: all product, plants, pots, drying buds, seeds, soil, equipment and base upgrades; growers get arrested and heat goes to 100. You keep cash, your phone, your Lawyer, clients, runners and the lease.
-2. **High reputation:** above 80 REP, heat rises over time (at 100 REP: +12 per real hour before cooling, so +6 net).
+2. **High reputation:** above 80 REP, a big name keeps heat at a floor of (REP − 80) × 3, max 60, minus 5 per Lawyer level. Heat creeps up to that floor at (REP − 80) × 0.6 per real hour and cools back down to it, never below. REP alone can't push heat past 60, so base raids need busts on top of a big name.
 3. **Deaths** from bad filler: +35 heat and −25 REP. (Can't happen right now, since weed can't be cut.)
 
-Selling volume adds no heat. Heat cools by 6 per real hour (+4 per Lawyer level), so a bust (+20) takes about 3 hours to cool off. The bribe event also cools it.
+Selling volume adds no heat. Heat cools by 6 per real hour (+4 per Lawyer level) down to the REP floor, so a bust (+20) takes about 3 hours to cool off. The bribe event also cools it.
 
 ### Upgrades
 | Upgrade | Effect | Max level | First cost |
@@ -211,7 +212,7 @@ Real drug names and crime-story events are fine. **Do not add real synthesis det
 - `src/game.js`: all game logic and balance constants, no DOM (testable in Node).
 - `src/ui.js`: rendering, input, save/load (localStorage key `backroom-save`, kept from the old name "Back Room" so saves carry over, bump `VERSION` and extend `migrate()` in game.js when the save format changes).
 - `src/style.css`, `index.html`, `manifest.webmanifest`: the PWA. Icon and logo (a burner flip phone): `icon.svg`, `icon-192.png`, `icon-512.png`, `icon-maskable.png`, `logo.svg` (shown in the ☰ menu); the Android launcher icon is an adaptive icon in `android/app/src/main/res/mipmap-*`.
-- `src/version.js`: build number and release notes. **On every release bump `BUILD` (currently 31) and add a `NOTES` entry**: installed copies compare `BUILD` to offer the update, and show the notes in the menu.
+- `src/version.js`: build number and release notes. **On every release bump `BUILD` (currently 32) and add a `NOTES` entry**: installed copies compare `BUILD` to offer the update, and show the notes in the menu.
 - `sw.js`: service worker. Network-first (always tries the live site), falls back to the cache offline.
 - `test.js`: logic tests.
 - `android/`: Gradle project for a WebView app that loads `https://wh173-0u7.github.io/Drug/`. Signed with a fixed key committed in the repo (fine for sideloading, not for Play Store).
@@ -228,7 +229,7 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 - The game was renamed from "Back Room" to Burner in build 31. Internal ids keep the old name on purpose: the app id `com.backroom.game` and signing key (so the new APK installs over the old one) and the save key `backroom-save` (so saves carry over).
 
 ## Status / where we left off
-- Current build: **31** (see `NOTES` in `src/version.js` for per-build changes).
+- Current build: **32** (see `NOTES` in `src/version.js` for per-build changes).
 - Tests pass (`node test.js`). Every feature is checked in headless Chromium at Nothing Phone 2 size (412×915) with touch: 4 tabs, swiping, grow room, clients, the ☰ menu and the update flow, no console errors.
 - The owner has the APK installed. It loads the GitHub Pages site and updates itself (menu / auto-update), so the APK only needs reinstalling for `android/` changes.
 - Not yet played start to finish in real time: the hour-scale timings (24h grow, clients every few hours) need real playtesting.

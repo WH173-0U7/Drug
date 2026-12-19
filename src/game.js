@@ -41,24 +41,35 @@
     laptop:   { cat: 'basics',  name: 'Laptop + VPN',        cost: 600, desc: 'Access the dark web market (opens at $5,000 earned)' },
     // Grow
     timer:    { cat: 'grow',    name: 'Outlet Timer',        cost: 12,  covers: 4,  desc: 'Switches the light to 12/12: plants can\'t flower without one' },
-    light:    { cat: 'grow',    name: 'LED Grow Light',      cost: 100, covers: 2,  desc: '+25% yield (real light beats a window)' },
-    fan:      { cat: 'grow',    name: 'Clip Fan',            cost: 25,  covers: 2,  desc: 'Airflow: stronger stems, no mold: +5% yield' },
+    light:    { cat: 'grow',    name: 'LED Grow Light',      cost: 100, covers: 2,  power: 40,  desc: '+25% yield (real light beats a window)' },
+    fan:      { cat: 'grow',    name: 'Clip Fan',            cost: 25,  covers: 2,  power: 8,   desc: 'Airflow: stronger stems, no mold: +5% yield' },
     hygro:    { cat: 'grow',    name: 'Soil Moisture Meter', cost: 12,               desc: 'Warns you when a plant is getting dry' },
     ph:       { cat: 'grow',    name: 'pH Meter',            cost: 20,               desc: 'Balanced soil: +10% yield' },
     nutes:    { cat: 'grow',    name: 'Nutrient Kit',        cost: 45,  covers: 6,  desc: 'Feeding schedule: +15% yield' },
     tent:     { cat: 'grow',    name: 'Grow Tent (2×4 ft)',  cost: 120,              desc: 'Room for 4 more pots' },
-    ac:       { cat: 'grow',    name: 'Portable AC',         cost: 400, covers: 8,  desc: 'Keeps the room cool: plants grow 10% faster' },
+    ac:       { cat: 'grow',    name: 'Portable AC',         cost: 400, covers: 8,  power: 180, desc: 'Keeps the room cool: plants grow 10% faster' },
     co2:      { cat: 'grow',    name: 'CO2 Kit',             cost: 500, covers: 20, desc: 'Tank + controller: +20% yield' },
     // Harvest
     rack:     { cat: 'harvest', name: 'Drying Rack',         cost: 30,  covers: 4,  desc: 'Hang buds properly: better quality (holds 4 harvests)' },
-    dehum:    { cat: 'harvest', name: 'Dehumidifier',        cost: 220, covers: 10, desc: 'Controlled humidity while drying: better quality, no mold' },
+    dehum:    { cat: 'harvest', name: 'Dehumidifier',        cost: 220, covers: 10, power: 55,  desc: 'Controlled humidity while drying: better quality, no mold' },
     jars:     { cat: 'harvest', name: 'Curing Jars (set)',   cost: 30,  covers: 4,  desc: 'Cured buds sell for 10% more' },
     sealer:   { cat: 'harvest', name: 'Vacuum Sealer',       cost: 80,               desc: 'Stored weed keeps its quality (otherwise it slowly goes stale)' },
     trimmer:  { cat: 'harvest', name: 'Trimming Machine',    cost: 250,              desc: 'Trimming is 3x faster' },
     // Stealth
     bags:     { cat: 'stealth', name: 'Smell-Proof Bags',    cost: 15,               desc: 'Hide your stash: a bust finds 15% less of your weed' },
-    filter:   { cat: 'stealth', name: 'Carbon Filter + Fan', cost: 150, covers: 8,  desc: 'Kills the grow smell: base raids up to 30% less likely' },
+    filter:   { cat: 'stealth', name: 'Carbon Filter + Fan', cost: 150, covers: 8,  power: 35,  desc: 'Kills the grow smell: base raids up to 30% less likely' },
   };
+  // Power bill: \$/day per unit while it runs. Real draw x \$0.16/kWh, scaled like grow time (a 24 h
+  // in-game grow stands for ~3 months), so one day's bill is about one real grow cycle's electricity:
+  // ~150 W light 15 h/day, ~1 kW AC, ~300 W dehumidifier, ~100 W inline fan, ~20 W clip fan.
+  // Only the units needed for the plants you're growing run (spare gear stays unplugged).
+  function powerPerDay(s) {
+    const growing = s.pots.filter((p) => p.state === 'growing').length;
+    if (!growing) return 0;
+    let d = 0;
+    for (const id in TOOLS) if (TOOLS[id].power) d += Math.min(+s.tools[id] || 0, Math.ceil(growing / TOOLS[id].covers)) * TOOLS[id].power;
+    return d;
+  }
   const TOOL_CATS = { basics: 'Basics', grow: 'Grow', harvest: 'Harvest', stealth: 'Stealth' };
 
   // Bases: where you operate. Your base sets the limits: pot space, crew, which equipment fits,
@@ -744,7 +755,8 @@
     if (onSold) onSold(earn); // logged before anything the sale leads to
     // Saturating the market; reputation moves per sale. Pure product earns REP, cut product costs it.
     s.demand[r] = Math.max(0.5, s.demand[r] - (RECIPES[r].grams ? 0.002 : 0.02) * qty);
-    s.rep = Math.max(0, Math.min(100, s.rep + (s.purity[r] - 0.6) * 2));
+    const dRep = (s.purity[r] - 0.6) * 2; // good product builds REP, slower the bigger your name already is
+    s.rep = Math.max(0, Math.min(100, s.rep + (dRep > 0 && s.rep > 50 ? dRep * Math.pow((100 - s.rep) / 50, 3) : dRep)));
     if (Math.random() < s.taint[r] * Math.min(qty, 5) * 0.15) {
       s.rep = Math.max(0, s.rep - 25); s.heat = Math.min(100, s.heat + 35); s.stats.deaths = (s.stats.deaths || 0) + 1;
       say(s, 'A customer died from bad product. It made the news and the heat is on.', 'heat');
@@ -804,17 +816,24 @@
   }
 
   // Heat per real hour. Sources: busts, deaths, and a big name on the street (REP over 80).
-  // Time and the Lawyer cool it down.
+  // A big name keeps heat at a floor of up to 60 (REP 100); the Lawyer lowers it 5 per level.
+  // Below the floor heat creeps up; above it, time and the Lawyer cool it down to the floor.
+  // Only busts and deaths push heat past 60, where base raids start to get likely.
+  function heatFloor(s) { return s.rep > 80 ? Math.max(0, Math.min(60, (s.rep - 80) * 3) - 5 * s.up.lawyer) : 0; }
   function heatClock(s, ms) {
-    const perHour = (s.rep > 80 ? (s.rep - 80) * 0.6 : 0) - (6 + 4 * s.up.lawyer);
-    s.heat = Math.max(0, Math.min(100, s.heat + perHour * ms / HOUR));
+    const floor = heatFloor(s), h = ms / HOUR;
+    if (s.heat < floor) s.heat = Math.min(floor, s.heat + (s.rep - 80) * 0.6 * h);
+    else s.heat = Math.max(floor, s.heat - (6 + 4 * s.up.lawyer) * h);
+    s.heat = Math.min(100, s.heat);
   }
 
   // Everything that runs on the real clock except market updates.
   function advance(s, ms, offline) {
     if (s.listings && s.listings.length) s.listings = s.listings.filter((L) => (L.expires -= ms) > 0);
     s.now = (s.now || Date.now()) + ms;
-    s.cash = Math.max(0, s.cash - rentPerHour(s) * ms / HOUR); // rent
+    const bills = (rentPerHour(s) + powerPerDay(s) / 24) * ms / HOUR; // rent + power
+    s.stats.bills = (s.stats.bills || 0) + Math.min(s.cash, bills);
+    s.cash = Math.max(0, s.cash - bills);
     heatClock(s, ms);
     clientClock(s, ms);
     if (s.task) { s.task.remaining -= ms; if (s.task.remaining <= 0) { const t = s.task; s.task = null; finishTask(s, t); } }
@@ -855,7 +874,7 @@
     s.lastSeen = now; s.now = now;
   }
 
-  const api = { bigMax, slotsUsed, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, copChance, cutOff, clientName, makeListing, moveBlock, moveTo, supplyPerDay, demandPerDay, canKeepUp, clientMax, baseRaidChance, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
+  const api = { powerPerDay, heatFloor, bigMax, slotsUsed, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, copChance, cutOff, clientName, makeListing, moveBlock, moveTo, supplyPerDay, demandPerDay, canKeepUp, clientMax, baseRaidChance, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
     sell, bustChance, productPrice, buyUpgrade, tick, catchUp, batchSize, jobTime, unlocked };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);
