@@ -357,19 +357,34 @@
   // you leave and cancels them when you come back. kind: grow | delivery | job. ms = time from now.
   function upcoming(s) {
     const out = [], waterMs = GROW.waterMs * Math.pow(1.5, s.up.drip || 0);
+    // A grower on shift harvests, waters and trims for you: no need to ping you about those.
     const growerUntil = Math.max(0, ...s.workers.filter((w) => w.role === 'grower').map((w) => w.shift || 0));
+    const ready = [], dry = [], dried = [];
     s.pots.forEach((p, i) => {
       if (p.state !== 'growing' || p.growth >= 1) return;
       const wet = p.water * waterMs, rate = growAt(s, i) / GROW.growMs;
       if (!(rate > 0)) return;
       const toReady = (1 - p.growth) / rate;
-      if (covered(s, 'timer', i) && toReady <= wet) out.push({ kind: 'grow', id: 100 + i, ms: toReady, title: 'Grow', text: `Pot ${i + 1} is ready to harvest.` });
-      else if (wet > 0 && wet > growerUntil) out.push({ kind: 'grow', id: 100 + i, ms: wet, title: 'Grow', text: `Pot ${i + 1} is dry. Water it to keep it growing.` });
+      if (covered(s, 'timer', i) && toReady <= wet) { if (toReady > growerUntil) ready.push({ ms: toReady, n: i + 1 }); }
+      else if (wet > growerUntil) dry.push({ ms: wet, n: i + 1 });
     });
-    s.drying.forEach((d, i) => { if (d.remaining > 0) out.push({ kind: 'grow', id: 140 + i, ms: d.remaining, title: 'Grow', text: `A batch (${grams(d.wet / GROW.wetRatio)}) is done drying. Trim and bag it.` }); });
-    s.plug.orders.forEach((o, i) => out.push({ kind: 'delivery', id: 200 + i, ms: o.eta, title: s.plug.name || 'Your plug',
+    s.drying.forEach((d) => { if (d.remaining > growerUntil) dried.push({ ms: d.remaining, n: 1 }); });
+    // Things due within half an hour of each other go in one notification (no 40 buzzes for 40 pots).
+    const group = (list, id, text) => {
+      list.sort((a, b) => a.ms - b.ms);
+      for (let k = 0; k < list.length && id < 1e9;) {
+        const first = list[k], g = [];
+        while (k < list.length && list[k].ms - first.ms <= 30 * MIN) g.push(list[k++]);
+        out.push({ kind: 'grow', id: id++, ms: g[g.length - 1].ms, title: 'Grow', text: text(g) });
+      }
+    };
+    const pots = (g) => g.length === 1 ? `Pot ${g[0].n} is` : g.length <= 4 ? `Pots ${g.map((x) => x.n).join(', ')} are` : `${g.length} pots are`;
+    group(ready, 1000, (g) => `${pots(g)} ready to harvest.`);
+    group(dry, 2000, (g) => `${pots(g)} dry. Water ${g.length === 1 ? 'it' : 'them'} to keep growing.`);
+    group(dried, 3000, (g) => g.length === 1 ? 'A batch is done drying. Trim and bag it.' : `${g.length} batches are done drying. Trim and bag them.`);
+    s.plug.orders.forEach((o, i) => out.push({ kind: 'delivery', id: 4000 + i, ms: o.eta, title: s.plug.name || 'Your plug',
       text: `${pick(['outside', 'dropped. check the spot', 'left it where we said'])} (${o.qty} ${SLANG[o.item]})` }));
-    if (s.task && s.task.kind === 'shift') out.push({ kind: 'job', id: 300, ms: s.task.remaining, title: 'Day job', text: `Shift's over. +${cash(ACTIONS.shift.pay)}.` });
+    if (s.task && s.task.kind === 'shift') out.push({ kind: 'job', id: 5000, ms: s.task.remaining, title: 'Day job', text: `Shift's over. +${cash(ACTIONS.shift.pay)}.` });
     return out.filter((e) => e.ms > 0 && e.ms <= MAX_OFFLINE_MS);
   }
 

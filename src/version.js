@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 47;
+self.BUILD = 48;
 self.NOTES = [
+  {"build": 48, "notes": ["Grow notifications are grouped: pots due around the same time come as one alert", "No grow alerts while a grower is on shift (they handle it)", "Fixed alerts clashing on big grows"]},
   {"build": 47, "notes": ["Phone notifications while the app is closed: grow (harvest ready, pot dry, drying done), plug deliveries, and the end of your day job shift", "Turn each one on or off in ☰ › Settings › Phone", "Needs the new APK once"]},
   {"build": 46, "notes": ["Settings › Phone: check vibration and notifications, with test buttons", "If the app is too old for them, it links to the latest APK"]},
   {"build": 45, "notes": ["Tidier sections: Home › Base / Property / Upgrades / Activity, Grow › Pots / Drying, Shop › Supplies / Basics / Grow / Gear", "The ☰ menu now only has Settings and Help (the activity log moved to Home › Activity)"]},

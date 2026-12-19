@@ -400,4 +400,11 @@ console.log('ok bases');
   const u = G.upcoming(st), k = (x) => u.filter((e) => e.kind === x);
   assert.strictEqual(k('delivery').length, 1); assert.strictEqual(k('job')[0].ms, 3 * G.HOUR); assert.strictEqual(k('grow').length, 2);
   assert(new Set(u.map((e) => e.id)).size === u.length, 'unique ids');
+  st.pots = Array.from({ length: 40 }, () => ({ state: 'growing', growth: 0.5, water: 1, health: 1 }));
+  st.drying = Array.from({ length: 30 }, (_, i) => ({ wet: 100, remaining: G.HOUR + i * G.MIN, q: 1 }));
+  const v = G.upcoming(st);
+  assert(new Set(v.map((e) => e.id)).size === v.length, 'unique ids with many pots');
+  assert.strictEqual(v.filter((e) => e.kind === 'grow').length, 2, 'pots and batches grouped'); assert(/40 pots/.test(v[0].text + v[1].text));
+  st.workers.push({ name: 'G', role: 'grower', shift: 48 * G.HOUR, task: null });
+  assert.strictEqual(G.upcoming(st).filter((e) => e.kind === 'grow').length, 0, 'grower on shift handles it');
   console.log('ok notifications'); }
