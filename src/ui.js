@@ -43,7 +43,7 @@
     if (s.drying.length) {
       const why = G.taskBlock(s, 'trim', 0);
       h += '<div class="card"><div class="row"><div class="grow"><h3>Drying rack</h3>';
-      s.drying.forEach((d, k) => { h += `<p>${d.units} units · ${d.remaining > 0 ? 'drying <span data-live="dry:' + k + '"></span>' : 'dry'}</p>`; });
+      s.drying.forEach((d, k) => { h += `<p>${G.grams(d.wet)} wet → ~${G.grams(d.wet / G.GROW.wetRatio)} · ${d.remaining > 0 ? 'drying <span data-live="dry:' + k + '"></span>' : 'dry'}</p>`; });
       h += `</div><button class="act" data-task="trim:0" ${why ? 'disabled' : ''}>${why && why !== 'Busy' ? why : 'Trim · ' + secs(G.ACTIONS.trim.ms)}</button></div></div>`;
     }
     return h;
@@ -51,7 +51,7 @@
 
   const views = {
     lab() {
-      let h = `<h2>Grow room <small>weed · ${s.prod.weed} bagged</small></h2>` + growRoom();
+      let h = `<h2>Grow room <small>weed · ${G.grams(s.prod.weed)} bagged · ~${G.GROW.yieldG} g per plant</small></h2>` + growRoom();
       if (!cooking()) return h + '<h2>Cook</h2><div class="card"><p>Cocaine and meth are locked for now. Build your weed business first.</p></div>' + logHtml();
       h += '<h2>Cook</h2>';
       if (s.job) {
@@ -109,20 +109,20 @@
       return h;
     },
     street() {
-      let h = busy() + `<h2>Clients <small>${s.clients.length}/${G.CLIENTS.max} · ${s.prod.weed} weed bagged</small></h2>`;
+      let h = busy() + `<h2>Clients <small>${s.clients.length}/${G.CLIENTS.max} · ${G.grams(s.prod.weed)} weed bagged</small></h2>`;
       h += `<p class="hint">${s.clients.length ? '' : 'You need clients before you can sell. '}Clients text you when they want more and wait up to ${secs(G.CLIENTS.patienceMs)}. New ones find you on their own, or go look for one below.</p>`;
       for (const d in G.DISTRICTS) {
         const D = G.DISTRICTS[d];
         if (!G.districtOpen(s, d)) { h += `<div class="card"><h3>???</h3><p>Opens after earning ${money(D.unlock)} total.</p></div>`; continue; }
         const price = G.productPrice(s, 'weed', d);
-        h += `<div class="card"><h3>${D.name} <small>${money(price)}/unit</small></h3><p>Bust risk ${Math.round(G.bustChance(s, d) * 100)}% per sale${s.tipped ? ' (informant tip: next sale ×2)' : s.heat >= 1 ? ' (heat raises it)' : ''}</p>`;
+        h += `<div class="card"><h3>${D.name} <small>${money(price)}/g · eighth ${money(G.orderPrice(s, d, 3.5))} · oz ${money(G.orderPrice(s, d, 28))}</small></h3><p>Bust risk ${Math.round(G.bustChance(s, d) * 100)}% per sale${s.tipped ? ' (informant tip: next sale ×2)' : s.heat >= 1 ? ' (heat raises it)' : ''}</p>`;
         s.clients.forEach((c, k) => {
           if (c.d !== d) return;
-          const q = Math.min(c.qty, s.prod.weed);
+          const q = Math.round(Math.min(c.qty, s.prod.weed) * 10) / 10;
           h += c.want > 0
-            ? `<div class="row client wants"><div>${c.name} <small>wants ${c.qty} · waits <span data-live="client:${k}"></span></small></div>
-              <button class="act" data-client="${k}" ${q ? '' : 'disabled'}>${q ? 'Sell ' + q + ' · ' + money(q * price) : 'No weed'}</button></div>`
-            : `<div class="row client"><div>${c.name} <small>buys ${c.qty}</small></div><small class="wait">Quiet</small></div>`;
+            ? `<div class="row client wants"><div>${c.name} <small>wants ${G.grams(c.qty)} · waits <span data-live="client:${k}"></span></small></div>
+              <button class="act" data-client="${k}" ${q ? '' : 'disabled'}>${q ? 'Sell ' + G.grams(q) + ' · ' + money(G.orderPrice(s, d, q)) : 'No weed'}</button></div>`
+            : `<div class="row client"><div>${c.name} <small>buys ${G.grams(c.qty)}</small></div><small class="wait">Quiet</small></div>`;
         });
         const why = G.taskBlock(s, 'scout', d);
         h += `<button class="act find" data-task="scout:${d}" ${why ? 'disabled' : ''}>${why && why !== 'Busy' ? why : 'Find a client · ' + secs(G.ACTIONS.scout.ms)}</button></div>`;
@@ -143,7 +143,7 @@
 
   function render() {
     $('cash').textContent = money(s.cash);
-    $('weed').textContent = s.prod.weed;
+    $('weed').textContent = G.grams(s.prod.weed);
     const asks = s.clients.filter((c) => c.want > 0).length;
     $('streettab').textContent = asks ? `Street (${asks})` : 'Street';
     $('heat').textContent = Math.round(s.heat);

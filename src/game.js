@@ -1,6 +1,6 @@
 // Game logic (no DOM here, so it can be tested in Node).
 (function (root) {
-  const VERSION = 6; // older saves are migrated, not wiped (see migrate)
+  const VERSION = 7; // older saves are migrated, not wiped (see migrate)
   // Everything runs on the real clock (no in-game days).
   const MIN = 60000, HOUR = 60 * MIN;
   const MARKET_MS = 10 * MIN;            // prices, demand and story events refresh this often
@@ -18,7 +18,9 @@
   // Grow room (weed). Hands-on actions take real time and you can only do one at a time.
   // Short chores use roughly real durations; the long biology (growing, drying) is compressed.
   const GROW = {
-    potCost: 25, maxPots: 6, yield: 8,
+    potCost: 25, maxPots: 6,
+    yieldG: 100,      // grams of dried bud from a healthy indoor potted plant (real range ~50-150 g)
+    wetRatio: 4,      // fresh-cut weight is ~4x dry: buds lose ~75% of their weight drying
     growMs: 60 * 60000,   // seed to harvest while watered: 1 hour (real life: months)
     waterMs: 20 * 60000,  // a full watering lasts 20 minutes (about 3 waterings per plant)
     witherMs: 20 * 60000, // a dry plant goes from full health to dead in 20 minutes
@@ -41,7 +43,7 @@
   // Clients: you can only sell to people you know. Each buys a set amount, then comes back later.
   const CLIENTS = {
     max: 10,
-    order: { docks: [1, 2], downtown: [1, 3], uptown: [2, 4], darkweb: [3, 6] }, // units per visit
+    order: { docks: [1, 2, 3.5], downtown: [3.5, 7], uptown: [3.5, 7, 14], darkweb: [14, 28, 56] }, // grams per visit (3.5 = eighth, 28 = ounce)
     returnMs: [2 * 3600000, 6 * 3600000], // after buying, they text again 2 to 6 real hours later
     patienceMs: 3 * 3600000,  // how long a request waits for you before they give up
     maxMisses: 3,             // ignore this many requests in a row and they find another dealer
@@ -52,7 +54,7 @@
   };
 
   const RECIPES = {
-    weed:    { name: 'Weed',    grown: true, noCut: true,                          base: 45,  unlock: 0 }, // nobody cuts weed
+    weed:    { name: 'Weed',    grown: true, noCut: true, grams: true,             base: 10,  unlock: 0 }, // $/gram; nobody cuts weed
     // locked: true = not in the game yet (we're focusing on weed). Flip it to bring a drug back.
     cocaine: { name: 'Cocaine', needs: { crop: 3, precursors: 1 },     time: 14000, base: 140, unlock: 500, locked: true },
     meth:    { name: 'Meth',    needs: { supplies: 2, precursors: 2 }, time: 22000, base: 300, unlock: 3000, locked: true },
@@ -78,7 +80,7 @@
     { id: 'informant', text: 'Word is an informant is talking to the cops. Your next sale is twice as risky.',
       run: (s) => { s.tipped = true; } },
     { id: 'rival', text: 'A rival crew hits your stash, like cartel turf wars. You lose some product.',
-      run: (s) => { for (const r in s.prod) s.prod[r] = Math.floor(s.prod[r] * 0.7); } },
+      run: (s) => { for (const r in s.prod) s.prod[r] = g1(s.prod[r] * 0.7); } },
     { id: 'seizure', text: 'Supplies get seized at the border. You lose some ingredients.',
       run: (s) => { for (const k in s.ing) s.ing[k] = Math.floor(s.ing[k] * 0.6); } },
     { id: 'boom', text: 'A celebrity scandal puts your product in demand. Prices jump.',
@@ -113,7 +115,7 @@
       up: { speed: 0, batch: 0, lawyer: 0, stash: 0, drip: 0 },
       pots: [], tools: { can: false, scissors: false },
       task: null,   // { kind, pot, remaining, total }: what you're doing with your hands
-      drying: [],   // [{ units, remaining }]
+      drying: [],   // [{ wet, remaining }]: wet = fresh-cut grams
       clients: [],  // [{ name, d, qty, want, wait, missed }]: want = ms left on their request (0 = no request), wait = ms until they text again
       log: ['You rent a cramped back room. Every empire starts somewhere.'],
       stats: { earned: 0, raids: 0 },
@@ -140,8 +142,24 @@
       s.clients = s.clients.map((c) => ({ name: c.name, d: c.d, qty: c.qty, want: c.wait > 0 ? 0 : CLIENTS.patienceMs, wait: c.wait > 0 ? 30 * MIN : 0, missed: 0 }));
       s.v = 6;
     }
+    if (s.v === 6) { // weed moves from abstract units to grams (1 old unit ~ an eighth)
+      s.prod.weed = g1(s.prod.weed * 3.5);
+      s.drying = s.drying.map((d) => ({ wet: g1((d.units || 0) * 3.5 * GROW.wetRatio), remaining: d.remaining }));
+      s.clients.forEach((c) => { const o = CLIENTS.order[c.d]; c.qty = o[Math.floor(Math.random() * o.length)]; });
+      s.v = 7;
+    }
     return s;
   }
+
+  const g1 = (x) => Math.round(x * 10) / 10; // grams, to 0.1 g
+  // 3.5 g, 350 g, 1.25 kg
+  function grams(x) {
+    x = g1(x);
+    if (x >= 1000) return (Math.round(x / 10) / 100) + ' kg';
+    return x + ' g';
+  }
+  // Street pricing: bigger bags cost less per gram (eighth ~$35, quarter ~$60, half ~$110, ounce ~$200 at $10/g).
+  function bulk(g) { return g <= 3.5 ? 1 : g <= 7 ? 0.86 : g <= 14 ? 0.79 : g <= 28 ? 0.71 : 0.66; }
 
   // 45s, 12m 05s, 2h 05m 30s
   function dur(ms) {
@@ -248,19 +266,19 @@
     else if (kind === 'plant') Object.assign(p, { state: 'growing', growth: 0, water: 0, health: 1 });
     else if (kind === 'water') { if (p.state === 'growing') p.water = 1; }
     else if (kind === 'harvest') {
-      const units = Math.max(1, Math.round(GROW.yield * (0.4 + 0.6 * p.health)));
-      s.drying.push({ units, remaining: GROW.dryMs });
+      const wet = g1(GROW.yieldG * GROW.wetRatio * (0.4 + 0.6 * p.health));
+      s.drying.push({ wet, remaining: GROW.dryMs });
       Object.assign(p, { state: 'empty', growth: 0, water: 0, health: 1 });
-      say(s, `Harvested ${units} units of weed. Hung up to dry.`);
+      say(s, `Harvested ${grams(wet)} wet. Hung up to dry (about ${grams(wet / GROW.wetRatio)} once dry).`);
     } else if (kind === 'clear') Object.assign(p, { state: 'empty', growth: 0, water: 0, health: 1 });
     else if (kind === 'trim') {
       const k = s.drying.findIndex((d) => d.remaining <= 0);
       if (k < 0) return;
-      const n = s.drying.splice(k, 1)[0].units, tot = s.prod.weed + n;
+      const n = g1(s.drying.splice(k, 1)[0].wet / GROW.wetRatio), tot = s.prod.weed + n;
       s.purity.weed = (s.prod.weed * s.purity.weed + n) / tot;
       s.taint.weed = (s.prod.weed * s.taint.weed) / tot;
-      s.prod.weed = tot;
-      say(s, `Trimmed and bagged ${n} Weed.`);
+      s.prod.weed = g1(tot);
+      say(s, `Trimmed and bagged ${grams(n)} of weed.`);
     }
   }
 
@@ -269,10 +287,10 @@
     const used = new Set(s.clients.map((c) => c.name));
     const free = CLIENTS.names.filter((n) => !used.has(n));
     const name = free[Math.floor(Math.random() * free.length)] || 'Someone';
-    const [lo, hi] = CLIENTS.order[d];
-    const c = { name, d, qty: lo + Math.floor(Math.random() * (hi - lo + 1)), want: CLIENTS.patienceMs, wait: 0, missed: 0 };
+    const o = CLIENTS.order[d];
+    const c = { name, d, qty: o[Math.floor(Math.random() * o.length)], want: CLIENTS.patienceMs, wait: 0, missed: 0 };
     s.clients.push(c);
-    say(s, `New client: ${name} (${DISTRICTS[d].name}) wants ${c.qty}.`);
+    say(s, `New client: ${name} (${DISTRICTS[d].name}) wants ${grams(c.qty)}.`);
     return c;
   }
 
@@ -293,7 +311,7 @@
         } else {
           if (c.wait > left) { c.wait -= left; break; }
           left -= c.wait; c.wait = 0; c.want = CLIENTS.patienceMs;
-          say(s, `${c.name} texted: wants ${c.qty}.`);
+          say(s, `${c.name} texted: wants ${grams(c.qty)}.`);
         }
       }
     }
@@ -310,8 +328,8 @@
   function sellToClient(s, k) {
     const c = s.clients[k];
     if (!c || c.want <= 0 || !s.prod.weed) return 0;
-    const qty = Math.min(c.qty, s.prod.weed), good = s.purity.weed >= 0.8;
-    const earn = sell(s, 'weed', c.d, qty);
+    const qty = g1(Math.min(c.qty, s.prod.weed)), good = s.purity.weed >= 0.8;
+    const earn = sell(s, 'weed', c.d, qty, bulk(qty));
     c.want = 0; c.missed = 0; c.wait = rnd(CLIENTS.returnMs[0], CLIENTS.returnMs[1]);
     if (good && Math.random() < CLIENTS.referral) addClient(s, c.d) && say(s, `${c.name} liked the stuff and sent a friend your way.`);
     return earn;
@@ -335,23 +353,28 @@
     for (const d of s.drying) d.remaining = Math.max(0, d.remaining - ms);
   }
 
+  // Price per unit (per gram for weed), before bulk discount.
   function productPrice(s, r, d) {
     const quality = 0.4 + 0.6 * s.purity[r];
     const repMult = 0.7 + 0.6 * (s.rep / 100);
-    return Math.round(RECIPES[r].base * s.demand[r] * DISTRICTS[d].demand * quality * repMult);
+    const p = RECIPES[r].base * s.demand[r] * DISTRICTS[d].demand * quality * repMult;
+    return RECIPES[r].grams ? Math.round(p * 10) / 10 : Math.round(p);
   }
+  // What a client pays for qty grams of weed in district d.
+  function orderPrice(s, d, qty) { return Math.round(productPrice(s, 'weed', d) * qty * bulk(qty)); }
 
   // Busts only ever happen on a sale. Heat raises the odds; an informant tip doubles the next sale's.
   function bustChance(s, d) { return Math.min(1, DISTRICTS[d].risk * (1 + s.heat / 50) * (s.tipped ? 2 : 1)); }
 
-  function sell(s, r, d, qty) {
+  // qty is grams for weed, units for cooked drugs. mult = bulk discount.
+  function sell(s, r, d, qty, mult = 1) {
     qty = Math.min(qty, s.prod[r]);
     if (qty <= 0) return 0;
-    const earn = productPrice(s, r, d) * qty;
-    s.prod[r] -= qty; s.cash += earn; s.stats.earned += earn;
-    s.demand[r] = Math.max(0.5, s.demand[r] - 0.02 * qty); // saturating the market
-    // Customers notice quality: watered-down product costs reputation, pure product earns it.
-    s.rep = Math.max(0, Math.min(100, s.rep + (s.purity[r] - 0.6) * qty * 0.5));
+    const earn = Math.round(productPrice(s, r, d) * qty * mult);
+    s.prod[r] = g1(s.prod[r] - qty); s.cash += earn; s.stats.earned += earn;
+    // Saturating the market; reputation moves per sale. Pure product earns REP, cut product costs it.
+    s.demand[r] = Math.max(0.5, s.demand[r] - (RECIPES[r].grams ? 0.002 : 0.02) * qty);
+    s.rep = Math.max(0, Math.min(100, s.rep + (s.purity[r] - 0.6) * 2));
     if (Math.random() < s.taint[r] * Math.min(qty, 5) * 0.15) {
       s.rep = Math.max(0, s.rep - 25); s.heat = Math.min(100, s.heat + 35); s.stats.deaths = (s.stats.deaths || 0) + 1;
       say(s, 'A customer died from bad product. It made the news and the heat is on.');
@@ -365,10 +388,11 @@
   function raid(s) {
     const keep = Math.min(0.8, 0.2 + 0.12 * s.up.stash);
     let lost = 0;
-    for (const r in s.prod) { const l = Math.floor(s.prod[r] * (1 - keep)); s.prod[r] -= l; lost += l; }
+    const lostBy = {};
+    for (const r in s.prod) { const l = g1(s.prod[r] * (1 - keep)); s.prod[r] = g1(s.prod[r] - l); lostBy[r] = l; lost += l; }
     const fine = Math.floor(s.cash * 0.15);
     s.cash -= fine; s.heat = Math.min(100, s.heat + 20); s.stats.raids++;
-    say(s, `BUSTED! Lost ${lost} product, paid $${fine} in fines, and the heat is on.`);
+    say(s, `BUSTED! Lost ${lostBy.weed ? grams(lostBy.weed) + ' of weed' : g1(lost) + ' product'}, paid $${fine} in fines, and the heat is on.`);
   }
 
   function buyUpgrade(s, id) {
@@ -432,7 +456,7 @@
     s.lastSeen = now;
   }
 
-  const api = { GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
+  const api = { grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
     sell, bustChance, productPrice, buyUpgrade, tick, catchUp, batchSize, jobTime, unlocked };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -58,9 +58,10 @@ doTask('water', 0);
 while (G.plantStage(g.pots[0]) !== 'ready') { if (g.pots[0].water < 0.3) doTask('water', 0); else run(5000); }
 assert(g.pots[0].health > 0.9, 'watered plant stays healthy');
 doTask('harvest', 0); assert.strictEqual(g.pots[0].state, 'empty'); assert.strictEqual(g.drying.length, 1);
+assert.strictEqual(g.drying[0].wet, G.GROW.yieldG * G.GROW.wetRatio, 'wet weight is ~4x dry');
 assert.strictEqual(G.taskBlock(g, 'trim', 0), 'Nothing dry');
 run(G.GROW.dryMs); doTask('trim', 0);
-assert.strictEqual(g.prod.weed, G.GROW.yield); assert.strictEqual(g.drying.length, 0);
+assert.strictEqual(g.prod.weed, G.GROW.yieldG, 'healthy plant: ~100 g dry'); assert.strictEqual(g.drying.length, 0);
 // a dry plant dies while you're playing, but not while you're away
 const d = G.newState(); d.pots = [{ state: 'growing', growth: 0.5, water: 0, health: 1 }];
 G.tick(d, G.GROW.witherMs + 1000); assert.strictEqual(d.pots[0].state, 'dead');
@@ -87,7 +88,7 @@ assert.strictEqual(G.sellToClient(k, 0), 0, 'no clients, no sales');
 assert(G.startTask(k, 'scout', 'docks')); assert.strictEqual(G.taskBlock(k, 'water', 0), 'Busy', 'scouting uses your hands');
 G.tick(k, G.ACTIONS.scout.ms);
 assert.strictEqual(k.clients.length, 1); const cl = k.clients[0];
-assert(cl.d === 'docks' && cl.qty >= 1 && cl.qty <= 2 && cl.want > 0, 'a new client wants some right away');
+assert(cl.d === 'docks' && G.CLIENTS.order.docks.includes(cl.qty) && cl.want > 0, 'a new client wants some right away');
 Math.random = () => 0.99; // no bust, no referral
 const cash0 = k.cash; assert(G.sellToClient(k, 0) > 0); assert.strictEqual(k.prod.weed, 20 - cl.qty); assert(k.cash > cash0);
 assert.strictEqual(cl.want, 0); assert.strictEqual(G.sellToClient(k, 0), 0, 'only sell when they ask');
@@ -114,3 +115,12 @@ const v5 = G.newState(); v5.v = 5; v5.day = 9; v5.dayClock = 3; delete v5.walkIn
 G.migrate(v5); assert.strictEqual(v5.v, G.VERSION); assert(!('day' in v5)); assert(v5.clients[0].want > 0 && v5.clients[0].missed === 0); assert(v5.walkIn > 0);
 assert.strictEqual(G.dur(45000), '45s'); assert.strictEqual(G.dur(12 * G.MIN + 5000), '12m 05s'); assert.strictEqual(G.dur(125 * G.MIN + 30000), '2h 05m 30s'); assert.strictEqual(G.dur(3 * G.HOUR), '3h 00m 00s');
 console.log('ok clients');
+// grams: realistic bag prices with bulk discount, partial orders, v6 save conversion
+const gm = G.newState();
+assert.strictEqual(G.orderPrice(gm, 'docks', 3.5), 35); assert(G.orderPrice(gm, 'docks', 28) < 28 * 10, 'ounce is cheaper per gram');
+assert.strictEqual(G.grams(3.5), '3.5 g'); assert.strictEqual(G.grams(1250), '1.25 kg');
+Math.random = () => 0.99; gm.walkIn = 1e12; G.addClient(gm, 'darkweb'); gm.prod.weed = 10;
+const paid = G.sellToClient(gm, 0); assert.strictEqual(gm.prod.weed, 0, 'short: sells what you have'); assert.strictEqual(paid, G.orderPrice(G.newState(), 'darkweb', 10));
+const v6 = G.newState(); v6.v = 6; v6.prod.weed = 4; v6.drying = [{ units: 8, remaining: 0 }]; v6.clients = [{ name: 'A', d: 'docks', qty: 2, want: 0, wait: 1, missed: 0 }];
+G.migrate(v6); assert.strictEqual(v6.prod.weed, 14); assert.strictEqual(v6.drying[0].wet, 112); assert(G.CLIENTS.order.docks.includes(v6.clients[0].qty));
+console.log('ok grams');

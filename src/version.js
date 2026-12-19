@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 13;
+self.BUILD = 14;
 self.NOTES = [
+  {"build": 14, "notes": ["Weed is now in grams: a healthy plant gives ~400 g wet, ~100 g dry", "Clients order real amounts (1 g up to 2 oz) at real street prices with bulk discounts", "Your old weed was converted to grams"]},
   {"build": 13, "notes": ["Timers show seconds too (e.g. 2h 05m 30s)", "Swipe left/right to change tabs"]},
   {"build": 12, "notes": ["Plants now take about an hour to grow", "Water lasts 20 minutes; a dry plant dies after 20 minutes", "Buds take 15 minutes to dry"]},
   {"build": 11, "notes": ["Menu (☰ top right): check for updates, update now, auto-update on/off, what's new", "Update banner when a new build is ready; updating keeps your tab and save"]},

@@ -29,7 +29,7 @@ Hidden for now: **Store** (cutting), only useful for cocaine/meth.
 ### Products
 | Product | Needs | Cook time | Base price | Unlocks at |
 |---|---|---|---|---|
-| Weed | grown, see Grow room | ~1 hour + chores | $45 | start |
+| Weed | grown, see Grow room | ~1 hour + chores | $10 per gram | start |
 | Cocaine | 3 Raw Crop, 1 Precursors | 14s | $140 | **locked for now** |
 | Meth | 2 Lab Supplies, 2 Precursors | 22s | $300 | **locked for now** |
 
@@ -52,13 +52,13 @@ Weed is grown, not cooked, and works like a real (time-compressed) grow:
 
 4. **Growing:** a plant only grows while it has water. Stages: Seedling → Vegetative → Flowering → Ready. About **1 hour** of watered growth to harvest (months in real life). One watering lasts 20 minutes, so a plant needs about 3 waterings (Drip Irrigation upgrade: +50% per level).
 5. **Drying out:** a sprouted plant with no water loses health and dies after 20 minutes dry. A just-planted seed just waits for water. Plants don't wither while being watered or while you're away.
-6. **Harvest → dry → trim:** harvesting gives up to 8 units (fewer if health was low). Buds dry for 15 minutes on the drying rack (1 to 2 weeks in real life), then Trim & bag turns them into sellable weed at 100% purity.
+6. **Harvest → dry → trim (real weights):** a healthy plant gives about **400 g wet**, which dries to about **100 g** (buds lose ~75% of their weight; real indoor potted plants yield roughly 50 to 150 g). Low health gives less (down to 40%). Buds dry for 15 minutes on the drying rack (1 to 2 weeks in real life), then Trim & bag adds the dry grams to your stock at 100% purity.
 
 Shortest first harvest from a fresh pot: about 1 hour 20 minutes (plant to bagged weed). All timings are constants in `GROW` / `ACTIONS` in `src/game.js`.
 
 ### Clients (Street)
 You can only sell to clients, and only when they ask. Each client runs on their own real-time clock:
-- **They text you** when they want weed: "Mikey wants 2". The request **waits up to 3 real hours**. Sell before then (their usual amount, or whatever you have if you're short).
+- **They text you** when they want weed: "Mikey wants 3.5 g". The request **waits up to 3 real hours**. Sell before then (their usual amount, or whatever you have if you're short).
 - After buying, they go **quiet for 2 to 6 real hours**, then text again.
 - **Ignore a request** and they give up until next time. **Ignore 3 in a row** and they find another dealer.
 - **New clients find you on their own:** the first after about 30 minutes, then roughly every 90 minutes at 50 REP (every 45 minutes at 100 REP, about 2h 15m at 0 REP).
@@ -68,18 +68,21 @@ You can only sell to clients, and only when they ask. Each client runs on their 
 - Client timers keep running while the app is closed.
 
 ### Districts
-| District | Price multiplier | Base bust risk per sale | Client buys per visit | Unlocks at |
+| District | Price multiplier | Base bust risk per sale | Client orders | Unlocks at |
 |---|---|---|---|---|
-| The Docks | 1.0× | 4% | 1 to 2 | start |
-| Downtown | 1.4× | 10% | 1 to 3 | start |
-| Uptown Club | 2.0× | 18% | 2 to 4 | start |
-| Dark Web Market | 1.7× | 7% | 3 to 6 | $5,000 earned |
+| The Docks | 1.0× (~$10/g) | 4% | 1 g, 2 g or an eighth (3.5 g) | start |
+| Downtown | 1.4× | 10% | eighth or quarter (7 g) | start |
+| Uptown Club | 2.0× | 18% | eighth, quarter or half (14 g) | start |
+| Dark Web Market | 1.7× | 7% | half, ounce (28 g) or 2 oz | $5,000 earned |
 
 Real bust risk = base × (1 + heat ÷ 50), so at 50 heat it's doubled.
 
 ### Price formula
-Price = base × product demand × district multiplier × (0.4 + 0.6 × purity) × (0.7 + 0.6 × REP ÷ 100).
-- **Demand** per product drifts every 10 real minutes (0.5× to 1.8×) and drops a little with every unit you sell.
+Price per gram = $10 × demand × district multiplier × (0.4 + 0.6 × purity) × (0.7 + 0.6 × REP ÷ 100).
+- **Bulk discount** like real street prices: up to an eighth full price ($35 at $10/g), quarter ×0.86 (~$60), half ×0.79 (~$110), ounce ×0.71 (~$200), more ×0.66.
+- Weed stock is tracked in grams (shown as `350 g` or `1.25 kg`). Old saves were converted at 3.5 g per old unit.
+- **Demand** drifts every 10 real minutes (0.5× to 1.8×) and drops a little with every gram you sell.
+- **REP** moves per sale (not per gram).
 
 ### Cutting (hidden for now)
 **Weed can't be cut** (people don't really do that). Cutting only applies to cocaine and meth, so the Store tab is hidden while they're locked. The code is still there. Each unit of filler adds one unit of product and lowers purity (cutting 1:1 halves purity, which is still more total money).
@@ -93,7 +96,7 @@ Price = base × product demand × district multiplier × (0.4 + 0.6 × purity) �
 Dangerous filler can cause a **customer death** when you sell (see heat).
 
 ### Reputation (REP, 0 to 100)
-- Selling product above 60% purity raises REP, below 60% lowers it.
+- Each sale of product above 60% purity raises REP (+0.8 for pure weed), below 60% lowers it.
 - Higher REP means higher prices (up to 1.3×), but above 60 REP it also raises heat over time.
 
 ### Heat (0 to 100): only three sources, on purpose
@@ -130,7 +133,7 @@ Real drug names and crime-story events are fine. **Do not add real synthesis det
 - `src/game.js`: all game logic and balance constants, no DOM (testable in Node).
 - `src/ui.js`: rendering, input, save/load (localStorage key `backroom-save`, bump `VERSION` and extend `migrate()` in game.js when the save format changes).
 - `src/style.css`, `index.html`, `manifest.webmanifest`, `icon.svg`: the PWA.
-- `src/version.js`: build number and release notes. **On every release bump `BUILD` (currently 13) and add a `NOTES` entry**: installed copies compare `BUILD` to offer the update, and show the notes in the menu.
+- `src/version.js`: build number and release notes. **On every release bump `BUILD` (currently 14) and add a `NOTES` entry**: installed copies compare `BUILD` to offer the update, and show the notes in the menu.
 - `sw.js`: service worker. Network-first (always tries the live site), falls back to the cache offline.
 - `test.js`: logic tests.
 - `android/`: Gradle project for a WebView app that loads `https://wh173-0u7.github.io/Drug/`. Signed with a fixed key committed in the repo (fine for sideloading, not for Play Store).
