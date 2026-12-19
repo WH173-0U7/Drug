@@ -167,6 +167,9 @@
           h += item(`${w.name} <em>${R[w.role].name}</em>`, `${doing}<br>${w.role === 'grower' ? money(R.grower.wagePerHour) + '/h' : R.runner.cut * 100 + '% cut'}`, btn(`data-fire="${k}"`, fireSel === w.name ? 'Sure?' : 'Let go', true, fireSel === w.name ? '' : 'ghost'));
         });
       } else {
+        const sup = G.supplyPerDay(s), dem = G.demandPerDay(s);
+        h += `<div class="pad"><b>Can you keep up?</b><span class="sub">Supply ${G.grams(sup)}/day · demand ${G.grams(dem)}/day · REP allows ${G.clientMax(s)} clients.<br>New clients only come while your pots (and stock) can cover their orders.</span>
+          <div class="bar"><i style="width:${sup ? Math.min(100, dem / sup * 100) : 100}%"></i></div></div>`;
         for (const d in G.DISTRICTS) {
           const D = G.DISTRICTS[d];
           if (!G.districtOpen(s, d)) { h += item(D.name, `Opens at ${money(D.unlock)} earned`, '', 'locked'); continue; }
@@ -212,7 +215,7 @@
       <li><b>Shop:</b> buy pots, a watering can and scissors once; seeds and soil (1 bag fills 2 pots) as you go.</li>
       <li><b>Grow:</b> fill → plant → water (lasts ~6 h) → harvest after ~24 h of watered growth → dry 3 h → trim. ~100 g per healthy plant. 1 real hour ≈ 4 days of plant life.</li>
       <li>You do one chore at a time. A dry plant stops growing and dies after ~6 h (never while you're away).</li>
-      <li><b>Clients:</b> they text when they want weed and wait up to 3 h. Ignore 3 times and they leave. New ones find you; Find speeds it up.</li>
+      <li><b>Clients:</b> they text when they want weed and wait up to 3 h. Ignore 3 times and they leave. New ones find you (Find speeds it up), but only as many as your REP allows and your pots and stock can keep supplied.</li>
       <li><b>Your base</b> (Home) sets the limits: pot space, crew, which equipment fits, upgrade caps and lab space. Rent is charged by the hour. Move up when you can afford it.</li>
       <li><b>Equipment</b> (Shop › Gear): lights, timers, nutrients, drying gear, smell control and more. Bigger bases fit more of it.</li>
       <li><b>Crew:</b> clients who've bought ${G.CREW.trustBuys}+ times (★) can be hired. Growers do chores for $${G.CREW.roles.grower.wagePerHour}/h; runners deliver for a ${G.CREW.roles.runner.cut * 100}% cut. They keep working while you're away.</li>

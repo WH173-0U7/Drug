@@ -58,15 +58,15 @@
   const SMALL = ['can', 'scissors', 'fan', 'hygro', 'timer', 'ph', 'scale', 'bags', 'jars', 'light'];
   const BASES = [
     { id: 'closet', name: 'Bedroom closet', desc: 'A rented room in a shared apartment. The closet fits a tiny grow.',
-      cost: 0, rentMonth: 900, pots: 2, crew: 0, clients: 6, lab: false, tools: SMALL, caps: { drip: 1, stash: 1, lawyer: 1 } },
+      cost: 0, rentMonth: 900, pots: 2, crew: 0, lab: false, tools: SMALL, caps: { drip: 1, stash: 1, lawyer: 1 } },
     { id: 'apartment', name: 'One-bed apartment', desc: 'Your own place. A corner of the bedroom fits a grow tent.',
-      cost: 1500, rentMonth: 1400, pots: 4, crew: 1, clients: 10, lab: false, tools: SMALL.concat(['tent', 'nutes', 'rack', 'filter']), caps: { drip: 1, stash: 2, lawyer: 2 } },
+      cost: 1500, rentMonth: 1400, pots: 4, crew: 1, lab: false, tools: SMALL.concat(['tent', 'nutes', 'rack', 'filter']), caps: { drip: 1, stash: 2, lawyer: 2 } },
     { id: 'house', name: 'Rented house', desc: 'A whole house: a spare room, a basement and space to convert.',
-      cost: 6000, rentMonth: 2000, pots: 8, crew: 2, clients: 15, lab: false, tools: SMALL.concat(['tent', 'nutes', 'rack', 'filter', 'dehum', 'trimmer', 'sealer', 'ac']), caps: { drip: 3, stash: 3, lawyer: 4 } },
+      cost: 6000, rentMonth: 2000, pots: 8, crew: 2, lab: false, tools: SMALL.concat(['tent', 'nutes', 'rack', 'filter', 'dehum', 'trimmer', 'sealer', 'ac']), caps: { drip: 3, stash: 3, lawyer: 4 } },
     { id: 'warehouse', name: 'Warehouse unit', desc: 'An industrial unit with power, space and roll-up doors.',
-      cost: 20000, rentMonth: 4500, pots: 24, crew: 4, clients: 25, lab: true, tools: null, caps: { drip: 4, stash: 5 } },
+      cost: 20000, rentMonth: 4500, pots: 24, crew: 4, lab: true, tools: null, caps: { drip: 4, stash: 5 } },
     { id: 'farm', name: 'Rural farmhouse', desc: 'Acres of privacy and a big barn. Nobody drives by.',
-      cost: 75000, rentMonth: 3000, pots: 50, crew: 6, clients: 40, lab: true, tools: null, caps: {} },
+      cost: 75000, rentMonth: 3000, pots: 50, crew: 6, lab: true, tools: null, caps: {} },
   ];
   const base = (s) => BASES[s.base || 0];
   const rentPerHour = (s) => base(s).rentMonth / 720;
@@ -92,7 +92,7 @@
 
   // Clients: you can only sell to people you know. Each buys a set amount, then comes back later.
   const CLIENTS = {
-    max: 10,
+    max: 40, // hard ceiling; the real cap comes from REP and supply (clientMax, canKeepUp)
     order: { docks: [1, 2, 3.5], downtown: [3.5, 7], uptown: [3.5, 7, 14], darkweb: [14, 28, 56] }, // grams per visit (3.5 = eighth, 28 = ounce)
     returnMs: [2 * 3600000, 6 * 3600000], // after buying, they text again 2 to 6 real hours later
     patienceMs: 3 * 3600000,  // how long a request waits for you before they give up
@@ -305,8 +305,16 @@
   const dryMult = (s) => (has(s, 'dehum') ? 1 / 0.6 : 1) * (has(s, 'rack') ? 1 / 0.75 : 1);
   const witherDiv = (s) => (has(s, 'fan') ? 2 : 1) * (has(s, 'hygro') ? 1 / 0.75 : 1);
   function crewMax(s) { return base(s).crew; }
-  // How many regulars you can keep: a bigger base can supply (and hide) a bigger client list.
-  function clientMax(s) { return base(s).clients || CLIENTS.max; }
+  // How many regulars word of mouth can bring: set by REP (3 at 0 REP, 13 at 50, 23 at 100).
+  function clientMax(s) { return Math.min(CLIENTS.max, 3 + Math.floor(s.rep / 5)); }
+  // Supply vs demand, in grams per real day. New clients only come while you can keep up:
+  // supply = what your pots can grow in a day (with your gear) + a third of your stock.
+  // demand = each client's order size x how often they reorder (about 6 times a day).
+  const ORDERS_PER_DAY = 24 * HOUR / ((CLIENTS.returnMs[0] + CLIENTS.returnMs[1]) / 2);
+  function supplyPerDay(s) { return g1(s.pots.length * GROW.yieldG * yieldMult(s) * growMult(s) * (24 * HOUR / GROW.growMs) + s.prod.weed / 3); }
+  function demandPerDay(s) { return g1(s.clients.reduce((a, c) => a + c.qty * ORDERS_PER_DAY, 0)); }
+  const avgOrder = (d) => CLIENTS.order[d].reduce((a, b) => a + b, 0) / CLIENTS.order[d].length;
+  function canKeepUp(s, d) { return demandPerDay(s) + avgOrder(d) * ORDERS_PER_DAY <= supplyPerDay(s); }
   function upgradeCap(s, id) { return Math.min(UPGRADES[id].max, base(s).caps[id] ?? UPGRADES[id].max); }
   function actionMs(s, kind) { return kind === 'trim' && s.tools.trimmer && toolFits(s, 'trimmer') ? ACTIONS.trim.ms / 3 : kind === 'deliver' ? CREW.roles.runner.deliverMs : ACTIONS[kind].ms; }
 
@@ -343,7 +351,7 @@
       case 'water': return p.state !== 'growing' || p.growth >= 1 ? 'Nothing to water' : !s.tools.can ? 'Need can' : p.water > 0.9 ? 'Not thirsty' : '';
       case 'harvest': return plantStage(p) !== 'ready' ? 'Not ready' : !s.tools.scissors ? 'Need scissors' : '';
       case 'clear': return p.state !== 'dead' ? 'Nothing to clear' : '';
-      case 'scout': return !districtOpen(s, i) ? 'Locked' : s.clients.length >= clientMax(s) ? 'No room for more clients' : '';
+      case 'scout': return !districtOpen(s, i) ? 'Locked' : s.clients.length >= clientMax(s) ? 'Need more REP' : !canKeepUp(s, i) ? 'Grow more first' : '';
       case 'trim': return !s.tools.scissors ? 'Need scissors' : !s.drying.some((d) => d.remaining <= 0) ? 'Nothing dry' : '';
     }
     return 'Unknown';
@@ -361,6 +369,7 @@
   function finishTask(s, t) {
     const { kind, pot } = t, p = s.pots[pot];
     if (kind === 'scout') { addClient(s, pot); return; }
+    if (!p) return; // the pot is gone (seized in a raid)
     if (kind === 'fill') p.state = 'soil';
     else if (kind === 'plant') Object.assign(p, { state: 'growing', growth: 0, water: 0, health: 1 });
     else if (kind === 'water') { if (p.state === 'growing') p.water = 1; }
@@ -382,7 +391,7 @@
   }
 
   function addClient(s, d) {
-    if (s.clients.length >= clientMax(s)) return null;
+    if (s.clients.length >= clientMax(s) || !canKeepUp(s, d)) return null;
     const used = new Set([...s.clients, ...s.workers].map((c) => c.name));
     const free = CLIENTS.names.filter((n) => !used.has(n));
     let name = free[Math.floor(Math.random() * free.length)];
@@ -515,6 +524,7 @@
 
   function crewClock(s, ms) {
     for (const w of s.workers.slice()) {
+      if (!s.workers.includes(w)) continue; // arrested earlier in this loop (a runner's bust can raid the base)
       if (w.role === 'grower') {
         s.cash -= CREW.roles.grower.wagePerHour * ms / HOUR;
         if (s.cash < 0) { s.cash = 0; s.workers.splice(s.workers.indexOf(w), 1); say(s, `${w.name} quit: you couldn't pay them.`, 'crew'); continue; }
@@ -656,7 +666,7 @@
     s.lastSeen = now; s.now = now;
   }
 
-  const api = { clientMax, baseRaidChance, baseRaid, has, growMult, yieldMult, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, canMove, moveUp, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
+  const api = { supplyPerDay, demandPerDay, canKeepUp, clientMax, baseRaidChance, baseRaid, has, growMult, yieldMult, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, canMove, moveUp, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
     sell, bustChance, productPrice, buyUpgrade, tick, catchUp, batchSize, jobTime, unlocked };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);

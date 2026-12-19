@@ -82,8 +82,10 @@ idle.heat = 0; assert.strictEqual(G.bustChance(idle, 'docks'), 2 * G.DISTRICTS.d
 Math.random = () => 0.99; G.sell(idle, 'weed', 'docks', 1); assert(!idle.tipped, 'tip clears after one sale');
 console.log('ok bust-on-sale');
 // clients run on their own real-time clocks
+// new clients need supply: give a state n empty pots (~100 g/day each)
+const supply = (s, n = 3) => { for (let i = 0; i < n; i++) s.pots.push({ state: 'empty', growth: 0, water: 0, health: 1 }); return s; };
 Math.random = () => 0.5;
-const k = G.newState(); k.prod.weed = 20; k.walkIn = 1e12; // walk-ins tested separately
+const k = supply(G.newState()); k.prod.weed = 20; k.walkIn = 1e12; // walk-ins tested separately
 assert.strictEqual(G.sellToClient(k, 0), 0, 'no clients, no sales');
 assert(G.startTask(k, 'scout', 'docks')); assert.strictEqual(G.taskBlock(k, 'water', 0), 'Busy', 'scouting uses your hands');
 G.tick(k, G.ACTIONS.scout.ms);
@@ -99,15 +101,20 @@ G.tick(k, G.CLIENTS.patienceMs); assert.strictEqual(cl.want, 0); assert.strictEq
 G.tick(k, 20 * G.HOUR); // two more ignored cycles (up to 6h quiet + 3h waiting each)
 assert(!k.clients.includes(cl), 'ignored client found another dealer'); assert(/another dealer/.test(k.log.map((l) => l.msg).join()));
 // walk-ins find you on their own, faster with high REP
-const w = G.newState(); w.rep = 50; Math.random = () => 0.5; G.tick(w, 30 * G.MIN); assert.strictEqual(w.clients.length, 1, 'first walk-in after 30 min');
-const lo = G.newState(), hi = G.newState(); lo.rep = 0; hi.rep = 100; lo.walkIn = hi.walkIn = 0;
+const w = supply(G.newState()); w.rep = 50; Math.random = () => 0.5; G.tick(w, 30 * G.MIN); assert.strictEqual(w.clients.length, 1, 'first walk-in after 30 min');
+const lo = supply(G.newState(), 40), hi = supply(G.newState(), 40); lo.rep = 0; hi.rep = 100; lo.walkIn = hi.walkIn = 0;
 G.tick(lo, 10 * G.HOUR); G.tick(hi, 10 * G.HOUR); assert(hi.clients.length > lo.clients.length, 'REP brings more clients');
 assert(hi.clients.length <= G.clientMax(hi));
+// demand only grows as far as you can keep up
+const sd = G.newState(); assert(!G.addClient(sd, 'docks'), 'no pots, no stock: nobody to supply'); assert.strictEqual(G.taskBlock(sd, 'scout', 'docks'), 'Grow more first');
+supply(sd, 1); let added = 0; while (G.addClient(sd, 'docks')) added++;
+assert(added > 0 && G.demandPerDay(sd) <= G.supplyPerDay(sd), 'clients fill up to what one pot supplies');
+const r0 = supply(G.newState(), 40); r0.rep = 0; while (G.addClient(r0, 'docks')); assert.strictEqual(r0.clients.length, 3, 'low REP: few clients');
 // clients keep their clocks while the app is closed (beyond 8 hours)
-const away = G.newState(); away.walkIn = 1e12; G.addClient(away, 'docks'); away.clients[0].want = 0; away.clients[0].wait = 20 * G.HOUR;
+const away = supply(G.newState()); away.walkIn = 1e12; G.addClient(away, 'docks'); away.clients[0].want = 0; away.clients[0].wait = 20 * G.HOUR;
 away.lastSeen = Date.now() - 21 * G.HOUR; G.catchUp(away, Date.now()); assert(away.clients[0].want > 0, 'texted while you were away');
 // referral on a good sale
-Math.random = () => 0.01; const ref = G.newState(); ref.prod.weed = 5; G.addClient(ref, 'docks'); G.sellToClient(ref, 0);
+Math.random = () => 0.01; const ref = supply(G.newState()); ref.prod.weed = 5; G.addClient(ref, 'docks'); G.sellToClient(ref, 0);
 assert.strictEqual(ref.clients.length, 2, 'referral');
 assert.strictEqual(G.taskBlock(ref, 'scout', 'darkweb'), 'Locked');
 // old v5 save migrates
@@ -119,7 +126,7 @@ console.log('ok clients');
 const gm = G.newState();
 assert.strictEqual(G.orderPrice(gm, 'docks', 3.5), 35); assert(G.orderPrice(gm, 'docks', 28) < 28 * 10, 'ounce is cheaper per gram');
 assert.strictEqual(G.grams(3.5), '3.5 g'); assert.strictEqual(G.grams(100), '100.0 g'); assert.strictEqual(G.cash(1234.5), '$1,234.50'); assert.strictEqual(G.grams(1250), '1.25 kg');
-Math.random = () => 0.99; gm.walkIn = 1e12; G.addClient(gm, 'darkweb'); gm.prod.weed = 10;
+Math.random = () => 0.99; gm.walkIn = 1e12; supply(gm, 10); G.addClient(gm, 'darkweb'); gm.prod.weed = 10;
 const paid = G.sellToClient(gm, 0); assert.strictEqual(gm.prod.weed, 0, 'short: sells what you have'); assert.strictEqual(paid, G.orderPrice(G.newState(), 'darkweb', 10));
 const v6 = G.newState(); v6.v = 6; v6.prod.weed = 4; v6.drying = [{ units: 8, remaining: 0 }]; v6.clients = [{ name: 'A', d: 'docks', qty: 2, want: 0, wait: 1, missed: 0 }];
 G.migrate(v6); assert.strictEqual(v6.prod.weed, 14); assert.strictEqual(v6.drying[0].wet, 112); assert(G.CLIENTS.order.docks.includes(v6.clients[0].qty));
@@ -152,7 +159,7 @@ const v10 = G.newState(); v10.v = 10; v10.base = 1; delete v10.tools.jars; G.mig
 assert.strictEqual(G.base(v10).id, 'house'); assert.strictEqual(v10.tools.jars, false);
 // crew: hire only trusted clients; growers do chores and get paid; runners deliver for a cut
 const cr = G.newState(); cr.walkIn = 1e12; cr.cash = 1000; cr.base = 2; cr.tools.can = cr.tools.scissors = true; // warehouse: room for crew
-G.addClient(cr, 'docks'); G.addClient(cr, 'docks');
+supply(cr, 2); G.addClient(cr, 'docks'); G.addClient(cr, 'docks');
 assert(!G.hire(cr, 0, 'grower'), 'strangers cannot be hired');
 cr.clients[0].bought = 3; cr.clients[1].bought = 3;
 const gname = cr.clients[0].name; assert(G.hire(cr, 0, 'grower')); assert.strictEqual(cr.workers[0].name, gname); assert.strictEqual(cr.clients.length, 1);
@@ -172,7 +179,7 @@ assert(!cr.workers.some((w) => w.role === 'runner'), 'busted runner is arrested'
 // can't pay: grower quits
 Math.random = () => 0.99; cr.cash = 1; steps(cr, G.HOUR); assert.strictEqual(cr.workers.length, 0, 'unpaid grower quits');
 // crew works while you're away
-const aw = G.newState(); aw.walkIn = 1e12; aw.cash = 2000; aw.base = 1; aw.tools.can = aw.tools.scissors = true; G.addClient(aw, 'docks'); aw.clients[0].bought = 3; G.hire(aw, 0, 'grower');
+const aw = G.newState(); aw.walkIn = 1e12; aw.cash = 2000; aw.base = 1; aw.tools.can = aw.tools.scissors = true; supply(aw, 1); G.addClient(aw, 'docks'); aw.clients[0].bought = 3; G.hire(aw, 0, 'grower');
 aw.pots = [{ state: 'growing', growth: 0.2, water: 0, health: 1 }]; aw.lastSeen = Date.now() - 30 * G.HOUR; G.catchUp(aw, Date.now());
 assert(aw.drying.length || aw.prod.weed > 0 || G.allTasks(aw).some((t) => t.kind === 'trim'), 'grower harvested while you were away');
 console.log('ok crew');
