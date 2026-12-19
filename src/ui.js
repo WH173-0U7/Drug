@@ -16,8 +16,8 @@
   const secs = G.dur; // 45s, 12m 05s, 2h 05m 30s
   const STAGE = { empty: 'Empty', soil: 'Soil ready', seedling: 'Seedling', vegetative: 'Vegetative', flowering: 'Flowering', ready: 'Ready', dead: 'Dead' };
   const NEXT = { empty: 'fill', soil: 'plant', seedling: 'water', vegetative: 'water', flowering: 'water', ready: 'harvest', dead: 'clear' };
-  const ICON = { fill: '🪴', plant: '🌱', water: '💧', harvest: '✂️', trim: '✂️', clear: '🗑️', scout: '🔎', deliver: '🚗' };
-  const VERB = { fill: 'Fill', plant: 'Plant', water: 'Water', harvest: 'Harvest', trim: 'Trim', clear: 'Clear', scout: 'Find' };
+  const ICON = { fill: '🪴', plant: '🌱', water: '💧', harvest: '✂️', trim: '✂️', clear: '🗑️', scout: '🔎', deliver: '🚗', browse: '📱' };
+  const VERB = { fill: 'Fill', plant: 'Plant', water: 'Water', harvest: 'Harvest', trim: 'Trim', clear: 'Clear', scout: 'Find', browse: 'Browse' };
   const cooking = () => Object.keys(G.RECIPES).some((r) => !G.RECIPES[r].grown && G.unlocked(s, r));
   const sub = { shop: 'supplies', clients: 'waiting', menu: 'activity', log: 'all' }; // sub-tab per screen
   let hireSel = '', fireSel = ''; // open Hire options / pending 'Let go' confirm (no browser dialogs: the Android app can't show them)
@@ -35,7 +35,7 @@
   // What your hands are doing (shown on every screen while busy).
   function busy() {
     if (!s.task) return '';
-    const k = s.task.kind, where = k === 'scout' ? G.DISTRICTS[s.task.pot].name : k === 'trim' ? 'drying rack' : 'pot ' + (s.task.pot + 1);
+    const k = s.task.kind, where = k === 'scout' ? G.DISTRICTS[s.task.pot].name : k === 'browse' ? 'your phone' : k === 'trim' ? 'drying rack' : 'pot ' + (s.task.pot + 1);
     return `<div class="busy"><div class="row"><span>${ICON[k]} ${G.ACTIONS[k].name} · ${where}</span><span data-live="tasktime"></span></div>
       <div class="bar thin"><i data-live="taskbar"></i></div></div>`;
   }
@@ -76,11 +76,17 @@
       + tile('grow:', s.drying.length, 'drying') + tile('clients:waiting', waiting, 'clients waiting') + tile('clients:crew', `${s.workers.length}/${G.crewMax(s)}`, 'crew')
       + `<div class="tile"><b>${heatTxt}</b><span>heat${G.baseRaidChance(s) ? ` · raid ${Math.round(G.baseRaidChance(s) * 100)}% if busted` : ''}</span></div></div>`;
     h += label('Recent', '<button class="act sm ghost" data-goto="menu:activity">All</button>') + '<div class="list">' + s.log.slice(0, 5).map(logRow).join('') + '</div>';
-    if (next) {
-      const gains = [`${next.pots} pots`, `${next.crew} crew`, `${next.clients} clients`, next.lab ? 'lab space' : '', next.tools ? next.tools.filter((t) => !(B.tools || []).includes(t)).map((t) => G.TOOLS[t].name.toLowerCase()).join(', ') : 'all equipment']
-        .filter(Boolean).join(' · ');
-      h += label('Next base') + '<div class="list">' + item(next.name, `${gains}<br>Rent ${money(next.rentMonth)}/mo`, btn('data-move="1"', `Move ${money(next.cost)}`, G.canMove(s))) + '</div>';
-    }
+    // Moving: no straight upgrade. Browse listings on a smartphone and pick a place.
+    h += label('Property', s.tools.phone ? btn('data-task="browse:0"', G.taskBlock(s, 'browse') ? 'Busy' : `📱 Browse ${secs(G.ACTIONS.browse.ms)}`, !G.taskBlock(s, 'browse'), 'sm ghost') : '') + '<div class="list">';
+    if (!s.tools.phone) h += empty('Buy a smartphone (Shop › Gear) to browse property listings.');
+    else if (!(s.listings || []).length) h += empty('No listings. Browse to see what\'s for rent (10 min, listings stay up 24 h).');
+    else s.listings.forEach((L, k) => {
+      const T = G.BASES[L.type], why = G.moveBlock(s, k);
+      const extra = [T.lab ? 'lab space' : '', T.tools ? '' : 'fits all equipment'].filter(Boolean).join(' · ');
+      h += item(L.name, `${L.pots} pots · ${L.crew} crew · rent ${money(L.rentMonth)}/mo${extra ? ' · ' + extra : ''}<br>Up for <span data-live="listing:${k}"></span>`,
+        btn(`data-move="${k}"`, why && why !== 'Need ' + money(L.cost) ? why : `Move ${money(L.cost)}`, !why));
+    });
+    h += '</div>';
     return h;
   }
 
@@ -216,7 +222,7 @@
       <li><b>Grow:</b> fill → plant → water (lasts ~6 h) → harvest after ~24 h of watered growth → dry 3 h → trim. ~100 g per healthy plant. 1 real hour ≈ 4 days of plant life.</li>
       <li>You do one chore at a time. A dry plant stops growing and dies after ~6 h (never while you're away).</li>
       <li><b>Clients:</b> they text when they want weed and wait up to 3 h. Ignore 3 times and they leave. New ones find you (Find speeds it up), but only as many as your REP allows and your pots and stock can keep supplied.</li>
-      <li><b>Your base</b> (Home) sets the limits: pot space, crew, which equipment fits, upgrade caps and lab space. Rent is charged by the hour. Move up when you can afford it.</li>
+      <li><b>Your base</b> (Home) sets the limits: pot space, crew, which equipment fits, upgrade caps and lab space. Rent is charged by the hour. To move, buy a smartphone and browse listings: each place has its own price, rent and space.</li>
       <li><b>Equipment</b> (Shop › Gear): lights, timers, nutrients, drying gear, smell control and more. Bigger bases fit more of it.</li>
       <li><b>Crew:</b> clients who've bought ${G.CREW.trustBuys}+ times (★) can be hired. Growers do chores for $${G.CREW.roles.grower.wagePerHour}/h; runners deliver for a ${G.CREW.roles.runner.cut * 100}% cut. They keep working while you're away.</li>
       <li><b>Heat</b> only rises from busts (on a sale) and high REP. It cools over time; Lawyer helps.</li>
@@ -249,6 +255,7 @@
       else if (k === 'wtask' && s.workers[+i] && s.workers[+i].task) el.textContent = secs(s.workers[+i].task.remaining);
       else if (k === 'client' && s.clients[+i]) el.textContent = secs(s.clients[+i].want);
       else if (k === 'dry' && s.drying[+i]) el.textContent = secs(s.drying[+i].remaining);
+      else if (k === 'listing' && s.listings && s.listings[+i]) el.textContent = secs(s.listings[+i].expires);
       else if (p && k in p) el.style.width = pct(p[k]);
     });
   }
@@ -307,7 +314,7 @@
       else if (hs.dataset.fire) { const w = s.workers[+hs.dataset.fire]; if (w && fireSel === w.name) { G.fire(s, +hs.dataset.fire); fireSel = ''; } else fireSel = w ? w.name : ''; }
       render(); save(); return;
     }
-    if (e.target.closest('[data-move]')) { G.moveUp(s); render(); save(); return; }
+    const mv = e.target.closest('[data-move]'); if (mv) { G.moveTo(s, +mv.dataset.move); render(); save(); return; }
     const t = e.target.closest('[data-tab],[data-brew],[data-buy],[data-sell],[data-up],[data-abuy],[data-cut],[data-pot],[data-tool],[data-task],[data-client]');
     if (!t) return;
     if (t.dataset.tab) setTab(t.dataset.tab);

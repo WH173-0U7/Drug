@@ -1,6 +1,6 @@
 // Game logic (no DOM here, so it can be tested in Node).
 (function (root) {
-  const VERSION = 11; // older saves are migrated, not wiped (see migrate)
+  const VERSION = 12; // older saves are migrated, not wiped (see migrate)
   // Everything runs on the real clock (no in-game days).
   const MIN = 60000, HOUR = 60 * MIN;
   const MARKET_MS = 10 * MIN;            // prices, demand and story events refresh this often
@@ -32,6 +32,7 @@
   };
   // Gear: one-time buys at real retail prices. The first two are required; the rest boost production.
   const TOOLS = {
+    phone:    { name: 'Smartphone',        cost: 200, desc: 'Browse property listings (your burner only texts clients)' },
     can:      { name: 'Watering Can',      cost: 15,  desc: 'Needed to water' },
     scissors: { name: 'Trimming Scissors', cost: 15,  desc: 'Needed to harvest and trim' },
     fan:      { name: 'Clip Fan',          cost: 25,  desc: 'Airflow: dry plants wither half as fast' },
@@ -55,7 +56,7 @@
 
   // Bases: where you operate. Your base sets the limits: pot space, crew, which equipment fits,
   // upgrade caps and lab space. Rent is real money per real hour (monthly rent / 720 hours).
-  const SMALL = ['can', 'scissors', 'fan', 'hygro', 'timer', 'ph', 'scale', 'bags', 'jars', 'light'];
+  const SMALL = ['phone', 'can', 'scissors', 'fan', 'hygro', 'timer', 'ph', 'scale', 'bags', 'jars', 'light'];
   const BASES = [
     { id: 'closet', name: 'Bedroom closet', desc: 'A rented room in a shared apartment. The closet fits a tiny grow.',
       cost: 0, rentMonth: 900, pots: 2, crew: 0, lab: false, tools: SMALL, caps: { drip: 1, stash: 1, lawyer: 1 } },
@@ -68,7 +69,39 @@
     { id: 'farm', name: 'Rural farmhouse', desc: 'Acres of privacy and a big barn. Nobody drives by.',
       cost: 75000, rentMonth: 3000, pots: 50, crew: 6, lab: true, tools: null, caps: {} },
   ];
-  const base = (s) => BASES[s.base || 0];
+  // Your current place: the type's rules (equipment, caps, lab) with the listing's own numbers (rent, pots, crew).
+  const base = (s) => (s.prop ? Object.assign({}, BASES[s.base || 0], s.prop) : BASES[s.base || 0]);
+
+  // ---- Property listings (needs a smartphone) ----
+  // Browsing takes 10 minutes and turns up 3 listings, each up for 24 hours. Numbers vary around the type.
+  const LISTING_MS = 24 * 3600000;
+  const STREETS = ['Elm St', 'Harbor Rd', 'Maple Ave', '5th St', 'Mill Ln', 'Canal St', 'Oak Dr', 'Ridge Rd', 'Station Rd', 'Pine Ct', 'Union Ave', 'Quarry Rd'];
+  function makeListing(s) {
+    const cur = s.base || 0, top = Math.min(BASES.length - 1, cur + 2);
+    // Mostly one step up, sometimes two, sometimes a sideways option.
+    const r = Math.random(), type = Math.max(1, Math.min(top, r < 0.2 ? cur : r < 0.75 ? cur + 1 : cur + 2));
+    const B = BASES[type], v = () => 0.8 + Math.random() * 0.45;
+    return { type, name: `${B.name} · ${1 + Math.floor(Math.random() * 400)} ${STREETS[Math.floor(Math.random() * STREETS.length)]}`,
+      cost: Math.round(B.cost * v() / 50) * 50, rentMonth: Math.round(B.rentMonth * v() / 25) * 25,
+      pots: Math.max(1, Math.round(B.pots * v())), crew: B.crew, expires: LISTING_MS };
+  }
+  function moveBlock(s, k) {
+    const L = (s.listings || [])[k];
+    if (!L) return 'Gone';
+    if (s.cash < L.cost) return 'Need ' + cash(L.cost);
+    const tent = s.tools.tent && (!BASES[L.type].tools || BASES[L.type].tools.includes('tent')) ? 4 : 0;
+    if (s.pots.length > L.pots + tent) return 'Too many pots';
+    if (s.workers.length > L.crew) return 'Too much crew';
+    return '';
+  }
+  function moveTo(s, k) {
+    if (moveBlock(s, k)) return false;
+    const L = s.listings.splice(k, 1)[0];
+    s.cash = c2(s.cash - L.cost); s.base = L.type;
+    s.prop = { name: L.name, rentMonth: L.rentMonth, pots: L.pots, crew: L.crew };
+    say(s, `Moved into the ${L.name}. ${L.pots} pot spaces, room for ${L.crew} crew, rent ${cash(L.rentMonth)}/mo.`, 'base');
+    return true;
+  }
   const rentPerHour = (s) => base(s).rentMonth / 720;
 
   // Crew: only trusted clients (bought from you a few times) can be hired. It's an illegal business.
@@ -87,6 +120,7 @@
     trim:    { name: 'Trim & bag',         ms: 90000 },
     clear:   { name: 'Clear dead plant',   ms: 10000 },
     scout:   { name: 'Find a client',      ms: 5 * 60000 },
+    browse:  { name: 'Browse listings',    ms: 10 * 60000 },
     deliver: { name: 'Delivering',         ms: 15 * 60000 },
   };
 
@@ -165,7 +199,9 @@
       up: { speed: 0, batch: 0, lawyer: 0, stash: 0, drip: 0 },
       pots: [], tools: Object.fromEntries(Object.keys(TOOLS).map((k) => [k, false])),
       workers: [], // [{ name, d, role, task }]
-      base: 0,     // index into BASES
+      base: 0,     // index into BASES (the type of place)
+      prop: null,  // the listing you moved into: { name, rentMonth, pots, crew } (null = the starting closet)
+      listings: [], // property listings from browsing on your phone
       task: null,   // { kind, pot, remaining, total }: what you're doing with your hands
       drying: [],   // [{ wet, remaining }]: wet = fresh-cut grams
       clients: [],  // [{ name, d, qty, want, wait, missed }]: want = ms left on their request (0 = no request), wait = ms until they text again
@@ -222,6 +258,11 @@
       if (s.base >= 1) s.base++;
       s.tools = Object.assign(newState().tools, s.tools);
       s.v = 11;
+    }
+    if (s.v === 11) { // properties come from listings now; keep your current place as it was
+      s.prop = null; s.listings = [];
+      s.tools = Object.assign(newState().tools, s.tools);
+      s.v = 12;
     }
     return s;
   }
@@ -351,6 +392,7 @@
       case 'water': return p.state !== 'growing' || p.growth >= 1 ? 'Nothing to water' : !s.tools.can ? 'Need can' : p.water > 0.9 ? 'Not thirsty' : '';
       case 'harvest': return plantStage(p) !== 'ready' ? 'Not ready' : !s.tools.scissors ? 'Need scissors' : '';
       case 'clear': return p.state !== 'dead' ? 'Nothing to clear' : '';
+      case 'browse': return !s.tools.phone ? 'Need a phone' : '';
       case 'scout': return !districtOpen(s, i) ? 'Locked' : s.clients.length >= clientMax(s) ? 'Need more REP' : !canKeepUp(s, i) ? 'Grow more first' : '';
       case 'trim': return !s.tools.scissors ? 'Need scissors' : !s.drying.some((d) => d.remaining <= 0) ? 'Nothing dry' : '';
     }
@@ -369,6 +411,7 @@
   function finishTask(s, t) {
     const { kind, pot } = t, p = s.pots[pot];
     if (kind === 'scout') { addClient(s, pot); return; }
+    if (kind === 'browse') { s.listings = [makeListing(s), makeListing(s), makeListing(s)]; say(s, 'Found 3 property listings (up for 24 h). See Home.', 'base'); return; }
     if (!p) return; // the pot is gone (seized in a raid)
     if (kind === 'fill') p.state = 'soil';
     else if (kind === 'plant') Object.assign(p, { state: 'growing', growth: 0, water: 0, health: 1 });
@@ -468,14 +511,6 @@
   }
 
   // ---- Bases ----
-  function canMove(s) { const n = BASES[(s.base || 0) + 1]; return !!n && s.cash >= n.cost; }
-  function moveUp(s) {
-    if (!canMove(s)) return false;
-    const n = BASES[s.base + 1]; s.cash -= n.cost; s.base++;
-    say(s, `Moved into the ${n.name.toLowerCase()}. ${n.pots} pot spaces, room for ${n.crew} crew.`, 'base');
-    return true;
-  }
-
   // ---- Crew ----
   function canHire(s, k) {
     const c = s.clients[k];
@@ -594,7 +629,7 @@
     const B = base(s);
     s.prod = Object.fromEntries(Object.keys(s.prod).map((k) => [k, 0]));
     s.drying = []; s.pots = []; s.job = null;
-    if (s.task && s.task.kind !== 'scout') s.task = null;
+    if (s.task && !['scout', 'browse'].includes(s.task.kind)) s.task = null;
     for (const k in s.ing) s.ing[k] = 0;
     for (const k in s.tools) s.tools[k] = false;
     for (const k in s.up) s.up[k] = 0;
@@ -628,6 +663,7 @@
 
   // Everything that runs on the real clock except market updates.
   function advance(s, ms, offline) {
+    if (s.listings && s.listings.length) s.listings = s.listings.filter((L) => (L.expires -= ms) > 0);
     s.now = (s.now || Date.now()) + ms;
     s.cash = Math.max(0, s.cash - rentPerHour(s) * ms / HOUR); // rent
     heatClock(s, ms);
@@ -670,7 +706,7 @@
     s.lastSeen = now; s.now = now;
   }
 
-  const api = { supplyPerDay, demandPerDay, canKeepUp, clientMax, baseRaidChance, baseRaid, has, growMult, yieldMult, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, canMove, moveUp, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
+  const api = { makeListing, moveBlock, moveTo, supplyPerDay, demandPerDay, canKeepUp, clientMax, baseRaidChance, baseRaid, has, growMult, yieldMult, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
     sell, bustChance, productPrice, buyUpgrade, tick, catchUp, batchSize, jobTime, unlocked };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -195,9 +195,18 @@ bs.cash = 1000; assert(!G.buyTool(bs, 'tent'), 'no tent in a closet'); assert(G.
 assert.strictEqual(G.upgradeCap(bs, 'stash'), 1); bs.cash = 1e4; assert(G.buyUpgrade(bs, 'stash') && !G.buyUpgrade(bs, 'stash'), 'upgrade capped by base');
 G.addClient(bs, 'docks'); bs.clients[0].bought = 5; assert(!G.canHire(bs, 0), 'no room for crew in a closet');
 const rent0 = bs.cash; G.tick(bs, G.HOUR); assert(Math.abs(rent0 - bs.cash - 900 / 720) < 0.01, 'closet rent ~$1.25/h');
-bs.cash = 1499; assert(!G.moveUp(bs)); bs.cash = 1500; assert(G.moveUp(bs)); assert.strictEqual(G.base(bs).id, 'apartment'); assert.strictEqual(bs.cash, 0);
+// moving: browse listings on a smartphone, then pick one
+assert.strictEqual(G.taskBlock(bs, 'browse'), 'Need a phone'); bs.cash = 1e4; assert(G.buyTool(bs, 'phone'));
+assert(G.startTask(bs, 'browse')); G.tick(bs, G.ACTIONS.browse.ms); assert.strictEqual(bs.listings.length, 3);
+assert(bs.listings.every((L) => L.type >= 1 && L.type <= 2 && L.cost > 0 && L.pots > 0), 'listings are a step or two up');
+bs.listings[0] = { type: 1, name: 'One-bed apartment · 12 Elm St', cost: 1600, rentMonth: 1300, pots: 5, crew: 1, expires: G.HOUR };
+bs.cash = 1599; assert.strictEqual(G.moveBlock(bs, 0), 'Need $1,600.00'); bs.cash = 1600; assert(G.moveTo(bs, 0));
+assert.strictEqual(G.base(bs).id, 'apartment'); assert.strictEqual(bs.cash, 0); assert.strictEqual(G.maxPots(bs), 5); assert.strictEqual(G.base(bs).rentMonth, 1300);
+G.tick(bs, 25 * G.HOUR); assert.strictEqual(bs.listings.length, 0, 'listings expire');
+const tiny = { type: 1, name: 'x', cost: 0, rentMonth: 1, pots: 1, crew: 0, expires: G.HOUR }; bs.listings = [tiny]; bs.pots = Array(3).fill({ state: 'empty' });
+assert.strictEqual(G.moveBlock(bs, 0), 'Too many pots'); bs.pots = [];
 assert(G.buyUpgrade(Object.assign(bs, { cash: 1e4 }), 'stash'), 'apartment raises the cap');
-assert.strictEqual(bs.log[1].cat, 'base'); assert(bs.log.every((l) => l.t && l.cat && l.msg), 'log entries are timestamped and tagged');
+assert(bs.log.some((l) => l.cat === 'base' && /Moved into/.test(l.msg))); assert(bs.log.every((l) => l.t && l.cat && l.msg), 'log entries are timestamped and tagged');
 // v9 save: placed in the smallest base that fits, log converted
 const v9 = G.newState(); v9.v = 9; delete v9.base; v9.pots = Array(5).fill({ state: 'empty' }); v9.log = ['old line'];
 G.migrate(v9); assert.strictEqual(G.base(v9).id, 'house'); assert.strictEqual(v9.log[0].msg, 'old line');

@@ -19,7 +19,7 @@ Tap a tab, or **swipe left/right** to move between them.
 
 | Tab | What you do |
 |---|---|
-| **Home** (opens first) | Your base and its limits, a getting-started checklist (until your first sale), an overview (stock, plants, drying, clients waiting, crew, heat; tap to jump), recent activity, and the next base to move to. |
+| **Home** (opens first) | Your base and its limits, a getting-started checklist (until your first sale), an overview (stock, plants, drying, clients waiting, crew, heat; tap to jump), recent activity, and **Property** listings to move to. |
 | **Grow** | Your pots (stage, thin growth/water/health bars, next action) and the drying rack. |
 | **Shop** | Sub-tabs **Supplies** (seeds, soil) and **Gear** (pots, watering can, scissors, equipment). |
 | **Clients** | Sub-tabs **Waiting** (who wants weed now, sell), **All** (everyone, trust ★, hire), **Find** (districts: price, bust risk, find a client), **Crew** (your workers). The tab shows a count badge. |
@@ -60,7 +60,9 @@ Shortest first harvest from a fresh pot: about 27 hours (plant to bagged weed), 
 ### Bases (Home)
 Your base sets the limits and drives progression. Rent is charged per real hour (monthly rent ÷ 720). Move up from Home when you can afford the move-in cost; pots, gear and crew come with you.
 
-| Base | Move-in | Rent / month | Pots | Crew | Equipment that fits | Lab space | Upgrade caps |
+**Moving (no straight upgrade):** buy a **Smartphone** ($200, Shop › Gear), then **Browse listings** on Home (a 10-minute chore). You get 3 listings, each up for 24 hours, mostly one type up, sometimes two, sometimes the same type. Each listing has its own move-in cost, rent and pot space (about ±20% around the type's typical numbers below). You can't move somewhere too small for your pots or crew. The type sets which equipment fits, upgrade caps and lab space.
+
+| Type (typical numbers) | Move-in | Rent / month | Pots | Crew | Equipment that fits | Lab space | Upgrade caps |
 |---|---|---|---|---|---|---|---|
 | Bedroom closet (start) | — | $900 | 2 | 0 | small gear: fan, hygrometer, timer, pH meter, scale, smell-proof bags, curing jars, LED light | no | Drip 1, Stash 1, Lawyer 1 |
 | One-bed apartment | $1,500 | $1,400 | 4 (+4 with tent) | 1 | + tent, nutrients, drying rack, carbon filter | no | Drip 1, Stash 2, Lawyer 2 |
@@ -73,6 +75,7 @@ Lab space is for cooking later (cocaine/meth are locked for now). Old saves were
 ### Equipment (Shop › Gear, one-time, real retail prices)
 | Item | Price | Effect |
 |---|---|---|
+| Smartphone | $200 | browse property listings (your burner only texts clients) |
 | Clip Fan | $25 | dry plants wither half as fast |
 | Thermo-Hygrometer | $15 | dry plants wither 25% slower |
 | Outlet Timer | $12 | plants grow 10% faster |
@@ -178,7 +181,7 @@ Real drug names and crime-story events are fine. **Do not add real synthesis det
 - `src/game.js`: all game logic and balance constants, no DOM (testable in Node).
 - `src/ui.js`: rendering, input, save/load (localStorage key `backroom-save`, bump `VERSION` and extend `migrate()` in game.js when the save format changes).
 - `src/style.css`, `index.html`, `manifest.webmanifest`, `icon.svg`: the PWA.
-- `src/version.js`: build number and release notes. **On every release bump `BUILD` (currently 22) and add a `NOTES` entry**: installed copies compare `BUILD` to offer the update, and show the notes in the menu.
+- `src/version.js`: build number and release notes. **On every release bump `BUILD` (currently 23) and add a `NOTES` entry**: installed copies compare `BUILD` to offer the update, and show the notes in the menu.
 - `sw.js`: service worker. Network-first (always tries the live site), falls back to the cache offline.
 - `test.js`: logic tests.
 - `android/`: Gradle project for a WebView app that loads `https://wh173-0u7.github.io/Drug/`. Signed with a fixed key committed in the repo (fine for sideloading, not for Play Store).
@@ -194,13 +197,13 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 - Only changes to `android/` (app name, icon, permissions) need a new APK install.
 
 ## Status / where we left off
-- Current build: **22** (see `NOTES` in `src/version.js` for per-build changes).
+- Current build: **23** (see `NOTES` in `src/version.js` for per-build changes).
 - Tests pass (`node test.js`). Every feature is checked in headless Chromium at Nothing Phone 2 size (412×915) with touch: 4 tabs, swiping, grow room, clients, the ☰ menu and the update flow, no console errors.
 - The owner has the APK installed. It loads the GitHub Pages site and updates itself (menu / auto-update), so the APK only needs reinstalling for `android/` changes.
 - Not yet played start to finish in real time: the hour-scale timings (1h grow, clients every few hours) need real playtesting.
 
 ## Next ideas
-- **Owned properties on a procedurally generated map** (planned next): buy places instead of only renting, and fall back to another property after a raid.
+- **Owned properties on a procedurally generated map** (planned next): buy places instead of only renting, keep more than one, and fall back to another after a raid. Listings (build 23) are the first step.
 - Playtest on the phone and tune timings and prices.
 - Grow ideas: seed strains with different yield/quality, nutrients, a second grow room, making buying supplies take time too.
 - Crew ideas: worker loyalty/skill, a trimmer role, workers stealing or snitching.
