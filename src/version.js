@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 30;
+self.BUILD = 31;
 self.NOTES = [
+  {"build": 31, "notes": ["The game is now called Burner (reinstall the APK to see the new name on your home screen). Your save carries over."]},
   {"build": 30, "notes": ["New app icon and logo: the burner phone (reinstall the APK to see it on your home screen)"]},
   {"build": 29, "notes": ["Big buyers (dealers, wholesale) get their own client slots, so small buyers don't crowd them out", "REP only raises heat above 80 now (was 60)", "The Dark Web Market needs a Laptop + VPN ($600, Shop › Basics)"]},
   {"build": 28, "notes": ["Kinds of buyer: users, regulars, dealers (from 40 REP) and wholesale (from 70 REP). A user stays a user; big fish only come if you can supply them, and they want their full order", "Undercover cops build a case: each sale to one is riskier than the last, and you notice more red flags the more you deal with them", "Never stuck: work a shift on Home when you're broke, or sell gear back for half in the Shop", "Moving costs a lot more: apartment ~$5k, house ~$25k, warehouse ~$120k, farmhouse ~$500k"]},

@@ -1,4 +1,4 @@
-# Back Room: notes for Claude Code
+# Burner: notes for Claude Code
 
 Read README.md first: it has the game design, heat rules, file map, deploy flow and current status.
 

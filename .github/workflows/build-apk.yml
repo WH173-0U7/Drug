@@ -20,6 +20,6 @@ jobs:
       - name: Publish to the "latest" release
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          cp android/app/build/outputs/apk/release/app-release.apk BackRoom.apk
+          cp android/app/build/outputs/apk/release/app-release.apk Burner.apk
           gh release delete latest --cleanup-tag -y || true
-          gh release create latest BackRoom.apk --title "Back Room (latest)" --notes "Install this APK on Android."
+          gh release create latest Burner.apk --title "Burner (latest)" --notes "Install this APK on Android."

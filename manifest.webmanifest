@@ -1,6 +1,6 @@
 {
-  "name": "Back Room",
-  "short_name": "Back Room",
+  "name": "Burner",
+  "short_name": "Burner",
   "start_url": "./",
   "display": "standalone",
   "orientation": "portrait",
