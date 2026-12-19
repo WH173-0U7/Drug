@@ -25,7 +25,7 @@ The loop: **buy gear and supplies (Market) → grow weed (Lab) → find clients 
 ### Products
 | Product | Needs | Cook time | Base price | Unlocks at |
 |---|---|---|---|---|
-| Weed | grown, see Grow room | ~4 min + chores | $45 | start |
+| Weed | grown, see Grow room | ~1 hour + chores | $45 | start |
 | Cocaine | 3 Raw Crop, 1 Precursors | 14s | $140 | **locked for now** |
 | Meth | 2 Lab Supplies, 2 Precursors | 22s | $300 | **locked for now** |
 
@@ -46,11 +46,11 @@ Weed is grown, not cooked, and works like a real (time-compressed) grow:
 | Trim & bag | 90s | scissors, buds dry |
 | Clear dead plant | 10s | |
 
-4. **Growing:** a plant only grows while it has water. Stages: Seedling → Vegetative → Flowering → Ready. About 4 minutes of watered growth to harvest (months in real life). One watering lasts 2.5 minutes (Drip Irrigation upgrade: +50% per level).
-5. **Drying out:** a sprouted plant with no water loses health and dies after 2 minutes dry. A just-planted seed just waits for water. Plants don't wither while being watered or while you're away.
-6. **Harvest → dry → trim:** harvesting gives up to 8 units (fewer if health was low). Buds dry for 90 seconds on the drying rack (1 to 2 weeks in real life), then Trim & bag turns them into sellable weed at 100% purity.
+4. **Growing:** a plant only grows while it has water. Stages: Seedling → Vegetative → Flowering → Ready. About **1 hour** of watered growth to harvest (months in real life). One watering lasts 20 minutes, so a plant needs about 3 waterings (Drip Irrigation upgrade: +50% per level).
+5. **Drying out:** a sprouted plant with no water loses health and dies after 20 minutes dry. A just-planted seed just waits for water. Plants don't wither while being watered or while you're away.
+6. **Harvest → dry → trim:** harvesting gives up to 8 units (fewer if health was low). Buds dry for 15 minutes on the drying rack (1 to 2 weeks in real life), then Trim & bag turns them into sellable weed at 100% purity.
 
-Shortest first harvest from a fresh pot: about 8 to 9 minutes. All timings are constants in `GROW` / `ACTIONS` in `src/game.js`.
+Shortest first harvest from a fresh pot: about 1 hour 20 minutes (plant to bagged weed). All timings are constants in `GROW` / `ACTIONS` in `src/game.js`.
 
 ### Clients (Street)
 You can only sell to clients, and only when they ask. Each client runs on their own real-time clock:
@@ -126,7 +126,7 @@ Real drug names and crime-story events are fine. **Do not add real synthesis det
 - `src/game.js`: all game logic and balance constants, no DOM (testable in Node).
 - `src/ui.js`: rendering, input, save/load (localStorage key `backroom-save`, bump `VERSION` and extend `migrate()` in game.js when the save format changes).
 - `src/style.css`, `index.html`, `manifest.webmanifest`, `icon.svg`: the PWA.
-- `src/version.js`: build number and release notes. **On every release bump `BUILD` (currently 11) and add a `NOTES` entry**: installed copies compare `BUILD` to offer the update, and show the notes in the menu.
+- `src/version.js`: build number and release notes. **On every release bump `BUILD` (currently 12) and add a `NOTES` entry**: installed copies compare `BUILD` to offer the update, and show the notes in the menu.
 - `sw.js`: service worker. Network-first (always tries the live site), falls back to the cache offline.
 - `test.js`: logic tests.
 - `android/`: Gradle project for a WebView app that loads `https://wh173-0u7.github.io/Drug/`. Signed with a fixed key committed in the repo (fine for sideloading, not for Play Store).
@@ -151,7 +151,6 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 - Check the app on the phone.
 - Grow room ideas: seed strains with different yield/quality, grow lights, a bigger room, hiring a grower to do chores, making buying supplies take time too.
 - Clients: preferences (strain, quality), bigger orders as trust grows, phone notifications when a client texts (needs an APK change).
-- Balance: plants and chores run in minutes while clients run in hours; consider slowing growth to match.
 - Real-case "eras" (e.g. 1980s cartel era, marketplace era) at the level of public history and headlines.
 - More districts/products, achievements, balance pass (nothing has been playtested).
 - Optionally wrap with Capacitor for a bundled/offline-first build or a Play Store release.

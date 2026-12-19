@@ -19,10 +19,10 @@
   // Short chores use roughly real durations; the long biology (growing, drying) is compressed.
   const GROW = {
     potCost: 25, maxPots: 6, yield: 8,
-    growMs: 240000,   // seed to harvest while watered (real life: months)
-    waterMs: 150000,  // a full watering lasts this long
-    witherMs: 120000, // a dry plant goes from full health to dead in this long
-    dryMs: 90000,     // drying harvested buds (real life: 1-2 weeks)
+    growMs: 60 * 60000,   // seed to harvest while watered: 1 hour (real life: months)
+    waterMs: 20 * 60000,  // a full watering lasts 20 minutes (about 3 waterings per plant)
+    witherMs: 20 * 60000, // a dry plant goes from full health to dead in 20 minutes
+    dryMs: 15 * 60000,    // drying harvested buds: 15 minutes (real life: 1-2 weeks)
   };
   const TOOLS = {
     can:      { name: 'Watering Can',      cost: 15 },

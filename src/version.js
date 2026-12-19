@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 11;
+self.BUILD = 12;
 self.NOTES = [
+  {"build": 12, "notes": ["Plants now take about an hour to grow", "Water lasts 20 minutes; a dry plant dies after 20 minutes", "Buds take 15 minutes to dry"]},
   {"build": 11, "notes": ["Menu (☰ top right): check for updates, update now, auto-update on/off, what's new", "Update banner when a new build is ready; updating keeps your tab and save"]},
   {"build": 10, "notes": ["Clients text you on their own, real-time clock (hours)", "Ignore 3 requests and a client leaves; new clients find you", "No more in-game days: prices and events every 10 real minutes"]},
   {"build": 9, "notes": ["The installed app now picks up new versions"]}
