@@ -286,6 +286,7 @@
   // unit (x district demand: about $8 an Adderall, $6 a Xanax bar, $20 a molly, $10 a tab downtown). qty = units per order by kind of buyer. bias = how popular it is per district. cop = how much
   // police attention its buyers draw (multiplies the undercover share).
   const PACKS = [[10, 1], [50, 0.9], [100, 0.8], [500, 0.7]]; // [units, price multiplier]: bulk is cheaper
+  const PLUG_MAX = 1000; // biggest single order
   const PLUG_MS = [2 * 3600000, 4 * 3600000];                  // delivery time
   const PLUG = {
     adderall: { name: 'Adderall', unit: 'pill', cost: 3, price: 5.5, cop: 0.8, desc: 'Prescription stimulant. Students call it a study drug.',
@@ -306,7 +307,7 @@
   const packMult = (n) => (PACKS.slice().reverse().find(([u]) => n >= u) || PACKS[0])[1];
   function plugCost(s, r, n) { return c2(s.plug.prices[r] * n * packMult(n)); }
   function plugOrder(s, r, n) {
-    if (!PLUG[r] || !(n > 0)) return false;
+    if (!PLUG[r] || !Number.isInteger(n) || n < 1 || n > PLUG_MAX) return false;
     const cost = plugCost(s, r, n);
     if (s.cash < cost) return false;
     s.cash = c2(s.cash - cost);
@@ -532,6 +533,7 @@
   function districtOpen(s, d) { return s.stats.earned >= DISTRICTS[d].unlock && (!DISTRICTS[d].laptop || has(s, 'laptop')); }
 
   function buy(s, id, qty) {
+    if (!(id in s.ing) || !Number.isInteger(qty) || qty < 1) return false;
     const cost = s.prices[id] * qty;
     if (cost > s.cash) return false;
     s.cash -= cost; s.ing[id] += qty; return true;
@@ -891,17 +893,22 @@
     if (c.usual && c.usual[r]) return c.usual[r];
     return (isWeed(r) ? CLIENTS.tiers[c.tier || 'user'].qty : PLUG[r].qty[c.tier || 'user'])[0];
   }
-  function canOffer(s, k, r) {
+  // n = how much you offer (defaults to what they'd usually take): grams of weed (0.5 g steps) or whole pills/tabs.
+  const okAmount = (r, n) => n > 0 && (isWeed(r) ? Math.abs(n * 2 - Math.round(n * 2)) < 1e-9 : Number.isInteger(n));
+  function canOffer(s, k, r, n) {
     const c = s.clients[k];
-    return !!c && c.want > 0 && !c.offered && r !== itemOf(c) && (r in PLUG || isWeed(r)) && (s.prod[r] || 0) >= (fullOnly(c) ? offerAmount(c, r) : isWeed(r) ? 0.1 : 1);
+    if (!c || c.want <= 0 || c.offered || r === itemOf(c) || !(r in PLUG || isWeed(r))) return false;
+    if (n === undefined) return (s.prod[r] || 0) >= (fullOnly(c) ? offerAmount(c, r) : isWeed(r) ? 0.5 : 1);
+    return okAmount(r, n) && (s.prod[r] || 0) >= n;
   }
-  function offer(s, k, r) {
-    if (!canOffer(s, k, r)) return null;
-    const c = s.clients[k], q = offerAmount(c, r), uses = (c.items || []).includes(r);
+  function offer(s, k, r, n) {
+    if (!canOffer(s, k, r, n)) return null;
+    const c = s.clients[k], q = n === undefined ? offerAmount(c, r) : n, uses = (c.items || []).includes(r);
     msg(c, true, `out of that. got ${amount(r, q)} if you want`, s.now);
     c.offered = true;
     const base = { user: 0.35, regular: 0.3, dealer: 0.2, wholesale: 0.1 }[c.tier || 'user'];
-    const p = uses ? 0.9 : c.cop ? 0.7 : base + (GROUP[r] && GROUP[r] === GROUP[itemOf(c)] ? 0.2 : 0);
+    // Way more than they'd usually take? Less likely (they only have so much cash).
+    const p = (uses ? 0.9 : c.cop ? 0.7 : base + (GROUP[r] && GROUP[r] === GROUP[itemOf(c)] ? 0.2 : 0)) * Math.min(1, 2 * offerAmount(c, r) / q);
     if (Math.random() < p) {
       msg(c, false, pick(YES), s.now);
       c.item = r; c.qty = q;
@@ -1158,7 +1165,7 @@
     s.lastSeen = now; s.now = now;
   }
 
-  const api = { setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, bigMax, slotsUsed, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, copChance, cutOff, clientName, makeListing, moveBlock, moveTo, clientMax, baseRaidChance, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
+  const api = { setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, PLUG_MAX, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, bigMax, slotsUsed, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, copChance, cutOff, clientName, makeListing, moveBlock, moveTo, clientMax, baseRaidChance, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
     sell, bustChance, productPrice, buyUpgrade, tick, catchUp, batchSize, jobTime, unlocked };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);

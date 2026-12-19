@@ -60,6 +60,20 @@
   const title = (c) => (c.saved ? `${c.name}${c.nick ? ` <em>“${c.nick}”</em>` : ''}` : c.phone);
   const prefs = (c) => (c.items || [G.itemOf(c)]).map((r) => G.amount(r, (c.usual || {})[r] || c.qty)).join(' or ');
   const when = (t) => new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  // Typed amounts: a number box and one button. qin keeps what you typed between redraws.
+  const qin = {};
+  function qtyLabel(key, n) {
+    const [kind, a, b] = key.split(':'), ok = Number.isFinite(n) && n > 0;
+    if (kind === 'plug') { const c = ok && Number.isInteger(n) && n <= G.PLUG_MAX ? G.plugCost(s, a, n) : 0; return [c ? `Order · ${money(c)}` : 'Order', !!c && s.cash >= c]; }
+    if (kind === 'buy') { const c = ok && Number.isInteger(n) ? s.prices[a] * n : 0; return [c ? `Buy · ${money(c)}` : 'Buy', !!c && s.cash >= c]; }
+    if (kind === 'offer') { const r = qin[`ofr:${b}`]; return ['Offer', ok && G.canOffer(s, +a, r, n)]; }
+    return ['OK', ok];
+  }
+  function qtyRow(key, def, min, max, step, cls = '') {
+    if (qin[key] === undefined || (key.startsWith('offer:') && qin['_d' + key] !== def)) { qin[key] = def; qin['_d' + key] = def; } // offer amount follows the product picked
+    const n = +qin[key], [t, ok] = qtyLabel(key, n);
+    return `<div class="qtyrow"><input class="qty" type="number" inputmode="${step < 1 ? 'decimal' : 'numeric'}" min="${min}" max="${max}" step="${step}" value="${qin[key]}" data-q="${key}">${btn(`data-qgo="${key}"`, t, ok, cls)}</div>`;
+  }
   function chatView(c, k) {
     const r = G.itemOf(c), have = s.prod[r] || 0, q = r === 'weed' ? Math.round(Math.min(c.qty, have) * 10) / 10 : Math.min(c.qty, Math.floor(have));
     const rk = s.workers.findIndex((w) => w.task && w.task.kind === 'deliver' && w.task.client === c.name);
@@ -83,7 +97,11 @@
     if (c.want > 0 && rk < 0) {
       // Don't have it? Say so, or offer something else you've got (once per request).
       acts.push(btn(`data-decline="${k}"`, "I'm out", true, 'ghost'));
-      for (const x of ['weed', ...Object.keys(G.PLUG)]) if (G.canOffer(s, k, x)) acts.push(btn(`data-offer="${k}:${x}"`, `Offer ${G.amount(x, G.offerAmount(c, x))}`, true, 'ghost'));
+      const alt = ['weed', ...Object.keys(G.PLUG)].filter((x) => G.canOffer(s, k, x));
+      if (alt.length) {
+        const pk = `ofr:${c.name}`; if (!alt.includes(qin[pk])) qin[pk] = alt[0];
+        acts.push(`<div class="qtyrow offer"><select data-q="${pk}">${alt.map((x) => `<option value="${x}" ${qin[pk] === x ? 'selected' : ''}>${x === 'weed' ? 'Weed (g)' : G.PLUG[x].name}</option>`).join('')}</select>${qtyRow(`offer:${k}:${c.name}`, G.offerAmount(c, qin[pk]), qin[pk] === 'weed' ? 0.5 : 1, 1000, qin[pk] === 'weed' ? 0.5 : 1, 'ghost')}</div>`);
+      }
       acts.push(`<span class="due">Waiting · <span data-live="client:${k}"></span> left</span>`);
     }
     if (c.met && !c.saved) acts.push(btn(`data-save="${k}"`, 'Save contact', true, 'ghost'));
@@ -175,7 +193,7 @@
           const I = G.INGREDIENTS[id], p = s.prices[id];
           if (!I.grow && !cooking()) continue;
           const have = id === 'soil' ? `${s.ing.soil} bag${s.ing.soil === 1 ? '' : 's'} · fills 2 pots` : `have ${s.ing[id]}`;
-          h += item(I.name, `${money(p)} · ${have}`, `<div class="btns">${btn(`data-buy="${id}:1"`, '+1', s.cash >= p)}${btn(`data-buy="${id}:5"`, '+5', s.cash >= p * 5)}</div>`);
+          h += item(I.name, `${money(p)} · ${have}`, qtyRow(`buy:${id}`, 1, 1, 99, 1));
         }
         return h + '</div>';
       }
@@ -241,16 +259,11 @@
           h += item(`${w.name} <em>${R[w.role].name}</em>`, `${doing}<br>${w.role === 'grower' ? money(R.grower.wagePerHour) + '/h' : R.runner.cut * 100 + '% cut'}`, btn(`data-fire="${k}"`, fireSel === w.name ? 'Sure?' : 'Let go', true, fireSel === w.name ? '' : 'ghost'));
         });
       } else if (sub.clients === 'plug') {
-        h += `<div class="pad"><b>📱 Your plug</b><span class="sub">Text an order, pay up front, it's dropped off in 2–4 h. Bigger orders are cheaper per unit. Your first order of something puts it on what you're selling (Chats), so buyers for it start reaching out.</span></div>`;
+        h += `<div class="pad"><b>📱 Your plug</b><span class="sub">Text an order, pay up front, it's dropped off in 2–4 h. Type how many: 10% off 50+, 20% off 100+, 30% off 500+ (up to ${G.PLUG_MAX.toLocaleString()}). Your first order of something puts it on what you're selling (Chats), so buyers for it start reaching out.</span></div>`;
         s.plug.orders.forEach((o, k) => { h += item(`📦 ${G.amount(o.item, o.qty)}`, 'On the way', `<span class="time" data-live="plug:${k}"></span>`); });
         for (const r in G.PLUG) {
           const P = G.PLUG[r], have = s.prod[r] || 0, unit = P.unit;
-          const btns = G.PACKS.slice(0, 3).map(([n]) => btn(`data-plug="${r}:${n}"`, `${n} · ${money(G.plugCost(s, r, n))}`, s.cash >= G.plugCost(s, r, n), 'sm')).join('');
-          h += item(`${P.name} <em>${have} ${unit}${have === 1 ? '' : 's'}</em>`, `${P.desc}<br>Plug ${money(s.plug.prices[r])}/${unit} · street ~${money(G.productPrice(s, r, 'downtown'))}/${unit}`, `<div class="btns col">${btns}</div>`);
-        }
-        if (s.plug.seen && Object.values(s.plug.seen).some((n) => n >= 100)) {
-          h += '</div>' + label('Bulk') + '<div class="list">';
-          for (const r in G.PLUG) { const n = G.PACKS[3][0]; h += item(`${G.amount(r, n)}`, `${money(G.plugCost(s, r, n) / n)} each`, btn(`data-plug="${r}:${n}"`, money(G.plugCost(s, r, n)), s.cash >= G.plugCost(s, r, n), 'sm')); }
+          h += item(`${P.name} <em>${have} ${unit}${have === 1 ? '' : 's'}</em>`, `${P.desc}<br>Plug ${money(s.plug.prices[r])}/${unit} · street ~${money(G.productPrice(s, r, 'downtown'))}/${unit}`, qtyRow(`plug:${r}`, 10, 1, G.PLUG_MAX, 1));
         }
       } else {
         h += `<div class="pad"><b>Word of mouth</b><span class="sub">Someone new reaches out about every ${G.dur(G.walkInMs(s)).replace(/ \d+s$/, '')}: sooner the more you sell and the higher your REP. Slots: ${G.slotsUsed(s).small}/${G.clientMax(s)} clients + ${G.slotsUsed(s).big}/${G.bigMax(s)} big buyers (REP sets both).</span></div>`;
@@ -324,7 +337,8 @@
     $('heatfill').style.width = s.heat + '%';
     // Only rebuild the view when it changed: replacing buttons mid-press drops clicks.
     const html = busy() + views[tab]();
-    if (html !== lastHtml) { $('view').innerHTML = html; lastHtml = html; }
+    const f = document.activeElement, typing = f && f.dataset && f.dataset.q && f.tagName === 'INPUT' && $('view').contains(f);
+    if (html !== lastHtml && !typing) { $('view').innerHTML = html; lastHtml = html; }
     updateLive();
   }
 
@@ -406,7 +420,7 @@
       render(); save(); return;
     }
     const ch = e.target.closest('[data-chat],[data-info],[data-save]');
-    if (ch && !e.target.closest('[data-client],[data-cutoff],[data-hire],[data-hiresel],[data-decline],[data-offer]')) {
+    if (ch && !e.target.closest('[data-client],[data-cutoff],[data-hire],[data-hiresel],[data-decline],[data-offer],[data-qgo],[data-q]')) {
       if (ch.dataset.info) infoOpen = !infoOpen;
       else if (ch.dataset.save) G.saveContact(s, +ch.dataset.save);
       else { chatSel = ch.dataset.chat; infoOpen = false; hireSel = ''; cutSel = ''; }
@@ -415,7 +429,14 @@
     const mn = e.target.closest('[data-menu]'); if (mn) { G.setMenu(s, mn.dataset.menu, !G.selling(s, mn.dataset.menu)); render(); save(); return; }
     const dc = e.target.closest('[data-decline]'); if (dc) { G.decline(s, +dc.dataset.decline); render(); save(); $('view').scrollTop = 1e6; return; }
     const of = e.target.closest('[data-offer]'); if (of) { const [k, r] = of.dataset.offer.split(':'); G.offer(s, +k, r); render(); save(); $('view').scrollTop = 1e6; return; }
-    const pg = e.target.closest('[data-plug]'); if (pg) { const [r, n] = pg.dataset.plug.split(':'); G.plugOrder(s, r, +n); render(); save(); return; }
+    const qg = e.target.closest('[data-qgo]');
+    if (qg) {
+      const key = qg.dataset.qgo, [kind, a, b] = key.split(':'), n = +qin[key];
+      if (kind === 'plug') G.plugOrder(s, a, n);
+      else if (kind === 'buy') G.buy(s, a, n);
+      else if (kind === 'offer') { G.offer(s, +a, qin[`ofr:${b}`], n); $('view').scrollTop = 1e6; }
+      render(); save(); return;
+    }
     const mv = e.target.closest('[data-move]'); if (mv) { G.moveTo(s, +mv.dataset.move); render(); save(); return; }
     const t = e.target.closest('[data-tab],[data-brew],[data-buy],[data-sell],[data-up],[data-abuy],[data-cut],[data-pot],[data-tool],[data-task],[data-client]');
     if (!t) return;
@@ -531,6 +552,15 @@
     else if (k === 'reset') window.Theme.reset();
     else window.Theme.set({ [k]: v || null });
     renderUpdate();
+  });
+  // Typing an amount: keep it, update its button, and don't redraw the screen under your thumb.
+  document.addEventListener('input', (e) => {
+    const q = e.target.dataset && e.target.dataset.q; if (!q) return;
+    qin[q] = e.target.value;
+    if (q.startsWith('ofr:')) { render(); return; } // picked another product: its usual amount
+    const b = document.querySelector(`[data-qgo="${CSS.escape(q)}"]`);
+    if (b) { const [t, ok] = qtyLabel(q, +qin[q]); b.textContent = t; b.disabled = !ok; }
+    lastHtml = busy() + views[tab]();
   });
   document.addEventListener('input', (e) => {
     const k = e.target.dataset && e.target.dataset.themepick; if (!k) return;

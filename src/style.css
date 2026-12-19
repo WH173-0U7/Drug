@@ -192,3 +192,10 @@ button.tile:active{transform:scale(.96)}
 .selling .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .chip{border:1px solid var(--line);background:var(--panel2);color:var(--dim);border-radius:999px;padding:6px 12px;font:inherit;font-size:13px}
 .chip.on{background:var(--acc);border-color:var(--acc);color:var(--acc-txt);font-weight:600}
+.qtyrow{display:flex;gap:6px;align-items:center;flex-wrap:nowrap}
+.qtyrow .qtyrow{flex:1}
+.qty,.qtyrow select{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:8px 8px;font:inherit;font-size:15px;min-width:0}
+.qty{width:72px;text-align:right}
+.qtyrow select{flex:1;max-width:140px}
+.qtyrow.offer{flex:1 1 100%}
+.qtyrow.offer .act{flex:1}
