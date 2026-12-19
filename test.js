@@ -21,3 +21,9 @@ assert.strictEqual(c.prod.weed, 20);
 assert(Math.abs(c.purity.weed - 0.5) < 1e-9);
 assert(G.productPrice(c, 'weed', 'docks') * 20 > base, 'cutting is profitable');
 console.log('ok');
+// heat sources: selling alone adds none; busts, deaths and low rep add some
+const h = G.newState(); h.prod.weed = 10; Math.random = () => 0.99;
+G.sell(h, 'weed', 'uptown', 10); assert.strictEqual(h.heat, 0, 'selling alone adds no heat');
+Math.random = () => 0; h.prod.weed = 1; G.sell(h, 'weed', 'docks', 1); assert(h.heat >= 20, 'bust adds heat');
+const r = G.newState(); r.rep = 0; G.tick(r, G.DAY_MS); assert(r.heat > 0, 'low rep adds heat');
+console.log('ok heat');

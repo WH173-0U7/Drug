@@ -34,8 +34,8 @@
 
   // Story events loosely inspired by real cases. Each returns a log line.
   const EVENTS = [
-    { id: 'informant', text: 'An informant flipped (a classic way real empires fell). Heat spikes.',
-      run: (s) => { s.heat = Math.min(100, s.heat + 25); } },
+    { id: 'informant', text: 'An informant flipped (a classic way real empires fell). You get busted.',
+      run: (s) => { raid(s); } },
     { id: 'rival', text: 'A rival crew hits your stash, like cartel turf wars. You lose some product.',
       run: (s) => { for (const r in s.prod) s.prod[r] = Math.floor(s.prod[r] * 0.7); } },
     { id: 'seizure', text: 'Supplies get seized at the border. You lose some ingredients.',
@@ -133,10 +133,9 @@
     // Customers notice quality: watered-down product costs reputation, pure product earns it.
     s.rep = Math.max(0, Math.min(100, s.rep + (s.purity[r] - 0.6) * qty * 0.5));
     if (Math.random() < s.taint[r] * Math.min(qty, 5) * 0.15) {
-      s.rep = Math.max(0, s.rep - 20); s.heat = Math.min(100, s.heat + 30);
-      say(s, 'A customer got sick from bad product. It made the news and the heat is on.');
+      s.rep = Math.max(0, s.rep - 25); s.heat = Math.min(100, s.heat + 35); s.stats.deaths = (s.stats.deaths || 0) + 1;
+      say(s, 'A customer died from bad product. It made the news and the heat is on.');
     }
-    s.heat = Math.min(100, s.heat + qty * DISTRICTS[d].risk * 4);
     if (Math.random() < DISTRICTS[d].risk * (1 + s.heat / 50)) raid(s);
     return earn;
   }
@@ -146,8 +145,8 @@
     let lost = 0;
     for (const r in s.prod) { const l = Math.floor(s.prod[r] * (1 - keep)); s.prod[r] -= l; lost += l; }
     const fine = Math.floor(s.cash * 0.15);
-    s.cash -= fine; s.heat = Math.max(0, s.heat - 30); s.stats.raids++;
-    say(s, `RAID! Lost ${lost} product and paid $${fine} in fines.`);
+    s.cash -= fine; s.heat = Math.min(100, s.heat + 20); s.stats.raids++;
+    say(s, `BUSTED! Lost ${lost} product, paid $${fine} in fines, and the heat is on.`);
   }
 
   function buyUpgrade(s, id) {
@@ -162,6 +161,8 @@
     s.day++;
     for (const k in INGREDIENTS) s.prices[k] = Math.max(2, Math.round(INGREDIENTS[k].base * rnd(0.6, 1.6)));
     for (const k in s.demand) s.demand[k] = Math.min(1.8, Math.max(0.5, s.demand[k] + rnd(-0.1, 0.18)));
+    // Heat sources: busts, deaths, and (here) a bad reputation. Lawyer + time cool it down.
+    if (s.rep < 40) s.heat = Math.min(100, s.heat + (40 - s.rep) * 0.1);
     s.heat = Math.max(0, s.heat - (3 + 2 * s.up.lawyer));
     if (!quiet && Math.random() < 0.12) { const e = EVENTS[Math.floor(Math.random() * EVENTS.length)]; e.run(s); say(s, e.text); }
   }
