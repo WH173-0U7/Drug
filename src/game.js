@@ -1,6 +1,6 @@
 // Game logic (no DOM here, so it can be tested in Node).
 (function (root) {
-  const VERSION = 9; // older saves are migrated, not wiped (see migrate)
+  const VERSION = 10; // older saves are migrated, not wiped (see migrate)
   // Everything runs on the real clock (no in-game days).
   const MIN = 60000, HOUR = 60 * MIN;
   const MARKET_MS = 10 * MIN;            // prices, demand and story events refresh this often
@@ -38,6 +38,21 @@
     dehum:    { name: 'Dehumidifier',      cost: 180, desc: 'Buds dry 40% faster' },
     trimmer:  { name: 'Trimming Machine',  cost: 250, desc: 'Trimming is 3x faster' },
   };
+
+  // Bases: where you operate. Your base sets the limits: pot space, crew, which equipment fits,
+  // upgrade caps and lab space. Rent is real money per real hour (monthly rent / 720 hours).
+  const BASES = [
+    { id: 'closet', name: 'Bedroom closet', desc: 'A rented room in a shared apartment. The closet fits a tiny grow.',
+      cost: 0, rentMonth: 900, pots: 2, crew: 0, lab: false, tools: ['can', 'scissors', 'fan', 'light'], caps: { drip: 1, stash: 1 } },
+    { id: 'house', name: 'Rented house', desc: 'A small house with a spare room you can convert.',
+      cost: 3000, rentMonth: 1800, pots: 6, crew: 2, lab: false, tools: ['can', 'scissors', 'fan', 'light', 'tent', 'dehum', 'trimmer'], caps: { drip: 2, stash: 3 } },
+    { id: 'warehouse', name: 'Warehouse unit', desc: 'An industrial unit with power, space and roll-up doors.',
+      cost: 15000, rentMonth: 4500, pots: 20, crew: 4, lab: true, tools: null, caps: { drip: 4, stash: 5 } },
+    { id: 'farm', name: 'Rural farmhouse', desc: 'Acres of privacy and a big barn. Nobody drives by.',
+      cost: 60000, rentMonth: 3000, pots: 40, crew: 6, lab: true, tools: null, caps: {} },
+  ];
+  const base = (s) => BASES[s.base || 0];
+  const rentPerHour = (s) => base(s).rentMonth / 720;
 
   // Crew: only trusted clients (bought from you a few times) can be hired. It's an illegal business.
   const CREW = {
@@ -119,7 +134,7 @@
 
   function newState() {
     return {
-      v: VERSION, cash: 200, heat: 0, marketClock: 0, lastSeen: Date.now(),
+      v: VERSION, cash: 200, heat: 0, marketClock: 0, lastSeen: Date.now(), now: Date.now(),
       walkIn: 30 * MIN, // until the next client finds you on their own
       ing: { crop: 0, supplies: 0, precursors: 0, seeds: 0, soil: 0 },
       prod: { weed: 0, cocaine: 0, meth: 0 },
@@ -133,10 +148,11 @@
       up: { speed: 0, batch: 0, lawyer: 0, stash: 0, drip: 0 },
       pots: [], tools: { can: false, scissors: false, fan: false, tent: false, light: false, dehum: false, trimmer: false },
       workers: [], // [{ name, d, role, task }]
+      base: 0,     // index into BASES
       task: null,   // { kind, pot, remaining, total }: what you're doing with your hands
       drying: [],   // [{ wet, remaining }]: wet = fresh-cut grams
       clients: [],  // [{ name, d, qty, want, wait, missed }]: want = ms left on their request (0 = no request), wait = ms until they text again
-      log: ['You rent a cramped back room. Every empire starts somewhere.'],
+      log: [{ t: Date.now(), cat: 'base', msg: 'You moved into a rented room. $200 and a closet: every empire starts somewhere.' }],
       stats: { earned: 0, raids: 0 },
     };
   }
@@ -177,16 +193,26 @@
       s.clients.forEach((c) => { c.bought = c.bought || 0; });
       s.v = 9;
     }
+    if (s.v === 9) { // bases + timestamped log. Put existing players in the smallest base that fits what they have.
+      s.base = BASES.findIndex((b) => b.pots + (b.tools === null || b.tools.includes('tent') ? 4 : 0) >= s.pots.length && b.crew >= s.workers.length);
+      if (s.base < 0) s.base = BASES.length - 1;
+      s.now = s.lastSeen || Date.now();
+      s.log = s.log.map((m) => (typeof m === 'string' ? { t: s.now, cat: 'news', msg: m } : m));
+      s.v = 10;
+    }
     return s;
   }
 
   const g1 = (x) => Math.round(x * 10) / 10; // grams, to 0.1 g
-  // 3.5 g, 350 g, 1.25 kg
+  // 3.5 g, 350.0 g, 1.25 kg
   function grams(x) {
     x = g1(x);
-    if (x >= 1000) return (Math.round(x / 10) / 100) + ' kg';
-    return x + ' g';
+    if (x >= 1000) return (x / 1000).toFixed(2) + ' kg';
+    return x.toFixed(1) + ' g';
   }
+  const c2 = (x) => Math.round(x * 100) / 100; // money, to the cent
+  // $1,234.56
+  function cash(n) { return (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   // Street pricing: bigger bags cost less per gram (eighth ~$35, quarter ~$60, half ~$110, ounce ~$200 at $10/g).
   function bulk(g) { return g <= 3.5 ? 1 : g <= 7 ? 0.86 : g <= 14 ? 0.79 : g <= 28 ? 0.71 : 0.66; }
 
@@ -199,7 +225,8 @@
     return sec + 's';
   }
 
-  function say(s, msg) { s.log.unshift(msg); if (s.log.length > 30) s.log.pop(); }
+  // Log entry with game-clock time and a category: sale, grow, client, crew, heat, news, base, system.
+  function say(s, msg, cat = 'news') { s.log.unshift({ t: s.now || Date.now(), cat, msg }); if (s.log.length > 100) s.log.pop(); }
   const rnd = (a, b) => a + Math.random() * (b - a);
 
   function batchSize(s) { return 4 + 2 * s.up.batch; }
@@ -246,8 +273,11 @@
   }
 
   // ---- Grow room ----
-  function maxPots(s) { return GROW.maxPots + (s.tools.tent ? 4 : 0); }
-  function actionMs(s, kind) { return kind === 'trim' && s.tools.trimmer ? ACTIONS.trim.ms / 3 : kind === 'deliver' ? CREW.roles.runner.deliverMs : ACTIONS[kind].ms; }
+  function maxPots(s) { return base(s).pots + (s.tools.tent && toolFits(s, 'tent') ? 4 : 0); }
+  function toolFits(s, id) { const b = base(s); return !b.tools || b.tools.includes(id); }
+  function crewMax(s) { return base(s).crew; }
+  function upgradeCap(s, id) { return Math.min(UPGRADES[id].max, base(s).caps[id] ?? UPGRADES[id].max); }
+  function actionMs(s, kind) { return kind === 'trim' && s.tools.trimmer && toolFits(s, 'trimmer') ? ACTIONS.trim.ms / 3 : kind === 'deliver' ? CREW.roles.runner.deliverMs : ACTIONS[kind].ms; }
 
   function buyPot(s) {
     if (s.pots.length >= maxPots(s) || s.cash < GROW.potCost) return false;
@@ -255,7 +285,7 @@
   }
 
   function buyTool(s, id) {
-    if (s.tools[id] || s.cash < TOOLS[id].cost) return false;
+    if (s.tools[id] || !toolFits(s, id) || s.cash < TOOLS[id].cost) return false;
     s.cash -= TOOLS[id].cost; s.tools[id] = true; return true;
   }
 
@@ -307,7 +337,7 @@
       const wet = g1(GROW.yieldG * GROW.wetRatio * (0.4 + 0.6 * p.health));
       s.drying.push({ wet, remaining: GROW.dryMs });
       Object.assign(p, { state: 'empty', growth: 0, water: 0, health: 1 });
-      say(s, `Harvested ${grams(wet)} wet. Hung up to dry (about ${grams(wet / GROW.wetRatio)} once dry).`);
+      say(s, `Harvested ${grams(wet)} wet. Hung up to dry (about ${grams(wet / GROW.wetRatio)} once dry).`, 'grow');
     } else if (kind === 'clear') Object.assign(p, { state: 'empty', growth: 0, water: 0, health: 1 });
     else if (kind === 'trim') {
       const k = s.drying.findIndex((d) => d.remaining <= 0);
@@ -316,7 +346,7 @@
       s.purity.weed = (s.prod.weed * s.purity.weed + n) / tot;
       s.taint.weed = (s.prod.weed * s.taint.weed) / tot;
       s.prod.weed = g1(tot);
-      say(s, `Trimmed and bagged ${grams(n)} of weed.`);
+      say(s, `Trimmed and bagged ${grams(n)} of weed.`, 'grow');
     }
   }
 
@@ -328,7 +358,7 @@
     const o = CLIENTS.order[d];
     const c = { name, d, qty: o[Math.floor(Math.random() * o.length)], want: CLIENTS.patienceMs, wait: 0, missed: 0, bought: 0 };
     s.clients.push(c);
-    say(s, `New client: ${name} (${DISTRICTS[d].name}) wants ${grams(c.qty)}.`);
+    say(s, `New client: ${name} (${DISTRICTS[d].name}) wants ${grams(c.qty)}.`, 'client');
     return c;
   }
 
@@ -343,13 +373,13 @@
           c.wait = rnd(CLIENTS.returnMs[0], CLIENTS.returnMs[1]);
           if (c.missed >= CLIENTS.maxMisses) {
             s.clients.splice(s.clients.indexOf(c), 1);
-            say(s, `${c.name} got tired of waiting and found another dealer.`); break;
+            say(s, `${c.name} got tired of waiting and found another dealer.`, 'client'); break;
           }
-          say(s, `${c.name} gave up waiting.`);
+          say(s, `${c.name} gave up waiting.`, 'client');
         } else {
           if (c.wait > left) { c.wait -= left; break; }
           left -= c.wait; c.wait = 0; c.want = CLIENTS.patienceMs;
-          say(s, `${c.name} texted: wants ${grams(c.qty)}.`);
+          say(s, `${c.name} texted: wants ${grams(c.qty)}.`, 'client');
         }
       }
     }
@@ -358,18 +388,19 @@
     while (s.walkIn <= 0) {
       s.walkIn += CLIENTS.walkInMs * (1.5 - s.rep / 100) * rnd(0.7, 1.3);
       const open = Object.keys(DISTRICTS).filter((d) => districtOpen(s, d));
-      if (addClient(s, open[Math.floor(Math.random() * open.length)])) say(s, 'Word got around. Someone new reached out.');
+      if (addClient(s, open[Math.floor(Math.random() * open.length)])) say(s, 'Word got around. Someone new reached out.', 'client');
     }
   }
 
   // Sell a client their usual order (or whatever you have). One bust roll per sale.
-  function sellToClient(s, k) {
+  function sellToClient(s, k, byRunner) {
     const c = s.clients[k];
     if (!c || c.want <= 0 || !s.prod.weed) return 0;
     const qty = g1(Math.min(c.qty, s.prod.weed)), good = s.purity.weed >= 0.8;
     const earn = sell(s, 'weed', c.d, qty, bulk(qty));
+    if (!byRunner && earn) say(s, `Sold ${grams(qty)} to ${c.name} for ${cash(earn)}.`, 'sale');
     c.want = 0; c.missed = 0; c.bought = (c.bought || 0) + 1; c.wait = rnd(CLIENTS.returnMs[0], CLIENTS.returnMs[1]);
-    if (good && Math.random() < CLIENTS.referral) addClient(s, c.d) && say(s, `${c.name} liked the stuff and sent a friend your way.`);
+    if (good && Math.random() < CLIENTS.referral) addClient(s, c.d) && say(s, `${c.name} liked the stuff and sent a friend your way.`, 'client');
     return earn;
   }
 
@@ -381,32 +412,41 @@
       const wet = Math.min(ms, p.water * waterMs);
       const sprouted = p.growth > 0; // a seed in dry soil just waits; it can't wither yet
       p.water = Math.max(0, p.water - ms / waterMs);
-      p.growth = Math.min(1, p.growth + wet * (s.tools.light ? 1.25 : 1) / GROW.growMs);
+      p.growth = Math.min(1, p.growth + wet * ((s.tools.light && toolFits(s, 'light')) ? 1.25 : 1) / GROW.growMs);
       const beingWatered = allTasks(s).some((t) => t.kind === 'water' && t.pot === i);
       if (!offline && sprouted && !beingWatered && ms > wet) {
-        p.health -= (ms - wet) / GROW.witherMs / (s.tools.fan ? 2 : 1);
-        if (p.health <= 0) { p.state = 'dead'; p.health = 0; say(s, 'A plant dried out and died. Keep them watered.'); }
+        p.health -= (ms - wet) / GROW.witherMs / ((s.tools.fan && toolFits(s, 'fan')) ? 2 : 1);
+        if (p.health <= 0) { p.state = 'dead'; p.health = 0; say(s, 'A plant dried out and died. Keep them watered.', 'grow'); }
       }
     });
-    for (const d of s.drying) d.remaining = Math.max(0, d.remaining - ms * (s.tools.dehum ? 1 / 0.6 : 1));
+    for (const d of s.drying) d.remaining = Math.max(0, d.remaining - ms * ((s.tools.dehum && toolFits(s, 'dehum')) ? 1 / 0.6 : 1));
+  }
+
+  // ---- Bases ----
+  function canMove(s) { const n = BASES[(s.base || 0) + 1]; return !!n && s.cash >= n.cost; }
+  function moveUp(s) {
+    if (!canMove(s)) return false;
+    const n = BASES[s.base + 1]; s.cash -= n.cost; s.base++;
+    say(s, `Moved into the ${n.name.toLowerCase()}. ${n.pots} pot spaces, room for ${n.crew} crew.`, 'base');
+    return true;
   }
 
   // ---- Crew ----
   function canHire(s, k) {
     const c = s.clients[k];
-    return !!c && (c.bought || 0) >= CREW.trustBuys && s.workers.length < CREW.max;
+    return !!c && (c.bought || 0) >= CREW.trustBuys && s.workers.length < crewMax(s);
   }
   function hire(s, k, role) {
     if (!canHire(s, k) || !CREW.roles[role]) return false;
     const c = s.clients.splice(k, 1)[0];
     s.workers.push({ name: c.name, d: c.d, role, task: null });
-    say(s, `${c.name} now works for you as a ${CREW.roles[role].name.toLowerCase()}.`);
+    say(s, `${c.name} now works for you as a ${CREW.roles[role].name.toLowerCase()}.`, 'crew');
     return true;
   }
   function fire(s, k) {
     const w = s.workers[k];
     if (!w) return false;
-    s.workers.splice(k, 1); say(s, `You let ${w.name} go.`); return true;
+    s.workers.splice(k, 1); say(s, `You let ${w.name} go.`, 'crew'); return true;
   }
 
   // A grower picks the most urgent chore nobody is doing yet.
@@ -435,17 +475,17 @@
     const k = s.clients.findIndex((c) => c.name === w.task.client);
     w.task = null;
     if (k < 0 || s.clients[k].want <= 0) return;
-    const raids = s.stats.raids, earn = sellToClient(s, k), cut = Math.round(earn * CREW.roles.runner.cut);
+    const raids = s.stats.raids, earn = sellToClient(s, k, true), cut = c2(earn * CREW.roles.runner.cut);
     s.cash -= cut;
-    if (s.stats.raids > raids) { s.workers.splice(s.workers.indexOf(w), 1); say(s, `${w.name} got arrested on a delivery.`); }
-    else if (earn) say(s, `${w.name} delivered to ${s.clients[k] ? s.clients[k].name : 'a client'}: $${earn - cut} after their cut.`);
+    if (s.stats.raids > raids) { s.workers.splice(s.workers.indexOf(w), 1); say(s, `${w.name} got arrested on a delivery.`, 'heat'); }
+    else if (earn) say(s, `${w.name} delivered to ${s.clients[k] ? s.clients[k].name : 'a client'}: ${cash(earn - cut)} after their cut.`, 'sale');
   }
 
   function crewClock(s, ms) {
     for (const w of s.workers.slice()) {
       if (w.role === 'grower') {
         s.cash -= CREW.roles.grower.wagePerHour * ms / HOUR;
-        if (s.cash < 0) { s.cash = 0; s.workers.splice(s.workers.indexOf(w), 1); say(s, `${w.name} quit: you couldn't pay them.`); continue; }
+        if (s.cash < 0) { s.cash = 0; s.workers.splice(s.workers.indexOf(w), 1); say(s, `${w.name} quit: you couldn't pay them.`, 'crew'); continue; }
       }
       if (w.task) {
         w.task.remaining -= ms;
@@ -460,10 +500,10 @@
     const quality = 0.4 + 0.6 * s.purity[r];
     const repMult = 0.7 + 0.6 * (s.rep / 100);
     const p = RECIPES[r].base * s.demand[r] * DISTRICTS[d].demand * quality * repMult;
-    return RECIPES[r].grams ? Math.round(p * 10) / 10 : Math.round(p);
+    return c2(p);
   }
   // What a client pays for qty grams of weed in district d.
-  function orderPrice(s, d, qty) { return Math.round(productPrice(s, 'weed', d) * qty * bulk(qty)); }
+  function orderPrice(s, d, qty) { return c2(productPrice(s, 'weed', d) * qty * bulk(qty)); }
 
   // Busts only ever happen on a sale. Heat raises the odds; an informant tip doubles the next sale's.
   function bustChance(s, d) { return Math.min(1, DISTRICTS[d].risk * (1 + s.heat / 50) * (s.tipped ? 2 : 1)); }
@@ -472,14 +512,14 @@
   function sell(s, r, d, qty, mult = 1) {
     qty = Math.min(qty, s.prod[r]);
     if (qty <= 0) return 0;
-    const earn = Math.round(productPrice(s, r, d) * qty * mult);
+    const earn = c2(productPrice(s, r, d) * qty * mult);
     s.prod[r] = g1(s.prod[r] - qty); s.cash += earn; s.stats.earned += earn;
     // Saturating the market; reputation moves per sale. Pure product earns REP, cut product costs it.
     s.demand[r] = Math.max(0.5, s.demand[r] - (RECIPES[r].grams ? 0.002 : 0.02) * qty);
     s.rep = Math.max(0, Math.min(100, s.rep + (s.purity[r] - 0.6) * 2));
     if (Math.random() < s.taint[r] * Math.min(qty, 5) * 0.15) {
       s.rep = Math.max(0, s.rep - 25); s.heat = Math.min(100, s.heat + 35); s.stats.deaths = (s.stats.deaths || 0) + 1;
-      say(s, 'A customer died from bad product. It made the news and the heat is on.');
+      say(s, 'A customer died from bad product. It made the news and the heat is on.', 'heat');
     }
     const busted = Math.random() < bustChance(s, d);
     s.tipped = false;
@@ -492,24 +532,24 @@
     let lost = 0;
     const lostBy = {};
     for (const r in s.prod) { const l = g1(s.prod[r] * (1 - keep)); s.prod[r] = g1(s.prod[r] - l); lostBy[r] = l; lost += l; }
-    const fine = Math.floor(s.cash * 0.15);
+    const fine = c2(s.cash * 0.15);
     s.cash -= fine; s.heat = Math.min(100, s.heat + 20); s.stats.raids++;
-    say(s, `BUSTED! Lost ${lostBy.weed ? grams(lostBy.weed) + ' of weed' : g1(lost) + ' product'}, paid $${fine} in fines, and the heat is on.`);
+    say(s, `BUSTED! Lost ${lostBy.weed ? grams(lostBy.weed) + ' of weed' : g1(lost) + ' product'}, paid ${cash(fine)} in fines, and the heat is on.`, 'heat');
   }
 
   function buyUpgrade(s, id) {
     const u = UPGRADES[id], lvl = s.up[id];
-    if (lvl >= u.max) return false;
+    if (lvl >= upgradeCap(s, id)) return false;
     const c = u.cost(lvl);
     if (s.cash < c) return false;
-    s.cash -= c; s.up[id]++; say(s, `Upgraded ${u.name} to level ${s.up[id]}.`); return true;
+    s.cash -= c; s.up[id]++; say(s, `Upgraded ${u.name} to level ${s.up[id]}.`, 'system'); return true;
   }
 
   // Every MARKET_MS of real time: prices and demand move, and maybe a story event.
   function marketUpdate(s, quiet) {
     for (const k in INGREDIENTS) s.prices[k] = INGREDIENTS[k].fixed ? INGREDIENTS[k].base : Math.max(2, Math.round(INGREDIENTS[k].base * rnd(0.6, 1.6)));
     for (const k in s.demand) s.demand[k] = Math.min(1.8, Math.max(0.5, s.demand[k] + rnd(-0.1, 0.18)));
-    if (!quiet && Math.random() < 0.25) { const e = EVENTS[Math.floor(Math.random() * EVENTS.length)]; e.run(s); say(s, e.text); }
+    if (!quiet && Math.random() < 0.25) { const e = EVENTS[Math.floor(Math.random() * EVENTS.length)]; e.run(s); say(s, e.text, 'news'); }
   }
 
   // Heat per real hour. Sources: busts, deaths, and a big name on the street (REP over 60).
@@ -521,6 +561,8 @@
 
   // Everything that runs on the real clock except market updates.
   function advance(s, ms, offline) {
+    s.now = (s.now || Date.now()) + ms;
+    s.cash = Math.max(0, s.cash - rentPerHour(s) * ms / HOUR); // rent
     heatClock(s, ms);
     clientClock(s, ms);
     if (s.task) { s.task.remaining -= ms; if (s.task.remaining <= 0) { const t = s.task; s.task = null; finishTask(s, t); } }
@@ -534,7 +576,7 @@
         s.purity[r] = (s.prod[r] * s.purity[r] + n) / tot;
         s.taint[r] = (s.prod[r] * s.taint[r]) / tot;
         s.prod[r] = tot; s.job = null;
-        say(s, `Batch done: ${n} ${RECIPES[r].name}.`);
+        say(s, `Batch done: ${n} ${RECIPES[r].name}.`, 'grow');
       }
     }
   }
@@ -550,17 +592,18 @@
     if (gap > 5000) {
       // Offline progress: chores and cooks finish, plants grow while they have water, clients keep
       // their own clocks, prices move. No raids, story events or plant deaths while away.
+      s.now = s.lastSeen;
       // In 1-minute steps so your crew keeps working while you're away.
       for (let left = gap; left > 0; left -= MIN) advance(s, Math.min(MIN, left), true);
       s.marketClock += gap;
       let n = 0;
       while (s.marketClock >= MARKET_MS) { s.marketClock -= MARKET_MS; if (n++ < 50) marketUpdate(s, true); }
-      say(s, `Welcome back. You were away ${dur(gap)}.`);
+      say(s, `Welcome back. You were away ${dur(gap)}.`, 'system');
     }
-    s.lastSeen = now;
+    s.lastSeen = now; s.now = now;
   }
 
-  const api = { CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
+  const api = { cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, canMove, moveUp, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
     sell, bustChance, productPrice, buyUpgrade, tick, catchUp, batchSize, jobTime, unlocked };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);

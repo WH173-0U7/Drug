@@ -7,9 +7,9 @@
   if (!s || s.v !== G.VERSION) s = G.newState();
   G.catchUp(s, Date.now());
 
-  let tab = 'grow', lastHtml = '';
+  let tab = 'home', lastHtml = '';
   const $ = (id) => document.getElementById(id);
-  const money = (n) => '$' + Math.round(n).toLocaleString();
+  const money = G.cash; // $1,234.56
   const save = () => { s.lastSeen = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} };
 
   const secs = G.dur; // 45s, 12m 05s, 2h 05m 30s
@@ -18,7 +18,7 @@
   const ICON = { fill: '🪴', plant: '🌱', water: '💧', harvest: '✂️', trim: '✂️', clear: '🗑️', scout: '🔎', deliver: '🚗' };
   const VERB = { fill: 'Fill', plant: 'Plant', water: 'Water', harvest: 'Harvest', trim: 'Trim', clear: 'Clear', scout: 'Find' };
   const cooking = () => Object.keys(G.RECIPES).some((r) => !G.RECIPES[r].grown && G.unlocked(s, r));
-  const sub = { shop: 'supplies', clients: 'waiting', menu: 'activity' }; // sub-tab per screen
+  const sub = { shop: 'supplies', clients: 'waiting', menu: 'activity', log: 'all' }; // sub-tab per screen
   let hireSel = '', fireSel = ''; // open Hire options / pending 'Let go' confirm (no browser dialogs: the Android app can't show them)
   // Which crew member (index) is working on pot i, if any.
   const crewOn = (i) => s.workers.findIndex((w) => w.task && w.task.pot === i && w.task.kind !== 'deliver' && w.task.kind !== 'trim');
@@ -39,9 +39,54 @@
       <div class="bar thin"><i data-live="taskbar"></i></div></div>`;
   }
 
+  // Log helpers: icon per category, relative time.
+  const CAT = { sale: '💵', grow: '🌱', client: '💬', crew: '👷', heat: '🚨', news: '📰', base: '🏠', system: '⚙️' };
+  function ago(t) {
+    const m = Math.floor((s.now - t) / 60000);
+    if (m < 1) return 'now';
+    if (m < 60) return m + 'm ago';
+    if (m < 1440) return Math.floor(m / 60) + 'h ago';
+    return Math.floor(m / 1440) + 'd ago';
+  }
+  const logRow = (l) => `<div class="logline"><span class="li">${CAT[l.cat] || '•'}</span><span class="lm">${l.msg}</span><span class="lt">${ago(l.t)}</span></div>`;
+  // Smallest base where a tool fits / upgrade cap is higher.
+  const baseFor = (id) => G.BASES.find((b) => !b.tools || b.tools.includes(id));
+
+  function homeView() {
+    const B = G.base(s), next = G.BASES[(s.base || 0) + 1];
+    let h = label('Your base') + `<div class="list"><div class="pad"><b>🏠 ${B.name}</b><span class="sub">${B.desc}</span>
+      <div class="stats"><div><b>${s.pots.length}/${G.maxPots(s)}</b><span>pots</span></div><div><b>${s.workers.length}/${G.crewMax(s)}</b><span>crew</span></div>
+      <div><b>${B.lab ? 'Yes' : 'No'}</b><span>lab space</span></div><div><b>${money(B.rentMonth)}</b><span>rent / mo</span></div></div></div></div>`;
+    // First-time checklist: what you start with and what to do.
+    if (!s.stats.earned) {
+      const grew = s.pots.some((p) => p.state !== 'empty') || s.drying.length || s.prod.weed > 0;
+      const steps = [
+        ['Buy a pot', s.pots.length > 0], ['Buy a watering can and scissors', s.tools.can && s.tools.scissors],
+        ['Buy soil and a seed', (s.ing.soil > 0 && s.ing.seeds > 0) || grew], ['Fill a pot, plant and water it', s.pots.some((p) => p.state === 'growing' && (p.water > 0 || p.growth > 0)) || s.drying.length || s.prod.weed > 0],
+        ['Harvest, dry and trim (~1h 20m)', s.prod.weed > 0], ['Sell to a client', false]];
+      h += label('Getting started') + `<div class="list"><p class="pad intro">You start with <b>${money(200)}</b>, a closet with room for <b>2 pots</b>, and no gear.</p>`
+        + steps.map(([t, done]) => `<div class="step ${done ? 'done' : ''}">${done ? '✓' : '○'} ${t}</div>`).join('') + '</div>';
+    }
+    const growing = s.pots.filter((p) => p.state === 'growing').length, ready = s.pots.filter((p) => G.plantStage(p) === 'ready').length;
+    const waiting = s.clients.filter((c) => c.want > 0).length;
+    const heatTxt = s.heat < 20 ? 'Low' : s.heat < 50 ? 'Warm' : s.heat < 80 ? 'High' : 'Very high';
+    const tile = (go, v, t) => `<button class="tile" data-goto="${go}"><b>${v}</b><span>${t}</span></button>`;
+    h += label('Overview') + '<div class="tiles">' + tile('grow:', G.grams(s.prod.weed), 'in stock') + tile('grow:', `${growing}${ready ? ` <em>${ready} ready</em>` : ''}`, 'plants')
+      + tile('grow:', s.drying.length, 'drying') + tile('clients:waiting', waiting, 'clients waiting') + tile('clients:crew', `${s.workers.length}/${G.crewMax(s)}`, 'crew')
+      + `<div class="tile"><b>${heatTxt}</b><span>heat</span></div></div>`;
+    h += label('Recent', '<button class="act sm ghost" data-goto="menu:activity">All</button>') + '<div class="list">' + s.log.slice(0, 5).map(logRow).join('') + '</div>';
+    if (next) {
+      const gains = [`${next.pots} pots`, `${next.crew} crew`, next.lab ? 'lab space' : '', next.tools ? next.tools.filter((t) => !(B.tools || []).includes(t)).map((t) => G.TOOLS[t].name.toLowerCase()).join(', ') : 'all equipment']
+        .filter(Boolean).join(' · ');
+      h += label('Next base') + '<div class="list">' + item(next.name, `${gains}<br>Rent ${money(next.rentMonth)}/mo`, btn('data-move="1"', `Move ${money(next.cost)}`, G.canMove(s))) + '</div>';
+    }
+    return h;
+  }
+
   const views = {
+    home: homeView,
     grow() {
-      let h = label(`Pots ${s.pots.length}/${G.maxPots(s)}`, `<span>~${G.GROW.yieldG} g each</span>`) + '<div class="list">';
+      let h = label(`Pots ${s.pots.length}/${G.maxPots(s)}`, `<span>${G.base(s).name} · ~${G.GROW.yieldG} g each</span>`) + '<div class="list">';
       if (!s.pots.length) h += item('No pots yet', 'Buy pots, soil, seeds and a watering can', btn('data-goto="shop:gear"', 'Shop'));
       s.pots.forEach((p, i) => {
         const st = G.plantStage(p), kind = NEXT[st], why = G.taskBlock(s, kind, i);
@@ -74,7 +119,11 @@
       } else {
         const full = s.pots.length >= G.maxPots(s);
         h += item('Pot', `${money(G.GROW.potCost)} · 5-gallon · ${s.pots.length}/${G.maxPots(s)}`, full ? '<span class="ok">Full</span>' : btn('data-pot="1"', '+1', s.cash >= G.GROW.potCost));
-        const tool = (id) => { const T = G.TOOLS[id]; return item(T.name, `${money(T.cost)} · ${T.desc}`, s.tools[id] ? '<span class="ok">Owned ✓</span>' : btn(`data-tool="${id}"`, 'Buy', s.cash >= T.cost)); };
+        const tool = (id) => {
+          const T = G.TOOLS[id];
+          if (!G.toolFits(s, id)) return item(T.name, `${money(T.cost)} · ${T.desc}`, `<span class="dim">Needs ${baseFor(id).name.toLowerCase()}</span>`, 'locked');
+          return item(T.name, `${money(T.cost)} · ${T.desc}`, s.tools[id] ? '<span class="ok">Owned ✓</span>' : btn(`data-tool="${id}"`, 'Buy', s.cash >= T.cost));
+        };
         h += tool('can') + tool('scissors') + '</div>' + label('Equipment') + '<div class="list">';
         for (const id in G.TOOLS) if (id !== 'can' && id !== 'scissors') h += tool(id);
       }
@@ -82,7 +131,7 @@
     },
     clients() {
       const waiting = s.clients.map((c, k) => [c, k]).filter(([c]) => c.want > 0).sort((a, b) => a[0].want - b[0].want);
-      let h = seg('clients', [['waiting', `Waiting${waiting.length ? ' ' + waiting.length : ''}`], ['all', `All ${s.clients.length}`], ['find', 'Find'], ['crew', `Crew ${s.workers.length}/${G.CREW.max}`]]);
+      let h = seg('clients', [['waiting', `Waiting${waiting.length ? ' ' + waiting.length : ''}`], ['all', `All ${s.clients.length}`], ['find', 'Find'], ['crew', `Crew ${s.workers.length}/${G.crewMax(s)}`]]);
       const runnerFor = (name) => s.workers.findIndex((w) => w.task && w.task.kind === 'deliver' && w.task.client === name);
       if (s.tipped) h += '<p class="warn">Informant tip: your next sale has double bust risk.</p>';
       h += '<div class="list">';
@@ -107,7 +156,8 @@
         if (s.clients.length) h += `<p class="empty">★ Trusted after ${G.CREW.trustBuys} purchases: only they can be hired.</p>`;
       } else if (sub.clients === 'crew') {
         const R = G.CREW.roles;
-        if (!s.workers.length) h += empty(`No crew yet. Hire trusted clients (★, ${G.CREW.trustBuys}+ purchases) from All.<br>Grower: ${money(R.grower.wagePerHour)}/h, does grow chores. Runner: keeps ${R.runner.cut * 100}% of each delivery.`);
+        if (!G.crewMax(s)) h += empty(`No room for crew in a ${G.base(s).name.toLowerCase()}. Move to a bigger base (Home).`);
+        else if (!s.workers.length) h += empty(`No crew yet. Hire trusted clients (★, ${G.CREW.trustBuys}+ purchases) from All.<br>Grower: ${money(R.grower.wagePerHour)}/h, does grow chores. Runner: keeps ${R.runner.cut * 100}% of each delivery.`);
         s.workers.forEach((w, k) => {
           const doing = w.task ? `${ICON[w.task.kind]} ${w.task.kind === 'deliver' ? 'Delivering to ' + w.task.client : G.ACTIONS[w.task.kind].name} · <span data-live="wtask:${k}"></span>` : 'Idle';
           h += item(`${w.name} <em>${R[w.role].name}</em>`, `${doing}<br>${w.role === 'grower' ? money(R.grower.wagePerHour) + '/h' : R.runner.cut * 100 + '% cut'}`, btn(`data-fire="${k}"`, fireSel === w.name ? 'Sure?' : 'Let go', true, fireSel === w.name ? '' : 'ghost'));
@@ -126,8 +176,9 @@
       let h = '<div class="list">';
       for (const id in G.UPGRADES) {
         if (G.UPGRADES[id].cook && !cooking()) continue;
-        const u = G.UPGRADES[id], l = s.up[id], maxed = l >= u.max, c = u.cost(l);
-        h += item(`${u.name} <em>${l}/${u.max}</em>`, u.desc, maxed ? '<span class="ok">Max</span>' : btn(`data-up="${id}"`, money(c), s.cash >= c));
+        const u = G.UPGRADES[id], l = s.up[id], cap = G.upgradeCap(s, id), c = u.cost(l);
+        const right = l >= u.max ? '<span class="ok">Max</span>' : l >= cap ? '<span class="dim">Bigger base</span>' : btn(`data-up="${id}"`, money(c), s.cash >= c);
+        h += item(`${u.name} <em>${l}/${cap}${cap < u.max ? ' (base)' : ''}</em>`, u.desc, right);
       }
       return h + '</div>';
     },
@@ -146,13 +197,19 @@
   }
 
   // Menu sections.
-  function activityHtml() { return '<div class="list">' + s.log.map((l) => `<div class="logline">${l}</div>`).join('') + '</div>'; }
+  function activityHtml() {
+    const groups = { all: null, sale: ['sale'], grow: ['grow'], client: ['client'], other: ['crew', 'heat', 'news', 'base', 'system'] };
+    const rows = s.log.filter((l) => !groups[sub.log] || groups[sub.log].includes(l.cat));
+    return seg('log', [['all', 'All'], ['sale', '💵'], ['grow', '🌱'], ['client', '💬'], ['other', 'Other']])
+      + '<div class="list">' + (rows.map(logRow).join('') || empty('Nothing here yet.')) + '</div>';
+  }
   function helpHtml() {
     return `<div class="list help"><ul>
       <li><b>Shop:</b> buy pots, a watering can and scissors once; seeds and soil (1 bag fills 2 pots) as you go.</li>
       <li><b>Grow:</b> fill → plant → water (every ~20 min) → harvest after ~1 h → dry 15 min → trim. ~100 g per healthy plant.</li>
       <li>You do one chore at a time. Dry plants die after ~20 min.</li>
       <li><b>Clients:</b> they text when they want weed and wait up to 3 h. Ignore 3 times and they leave. New ones find you; Find speeds it up.</li>
+      <li><b>Your base</b> (Home) sets the limits: pot space, crew, which equipment fits, upgrade caps and lab space. Rent is charged by the hour. Move up when you can afford it.</li>
       <li><b>Equipment</b> (Shop › Gear): grow light, fan, tent, dehumidifier, trimming machine speed things up.</li>
       <li><b>Crew:</b> clients who've bought ${G.CREW.trustBuys}+ times (★) can be hired. Growers do chores for $${G.CREW.roles.grower.wagePerHour}/h; runners deliver for a ${G.CREW.roles.runner.cut * 100}% cut. They keep working while you're away.</li>
       <li><b>Heat</b> only rises from busts (on a sale) and high REP. It cools over time; Lawyer helps.</li>
@@ -224,9 +281,10 @@
     const sb = e.target.closest('[data-sub],[data-goto]');
     if (sb) {
       const [key, v] = (sb.dataset.sub || sb.dataset.goto).split(':');
-      sub[key] = v;
+      if (v) sub[key] = v;
+      if (sb.dataset.goto && key === 'menu') { $('menu').hidden = false; renderUpdate(); return; }
       if (sb.dataset.goto) setTab(key);
-      if (key === 'menu') renderUpdate(); else render();
+      if (key === 'menu' || key === 'log') renderUpdate(); else render();
       return;
     }
     const hs = e.target.closest('[data-hiresel],[data-hire],[data-fire]');
@@ -236,6 +294,7 @@
       else if (hs.dataset.fire) { const w = s.workers[+hs.dataset.fire]; if (w && fireSel === w.name) { G.fire(s, +hs.dataset.fire); fireSel = ''; } else fireSel = w ? w.name : ''; }
       render(); save(); return;
     }
+    if (e.target.closest('[data-move]')) { G.moveUp(s); render(); save(); return; }
     const t = e.target.closest('[data-tab],[data-brew],[data-buy],[data-sell],[data-up],[data-abuy],[data-cut],[data-pot],[data-tool],[data-task],[data-client]');
     if (!t) return;
     if (t.dataset.tab) setTab(t.dataset.tab);

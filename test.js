@@ -15,7 +15,7 @@ assert(G.sell(s, 'cocaine', 'docks', 4) > 0 && s.cash > before);
 G.RECIPES.cocaine.locked = true;
 assert(!G.canBrew(s, 'meth'), 'meth locked');
 const t = G.newState(); t.lastSeen = Date.now() - 3600e3; G.catchUp(t, Date.now());
-assert(/away 1h 00m/.test(t.log[0]), t.log[0]);
+assert(/away 1h 00m/.test(t.log[0].msg), t.log[0].msg);
 // cutting: more units, lower purity, still profitable
 const c = G.newState(); c.cash = 1000; c.prod.weed = 10; c.prod.cocaine = 10; Math.random = () => 0.99;
 assert(G.buyAgent(c, 'babypowder', 20));
@@ -93,11 +93,11 @@ Math.random = () => 0.99; // no bust, no referral
 const cash0 = k.cash; assert(G.sellToClient(k, 0) > 0); assert.strictEqual(k.prod.weed, 20 - cl.qty); assert(k.cash > cash0);
 assert.strictEqual(cl.want, 0); assert.strictEqual(G.sellToClient(k, 0), 0, 'only sell when they ask');
 assert(cl.wait >= 2 * G.HOUR && cl.wait <= 6 * G.HOUR, 'they text again hours later');
-G.tick(k, cl.wait); assert(cl.want > 0, 'they texted'); assert(/texted/.test(k.log.join()));
+G.tick(k, cl.wait); assert(cl.want > 0, 'they texted'); assert(/texted/.test(k.log.map((l) => l.msg).join()));
 // ignored requests: they give up, and after 3 in a row they leave
 G.tick(k, G.CLIENTS.patienceMs); assert.strictEqual(cl.want, 0); assert.strictEqual(cl.missed, 1);
 G.tick(k, 20 * G.HOUR); // two more ignored cycles (up to 6h quiet + 3h waiting each)
-assert(!k.clients.includes(cl), 'ignored client found another dealer'); assert(/another dealer/.test(k.log.join()));
+assert(!k.clients.includes(cl), 'ignored client found another dealer'); assert(/another dealer/.test(k.log.map((l) => l.msg).join()));
 // walk-ins find you on their own, faster with high REP
 const w = G.newState(); w.rep = 50; Math.random = () => 0.5; G.tick(w, 30 * G.MIN); assert.strictEqual(w.clients.length, 1, 'first walk-in after 30 min');
 const lo = G.newState(), hi = G.newState(); lo.rep = 0; hi.rep = 100; lo.walkIn = hi.walkIn = 0;
@@ -118,7 +118,7 @@ console.log('ok clients');
 // grams: realistic bag prices with bulk discount, partial orders, v6 save conversion
 const gm = G.newState();
 assert.strictEqual(G.orderPrice(gm, 'docks', 3.5), 35); assert(G.orderPrice(gm, 'docks', 28) < 28 * 10, 'ounce is cheaper per gram');
-assert.strictEqual(G.grams(3.5), '3.5 g'); assert.strictEqual(G.grams(1250), '1.25 kg');
+assert.strictEqual(G.grams(3.5), '3.5 g'); assert.strictEqual(G.grams(100), '100.0 g'); assert.strictEqual(G.cash(1234.5), '$1,234.50'); assert.strictEqual(G.grams(1250), '1.25 kg');
 Math.random = () => 0.99; gm.walkIn = 1e12; G.addClient(gm, 'darkweb'); gm.prod.weed = 10;
 const paid = G.sellToClient(gm, 0); assert.strictEqual(gm.prod.weed, 0, 'short: sells what you have'); assert.strictEqual(paid, G.orderPrice(G.newState(), 'darkweb', 10));
 const v6 = G.newState(); v6.v = 6; v6.prod.weed = 4; v6.drying = [{ units: 8, remaining: 0 }]; v6.clients = [{ name: 'A', d: 'docks', qty: 2, want: 0, wait: 1, missed: 0 }];
@@ -131,7 +131,7 @@ const v7 = G.newState(); v7.v = 7; v7.ing.soil = 4; v7.prices.seeds = 6; G.migra
 console.log('ok prices');
 // equipment boosts production
 Math.random = () => 0.99;
-const eq = G.newState(); eq.cash = 1000;
+const eq = G.newState(); eq.cash = 1000; eq.base = 1; // rented house: all of this equipment fits
 for (const t of ['tent', 'light', 'fan', 'dehum', 'trimmer']) assert(G.buyTool(eq, t), t);
 assert.strictEqual(G.maxPots(eq), 10, 'tent adds 4 pots');
 assert.strictEqual(G.actionMs(eq, 'trim'), G.ACTIONS.trim.ms / 3, 'trimming machine');
@@ -141,7 +141,7 @@ G.tick(eq, 10 * G.MIN); G.tick(plain, 10 * G.MIN);
 assert(eq.pots[0].growth > plain.pots[0].growth, 'grow light'); assert(eq.pots[1].health > plain.pots[1].health, 'fan');
 eq.drying = [{ wet: 100, remaining: G.GROW.dryMs }]; G.tick(eq, 0.6 * G.GROW.dryMs); assert.strictEqual(eq.drying[0].remaining, 0, 'dehumidifier');
 // crew: hire only trusted clients; growers do chores and get paid; runners deliver for a cut
-const cr = G.newState(); cr.walkIn = 1e12; cr.cash = 1000; cr.tools.can = cr.tools.scissors = true;
+const cr = G.newState(); cr.walkIn = 1e12; cr.cash = 1000; cr.base = 2; cr.tools.can = cr.tools.scissors = true; // warehouse: room for crew
 G.addClient(cr, 'docks'); G.addClient(cr, 'docks');
 assert(!G.hire(cr, 0, 'grower'), 'strangers cannot be hired');
 cr.clients[0].bought = 3; cr.clients[1].bought = 3;
@@ -150,19 +150,34 @@ cr.pots = [{ state: 'growing', growth: 0.5, water: 0.1, health: 1 }, { state: 'e
 G.tick(cr, 1000); assert.strictEqual(cr.workers[0].task.kind, 'water', 'grower waters the thirsty plant first');
 assert(G.startTask(cr, 'fill', 1), 'you can work another pot at the same time'); assert(!G.startTask(cr, 'water', 0), 'busy');
 assert.strictEqual(G.taskBlock(cr, 'water', 0, {}), 'Taken', 'two people never work the same pot');
-const cash1 = cr.cash; const steps = (st, ms) => { for (let t = 0; t < ms; t += G.MIN) G.tick(st, G.MIN); }; steps(cr, G.HOUR); assert(cr.cash < cash1 && cash1 - cr.cash <= 16, 'grower paid ~$15/h');
+const cash1 = cr.cash; const steps = (st, ms) => { for (let t = 0; t < ms; t += G.MIN) G.tick(st, G.MIN); }; steps(cr, G.HOUR); assert(Math.abs(cash1 - cr.cash - 15 - G.rentPerHour(cr)) < 0.5, 'grower paid $15/h (plus rent)');
 assert.strictEqual(cr.pots[1].state, 'growing', 'pot was filled and planted');
 G.hire(cr, 0, 'runner'); cr.prod.weed = 50; cr.clients = []; G.addClient(cr, 'docks');
 const stock0 = cr.prod.weed; G.tick(cr, 1000); assert.strictEqual(cr.workers[1].task.kind, 'deliver');
 steps(cr, G.CREW.roles.runner.deliverMs);
-assert(cr.prod.weed < stock0, "runner delivered"); assert(/after their cut/.test(cr.log.join()));
+assert(cr.prod.weed < stock0, "runner delivered"); assert(/after their cut/.test(cr.log.map((l) => l.msg).join()));
 // runner bust: arrested
 cr.clients[0].want = 1e6; Math.random = () => 0.001; cr.workers.forEach((w) => { w.task = null; }); G.tick(cr, 1000); steps(cr, G.CREW.roles.runner.deliverMs);
 assert(!cr.workers.some((w) => w.role === 'runner'), 'busted runner is arrested'); assert(cr.stats.raids > 0);
 // can't pay: grower quits
 Math.random = () => 0.99; cr.cash = 1; steps(cr, G.HOUR); assert.strictEqual(cr.workers.length, 0, 'unpaid grower quits');
 // crew works while you're away
-const aw = G.newState(); aw.walkIn = 1e12; aw.cash = 500; aw.tools.can = aw.tools.scissors = true; G.addClient(aw, 'docks'); aw.clients[0].bought = 3; G.hire(aw, 0, 'grower');
+const aw = G.newState(); aw.walkIn = 1e12; aw.cash = 500; aw.base = 1; aw.tools.can = aw.tools.scissors = true; G.addClient(aw, 'docks'); aw.clients[0].bought = 3; G.hire(aw, 0, 'grower');
 aw.pots = [{ state: 'growing', growth: 0.2, water: 0, health: 1 }]; aw.lastSeen = Date.now() - 3 * G.HOUR; G.catchUp(aw, Date.now());
 assert(aw.drying.length || aw.prod.weed > 0 || G.allTasks(aw).some((t) => t.kind === 'trim'), 'grower harvested while you were away');
 console.log('ok crew');
+// bases set the limits; moving up costs money; rent is charged per real hour
+const bs = G.newState(); bs.walkIn = 1e12; Math.random = () => 0.99;
+assert.strictEqual(G.base(bs).id, 'closet'); assert.strictEqual(G.maxPots(bs), 2); assert.strictEqual(G.crewMax(bs), 0);
+bs.cash = 100; assert(G.buyPot(bs) && G.buyPot(bs) && !G.buyPot(bs), 'closet fits 2 pots');
+bs.cash = 1000; assert(!G.buyTool(bs, 'tent'), 'no tent in a closet'); assert(G.buyTool(bs, 'light'));
+assert.strictEqual(G.upgradeCap(bs, 'stash'), 1); bs.cash = 1e4; assert(G.buyUpgrade(bs, 'stash') && !G.buyUpgrade(bs, 'stash'), 'upgrade capped by base');
+G.addClient(bs, 'docks'); bs.clients[0].bought = 5; assert(!G.canHire(bs, 0), 'no room for crew in a closet');
+const rent0 = bs.cash; G.tick(bs, G.HOUR); assert(Math.abs(rent0 - bs.cash - 900 / 720) < 0.01, 'closet rent ~$1.25/h');
+bs.cash = 2999; assert(!G.moveUp(bs)); bs.cash = 3000; assert(G.moveUp(bs)); assert.strictEqual(G.base(bs).id, 'house'); assert.strictEqual(bs.cash, 0);
+assert(G.buyUpgrade(Object.assign(bs, { cash: 1e4 }), 'stash'), 'house raises the cap');
+assert.strictEqual(bs.log[1].cat, 'base'); assert(bs.log.every((l) => l.t && l.cat && l.msg), 'log entries are timestamped and tagged');
+// v9 save: placed in the smallest base that fits, log converted
+const v9 = G.newState(); v9.v = 9; delete v9.base; v9.pots = Array(5).fill({ state: 'empty' }); v9.log = ['old line'];
+G.migrate(v9); assert.strictEqual(G.base(v9).id, 'house'); assert.strictEqual(v9.log[0].msg, 'old line');
+console.log('ok bases');

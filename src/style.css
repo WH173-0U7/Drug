@@ -85,3 +85,18 @@ button.act.sm{padding:5px 10px;font-size:12px;letter-spacing:0;text-transform:no
 .crew{color:var(--acc);font-size:12px;text-align:right;font-variant-numeric:tabular-nums}
 .crewl{color:var(--acc);text-transform:none;letter-spacing:0}
 .seg button{white-space:nowrap}
+.stats{display:flex;margin-top:12px;gap:6px}
+.stats div{flex:1;background:#1b2130;border-radius:8px;padding:8px 4px;text-align:center}
+.stats b{display:block;font-size:14px}.stats span{color:var(--dim);font-size:11px}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tile{background:var(--panel);border:0;border-radius:12px;padding:12px 6px;text-align:center;color:var(--txt);font:inherit}
+.tile b{display:block;font-size:16px;font-weight:600}.tile b em{font-style:normal;color:var(--ok);font-size:11px;display:block}
+.tile span{color:var(--dim);font-size:11px}
+.intro{margin:0;color:var(--dim);font-size:13px}.intro b{color:var(--txt)}
+.step{padding:9px 12px;border-top:1px solid var(--line);font-size:13px;color:var(--txt)}
+.step.done{color:var(--ok)}
+.logline{display:flex;gap:8px;align-items:baseline}
+.logline .li{flex:none}.logline .lm{flex:1}.logline .lt{flex:none;font-size:11px;color:var(--dim)}
+header b{font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap}
+header div:first-child{flex:1.4}
+.stats b{font-size:13px}

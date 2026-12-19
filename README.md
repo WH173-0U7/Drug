@@ -12,13 +12,14 @@ Offline-first mobile tycoon game about running a drug business. Real drug names 
 ## What's in the game (progress so far)
 **Current focus: weed only.** Cocaine and meth are locked for now.
 
-The loop: **buy gear and supplies (Shop) → grow weed (Grow) → sell to clients (Clients) → buy upgrades.** **Everything runs on the real clock** (there are no in-game days). You start with $200, 50 REP, 0 heat. The header shows cash, bagged weed, REP and heat, plus the ☰ menu (**Activity** log, **Updates**, **Help**). A strip at the top of every screen shows the chore you're doing. Timers show hours, minutes and seconds (e.g. `2h 05m 30s`).
+The loop: **buy gear and supplies (Shop) → grow weed (Grow) → sell to clients (Clients) → buy upgrades.** **Everything runs on the real clock** (there are no in-game days). You start with **$200.00, a bedroom closet with room for 2 pots, and no gear** (50 REP, 0 heat). Money shows cents and weights show decimals. The header shows cash, bagged weed, REP and heat, plus the ☰ menu (**Activity** log with times, icons and filters, **Updates**, **Help**). Every log entry is timestamped and tagged (💵 sale, 🌱 grow, 💬 client, 👷 crew, 🚨 heat, 📰 news, 🏠 base). A strip at the top of every screen shows the chore you're doing. Timers show hours, minutes and seconds (e.g. `2h 05m 30s`).
 
 ### Tabs
 Tap a tab, or **swipe left/right** to move between them.
 
 | Tab | What you do |
 |---|---|
+| **Home** (opens first) | Your base and its limits, a getting-started checklist (until your first sale), an overview (stock, plants, drying, clients waiting, crew, heat; tap to jump), recent activity, and the next base to move to. |
 | **Grow** | Your pots (stage, thin growth/water/health bars, next action) and the drying rack. |
 | **Shop** | Sub-tabs **Supplies** (seeds, soil) and **Gear** (pots, watering can, scissors, equipment). |
 | **Clients** | Sub-tabs **Waiting** (who wants weed now, sell), **All** (everyone, trust ★, hire), **Find** (districts: price, bust risk, find a client), **Crew** (your workers). The tab shows a count badge. |
@@ -37,7 +38,7 @@ Cocaine and meth are kept in the code with `locked: true` in `RECIPES` (src/game
 
 ### Grow room (weed)
 Weed is grown, not cooked, and works like a real (time-compressed) grow:
-1. **Gear (one-time, real retail prices):** Pots ($12, 5-gallon fabric, max 6, reusable), Watering Can ($15), Trimming Scissors ($15).
+1. **Gear (one-time, real retail prices):** Pots ($12, 5-gallon fabric, reusable; how many fit depends on your base), Watering Can ($15), Trimming Scissors ($15).
 2. **Supplies (used up, fixed prices):** Seed $12 each; potting soil $18 per 50 L bag, which fills 2 pots.
 3. **Chores take real time and you do one at a time** (you're one person):
 
@@ -56,6 +57,18 @@ Weed is grown, not cooked, and works like a real (time-compressed) grow:
 
 Shortest first harvest from a fresh pot: about 1 hour 20 minutes (plant to bagged weed). All timings are constants in `GROW` / `ACTIONS` in `src/game.js`.
 
+### Bases (Home)
+Your base sets the limits and drives progression. Rent is charged per real hour (monthly rent ÷ 720). Move up from Home when you can afford the move-in cost; pots, gear and crew come with you.
+
+| Base | Move-in | Rent / month | Pots | Crew | Equipment that fits | Lab space | Upgrade caps |
+|---|---|---|---|---|---|---|---|
+| Bedroom closet (start) | — | $900 | 2 | 0 | fan, LED light | no | Drip 1, Stash 1 |
+| Rented house | $3,000 | $1,800 | 6 (+4 with tent) | 2 | + tent, dehumidifier, trimming machine | no | Drip 2, Stash 3 |
+| Warehouse unit | $15,000 | $4,500 | 20 (+4) | 4 | all | yes | Drip 4, Stash 5 |
+| Rural farmhouse | $60,000 | $3,000 | 40 (+4) | 6 | all | yes | none |
+
+Lab space is for cooking later (cocaine/meth are locked for now). Old saves were placed in the smallest base that fits their pots and crew.
+
 ### Equipment (Shop › Gear, one-time, real retail prices)
 | Item | Price | Effect |
 |---|---|---|
@@ -66,7 +79,7 @@ Shortest first harvest from a fresh pot: about 1 hour 20 minutes (plant to bagge
 | Trimming Machine | $250 | trimming 3× faster (90s → 30s) |
 
 ### Crew (Clients › Crew)
-It's an illegal business, so you can't hire strangers: **only trusted clients** (★, 3+ purchases from you) can be hired, from Clients › All. Hiring takes them off your client list. Up to 3 workers.
+It's an illegal business, so you can't hire strangers: **only trusted clients** (★, 3+ purchases from you) can be hired, from Clients › All. Hiring takes them off your client list. How many you can have depends on your base (none in the closet).
 - **Grower** ($15 per real hour): does grow chores on their own, most urgent first: harvest, water thirsty plants, trim dry buds, clear dead plants, plant, fill pots. Uses your supplies and tools, works alongside you, and never on the same pot as someone else.
 - **Runner** (keeps 15% of each sale): delivers to the client who's been waiting longest. A delivery takes 15 minutes. A sale by a runner is a normal sale (one bust roll); if it's a bust, the runner is arrested.
 - If you can't pay a grower's wage, they quit. Let someone go with **Let go** (tap twice).
@@ -149,7 +162,7 @@ Real drug names and crime-story events are fine. **Do not add real synthesis det
 - `src/game.js`: all game logic and balance constants, no DOM (testable in Node).
 - `src/ui.js`: rendering, input, save/load (localStorage key `backroom-save`, bump `VERSION` and extend `migrate()` in game.js when the save format changes).
 - `src/style.css`, `index.html`, `manifest.webmanifest`, `icon.svg`: the PWA.
-- `src/version.js`: build number and release notes. **On every release bump `BUILD` (currently 17) and add a `NOTES` entry**: installed copies compare `BUILD` to offer the update, and show the notes in the menu.
+- `src/version.js`: build number and release notes. **On every release bump `BUILD` (currently 18) and add a `NOTES` entry**: installed copies compare `BUILD` to offer the update, and show the notes in the menu.
 - `sw.js`: service worker. Network-first (always tries the live site), falls back to the cache offline.
 - `test.js`: logic tests.
 - `android/`: Gradle project for a WebView app that loads `https://wh173-0u7.github.io/Drug/`. Signed with a fixed key committed in the repo (fine for sideloading, not for Play Store).
