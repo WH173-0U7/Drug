@@ -1,6 +1,6 @@
 // Game logic (no DOM here, so it can be tested in Node).
 (function (root) {
-  const VERSION = 12; // older saves are migrated, not wiped (see migrate)
+  const VERSION = 13; // older saves are migrated, not wiped (see migrate)
   // Everything runs on the real clock (no in-game days).
   const MIN = 60000, HOUR = 60 * MIN;
   const MARKET_MS = 10 * MIN;            // prices, demand and story events refresh this often
@@ -19,7 +19,7 @@
   // Grow room (weed). Hands-on actions take real time and you can only do one at a time.
   // Short chores use roughly real durations; the long biology (growing, drying) is compressed.
   const GROW = {
-    potCost: 12, maxPots: 6, // 5-gallon fabric pot
+    potCost: 8, // 5-gallon fabric pot
     soilPerPot: 0.5,         // bags of soil to fill one pot
     yieldG: 100,      // grams of dried bud from a healthy indoor potted plant (real range ~50-150 g)
     wetRatio: 4,      // fresh-cut weight is ~4x dry: buds lose ~75% of their weight drying
@@ -30,44 +30,51 @@
     witherMs: 6 * 3600000, // a dry plant goes from full health to dead in 6 hours (not while you're away)
     dryMs: 3 * 3600000,    // drying harvested buds: 3 hours (real life: 7-14 days hanging)
   };
-  // Gear: one-time buys at real retail prices. The first two are required; the rest boost production.
+  // Gear at real retail prices, in four groups. Bulky gear only covers so many pots per unit
+  // (`covers`), so a bigger grow needs more units; small items are one per operation.
   const TOOLS = {
-    phone:    { name: 'Smartphone',        cost: 200, desc: 'Browse property listings (your burner only texts clients)' },
-    can:      { name: 'Watering Can',      cost: 15,  desc: 'Needed to water' },
-    scissors: { name: 'Trimming Scissors', cost: 15,  desc: 'Needed to harvest and trim' },
-    fan:      { name: 'Clip Fan',          cost: 25,  desc: 'Airflow: dry plants wither half as fast' },
-    hygro:    { name: 'Thermo-Hygrometer', cost: 15,  desc: 'Spot problems early: dry plants wither 25% slower' },
-    timer:    { name: 'Outlet Timer',      cost: 12,  desc: 'Steady light schedule: plants grow 10% faster' },
-    ph:       { name: 'pH Meter',          cost: 20,  desc: 'Balanced soil: +10% yield' },
-    scale:    { name: 'Digital Scale',     cost: 25,  desc: 'Exact weights: without one you eyeball bags and give away ~10% extra' },
-    bags:     { name: 'Smell-Proof Bags',  cost: 15,  desc: 'Bust risk on sales -10%' },
-    jars:     { name: 'Curing Jars',       cost: 40,  desc: 'Cured buds sell for 10% more' },
-    light:    { name: 'LED Grow Light',    cost: 150, desc: 'Plants grow 25% faster' },
-    tent:     { name: 'Grow Tent',         cost: 120, desc: 'Room for 4 more pots' },
-    nutes:    { name: 'Nutrient Kit',      cost: 45,  desc: 'Feeding schedule: +15% yield' },
-    rack:     { name: 'Drying Rack',       cost: 30,  desc: 'Buds dry 25% faster' },
-    filter:   { name: 'Carbon Filter',     cost: 90,  desc: 'Kills the grow smell: base raids 30% less likely' },
-    dehum:    { name: 'Dehumidifier',      cost: 180, desc: 'Buds dry 40% faster' },
-    trimmer:  { name: 'Trimming Machine',  cost: 250, desc: 'Trimming is 3x faster' },
-    sealer:   { name: 'Vacuum Sealer',     cost: 120, desc: 'Busts take 10% less of your stock' },
-    ac:       { name: 'Portable AC',       cost: 350, desc: 'Cool room: plants grow 10% faster' },
-    co2:      { name: 'CO2 Controller',    cost: 400, desc: 'Enriched air: plants grow 20% faster' },
+    // Basics
+    can:      { cat: 'basics',  name: 'Watering Can',        cost: 15,  desc: 'Needed to water' },
+    scissors: { cat: 'basics',  name: 'Trimming Scissors',   cost: 15,  desc: 'Needed to harvest and trim' },
+    scale:    { cat: 'basics',  name: 'Digital Scale',       cost: 25,  desc: 'Exact weights: without one you eyeball bags and give away ~10% extra' },
+    phone:    { cat: 'basics',  name: 'Smartphone',          cost: 200, desc: 'Browse property listings (your burner only texts clients)' },
+    // Grow
+    timer:    { cat: 'grow',    name: 'Outlet Timer',        cost: 12,  covers: 4,  desc: 'Switches the light to 12/12: plants can\'t flower without one' },
+    light:    { cat: 'grow',    name: 'LED Grow Light',      cost: 100, covers: 2,  desc: '+25% yield (real light beats a window)' },
+    fan:      { cat: 'grow',    name: 'Clip Fan',            cost: 25,  covers: 2,  desc: 'Airflow: stronger stems, no mold: +5% yield' },
+    hygro:    { cat: 'grow',    name: 'Soil Moisture Meter', cost: 12,               desc: 'Warns you when a plant is getting dry' },
+    ph:       { cat: 'grow',    name: 'pH Meter',            cost: 20,               desc: 'Balanced soil: +10% yield' },
+    nutes:    { cat: 'grow',    name: 'Nutrient Kit',        cost: 45,  covers: 6,  desc: 'Feeding schedule: +15% yield' },
+    tent:     { cat: 'grow',    name: 'Grow Tent (2×4 ft)',  cost: 120,              desc: 'Room for 4 more pots' },
+    ac:       { cat: 'grow',    name: 'Portable AC',         cost: 400, covers: 8,  desc: 'Keeps the room cool: plants grow 10% faster' },
+    co2:      { cat: 'grow',    name: 'CO2 Kit',             cost: 500, covers: 20, desc: 'Tank + controller: +20% yield' },
+    // Harvest
+    rack:     { cat: 'harvest', name: 'Drying Rack',         cost: 30,  covers: 4,  desc: 'Hang buds properly: better quality (holds 4 harvests)' },
+    dehum:    { cat: 'harvest', name: 'Dehumidifier',        cost: 220, covers: 10, desc: 'Controlled humidity while drying: better quality, no mold' },
+    jars:     { cat: 'harvest', name: 'Curing Jars (set)',   cost: 30,  covers: 4,  desc: 'Cured buds sell for 10% more' },
+    sealer:   { cat: 'harvest', name: 'Vacuum Sealer',       cost: 80,               desc: 'Stored weed keeps its quality (otherwise it slowly goes stale)' },
+    trimmer:  { cat: 'harvest', name: 'Trimming Machine',    cost: 250,              desc: 'Trimming is 3x faster' },
+    // Stealth
+    bags:     { cat: 'stealth', name: 'Smell-Proof Bags',    cost: 15,               desc: 'Bust risk on sales -10%' },
+    filter:   { cat: 'stealth', name: 'Carbon Filter + Fan', cost: 150, covers: 8,  desc: 'Kills the grow smell: base raids up to 30% less likely' },
   };
+  const TOOL_CATS = { basics: 'Basics', grow: 'Grow', harvest: 'Harvest', stealth: 'Stealth' };
 
   // Bases: where you operate. Your base sets the limits: pot space, crew, which equipment fits,
   // upgrade caps and lab space. Rent is real money per real hour (monthly rent / 720 hours).
-  const SMALL = ['phone', 'can', 'scissors', 'fan', 'hygro', 'timer', 'ph', 'scale', 'bags', 'jars', 'light'];
+  // Small gear fits anywhere; bulky or power-hungry gear needs a bigger place.
+  const SMALL = ['phone', 'can', 'scissors', 'scale', 'timer', 'light', 'fan', 'hygro', 'ph', 'nutes', 'rack', 'jars', 'sealer', 'bags'];
   const BASES = [
     { id: 'closet', name: 'Bedroom closet', desc: 'A rented room in a shared apartment. The closet fits a tiny grow.',
       cost: 0, rentMonth: 900, pots: 2, crew: 0, lab: false, tools: SMALL, caps: { drip: 1, stash: 1, lawyer: 1 } },
     { id: 'apartment', name: 'One-bed apartment', desc: 'Your own place. A corner of the bedroom fits a grow tent.',
-      cost: 1500, rentMonth: 1400, pots: 4, crew: 1, lab: false, tools: SMALL.concat(['tent', 'nutes', 'rack', 'filter']), caps: { drip: 1, stash: 2, lawyer: 2 } },
+      cost: 1500, rentMonth: 1400, pots: 4, crew: 1, tents: 1, lab: false, tools: SMALL.concat(['tent', 'filter', 'dehum']), caps: { drip: 1, stash: 2, lawyer: 2 } },
     { id: 'house', name: 'Rented house', desc: 'A whole house: a spare room, a basement and space to convert.',
-      cost: 6000, rentMonth: 2000, pots: 8, crew: 2, lab: false, tools: SMALL.concat(['tent', 'nutes', 'rack', 'filter', 'dehum', 'trimmer', 'sealer', 'ac']), caps: { drip: 3, stash: 3, lawyer: 4 } },
+      cost: 6000, rentMonth: 2000, pots: 8, crew: 2, tents: 2, lab: false, tools: SMALL.concat(['tent', 'filter', 'dehum', 'trimmer', 'ac']), caps: { drip: 3, stash: 3, lawyer: 4 } },
     { id: 'warehouse', name: 'Warehouse unit', desc: 'An industrial unit with power, space and roll-up doors.',
-      cost: 20000, rentMonth: 4500, pots: 24, crew: 4, lab: true, tools: null, caps: { drip: 4, stash: 5 } },
+      cost: 20000, rentMonth: 4500, pots: 24, crew: 4, tents: 4, lab: true, tools: null, caps: { drip: 4, stash: 5 } },
     { id: 'farm', name: 'Rural farmhouse', desc: 'Acres of privacy and a big barn. Nobody drives by.',
-      cost: 75000, rentMonth: 3000, pots: 50, crew: 6, lab: true, tools: null, caps: {} },
+      cost: 75000, rentMonth: 3000, pots: 50, crew: 6, tents: 6, lab: true, tools: null, caps: {} },
   ];
   // Your current place: the type's rules (equipment, caps, lab) with the listing's own numbers (rent, pots, crew).
   const base = (s) => (s.prop ? Object.assign({}, BASES[s.base || 0], s.prop) : BASES[s.base || 0]);
@@ -89,7 +96,7 @@
     const L = (s.listings || [])[k];
     if (!L) return 'Gone';
     if (s.cash < L.cost) return 'Need ' + cash(L.cost);
-    const tent = s.tools.tent && (!BASES[L.type].tools || BASES[L.type].tools.includes('tent')) ? 4 : 0;
+    const tent = (!BASES[L.type].tools || BASES[L.type].tools.includes('tent')) ? 4 * Math.min(+s.tools.tent || 0, BASES[L.type].tents || 0) : 0;
     if (s.pots.length > L.pots + tent) return 'Too many pots';
     if (s.workers.length > L.crew) return 'Too much crew';
     return '';
@@ -197,7 +204,7 @@
       demand: { weed: 1, cocaine: 1, meth: 1 },
       job: null, // { recipe, remaining }
       up: { speed: 0, batch: 0, lawyer: 0, stash: 0, drip: 0 },
-      pots: [], tools: Object.fromEntries(Object.keys(TOOLS).map((k) => [k, false])),
+      pots: [], tools: Object.fromEntries(Object.keys(TOOLS).map((k) => [k, 0])),
       workers: [], // [{ name, d, role, task }]
       base: 0,     // index into BASES (the type of place)
       prop: null,  // the listing you moved into: { name, rentMonth, pots, crew } (null = the starting closet)
@@ -263,6 +270,11 @@
       s.prop = null; s.listings = [];
       s.tools = Object.assign(newState().tools, s.tools);
       s.v = 12;
+    }
+    if (s.v === 12) { // gear is counted in units now
+      s.tools = Object.assign(newState().tools, s.tools);
+      for (const k in s.tools) s.tools[k] = +s.tools[k] || 0;
+      s.v = 13;
     }
     return s;
   }
@@ -337,14 +349,24 @@
   }
 
   // ---- Grow room ----
-  function maxPots(s) { return base(s).pots + (s.tools.tent && toolFits(s, 'tent') ? 4 : 0); }
   function toolFits(s, id) { const b = base(s); return !b.tools || b.tools.includes(id); }
-  const has = (s, id) => !!(s.tools[id] && toolFits(s, id));
-  // Equipment effects
-  const growMult = (s) => (has(s, 'light') ? 1.25 : 1) * (has(s, 'timer') ? 1.1 : 1) * (has(s, 'ac') ? 1.1 : 1) * (has(s, 'co2') ? 1.2 : 1);
-  const yieldMult = (s) => (has(s, 'ph') ? 1.1 : 1) * (has(s, 'nutes') ? 1.15 : 1);
-  const dryMult = (s) => (has(s, 'dehum') ? 1 / 0.6 : 1) * (has(s, 'rack') ? 1 / 0.75 : 1);
-  const witherDiv = (s) => (has(s, 'fan') ? 2 : 1) * (has(s, 'hygro') ? 1 / 0.75 : 1);
+  const units = (s, id) => (toolFits(s, id) ? +s.tools[id] || 0 : 0); // gear that doesn't fit this base sits in storage
+  const has = (s, id) => units(s, id) > 0;
+  function tentsMax(s) { return toolFits(s, 'tent') ? base(s).tents || 0 : 0; }
+  function maxPots(s) { return base(s).pots + 4 * Math.min(units(s, 'tent'), tentsMax(s)); }
+  // Is pot (or drying batch) i covered by this gear? Units cover pots in order.
+  function covered(s, id, i) { const T = TOOLS[id]; return T.covers ? i < units(s, id) * T.covers : has(s, id); }
+  // Share of your pots covered (0..1).
+  function coverage(s, id) { const T = TOOLS[id]; return T.covers ? Math.min(1, units(s, id) * T.covers / Math.max(1, s.pots.length)) : +has(s, id); }
+  // How many units are worth buying here.
+  function toolMax(s, id) { const T = TOOLS[id]; return id === 'tent' ? tentsMax(s) : T.covers ? Math.max(1, Math.ceil(maxPots(s) / T.covers)) : 1; }
+  // Equipment effects, per pot
+  const yieldAt = (s, i) => (covered(s, 'light', i) ? 1.25 : 1) * (covered(s, 'fan', i) ? 1.05 : 1) * (has(s, 'ph') ? 1.1 : 1)
+    * (covered(s, 'nutes', i) ? 1.15 : 1) * (covered(s, 'co2', i) ? 1.2 : 1);
+  const growAt = (s, i) => (covered(s, 'ac', i) ? 1.1 : 1);
+  const FLOWER_AT = 0.45; // growth where flowering starts (needs a 12/12 light timer)
+  // Drying quality: hung on a rack and dried at controlled humidity = top quality.
+  const dryQuality = (s, k) => Math.round((0.85 + (covered(s, 'rack', k) ? 0.075 : 0) + (covered(s, 'dehum', k) ? 0.075 : 0)) * 1000) / 1000;
   function crewMax(s) { return base(s).crew; }
   // How many regulars word of mouth can bring: set by REP (3 at 0 REP, 13 at 50, 23 at 100).
   function clientMax(s) { return Math.min(CLIENTS.max, 3 + Math.floor(s.rep / 5)); }
@@ -352,12 +374,16 @@
   // supply = what your pots can grow in a day (with your gear) + a third of your stock.
   // demand = each client's order size x how often they reorder (about 6 times a day).
   const ORDERS_PER_DAY = 24 * HOUR / ((CLIENTS.returnMs[0] + CLIENTS.returnMs[1]) / 2);
-  function supplyPerDay(s) { return g1(s.pots.length * GROW.yieldG * yieldMult(s) * growMult(s) * (24 * HOUR / GROW.growMs) + s.prod.weed / 3); }
+  function supplyPerDay(s) {
+    // A pot without a light timer never flowers, so it supplies nothing.
+    const perDay = s.pots.reduce((a, p, i) => a + (covered(s, 'timer', i) ? yieldAt(s, i) * growAt(s, i) : 0), 0);
+    return g1(perDay * GROW.yieldG * (24 * HOUR / GROW.growMs) + s.prod.weed / 3);
+  }
   function demandPerDay(s) { return g1(s.clients.reduce((a, c) => a + c.qty * ORDERS_PER_DAY, 0)); }
   const avgOrder = (d) => CLIENTS.order[d].reduce((a, b) => a + b, 0) / CLIENTS.order[d].length;
   function canKeepUp(s, d) { return demandPerDay(s) + avgOrder(d) * ORDERS_PER_DAY <= supplyPerDay(s); }
   function upgradeCap(s, id) { return Math.min(UPGRADES[id].max, base(s).caps[id] ?? UPGRADES[id].max); }
-  function actionMs(s, kind) { return kind === 'trim' && s.tools.trimmer && toolFits(s, 'trimmer') ? ACTIONS.trim.ms / 3 : kind === 'deliver' ? CREW.roles.runner.deliverMs : ACTIONS[kind].ms; }
+  function actionMs(s, kind) { return kind === 'trim' && has(s, 'trimmer') ? ACTIONS.trim.ms / 3 : kind === 'deliver' ? CREW.roles.runner.deliverMs : ACTIONS[kind].ms; }
 
   function buyPot(s) {
     if (s.pots.length >= maxPots(s) || s.cash < GROW.potCost) return false;
@@ -365,14 +391,14 @@
   }
 
   function buyTool(s, id) {
-    if (s.tools[id] || !toolFits(s, id) || s.cash < TOOLS[id].cost) return false;
-    s.cash -= TOOLS[id].cost; s.tools[id] = true; return true;
+    if ((+s.tools[id] || 0) >= toolMax(s, id) || !toolFits(s, id) || s.cash < TOOLS[id].cost) return false;
+    s.cash = c2(s.cash - TOOLS[id].cost); s.tools[id] = (+s.tools[id] || 0) + 1; return true;
   }
 
   function plantStage(p) {
     if (p.state !== 'growing') return p.state;
     if (p.growth >= 1) return 'ready';
-    return p.growth < 0.15 ? 'seedling' : p.growth < 0.45 ? 'vegetative' : 'flowering';
+    return p.growth < 0.15 ? 'seedling' : p.growth < FLOWER_AT ? 'vegetative' : 'flowering';
   }
 
   // Why an action can't be done right now ('' means it can).
@@ -415,18 +441,18 @@
     if (!p) return; // the pot is gone (seized in a raid)
     if (kind === 'fill') p.state = 'soil';
     else if (kind === 'plant') Object.assign(p, { state: 'growing', growth: 0, water: 0, health: 1 });
-    else if (kind === 'water') { if (p.state === 'growing') p.water = 1; }
+    else if (kind === 'water') { if (p.state === 'growing') { p.water = 1; p.warned = false; } }
     else if (kind === 'harvest') {
-      const wet = g1(GROW.yieldG * yieldMult(s) * GROW.wetRatio * (0.4 + 0.6 * p.health));
-      s.drying.push({ wet, remaining: GROW.dryMs });
+      const wet = g1(GROW.yieldG * yieldAt(s, pot) * GROW.wetRatio * (0.4 + 0.6 * p.health));
+      s.drying.push({ wet, remaining: GROW.dryMs, q: dryQuality(s, s.drying.length) });
       Object.assign(p, { state: 'empty', growth: 0, water: 0, health: 1 });
       say(s, `Harvested ${grams(wet)} wet. Hung up to dry (about ${grams(wet / GROW.wetRatio)} once dry).`, 'grow');
     } else if (kind === 'clear') Object.assign(p, { state: 'empty', growth: 0, water: 0, health: 1 });
     else if (kind === 'trim') {
       const k = s.drying.findIndex((d) => d.remaining <= 0);
       if (k < 0) return;
-      const n = g1(s.drying.splice(k, 1)[0].wet / GROW.wetRatio), tot = s.prod.weed + n;
-      s.purity.weed = (s.prod.weed * s.purity.weed + n) / tot;
+      const d = s.drying.splice(k, 1)[0], n = g1(d.wet / GROW.wetRatio), tot = s.prod.weed + n;
+      s.purity.weed = (s.prod.weed * s.purity.weed + n * (d.q || 1)) / tot;
       s.taint.weed = (s.prod.weed * s.taint.weed) / tot;
       s.prod.weed = g1(tot);
       say(s, `Trimmed and bagged ${grams(n)} of weed.`, 'grow');
@@ -500,14 +526,18 @@
       const wet = Math.min(ms, p.water * waterMs);
       const sprouted = p.growth > 0; // a seed in dry soil just waits; it can't wither yet
       p.water = Math.max(0, p.water - ms / waterMs);
-      p.growth = Math.min(1, p.growth + wet * growMult(s) / GROW.growMs);
+      const cap = covered(s, 'timer', i) ? 1 : FLOWER_AT - 0.001; // stuck in veg without a 12/12 timer
+      p.growth = Math.max(p.growth, Math.min(cap, p.growth + wet * growAt(s, i) / GROW.growMs));
+      if (has(s, 'hygro') && p.water > 0 && p.water < 0.15 && !p.warned) { p.warned = true; say(s, `Pot ${i + 1} is getting dry.`, 'grow'); }
       const beingWatered = allTasks(s).some((t) => t.kind === 'water' && t.pot === i);
       if (!offline && sprouted && !beingWatered && ms > wet) {
-        p.health -= (ms - wet) / GROW.witherMs / witherDiv(s);
+        p.health -= (ms - wet) / GROW.witherMs;
         if (p.health <= 0) { p.state = 'dead'; p.health = 0; say(s, 'A plant dried out and died. Keep them watered.', 'grow'); }
       }
     });
-    for (const d of s.drying) d.remaining = Math.max(0, d.remaining - ms * dryMult(s));
+    for (const d of s.drying) d.remaining = Math.max(0, d.remaining - ms);
+    // Stored weed slowly goes stale (dries out, loses smell and potency) unless vacuum sealed.
+    if (s.prod.weed > 0 && !has(s, 'sealer')) s.purity.weed = Math.max(0.7, s.purity.weed - 0.03 * ms / (24 * HOUR));
   }
 
   // ---- Bases ----
@@ -580,7 +610,7 @@
   function productPrice(s, r, d) {
     const quality = 0.4 + 0.6 * s.purity[r];
     const repMult = 0.7 + 0.6 * (s.rep / 100);
-    const p = RECIPES[r].base * s.demand[r] * DISTRICTS[d].demand * quality * repMult * (r === 'weed' && has(s, 'jars') ? 1.1 : 1);
+    const p = RECIPES[r].base * s.demand[r] * DISTRICTS[d].demand * quality * repMult * (r === 'weed' ? 1 + 0.1 * coverage(s, 'jars') : 1);
     return c2(p);
   }
   // What a client pays for qty grams of weed in district d.
@@ -610,7 +640,7 @@
   }
 
   function raid(s) {
-    const keep = Math.min(0.9, 0.2 + 0.12 * s.up.stash + (has(s, 'sealer') ? 0.1 : 0));
+    const keep = Math.min(0.8, 0.2 + 0.12 * s.up.stash);
     let lost = 0;
     const lostBy = {};
     for (const r in s.prod) { const l = g1(s.prod[r] * (1 - keep)); s.prod[r] = g1(s.prod[r] - l); lostBy[r] = l; lost += l; }
@@ -622,7 +652,7 @@
 
   // A bust can lead the police back to your base, but only when the heat is already high:
   // 0% under 50 heat, rising to 30% at 100. Rolled on the heat before this bust.
-  function baseRaidChance(s) { return (s.heat <= 50 ? 0 : Math.min(0.3, (s.heat - 50) / 50 * 0.3)) * (has(s, 'filter') ? 0.7 : 1); }
+  function baseRaidChance(s) { return (s.heat <= 50 ? 0 : Math.min(0.3, (s.heat - 50) / 50 * 0.3)) * (1 - 0.3 * coverage(s, 'filter')); }
 
   // Base raid: everything at the base is seized. You keep your cash, your clients, your runners and the lease.
   function baseRaid(s) {
@@ -631,12 +661,12 @@
     s.drying = []; s.pots = []; s.job = null;
     if (s.task && !['scout', 'browse'].includes(s.task.kind)) s.task = null;
     for (const k in s.ing) s.ing[k] = 0;
-    for (const k in s.tools) s.tools[k] = false;
-    for (const k in s.up) s.up[k] = 0;
+    for (const k in s.tools) if (k !== 'phone') s.tools[k] = 0; // your phone is on you
+    for (const k in s.up) if (k !== 'lawyer') s.up[k] = 0;     // your lawyer isn't at the base
     const caught = s.workers.filter((w) => w.role === 'grower');
     s.workers = s.workers.filter((w) => w.role !== 'grower');
     s.heat = 100; s.stats.baseRaids = (s.stats.baseRaids || 0) + 1;
-    say(s, `RAID! Police searched your ${B.name.toLowerCase()} and seized everything: all product, plants, pots, supplies, equipment and upgrades.${caught.length ? ' ' + caught.map((w) => w.name).join(', ') + ' got arrested.' : ''}`, 'heat');
+    say(s, `RAID! Police searched your ${B.name.toLowerCase()} and seized everything: all product, plants, pots, supplies, equipment and base upgrades.${caught.length ? ' ' + caught.map((w) => w.name).join(', ') + ' got arrested.' : ''}`, 'heat');
   }
 
   function buyUpgrade(s, id) {
@@ -706,7 +736,7 @@
     s.lastSeen = now; s.now = now;
   }
 
-  const api = { makeListing, moveBlock, moveTo, supplyPerDay, demandPerDay, canKeepUp, clientMax, baseRaidChance, baseRaid, has, growMult, yieldMult, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
+  const api = { makeListing, moveBlock, moveTo, supplyPerDay, demandPerDay, canKeepUp, clientMax, baseRaidChance, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
     sell, bustChance, productPrice, buyUpgrade, tick, catchUp, batchSize, jobTime, unlocked };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);

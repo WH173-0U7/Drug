@@ -101,3 +101,4 @@ button.act.sm{padding:5px 10px;font-size:12px;letter-spacing:0;text-transform:no
 header b{font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap}
 header div:first-child{flex:1.4}
 .stats b{font-size:13px}
+.list:empty{display:none}

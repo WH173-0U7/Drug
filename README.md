@@ -20,9 +20,9 @@ Tap a tab, or **swipe left/right** to move between them.
 | Tab | What you do |
 |---|---|
 | **Home** (opens first) | Your base and its limits, a getting-started checklist (until your first sale), an overview (stock, plants, drying, clients waiting, crew, heat; tap to jump), recent activity, and **Property** listings to move to. |
-| **Grow** | Your pots (stage, thin growth/water/health bars, next action) and the drying rack. |
-| **Shop** | Sub-tabs **Supplies** (seeds, soil) and **Gear** (pots, watering can, scissors, equipment). |
-| **Clients** | Sub-tabs **Waiting** (who wants weed now, sell), **All** (everyone, trust ★, hire), **Find** (districts: price, bust risk, find a client), **Crew** (your workers). The tab shows a count badge. |
+| **Grow** | Your pots, grouped: **needs you** (ready, thirsty, dead, empty, stuck without a timer) then **growing fine**; and the drying rack. |
+| **Shop** | Sub-tabs **Supplies** (seeds, soil), **Basics** (pots, can, scissors, scale, phone), **Grow**, **Harvest**, **Stealth**. |
+| **Clients** | Sub-tabs **Waiting** (who wants weed now, sell), **All** (everyone grouped by district, trust ★, hire), **Find** (districts: price, bust risk, find a client), **Crew** (your workers). The tab shows a count badge. |
 | **Upgrades** | Permanent upgrades. |
 
 Hidden for now: **Store** (cutting), only useful for cocaine/meth.
@@ -38,7 +38,7 @@ Cocaine and meth are kept in the code with `locked: true` in `RECIPES` (src/game
 
 ### Grow room (weed)
 Weed is grown, not cooked, and works like a real (time-compressed) grow:
-1. **Gear (one-time, real retail prices):** Pots ($12, 5-gallon fabric, reusable; how many fit depends on your base), Watering Can ($15), Trimming Scissors ($15).
+1. **Gear (one-time, real retail prices):** Pots ($8, 5-gallon fabric, reusable; how many fit depends on your base), Watering Can ($15), Trimming Scissors ($15), Outlet Timer ($12, needed to flower).
 2. **Supplies (used up, fixed prices):** Seed $12 each; potting soil $18 per 50 L bag, which fills 2 pots.
 3. **Chores take real time and you do one at a time** (you're one person):
 
@@ -53,7 +53,7 @@ Weed is grown, not cooked, and works like a real (time-compressed) grow:
 
 4. **Growing:** a plant only grows while it has water. Stages: Seedling → Vegetative → Flowering → Ready. Time scale: **1 real hour ≈ 4 days of plant life.** About **24 hours** of watered growth to harvest (3 to 4 months in real life: seedling ~2 weeks, veg ~4 to 6, flower ~8 to 10). One watering lasts about 6 hours, so a plant needs about 4 waterings (Drip Irrigation upgrade: +50% per level).
 5. **Drying out:** a sprouted plant with no water stops growing, loses health and dies after about 6 hours dry. A just-planted seed just waits for water. Plants don't wither while being watered or while you're away.
-6. **Harvest → dry → trim (real weights):** a healthy plant gives about **400 g wet**, which dries to about **100 g** (buds lose ~75% of their weight; real indoor potted plants yield roughly 50 to 150 g). Low health gives less (down to 40%). Buds dry for 3 hours (7 to 14 days hanging in real life), then Trim & bag adds the dry grams to your stock at 100% purity.
+6. **Harvest → dry → trim (real weights):** a healthy plant gives about **400 g wet**, which dries to about **100 g** (buds lose ~75% of their weight; real indoor potted plants yield roughly 50 to 150 g). Low health gives less (down to 40%). Buds dry for 3 hours (7 to 14 days hanging in real life), then Trim & bag adds the dry grams to your stock (quality 85% to 100% depending on drying gear).
 
 Shortest first harvest from a fresh pot: about 27 hours (plant to bagged weed), less with gear. Balance: a healthy pot makes ~100 g a day, and new clients only come while you can supply them (see Clients). All timings are constants in `GROW` / `ACTIONS` in `src/game.js`.
 
@@ -64,37 +64,42 @@ Your base sets the limits and drives progression. Rent is charged per real hour 
 
 | Type (typical numbers) | Move-in | Rent / month | Pots | Crew | Equipment that fits | Lab space | Upgrade caps |
 |---|---|---|---|---|---|---|---|
-| Bedroom closet (start) | — | $900 | 2 | 0 | small gear: fan, hygrometer, timer, pH meter, scale, smell-proof bags, curing jars, LED light | no | Drip 1, Stash 1, Lawyer 1 |
-| One-bed apartment | $1,500 | $1,400 | 4 (+4 with tent) | 1 | + tent, nutrients, drying rack, carbon filter | no | Drip 1, Stash 2, Lawyer 2 |
-| Rented house | $6,000 | $2,000 | 8 (+4) | 2 | + dehumidifier, trimming machine, vacuum sealer, AC | no | Drip 3, Stash 3, Lawyer 4 |
-| Warehouse unit | $20,000 | $4,500 | 24 (+4) | 4 | all (+ CO2) | yes | Drip 4, Stash 5 |
-| Rural farmhouse | $75,000 | $3,000 | 50 (+4) | 6 | all | yes | none |
+| Bedroom closet (start) | — | $900 | 2 | 0 | small gear (all Basics, timer, light, fan, meters, nutrients, rack, jars, sealer, bags) | no | Drip 1, Stash 1, Lawyer 1 |
+| One-bed apartment | $1,500 | $1,400 | 4 (+4 per tent, 1 tent) | 1 | + tent, carbon filter, dehumidifier | no | Drip 1, Stash 2, Lawyer 2 |
+| Rented house | $6,000 | $2,000 | 8 (+4 per tent, 2 tents) | 2 | + trimming machine, AC | no | Drip 3, Stash 3, Lawyer 4 |
+| Warehouse unit | $20,000 | $4,500 | 24 (+4 per tent, 4 tents) | 4 | all (+ CO2) | yes | Drip 4, Stash 5 |
+| Rural farmhouse | $75,000 | $3,000 | 50 (+4 per tent, 6 tents) | 6 | all | yes | none |
 
 Lab space is for cooking later (cocaine/meth are locked for now). Old saves were placed in the smallest base that fits their pots and crew.
 
-### Equipment (Shop › Gear, one-time, real retail prices)
-| Item | Price | Effect |
-|---|---|---|
-| Smartphone | $200 | browse property listings (your burner only texts clients) |
-| Clip Fan | $25 | dry plants wither half as fast |
-| Thermo-Hygrometer | $15 | dry plants wither 25% slower |
-| Outlet Timer | $12 | plants grow 10% faster |
-| pH Meter | $20 | +10% yield |
-| Digital Scale | $25 | exact weights: without one you eyeball bags and give away ~10% extra |
-| Smell-Proof Bags | $15 | bust risk −10% |
-| Curing Jars | $40 | weed sells 10% higher |
-| LED Grow Light | $150 | plants grow 25% faster |
-| Grow Tent | $120 | +4 pot spaces |
-| Nutrient Kit | $45 | +15% yield |
-| Drying Rack | $30 | buds dry 25% faster |
-| Carbon Filter | $90 | kills the grow smell: base raids 30% less likely |
-| Dehumidifier | $180 | buds dry 40% faster |
-| Trimming Machine | $250 | trimming 3× faster (90s → 30s) |
-| Vacuum Sealer | $120 | busts take 10% less stock |
-| Portable AC | $350 | plants grow 10% faster |
-| CO2 Controller | $400 | plants grow 20% faster |
+### Gear (Shop › Basics / Grow / Harvest / Stealth, real retail prices)
+Bulky gear **covers a set number of pots per unit**, so a bigger grow needs more units (the Shop shows how many of your pots are covered; units cover pots in order). Small items are one per operation. Gear that doesn't fit your place goes into storage.
 
-Effects stack (multiply).
+| Group | Item | Price | Covers | Effect |
+|---|---|---|---|---|
+| Basics | Watering Can | $15 | | needed to water |
+| | Trimming Scissors | $15 | | needed to harvest and trim |
+| | Digital Scale | $25 | | without one you eyeball bags and give away ~10% extra |
+| | Smartphone | $200 | | browse property listings |
+| Grow | Outlet Timer | $12 | 4 pots | 12/12 light schedule: **plants can't flower without one** (they stall at the end of veg) |
+| | LED Grow Light | $100 | 2 pots | +25% yield |
+| | Clip Fan | $25 | 2 pots | airflow, stronger stems, no mold: +5% yield |
+| | Soil Moisture Meter | $12 | | warns you (log + tag) when a plant is getting dry |
+| | pH Meter | $20 | | +10% yield |
+| | Nutrient Kit | $45 | 6 pots | +15% yield |
+| | Grow Tent (2×4 ft) | $120 | | +4 pot spaces each (apartment 1, house 2, warehouse 4, farm 6) |
+| | Portable AC | $400 | 8 pots | plants grow 10% faster |
+| | CO2 Kit | $500 | 20 pots | +20% yield |
+| Harvest | Drying Rack | $30 | 4 harvests | drying quality (see below) |
+| | Dehumidifier | $220 | 10 harvests | drying quality (see below) |
+| | Curing Jars (set) | $30 | 4 pots | weed sells up to 10% higher (share of pots covered) |
+| | Vacuum Sealer | $80 | | stock stays fresh; without it stored weed slowly goes stale (−3% quality per real day, down to 70%) |
+| | Trimming Machine | $250 | | trimming 3× faster (90s → 30s) |
+| Stealth | Smell-Proof Bags | $15 | | bust risk on sales −10% |
+| | Carbon Filter + Fan | $150 | 8 pots | hides the grow smell: base raids up to 30% less likely (share of pots covered) |
+
+- **Drying quality:** buds dried without gear come out at 85% quality; a drying rack adds 7.5% and a dehumidifier 7.5% (100% with both). Quality sets price and REP.
+- Yield effects stack (multiply). Small gear fits anywhere; tents, carbon filter and dehumidifier need an apartment; trimming machine and AC a house; CO2 a warehouse.
 
 ### Crew (Clients › Crew)
 It's an illegal business, so you can't hire strangers: **only trusted clients** (★, 3+ purchases from you) can be hired, from Clients › All. Hiring takes them off your client list. How many you can have depends on your base (none in the closet).
@@ -147,8 +152,8 @@ Dangerous filler can cause a **customer death** when you sell (see heat).
 - Higher REP means higher prices (up to 1.3×), but above 60 REP it also raises heat over time.
 
 ### Heat (0 to 100): only three sources, on purpose
-1. **Busts:** +20 heat, lose 80% of stock (less with Hidden Stash / Vacuum Sealer) and pay a 15% cash fine. **Busts only ever happen when you sell**, never from time passing or from heat alone.
-   - **Base raid:** if the heat was over 50 when you got busted, police may follow it back to your base (0% at 50 heat → 30% at 100, ×0.7 with a Carbon Filter; shown on Home). They seize **everything at the base**: all product, plants, pots, drying buds, seeds, soil, equipment and upgrades; growers get arrested and heat goes to 100. You keep cash, clients, runners and the lease.
+1. **Busts:** +20 heat, lose 80% of stock (less with Hidden Stash) and pay a 15% cash fine. **Busts only ever happen when you sell**, never from time passing or from heat alone.
+   - **Base raid:** if the heat was over 50 when you got busted, police may follow it back to your base (0% at 50 heat → 30% at 100, up to 30% less with Carbon Filters; shown on Home). They seize **everything at the base**: all product, plants, pots, drying buds, seeds, soil, equipment and base upgrades; growers get arrested and heat goes to 100. You keep cash, your phone, your Lawyer, clients, runners and the lease.
 2. **High reputation:** above 60 REP, heat rises over time (at 100 REP: +12 per real hour before cooling).
 3. **Deaths** from bad filler: +35 heat and −25 REP. (Can't happen right now, since weed can't be cut.)
 
@@ -181,7 +186,7 @@ Real drug names and crime-story events are fine. **Do not add real synthesis det
 - `src/game.js`: all game logic and balance constants, no DOM (testable in Node).
 - `src/ui.js`: rendering, input, save/load (localStorage key `backroom-save`, bump `VERSION` and extend `migrate()` in game.js when the save format changes).
 - `src/style.css`, `index.html`, `manifest.webmanifest`, `icon.svg`: the PWA.
-- `src/version.js`: build number and release notes. **On every release bump `BUILD` (currently 23) and add a `NOTES` entry**: installed copies compare `BUILD` to offer the update, and show the notes in the menu.
+- `src/version.js`: build number and release notes. **On every release bump `BUILD` (currently 24) and add a `NOTES` entry**: installed copies compare `BUILD` to offer the update, and show the notes in the menu.
 - `sw.js`: service worker. Network-first (always tries the live site), falls back to the cache offline.
 - `test.js`: logic tests.
 - `android/`: Gradle project for a WebView app that loads `https://wh173-0u7.github.io/Drug/`. Signed with a fixed key committed in the repo (fine for sideloading, not for Play Store).
@@ -197,10 +202,10 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 - Only changes to `android/` (app name, icon, permissions) need a new APK install.
 
 ## Status / where we left off
-- Current build: **23** (see `NOTES` in `src/version.js` for per-build changes).
+- Current build: **24** (see `NOTES` in `src/version.js` for per-build changes).
 - Tests pass (`node test.js`). Every feature is checked in headless Chromium at Nothing Phone 2 size (412×915) with touch: 4 tabs, swiping, grow room, clients, the ☰ menu and the update flow, no console errors.
 - The owner has the APK installed. It loads the GitHub Pages site and updates itself (menu / auto-update), so the APK only needs reinstalling for `android/` changes.
-- Not yet played start to finish in real time: the hour-scale timings (1h grow, clients every few hours) need real playtesting.
+- Not yet played start to finish in real time: the hour-scale timings (24h grow, clients every few hours) need real playtesting.
 
 ## Next ideas
 - **Owned properties on a procedurally generated map** (planned next): buy places instead of only renting, keep more than one, and fall back to another after a raid. Listings (build 23) are the first step.
