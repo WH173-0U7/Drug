@@ -1,6 +1,6 @@
 // Game logic (no DOM here, so it can be tested in Node).
 (function (root) {
-  const VERSION = 14; // older saves are migrated, not wiped (see migrate)
+  const VERSION = 15; // older saves are migrated, not wiped (see migrate)
   // Everything runs on the real clock (no in-game days).
   const MIN = 60000, HOUR = 60 * MIN;
   const MARKET_MS = 10 * MIN;            // prices, demand and story events refresh this often
@@ -68,13 +68,13 @@
     { id: 'closet', name: 'Bedroom closet', desc: 'A rented room in a shared apartment. The closet fits a tiny grow.',
       cost: 0, rentMonth: 900, pots: 2, crew: 0, lab: false, tools: SMALL, caps: { drip: 1, stash: 1, lawyer: 1 } },
     { id: 'apartment', name: 'One-bed apartment', desc: 'Your own place. A corner of the bedroom fits a grow tent.',
-      cost: 1500, rentMonth: 1400, pots: 4, crew: 1, tents: 1, lab: false, tools: SMALL.concat(['tent', 'filter', 'dehum']), caps: { drip: 1, stash: 2, lawyer: 2 } },
+      cost: 5000, rentMonth: 1400, pots: 4, crew: 1, tents: 1, lab: false, tools: SMALL.concat(['tent', 'filter', 'dehum']), caps: { drip: 1, stash: 2, lawyer: 2 } },
     { id: 'house', name: 'Rented house', desc: 'A whole house: a spare room, a basement and space to convert.',
-      cost: 6000, rentMonth: 2000, pots: 8, crew: 2, tents: 2, lab: false, tools: SMALL.concat(['tent', 'filter', 'dehum', 'trimmer', 'ac']), caps: { drip: 3, stash: 3, lawyer: 4 } },
+      cost: 25000, rentMonth: 2000, pots: 8, crew: 2, tents: 2, lab: false, tools: SMALL.concat(['tent', 'filter', 'dehum', 'trimmer', 'ac']), caps: { drip: 3, stash: 3, lawyer: 4 } },
     { id: 'warehouse', name: 'Warehouse unit', desc: 'An industrial unit with power, space and roll-up doors.',
-      cost: 20000, rentMonth: 4500, pots: 24, crew: 4, tents: 4, lab: true, tools: null, caps: { drip: 4, stash: 5 } },
+      cost: 120000, rentMonth: 4500, pots: 24, crew: 4, tents: 4, lab: true, tools: null, caps: { drip: 4, stash: 5 } },
     { id: 'farm', name: 'Rural farmhouse', desc: 'Acres of privacy and a big barn. Nobody drives by.',
-      cost: 75000, rentMonth: 3000, pots: 50, crew: 6, tents: 6, lab: true, tools: null, caps: {} },
+      cost: 500000, rentMonth: 3000, pots: 50, crew: 6, tents: 6, lab: true, tools: null, caps: {} },
   ];
   // Your current place: the type's rules (equipment, caps, lab) with the listing's own numbers (rent, pots, crew).
   const base = (s) => (s.prop ? Object.assign({}, BASES[s.base || 0], s.prop) : BASES[s.base || 0]);
@@ -128,15 +128,24 @@
     clear:   { name: 'Clear dead plant',   ms: 10000 },
     scout:   { name: 'Find a client',      ms: 5 * 60000 },
     browse:  { name: 'Browse listings',    ms: 10 * 60000 },
+    shift:   { name: 'Work a shift',       ms: 4 * 3600000, pay: 60 }, // a legit day job: 4 h at $15/h
     deliver: { name: 'Delivering',         ms: 15 * 60000 },
   };
 
   // Clients: you can only sell to people you know. Each buys a set amount, then comes back later.
   const CLIENTS = {
     max: 40, // hard ceiling; the real cap comes from REP and supply (clientMax, canKeepUp)
-    order: { docks: [1, 2, 3.5], downtown: [3.5, 7], uptown: [3.5, 7, 14], darkweb: [14, 28, 56] }, // grams per visit (3.5 = eighth, 28 = ounce)
-    returnMs: [2 * 3600000, 6 * 3600000], // after buying, they text again 2 to 6 real hours later
-    patienceMs: 3 * 3600000,  // how long a request waits for you before they give up
+    // What kind of buyer someone is never changes: a user stays a user. Bigger fish only show up as your
+    // REP grows (and where they hang out). qty = grams per order (3.5 eighth, 28 ounce, 112 QP, 454 pound);
+    // returnMs = how long until they text again; patienceMs = how long a request waits for you.
+    tiers: {
+      user:      { name: 'User',      qty: [1, 2, 3.5],    returnMs: [2 * 3600000, 6 * 3600000],   patienceMs: 3 * 3600000, cop: 1 },
+      regular:   { name: 'Regular',   qty: [3.5, 7, 14],   returnMs: [4 * 3600000, 10 * 3600000],  patienceMs: 4 * 3600000, cop: 1 },
+      dealer:    { name: 'Dealer',    qty: [28, 56, 112],  returnMs: [8 * 3600000, 16 * 3600000],  patienceMs: 6 * 3600000, cop: 1.5 },
+      wholesale: { name: 'Wholesale', qty: [227, 454],     returnMs: [16 * 3600000, 30 * 3600000], patienceMs: 8 * 3600000, cop: 2 },
+    },
+    // How likely each kind is, by district (multiplies the REP-based odds).
+    tierBias: { docks: { user: 1.5, dealer: 0.5, wholesale: 0 }, downtown: {}, uptown: { regular: 1.5 }, darkweb: { user: 0.2, dealer: 2, wholesale: 2 } },
     maxMisses: 3,             // ignore this many requests in a row and they find another dealer
     walkInMs: 90 * 60000,     // a new client finds you about this often (sooner with high REP)
     referral: 0.15,           // chance a happy (good weed) client brings a friend
@@ -152,9 +161,10 @@
     // Undercover cops pose as clients. Tells (things you notice) show up on most cops and on some honest clients too.
     tells: ['Asks a lot of questions', 'Nobody you know vouches for them', 'Pushes for a bigger deal', 'Too eager to meet', 'Never seems high',
       'Asks who your supplier is', 'Same car parked down the street', 'Story doesn\'t add up', 'Wants to meet somewhere new every time'],
-    copTell: 0.85,  // chance a cop shows at least one tell (two, half the time)
-    honestTell: 0.2, // chance an honest client shows one anyway
-    copBust: 0.5,   // each sale to a cop: chance they have enough and move in
+    copTell: 0.35,     // chance a cop shows a tell from the start
+    copTellGrow: 0.7,  // each sale to a cop: chance you notice another tell
+    honestTell: 0.2,   // chance an honest client shows one anyway (it never grows)
+    copBust: 0.15,     // a cop builds a case: 15% on the first sale, 30% on the second, ... (max 90%)
   };
 
   const RECIPES = {
@@ -254,13 +264,13 @@
     }
     if (s.v === 5) { // real clock replaces in-game days; clients get request timers
       delete s.day; delete s.dayClock; s.marketClock = 0; s.walkIn = 30 * MIN;
-      s.clients = s.clients.map((c) => ({ name: c.name, d: c.d, qty: c.qty, want: c.wait > 0 ? 0 : CLIENTS.patienceMs, wait: c.wait > 0 ? 30 * MIN : 0, missed: 0 }));
+      s.clients = s.clients.map((c) => ({ name: c.name, d: c.d, qty: c.qty, want: c.wait > 0 ? 0 : 3 * HOUR, wait: c.wait > 0 ? 30 * MIN : 0, missed: 0 }));
       s.v = 6;
     }
     if (s.v === 6) { // weed moves from abstract units to grams (1 old unit ~ an eighth)
       s.prod.weed = g1(s.prod.weed * 3.5);
       s.drying = s.drying.map((d) => ({ wet: g1((d.units || 0) * 3.5 * GROW.wetRatio), remaining: d.remaining }));
-      s.clients.forEach((c) => { const o = CLIENTS.order[c.d]; c.qty = o[Math.floor(Math.random() * o.length)]; });
+      s.clients.forEach((c) => { const o = { docks: [1, 2, 3.5], downtown: [3.5, 7], uptown: [3.5, 7, 14], darkweb: [14, 28, 56] }[c.d]; c.qty = o[Math.floor(Math.random() * o.length)]; });
       s.v = 7;
     }
     if (s.v === 7) { // fixed real prices; soil is now counted in 50 L bags (2 pots each)
@@ -301,6 +311,10 @@
       delete s.tipped;
       s.v = 14;
     }
+    if (s.v === 14) { // clients are a kind of buyer for life
+      s.clients.forEach((c) => { c.tier = c.qty <= 3.5 ? 'user' : c.qty <= 14 ? 'regular' : c.qty <= 112 ? 'dealer' : 'wholesale'; });
+      s.v = 15;
+    }
     return s;
   }
 
@@ -315,7 +329,7 @@
   // $1,234.56
   function cash(n) { return (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   // Street pricing: bigger bags cost less per gram (eighth ~$35, quarter ~$60, half ~$110, ounce ~$200 at $10/g).
-  function bulk(g) { return g <= 3.5 ? 1 : g <= 7 ? 0.86 : g <= 14 ? 0.79 : g <= 28 ? 0.71 : 0.66; }
+  function bulk(g) { return g <= 3.5 ? 1 : g <= 7 ? 0.86 : g <= 14 ? 0.79 : g <= 28 ? 0.71 : g <= 56 ? 0.66 : g <= 112 ? 0.6 : g <= 227 ? 0.55 : 0.5; }
 
   // 45s, 12m 05s, 2h 05m 30s
   function dur(ms) {
@@ -398,17 +412,28 @@
   // Supply vs demand, in grams per real day. New clients only come while you can keep up:
   // supply = what your pots can grow in a day (with your gear) + a third of your stock.
   // demand = each client's order size x how often they reorder (about 6 times a day).
-  const ORDERS_PER_DAY = 24 * HOUR / ((CLIENTS.returnMs[0] + CLIENTS.returnMs[1]) / 2);
+  const tierOf = (c) => CLIENTS.tiers[c.tier || 'user'];
+  const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+  const ordersPerDay = (T) => 24 * HOUR / avg(T.returnMs);
+  // Odds of each kind of buyer for a new client in district d: users always; regulars more with REP;
+  // dealers from 40 REP; wholesale from 70 REP.
+  function tierWeights(s, d) {
+    const r = s.rep, b = CLIENTS.tierBias[d] || {};
+    const w = { user: 1, regular: 0.4 + r / 100, dealer: Math.max(0, (r - 40) / 40), wholesale: Math.max(0, (r - 70) / 30) * 0.6 };
+    for (const k in w) w[k] *= b[k] ?? 1;
+    return w;
+  }
   function supplyPerDay(s) {
     // A pot without a light timer never flowers, so it supplies nothing.
     const perDay = s.pots.reduce((a, p, i) => a + (covered(s, 'timer', i) ? yieldAt(s, i) * growAt(s, i) : 0), 0);
     return g1(perDay * GROW.yieldG * (24 * HOUR / GROW.growMs) + s.prod.weed / 3);
   }
-  function demandPerDay(s) { return g1(s.clients.reduce((a, c) => a + c.qty * ORDERS_PER_DAY, 0)); }
-  const avgOrder = (d) => CLIENTS.order[d].reduce((a, b) => a + b, 0) / CLIENTS.order[d].length;
-  function canKeepUp(s, d) {
-    if (s.clients.length < 2 && (s.prod.weed > 0 || s.pots.length)) return true; // your first couple of clients: anything to sell will do
-    return demandPerDay(s) + avgOrder(d) * ORDERS_PER_DAY <= supplyPerDay(s);
+  function demandPerDay(s) { return g1(s.clients.reduce((a, c) => a + c.qty * ordersPerDay(tierOf(c)), 0)); }
+  // Can you supply one more client of this kind (default: the smallest kind)?
+  function canKeepUp(s, d, tier = 'user') {
+    if (tier === 'user' && s.clients.length < 2 && (s.prod.weed > 0 || s.pots.length)) return true; // your first couple of clients: anything to sell will do
+    const T = CLIENTS.tiers[tier];
+    return demandPerDay(s) + avg(T.qty) * ordersPerDay(T) <= supplyPerDay(s);
   }
   function upgradeCap(s, id) { return Math.min(UPGRADES[id].max, base(s).caps[id] ?? UPGRADES[id].max); }
   function actionMs(s, kind) { return kind === 'trim' && has(s, 'trimmer') ? ACTIONS.trim.ms / 3 : kind === 'deliver' ? CREW.roles.runner.deliverMs : ACTIONS[kind].ms; }
@@ -422,6 +447,16 @@
     if ((+s.tools[id] || 0) >= toolMax(s, id) || !toolFits(s, id) || s.cash < TOOLS[id].cost) return false;
     s.cash = c2(s.cash - TOOLS[id].cost); s.tools[id] = (+s.tools[id] || 0) + 1; return true;
   }
+
+  // Selling gear back (used, half price) so you can always climb out of a hole.
+  const RESALE = 0.5;
+  function sellTool(s, id) {
+    if (!(+s.tools[id] > 0)) return false;
+    s.tools[id]--; s.cash = c2(s.cash + TOOLS[id].cost * RESALE); say(s, `Sold a used ${TOOLS[id].name.toLowerCase()} for ${cash(TOOLS[id].cost * RESALE)}.`, 'system'); return true;
+  }
+  // Only your last pot, and only if it's empty and nobody's working it (pot numbers stay put).
+  function canSellPot(s) { const i = s.pots.length - 1; return i >= 0 && s.pots[i].state === 'empty' && !allTasks(s).some((t) => POT_JOBS.includes(t.kind) && t.pot === i); }
+  function sellPot(s) { if (!canSellPot(s)) return false; s.pots.pop(); s.cash = c2(s.cash + GROW.potCost * RESALE); return true; }
 
   function plantStage(p) {
     if (p.state !== 'growing') return p.state;
@@ -446,6 +481,7 @@
       case 'water': return p.state !== 'growing' || p.growth >= 1 ? 'Nothing to water' : !s.tools.can ? 'Need can' : p.water > 0.9 ? 'Not thirsty' : '';
       case 'harvest': return plantStage(p) !== 'ready' ? 'Not ready' : !s.tools.scissors ? 'Need scissors' : '';
       case 'clear': return p.state !== 'dead' ? 'Nothing to clear' : '';
+      case 'shift': return '';
       case 'browse': return !s.tools.phone ? 'Need a phone' : '';
       case 'scout': return !districtOpen(s, i) ? 'Locked' : s.clients.length >= clientMax(s) ? 'Need more REP' : !canKeepUp(s, i) ? 'Grow more first' : '';
       case 'trim': return !s.tools.scissors ? 'Need scissors' : !s.drying.some((d) => d.remaining <= 0) ? 'Nothing dry' : '';
@@ -465,6 +501,7 @@
   function finishTask(s, t) {
     const { kind, pot } = t, p = s.pots[pot];
     if (kind === 'scout') { addClient(s, pot); return; }
+    if (kind === 'shift') { s.cash = c2(s.cash + ACTIONS.shift.pay); say(s, `Worked a shift: +${cash(ACTIONS.shift.pay)}.`, 'system'); return; }
     if (kind === 'browse') { s.listings = [makeListing(s), makeListing(s), makeListing(s)]; say(s, 'Found 3 property listings (up for 24 h). See Home.', 'base'); return; }
     if (!p) return; // the pot is gone (seized in a raid)
     if (kind === 'fill') p.state = 'soil';
@@ -500,20 +537,27 @@
   }
   // Share of new clients in district d who are undercover. Heat draws more of them; a referral
   // from an honest client is much safer (a cop's "friend" is usually another cop).
-  function copChance(s, d, by) {
+  // Big buyers are a favorite police cover, so dealers and wholesale buyers are cops more often.
+  function copChance(s, d, by, tier = 'user') {
     const v = by ? (by.cop ? 3 : 0.25) : 1;
-    return Math.min(0.6, DISTRICTS[d].risk * (1 + s.heat / 50) * v);
+    return Math.min(0.6, DISTRICTS[d].risk * (1 + s.heat / 50) * v * CLIENTS.tiers[tier].cop);
   }
   function addClient(s, d, by) {
     if (s.clients.length >= clientMax(s) || !canKeepUp(s, d)) return null;
-    const name = clientName(s), o = CLIENTS.order[d];
-    const cop = Math.random() < copChance(s, d, by);
-    const flags = [], n = cop ? (Math.random() < CLIENTS.copTell ? (Math.random() < 0.5 ? 2 : 1) : 0) : (Math.random() < CLIENTS.honestTell ? 1 : 0);
+    // What kind of buyer: rolled from REP and district (a referral is usually the same kind as their friend),
+    // then stepped down until you can actually supply them.
+    const order = Object.keys(CLIENTS.tiers), w = tierWeights(s, d);
+    let tier = by && Math.random() < 0.6 ? by.tier || 'user' : 'user';
+    if (!(by && tier === by.tier)) { let r = Math.random() * order.reduce((a, k) => a + w[k], 0); for (const k of order) { r -= w[k]; if (r <= 0) { tier = k; break; } } }
+    while (tier !== 'user' && !canKeepUp(s, d, tier)) tier = order[order.indexOf(tier) - 1];
+    const name = clientName(s), o = CLIENTS.tiers[tier].qty;
+    const cop = Math.random() < copChance(s, d, by, tier);
+    const flags = [], n = cop ? (Math.random() < CLIENTS.copTell ? 1 : 0) : (Math.random() < CLIENTS.honestTell ? 1 : 0);
     const pool = CLIENTS.tells.filter((x) => !(by && x === CLIENTS.tells[1])); // a vouched client has someone vouching
     const at = Math.floor(Math.random() * pool.length); for (let j = 0; j < n; j++) flags.push(pool[(at + j * 3) % pool.length]); // distinct tells
-    const c = { name, d, qty: o[Math.floor(Math.random() * o.length)], want: CLIENTS.patienceMs, wait: 0, missed: 0, bought: 0, cop, flags, vouch: by ? by.name : '' };
+    const c = { name, d, tier, qty: o[Math.floor(Math.random() * o.length)], want: CLIENTS.tiers[tier].patienceMs, wait: 0, missed: 0, bought: 0, cop, flags, vouch: by ? by.name : '' };
     s.clients.push(c);
-    say(s, `New client: ${name} (${DISTRICTS[d].name}) wants ${grams(c.qty)}.`, 'client');
+    say(s, `New client: ${name} (${CLIENTS.tiers[tier].name.toLowerCase()}, ${DISTRICTS[d].name}) wants ${grams(c.qty)}.`, 'client');
     return c;
   }
 
@@ -525,7 +569,7 @@
         if (c.want > 0) {
           if (c.want > left) { c.want -= left; break; }
           left -= c.want; c.want = 0; c.missed++;
-          c.wait = rnd(CLIENTS.returnMs[0], CLIENTS.returnMs[1]);
+          c.wait = rnd(...tierOf(c).returnMs);
           if (c.missed >= CLIENTS.maxMisses) {
             s.clients.splice(s.clients.indexOf(c), 1);
             say(s, `${c.name} got tired of waiting and found another dealer.`, 'client'); break;
@@ -533,7 +577,7 @@
           say(s, `${c.name} gave up waiting.`, 'client');
         } else {
           if (c.wait > left) { c.wait -= left; break; }
-          left -= c.wait; c.wait = 0; c.want = CLIENTS.patienceMs;
+          left -= c.wait; c.wait = 0; c.want = tierOf(c).patienceMs;
           say(s, `${c.name} texted: wants ${grams(c.qty)}.`, 'client');
         }
       }
@@ -548,16 +592,23 @@
   }
 
   // Sell a client their usual order (or whatever you have). One bust roll per sale.
+  const fullOnly = (c) => c.tier === 'dealer' || c.tier === 'wholesale';
   function sellToClient(s, k, byRunner) {
     const c = s.clients[k];
     if (!c || c.want <= 0 || !s.prod.weed) return 0;
     // Without a scale you eyeball it and over-pour about 10%: the client pays for qty, your stock loses more.
     const pour = has(s, 'scale') ? 1 : 1.1;
+    if (fullOnly(c) && s.prod.weed < g1(c.qty * pour)) return 0; // dealers and wholesale buyers want the whole order
     const qty = g1(Math.min(c.qty, s.prod.weed / pour)), good = s.purity.weed >= 0.8;
     if (qty <= 0) return 0;
     const extra = g1(qty * (pour - 1));
     const earn = sell(s, 'weed', c.d, qty, bulk(qty), c, (e) => { s.prod.weed = Math.max(0, g1(s.prod.weed - extra)); if (!byRunner) say(s, `Sold ${grams(qty)} to ${c.name} for ${cash(e)}.`, 'sale'); });
-    c.want = 0; c.missed = 0; c.bought = (c.bought || 0) + 1; c.wait = rnd(CLIENTS.returnMs[0], CLIENTS.returnMs[1]);
+    c.want = 0; c.missed = 0; c.bought = (c.bought || 0) + 1; c.wait = rnd(...tierOf(c).returnMs);
+    // A cop who's still around: the more you deal with them, the more you notice.
+    if (c.cop && s.clients.includes(c) && Math.random() < CLIENTS.copTellGrow) {
+      const f = CLIENTS.tells.find((x) => !c.flags.includes(x) && !(c.vouch && x === CLIENTS.tells[1]));
+      if (f) { c.flags.push(f); say(s, `Something seems off about ${c.name}: ${f.toLowerCase()}.`, 'client'); }
+    }
     if (good && s.clients.includes(c) && Math.random() < CLIENTS.referral) addClient(s, c.d, c) && say(s, `${c.name} liked the stuff and sent a friend your way.`, 'client');
     return earn;
   }
@@ -619,7 +670,7 @@
   function runnerPick(s, w) {
     if (s.prod.weed <= 0) return false;
     const busy = new Set(s.workers.filter((x) => x.task && x.task.kind === 'deliver').map((x) => x.task.client));
-    const c = s.clients.filter((c) => c.want > 0 && !busy.has(c.name) && !c.rumor) /* runners won't go near a rumored cop */.sort((a, b) => a.want - b.want)[0];
+    const c = s.clients.filter((c) => c.want > 0 && !busy.has(c.name) && !c.rumor && !(fullOnly(c) && s.prod.weed < c.qty * (has(s, 'scale') ? 1 : 1.1))) /* runners won't go near a rumored cop */.sort((a, b) => a.want - b.want)[0];
     if (!c) return false;
     const ms = actionMs(s, 'deliver');
     w.task = { kind: 'deliver', client: c.name, remaining: ms, total: ms };
@@ -661,8 +712,8 @@
   // What a client pays for qty grams of weed in district d.
   function orderPrice(s, d, qty) { return c2(productPrice(s, 'weed', d) * qty * bulk(qty)); }
 
-  // Selling to a cop: each sale, they may decide they have enough and move in.
-  function bustChance(s, c) { return c && c.cop ? CLIENTS.copBust : 0; }
+  // Selling to a cop: they build a case, so each sale is riskier than the last.
+  function bustChance(s, c) { return c && c.cop ? Math.min(0.9, CLIENTS.copBust * ((c.bought || 0) + 1)) : 0; }
   // Cut a client off: they're gone (a good way to drop someone who looks like a cop).
   function cutOff(s, k) {
     const c = s.clients[k]; if (!c) return false;
@@ -714,7 +765,7 @@
     const B = base(s);
     s.prod = Object.fromEntries(Object.keys(s.prod).map((k) => [k, 0]));
     s.drying = []; s.pots = []; s.job = null;
-    if (s.task && !['scout', 'browse'].includes(s.task.kind)) s.task = null;
+    if (s.task && !['scout', 'browse', 'shift'].includes(s.task.kind)) s.task = null;
     for (const k in s.ing) s.ing[k] = 0;
     for (const k in s.tools) if (k !== 'phone') s.tools[k] = 0; // your phone is on you
     for (const k in s.up) if (k !== 'lawyer') s.up[k] = 0;     // your lawyer isn't at the base
@@ -791,7 +842,7 @@
     s.lastSeen = now; s.now = now;
   }
 
-  const api = { raid, copChance, cutOff, clientName, makeListing, moveBlock, moveTo, supplyPerDay, demandPerDay, canKeepUp, clientMax, baseRaidChance, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
+  const api = { fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, copChance, cutOff, clientName, makeListing, moveBlock, moveTo, supplyPerDay, demandPerDay, canKeepUp, clientMax, baseRaidChance, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
     sell, bustChance, productPrice, buyUpgrade, tick, catchUp, batchSize, jobTime, unlocked };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);

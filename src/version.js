@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 27;
+self.BUILD = 28;
 self.NOTES = [
+  {"build": 28, "notes": ["Kinds of buyer: users, regulars, dealers (from 40 REP) and wholesale (from 70 REP). A user stays a user; big fish only come if you can supply them, and they want their full order", "Undercover cops build a case: each sale to one is riskier than the last, and you notice more red flags the more you deal with them", "Never stuck: work a shift on Home when you're broke, or sell gear back for half in the Shop", "Moving costs a lot more: apartment ~$5k, house ~$25k, warehouse ~$120k, farmhouse ~$500k"]},
   {"build": 27, "notes": ["Smell-Proof Bags now hide your stash: a bust finds 15% less of your weed", "Fix: the moisture meter no longer floods the log with warnings while you're away"]},
   {"build": 26, "notes": ["New games start with 5 g of weed to sell while your first plants grow, and your first 2 clients can find you right away"]},
   {"build": 25, "notes": ["Undercover cops: busts now only come from selling to a cop posing as a client", "Watch for 🚩 red flags and street rumors, and Cut off shady clients (tap twice). Referrals from good clients are safer", "Clients › Find shows how many new clients in each district are undercover; heat brings more", "Many more client names, with street nicknames"]},

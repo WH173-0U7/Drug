@@ -65,10 +65,10 @@ Your base sets the limits and drives progression. Rent is charged per real hour 
 | Type (typical numbers) | Move-in | Rent / month | Pots | Crew | Equipment that fits | Lab space | Upgrade caps |
 |---|---|---|---|---|---|---|---|
 | Bedroom closet (start) | — | $900 | 2 | 0 | small gear (all Basics, timer, light, fan, meters, nutrients, rack, jars, sealer, bags) | no | Drip 1, Stash 1, Lawyer 1 |
-| One-bed apartment | $1,500 | $1,400 | 4 (+4 per tent, 1 tent) | 1 | + tent, carbon filter, dehumidifier | no | Drip 1, Stash 2, Lawyer 2 |
-| Rented house | $6,000 | $2,000 | 8 (+4 per tent, 2 tents) | 2 | + trimming machine, AC | no | Drip 3, Stash 3, Lawyer 4 |
-| Warehouse unit | $20,000 | $4,500 | 24 (+4 per tent, 4 tents) | 4 | all (+ CO2) | yes | Drip 4, Stash 5 |
-| Rural farmhouse | $75,000 | $3,000 | 50 (+4 per tent, 6 tents) | 6 | all | yes | none |
+| One-bed apartment | $5,000 | $1,400 | 4 (+4 per tent, 1 tent) | 1 | + tent, carbon filter, dehumidifier | no | Drip 1, Stash 2, Lawyer 2 |
+| Rented house | $25,000 | $2,000 | 8 (+4 per tent, 2 tents) | 2 | + trimming machine, AC | no | Drip 3, Stash 3, Lawyer 4 |
+| Warehouse unit | $120,000 | $4,500 | 24 (+4 per tent, 4 tents) | 4 | all (+ CO2) | yes | Drip 4, Stash 5 |
+| Rural farmhouse | $500,000 | $3,000 | 50 (+4 per tent, 6 tents) | 6 | all | yes | none |
 
 Lab space is for cooking later (cocaine/meth are locked for now). Old saves were placed in the smallest base that fits their pots and crew.
 
@@ -111,7 +111,17 @@ It's an illegal business, so you can't hire strangers: **only trusted clients** 
 ### Clients
 You can only sell to clients, and only when they ask. Each client runs on their own real-time clock:
 - **They text you** when they want weed: "Mikey wants 3.5 g". The request **waits up to 3 real hours**. Sell before then (their usual amount, or whatever you have if you're short).
-- After buying, they go **quiet for 2 to 6 real hours**, then text again.
+- After buying, they go quiet for a while (depends on the kind of buyer, below), then text again.
+- **Kinds of buyer (fixed for life: a user stays a user):**
+
+| Kind | Order | Texts again after | Waits | Shows up |
+|---|---|---|---|---|
+| User | 1 g, 2 g, eighth | 2–6 h | 3 h | always |
+| Regular | eighth, quarter, half | 4–10 h | 4 h | more with REP |
+| Dealer | ounce, 2 oz, QP (112 g) | 8–16 h | 6 h | from 40 REP |
+| Wholesale | half pound, pound (454 g) | 16–30 h | 8 h | from 70 REP |
+
+  Districts tilt the odds (Docks: mostly users, no wholesale; Uptown: more regulars; Dark Web: mostly dealers and wholesale). A big buyer only shows up if your supply can cover them (otherwise you get a smaller one), and **dealers and wholesale buyers only take their full order**. Clients › All is capped by REP, so cutting off small buyers makes room for bigger ones.
 - **Ignore a request** and they give up until next time. **Ignore 3 in a row** and they find another dealer.
 - **New clients find you on their own:** the first after about 30 minutes, then roughly every 90 minutes at 50 REP (every 45 minutes at 100 REP, about 2h 15m at 0 REP).
 - **Or go looking:** "Find a client" is a 5-minute chore in a district (it uses your hands like the grow chores).
@@ -121,8 +131,8 @@ You can only sell to clients, and only when they ask. Each client runs on their 
 - **Names:** ~90 first names, a third with a street nickname in front ("Big Lou", "Skinny Tommy", "Nurse Bianca"), always unique.
 
 ### Undercover cops (the only way to get busted)
-Some new clients are **undercover cops**. Selling to one has a 50% chance per sale that they move in; the cop is then gone. Honest clients never bust you. You get some control:
-- **🚩 Red flags:** 85% of cops show one or two tells ("Asks a lot of questions", "Pushes for a bigger deal", "Asks who your supplier is", ...), but 20% of honest clients show one too.
+Some new clients are **undercover cops**. A cop **builds a case**: 15% chance they move in on the first sale, 30% on the second, 45% on the third, and so on (max 90%); the cop is then gone. Dealers are 1.5× and wholesale buyers 2× as likely to be cops. Honest clients never bust you. You get some control:
+- **🚩 Red flags grow the more you deal with them:** 35% of cops show a tell from the start, and after each sale to a cop there's a 70% chance you notice another (logged as "Something seems off about ..."). 20% of honest clients show one tell, but theirs never grows.
 - **Street rumors:** the informant event names a client ("talks to cops"): right 70% of the time when there's a cop. Runners won't deliver to a rumored client.
 - **Referrals are safer:** a friend vouched for by an honest client is a cop ¼ as often (a cop's "friend" is 3× as likely).
 - **Cut off** (Clients › All, or on Waiting for flagged clients, tap twice) drops a client for good. Ignoring them also works (3 misses and they leave).
@@ -130,18 +140,18 @@ Some new clients are **undercover cops**. Selling to one has a 50% chance per sa
 - Share of new clients who are cops = district base × (1 + heat ÷ 50), max 60%. Clients › Find shows it.
 
 ### Districts
-| District | Price multiplier | Undercover share of new clients | Client orders | Unlocks at |
+| District | Price multiplier | Undercover share of new clients | Buyers | Unlocks at |
 |---|---|---|---|---|
-| The Docks | 1.0× (~$10/g) | 6% | 1 g, 2 g or an eighth (3.5 g) | start |
-| Downtown | 1.4× | 12% | eighth or quarter (7 g) | start |
-| Uptown Club | 2.0× | 20% | eighth, quarter or half (14 g) | start |
-| Dark Web Market | 1.7× | 10% | half, ounce (28 g) or 2 oz | $5,000 earned |
+| The Docks | 1.0× (~$10/g) | 6% | mostly users | start |
+| Downtown | 1.4× | 12% | mixed | start |
+| Uptown Club | 2.0× | 20% | more regulars | start |
+| Dark Web Market | 1.7× | 10% | mostly dealers and wholesale | $5,000 earned |
 
 At 50 heat the undercover share doubles.
 
 ### Price formula
 Price per gram = $10 × demand × district multiplier × (0.4 + 0.6 × purity) × (0.7 + 0.6 × REP ÷ 100).
-- **Bulk discount** like real street prices: up to an eighth full price ($35 at $10/g), quarter ×0.86 (~$60), half ×0.79 (~$110), ounce ×0.71 (~$200), more ×0.66.
+- **Bulk discount** like real street prices: up to an eighth full price ($35 at $10/g), quarter ×0.86, half ×0.79, ounce ×0.71, 2 oz ×0.66, QP ×0.6, half pound ×0.55, pound ×0.5.
 - Weed stock is tracked in grams (shown as `350 g` or `1.25 kg`). Old saves were converted at 3.5 g per old unit.
 - **Demand** drifts every 10 real minutes (0.5× to 1.8×) and drops a little with every gram you sell.
 - **REP** moves per sale (not per gram).
@@ -183,6 +193,10 @@ Costs grow with each level.
 ### Random story events (25% chance every 10 real minutes, only while playing)
 Informant talking (names a client who talks to cops: usually right) · Rival crew hits your stash (−30% product) · Border seizure (−40% ingredients) · Celebrity scandal (demand up) · Marketplace shutdown (+$150) · Bribed cop (pay $100, −20 heat).
 
+### Never stuck
+- **Work a shift** (Home, shows when you have under $500): 4 hours of your time for $60.
+- **Sell gear back** (Shop, tap twice) for half price, and your last pot if it's empty.
+
 ### Saving and offline
 Auto-saves on the device. While the game is closed, up to 7 days of real time count (simulated minute by minute): your current chore finishes, your crew keeps working, plants grow as long as their water lasts, buds dry, clients text (and give up if you don't answer), new clients find you, heat cools and prices move. No events or plant deaths happen while away, and you make no sales yourself; your runners keep delivering, so a runner can still sell to a cop and get busted. Saves from the previous version are upgraded automatically (your cash and stock are kept).
 
@@ -196,7 +210,7 @@ Real drug names and crime-story events are fine. **Do not add real synthesis det
 - `src/game.js`: all game logic and balance constants, no DOM (testable in Node).
 - `src/ui.js`: rendering, input, save/load (localStorage key `backroom-save`, bump `VERSION` and extend `migrate()` in game.js when the save format changes).
 - `src/style.css`, `index.html`, `manifest.webmanifest`, `icon.svg`: the PWA.
-- `src/version.js`: build number and release notes. **On every release bump `BUILD` (currently 27) and add a `NOTES` entry**: installed copies compare `BUILD` to offer the update, and show the notes in the menu.
+- `src/version.js`: build number and release notes. **On every release bump `BUILD` (currently 28) and add a `NOTES` entry**: installed copies compare `BUILD` to offer the update, and show the notes in the menu.
 - `sw.js`: service worker. Network-first (always tries the live site), falls back to the cache offline.
 - `test.js`: logic tests.
 - `android/`: Gradle project for a WebView app that loads `https://wh173-0u7.github.io/Drug/`. Signed with a fixed key committed in the repo (fine for sideloading, not for Play Store).
@@ -212,7 +226,7 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 - Only changes to `android/` (app name, icon, permissions) need a new APK install.
 
 ## Status / where we left off
-- Current build: **27** (see `NOTES` in `src/version.js` for per-build changes).
+- Current build: **28** (see `NOTES` in `src/version.js` for per-build changes).
 - Tests pass (`node test.js`). Every feature is checked in headless Chromium at Nothing Phone 2 size (412×915) with touch: 4 tabs, swiping, grow room, clients, the ☰ menu and the update flow, no console errors.
 - The owner has the APK installed. It loads the GitHub Pages site and updates itself (menu / auto-update), so the APK only needs reinstalling for `android/` changes.
 - Not yet played start to finish in real time: the hour-scale timings (24h grow, clients every few hours) need real playtesting.
