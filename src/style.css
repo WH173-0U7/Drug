@@ -43,6 +43,7 @@ nav button.on{color:var(--txt);border-top-color:var(--acc)}
 button.act{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:9px 12px;font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
 button.act:disabled{background:#202634;color:#5f6879}
 button.act.ghost{background:#232a3a;color:var(--txt)}
+button.act.danger{background:var(--bad);color:#fff}
 button.act.sm{padding:5px 10px;font-size:12px;letter-spacing:0;text-transform:none}
 .btns{display:flex;gap:6px}
 

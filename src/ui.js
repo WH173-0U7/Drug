@@ -10,7 +10,8 @@
   let tab = 'home', lastHtml = '';
   const $ = (id) => document.getElementById(id);
   const money = G.cash; // $1,234.56
-  const save = () => { s.lastSeen = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} };
+  let wiped = false, eraseSel = false;
+  const save = () => { if (wiped) return; s.lastSeen = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} };
 
   const secs = G.dur; // 45s, 12m 05s, 2h 05m 30s
   const STAGE = { empty: 'Empty', soil: 'Soil ready', seedling: 'Seedling', vegetative: 'Vegetative', flowering: 'Flowering', ready: 'Ready', dead: 'Dead' };
@@ -73,7 +74,7 @@
     const tile = (go, v, t) => `<button class="tile" data-goto="${go}"><b>${v}</b><span>${t}</span></button>`;
     h += label('Overview') + '<div class="tiles">' + tile('grow:', G.grams(s.prod.weed), 'in stock') + tile('grow:', `${growing}${ready ? ` <em>${ready} ready</em>` : ''}`, 'plants')
       + tile('grow:', s.drying.length, 'drying') + tile('clients:waiting', waiting, 'clients waiting') + tile('clients:crew', `${s.workers.length}/${G.crewMax(s)}`, 'crew')
-      + `<div class="tile"><b>${heatTxt}</b><span>heat</span></div></div>`;
+      + `<div class="tile"><b>${heatTxt}</b><span>heat${G.baseRaidChance(s) ? ` · raid ${Math.round(G.baseRaidChance(s) * 100)}% if busted` : ''}</span></div></div>`;
     h += label('Recent', '<button class="act sm ghost" data-goto="menu:activity">All</button>') + '<div class="list">' + s.log.slice(0, 5).map(logRow).join('') + '</div>';
     if (next) {
       const gains = [`${next.pots} pots`, `${next.crew} crew`, next.lab ? 'lab space' : '', next.tools ? next.tools.filter((t) => !(B.tools || []).includes(t)).map((t) => G.TOOLS[t].name.toLowerCase()).join(', ') : 'all equipment']
@@ -125,7 +126,10 @@
           return item(T.name, `${money(T.cost)} · ${T.desc}`, s.tools[id] ? '<span class="ok">Owned ✓</span>' : btn(`data-tool="${id}"`, 'Buy', s.cash >= T.cost));
         };
         h += tool('can') + tool('scissors') + '</div>' + label('Equipment') + '<div class="list">';
-        for (const id in G.TOOLS) if (id !== 'can' && id !== 'scissors') h += tool(id);
+        const rest = Object.keys(G.TOOLS).filter((id) => id !== 'can' && id !== 'scissors');
+        rest.filter((id) => G.toolFits(s, id)).forEach((id) => { h += tool(id); });
+        const later = rest.filter((id) => !G.toolFits(s, id));
+        if (later.length) h += '</div>' + label('Needs a bigger base') + '<div class="list">' + later.map(tool).join('');
       }
       return h + '</div>';
     },
@@ -210,9 +214,10 @@
       <li>You do one chore at a time. Dry plants die after ~20 min.</li>
       <li><b>Clients:</b> they text when they want weed and wait up to 3 h. Ignore 3 times and they leave. New ones find you; Find speeds it up.</li>
       <li><b>Your base</b> (Home) sets the limits: pot space, crew, which equipment fits, upgrade caps and lab space. Rent is charged by the hour. Move up when you can afford it.</li>
-      <li><b>Equipment</b> (Shop › Gear): grow light, fan, tent, dehumidifier, trimming machine speed things up.</li>
+      <li><b>Equipment</b> (Shop › Gear): lights, timers, nutrients, drying gear, smell control and more. Bigger bases fit more of it.</li>
       <li><b>Crew:</b> clients who've bought ${G.CREW.trustBuys}+ times (★) can be hired. Growers do chores for $${G.CREW.roles.grower.wagePerHour}/h; runners deliver for a ${G.CREW.roles.runner.cut * 100}% cut. They keep working while you're away.</li>
       <li><b>Heat</b> only rises from busts (on a sale) and high REP. It cools over time; Lawyer helps.</li>
+      <li><b>Raids:</b> above 50 heat, a bust can lead police to your base (up to 30%). They seize all product, plants, pots, supplies, equipment and upgrades. Keep the heat down.</li>
       <li>Swipe left/right to change tabs.</li></ul></div>`;
   }
 
@@ -275,6 +280,11 @@
       else if (a === 'check') checkForUpdate('manual');
       else if (a === 'update') applyUpdate();
       else if (a === 'auto') localStorage.setItem('autoUpdate', m.checked ? '1' : '0');
+      else if (a === 'erase') {
+        if (!eraseSel) { eraseSel = true; renderUpdate(); setTimeout(() => { eraseSel = false; renderUpdate(); }, 4000); return; }
+        wiped = true; try { localStorage.removeItem(KEY); sessionStorage.clear(); } catch (err) {}
+        location.reload();
+      }
       return;
     }
     if (e.target.id === 'menu') { $('menu').hidden = true; return; } // tap outside the sheet
@@ -370,7 +380,7 @@
     if ($('menu').hidden) return;
     const status = { idle: 'Not checked yet', checking: 'Checking…', current: 'Up to date', offline: 'Offline, can\'t check right now', ready: `Build ${upd.live} is ready` }[upd.state];
     let h = `<div class="sheet"><div class="row head"><b>Menu</b><button class="act ghost sm" data-menu="close">Close</button></div>`
-      + seg('menu', [['activity', 'Activity'], ['updates', 'Updates' + (upd.state === 'ready' ? ' •' : '')], ['help', 'Help']]);
+      + seg('menu', [['activity', 'Activity'], ['updates', 'Settings' + (upd.state === 'ready' ? ' •' : '')], ['help', 'Help']]);
     if (sub.menu === 'activity') h += activityHtml();
     else if (sub.menu === 'help') h += helpHtml();
     else {
@@ -378,6 +388,8 @@
         <div class="btns" style="margin-top:10px">${upd.state === 'ready' ? btn('data-menu="update"', 'Update now') : ''}${btn('data-menu="check"', 'Check', true, upd.state === 'ready' ? 'ghost' : '')}</div>
         <label class="toggle"><input type="checkbox" data-menu="auto" ${autoOn() ? 'checked' : ''}> Update automatically when I open the app</label></div></div>`;
       if (upd.state === 'ready') h += label('Coming next') + `<div class="list"><div class="pad">${notesHtml(upd.notes, self.BUILD, upd.live) || 'No notes.'}</div></div>`;
+      h += label('Data') + `<div class="list"><div class="pad"><b>Erase all data</b><span class="sub">Deletes your save and starts a fresh game. This can't be undone.</span>
+        <div class="btns" style="margin-top:10px">${btn('data-menu="erase"', eraseSel ? 'Tap again to erase' : 'Erase all data', true, eraseSel ? 'danger' : 'ghost')}</div></div></div>`;
       h += label("What's new") + `<div class="list"><div class="pad">${notesHtml(self.NOTES || [], 0, self.BUILD)}</div></div>`;
     }
     h += '</div>';

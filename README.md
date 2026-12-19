@@ -62,10 +62,11 @@ Your base sets the limits and drives progression. Rent is charged per real hour 
 
 | Base | Move-in | Rent / month | Pots | Crew | Equipment that fits | Lab space | Upgrade caps |
 |---|---|---|---|---|---|---|---|
-| Bedroom closet (start) | — | $900 | 2 | 0 | fan, LED light | no | Drip 1, Stash 1 |
-| Rented house | $3,000 | $1,800 | 6 (+4 with tent) | 2 | + tent, dehumidifier, trimming machine | no | Drip 2, Stash 3 |
-| Warehouse unit | $15,000 | $4,500 | 20 (+4) | 4 | all | yes | Drip 4, Stash 5 |
-| Rural farmhouse | $60,000 | $3,000 | 40 (+4) | 6 | all | yes | none |
+| Bedroom closet (start) | — | $900 | 2 | 0 | small gear: fan, hygrometer, timer, pH meter, scale, smell-proof bags, curing jars, LED light | no | Drip 1, Stash 1, Lawyer 1 |
+| One-bed apartment | $1,500 | $1,400 | 4 (+4 with tent) | 1 | + tent, nutrients, drying rack, carbon filter | no | Drip 1, Stash 2, Lawyer 2 |
+| Rented house | $6,000 | $2,000 | 8 (+4) | 2 | + dehumidifier, trimming machine, vacuum sealer, AC | no | Drip 3, Stash 3, Lawyer 4 |
+| Warehouse unit | $20,000 | $4,500 | 24 (+4) | 4 | all (+ CO2) | yes | Drip 4, Stash 5 |
+| Rural farmhouse | $75,000 | $3,000 | 50 (+4) | 6 | all | yes | none |
 
 Lab space is for cooking later (cocaine/meth are locked for now). Old saves were placed in the smallest base that fits their pots and crew.
 
@@ -73,10 +74,24 @@ Lab space is for cooking later (cocaine/meth are locked for now). Old saves were
 | Item | Price | Effect |
 |---|---|---|
 | Clip Fan | $25 | dry plants wither half as fast |
-| Grow Tent | $120 | +4 pot spaces (6 → 10) |
+| Thermo-Hygrometer | $15 | dry plants wither 25% slower |
+| Outlet Timer | $12 | plants grow 10% faster |
+| pH Meter | $20 | +10% yield |
+| Digital Scale | $25 | clients come back 25% sooner |
+| Smell-Proof Bags | $15 | bust risk −10% |
+| Curing Jars | $40 | weed sells 10% higher |
 | LED Grow Light | $150 | plants grow 25% faster |
+| Grow Tent | $120 | +4 pot spaces |
+| Nutrient Kit | $45 | +15% yield |
+| Drying Rack | $30 | buds dry 25% faster |
+| Carbon Filter | $90 | bust risk −15% |
 | Dehumidifier | $180 | buds dry 40% faster |
 | Trimming Machine | $250 | trimming 3× faster (90s → 30s) |
+| Vacuum Sealer | $120 | busts take 10% less stock |
+| Portable AC | $350 | plants grow 10% faster |
+| CO2 Controller | $400 | plants grow 20% faster |
+
+Effects stack (multiply).
 
 ### Crew (Clients › Crew)
 It's an illegal business, so you can't hire strangers: **only trusted clients** (★, 3+ purchases from you) can be hired, from Clients › All. Hiring takes them off your client list. How many you can have depends on your base (none in the closet).
@@ -129,7 +144,8 @@ Dangerous filler can cause a **customer death** when you sell (see heat).
 - Higher REP means higher prices (up to 1.3×), but above 60 REP it also raises heat over time.
 
 ### Heat (0 to 100): only three sources, on purpose
-1. **Busts:** +20 heat, lose 80% of stock (less with Hidden Stash) and pay a 15% cash fine. **Busts only ever happen when you sell**, never from time passing or from heat alone.
+1. **Busts:** +20 heat, lose 80% of stock (less with Hidden Stash / Vacuum Sealer) and pay a 15% cash fine. **Busts only ever happen when you sell**, never from time passing or from heat alone.
+   - **Base raid:** if the heat was over 50 when you got busted, police may follow it back to your base (0% at 50 heat → 30% at 100; shown on Home). They seize **everything at the base**: all product, plants, pots, drying buds, seeds, soil, equipment and upgrades; growers get arrested and heat goes to 100. You keep cash, clients, runners and the lease.
 2. **High reputation:** above 60 REP, heat rises over time (at 100 REP: +12 per real hour before cooling).
 3. **Deaths** from bad filler: +35 heat and −25 REP. (Can't happen right now, since weed can't be cut.)
 
@@ -162,7 +178,7 @@ Real drug names and crime-story events are fine. **Do not add real synthesis det
 - `src/game.js`: all game logic and balance constants, no DOM (testable in Node).
 - `src/ui.js`: rendering, input, save/load (localStorage key `backroom-save`, bump `VERSION` and extend `migrate()` in game.js when the save format changes).
 - `src/style.css`, `index.html`, `manifest.webmanifest`, `icon.svg`: the PWA.
-- `src/version.js`: build number and release notes. **On every release bump `BUILD` (currently 18) and add a `NOTES` entry**: installed copies compare `BUILD` to offer the update, and show the notes in the menu.
+- `src/version.js`: build number and release notes. **On every release bump `BUILD` (currently 19) and add a `NOTES` entry**: installed copies compare `BUILD` to offer the update, and show the notes in the menu.
 - `sw.js`: service worker. Network-first (always tries the live site), falls back to the cache offline.
 - `test.js`: logic tests.
 - `android/`: Gradle project for a WebView app that loads `https://wh173-0u7.github.io/Drug/`. Signed with a fixed key committed in the repo (fine for sideloading, not for Play Store).
@@ -170,7 +186,7 @@ Real drug names and crime-story events are fine. **Do not add real synthesis det
 
 ## How updates work
 Push to `main` → GitHub Pages redeploys (about a minute) → the installed app picks it up. No reinstall.
-- **Menu (☰, top right):** shows your build and whether an update is out, with **Check for updates**, **Update now**, an **auto-update** toggle, and **What's new** notes for every build (plus what's coming, when an update is ready).
+- **Menu (☰, top right) › Settings:** **Erase all data** (two taps) starts a fresh game. Also shows your build and whether an update is out, with **Check for updates**, **Update now**, an **auto-update** toggle, and **What's new** notes for every build (plus what's coming, when an update is ready).
 - The game checks for a new build when it opens, when you come back to it, and every 5 minutes while open. When one is out, a blue **"Update ready · tap to update"** bar appears.
 - **Auto-update** (on by default): when you open or return to the app and an update is out, it installs it by itself. It never reloads in the middle of playing; then you get the bar instead.
 - Updating saves first, reopens on the same tab, and shows "Updated to build N ✓".
@@ -178,12 +194,13 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 - Only changes to `android/` (app name, icon, permissions) need a new APK install.
 
 ## Status / where we left off
-- Current build: **13** (see `NOTES` in `src/version.js` for per-build changes).
+- Current build: **19** (see `NOTES` in `src/version.js` for per-build changes).
 - Tests pass (`node test.js`). Every feature is checked in headless Chromium at Nothing Phone 2 size (412×915) with touch: 4 tabs, swiping, grow room, clients, the ☰ menu and the update flow, no console errors.
 - The owner has the APK installed. It loads the GitHub Pages site and updates itself (menu / auto-update), so the APK only needs reinstalling for `android/` changes.
 - Not yet played start to finish in real time: the hour-scale timings (1h grow, clients every few hours) need real playtesting.
 
 ## Next ideas
+- **Owned properties on a procedurally generated map** (planned next): buy places instead of only renting, and fall back to another property after a raid.
 - Playtest on the phone and tune timings and prices.
 - Grow ideas: seed strains with different yield/quality, nutrients, a second grow room, making buying supplies take time too.
 - Crew ideas: worker loyalty/skill, a trimmer role, workers stealing or snitching.

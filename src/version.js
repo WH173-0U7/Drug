@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 18;
+self.BUILD = 19;
 self.NOTES = [
+  {"build": 19, "notes": ["Menu › Settings: Erase all data (tap twice) for a fresh start", "New starter step: closet → one-bed apartment → rented house → warehouse → farmhouse. The house is now bigger, with more gear and upgrade room", "12 new pieces of gear: hygrometer, outlet timer, pH meter, digital scale, smell-proof bags, curing jars, nutrient kit, drying rack, carbon filter, vacuum sealer, portable AC, CO2 controller", "Base raids: rare, only after a bust at high heat. Police seize everything at your base", "Bug check: a sale now shows in the log before the bust it caused"]},
   {"build": 18, "notes": ["New Home tab (opens first): your base, a getting-started checklist, overview, recent activity", "Bases: closet → rented house → warehouse → farmhouse. Your base sets pot space, crew, equipment, upgrade caps; rent is charged hourly", "Activity log with times, icons and filters; your own sales are logged", "Money shows cents, weights show decimals"]},
   {"build": 17, "notes": ["Equipment in Shop › Gear: grow light, clip fan, grow tent, dehumidifier, trimming machine", "Crew: hire trusted clients (3+ purchases) as growers ($15/h) or runners (15% cut)", "Your crew keeps working while you're away"]},
   {"build": 16, "notes": ["Cleaner, minimal layout: tabs Grow, Shop, Clients, Upgrades with sub-tabs", "Menu now has Activity, Updates and Help", "Real prices: seed $12, soil $18 per bag (fills 2 pots), pot $12, scissors $15"]},

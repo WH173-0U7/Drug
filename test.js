@@ -131,15 +131,25 @@ const v7 = G.newState(); v7.v = 7; v7.ing.soil = 4; v7.prices.seeds = 6; G.migra
 console.log('ok prices');
 // equipment boosts production
 Math.random = () => 0.99;
-const eq = G.newState(); eq.cash = 1000; eq.base = 1; // rented house: all of this equipment fits
+const eq = G.newState(); eq.cash = 1000; eq.base = 2; // rented house: all of this equipment fits
 for (const t of ['tent', 'light', 'fan', 'dehum', 'trimmer']) assert(G.buyTool(eq, t), t);
-assert.strictEqual(G.maxPots(eq), 10, 'tent adds 4 pots');
+assert.strictEqual(G.maxPots(eq), 12, 'tent adds 4 pots');
 assert.strictEqual(G.actionMs(eq, 'trim'), G.ACTIONS.trim.ms / 3, 'trimming machine');
 eq.pots = [{ state: 'growing', growth: 0.1, water: 1, health: 1 }, { state: 'growing', growth: 0.5, water: 0, health: 1 }];
 const plain = JSON.parse(JSON.stringify(eq)); plain.tools = G.newState().tools;
 G.tick(eq, 10 * G.MIN); G.tick(plain, 10 * G.MIN);
 assert(eq.pots[0].growth > plain.pots[0].growth, 'grow light'); assert(eq.pots[1].health > plain.pots[1].health, 'fan');
 eq.drying = [{ wet: 100, remaining: G.GROW.dryMs }]; G.tick(eq, 0.6 * G.GROW.dryMs); assert.strictEqual(eq.drying[0].remaining, 0, 'dehumidifier');
+// newer equipment: multipliers, base limits, risk
+const e2 = G.newState(); e2.cash = 5000; e2.base = 2;
+assert.strictEqual(G.growMult(e2), 1); assert.strictEqual(G.yieldMult(e2), 1);
+for (const t of ['timer', 'ac', 'ph', 'nutes', 'bags', 'filter']) assert(G.buyTool(e2, t), t);
+assert(!G.buyTool(e2, 'co2'), 'CO2 needs a warehouse');
+assert(Math.abs(G.growMult(e2) - 1.21) < 1e-9); assert(Math.abs(G.yieldMult(e2) - 1.265) < 1e-9);
+assert(Math.abs(G.bustChance(e2, 'docks') - 0.04 * 0.9 * 0.85) < 1e-9, 'bags + filter lower bust risk');
+const c0 = G.newState(); assert(!G.buyTool(Object.assign(c0, { cash: 500 }), 'tent'), 'no tent in a closet');
+const v10 = G.newState(); v10.v = 10; v10.base = 1; delete v10.tools.jars; G.migrate(v10);
+assert.strictEqual(G.base(v10).id, 'house'); assert.strictEqual(v10.tools.jars, false);
 // crew: hire only trusted clients; growers do chores and get paid; runners deliver for a cut
 const cr = G.newState(); cr.walkIn = 1e12; cr.cash = 1000; cr.base = 2; cr.tools.can = cr.tools.scissors = true; // warehouse: room for crew
 G.addClient(cr, 'docks'); G.addClient(cr, 'docks');
@@ -174,10 +184,24 @@ bs.cash = 1000; assert(!G.buyTool(bs, 'tent'), 'no tent in a closet'); assert(G.
 assert.strictEqual(G.upgradeCap(bs, 'stash'), 1); bs.cash = 1e4; assert(G.buyUpgrade(bs, 'stash') && !G.buyUpgrade(bs, 'stash'), 'upgrade capped by base');
 G.addClient(bs, 'docks'); bs.clients[0].bought = 5; assert(!G.canHire(bs, 0), 'no room for crew in a closet');
 const rent0 = bs.cash; G.tick(bs, G.HOUR); assert(Math.abs(rent0 - bs.cash - 900 / 720) < 0.01, 'closet rent ~$1.25/h');
-bs.cash = 2999; assert(!G.moveUp(bs)); bs.cash = 3000; assert(G.moveUp(bs)); assert.strictEqual(G.base(bs).id, 'house'); assert.strictEqual(bs.cash, 0);
-assert(G.buyUpgrade(Object.assign(bs, { cash: 1e4 }), 'stash'), 'house raises the cap');
+bs.cash = 1499; assert(!G.moveUp(bs)); bs.cash = 1500; assert(G.moveUp(bs)); assert.strictEqual(G.base(bs).id, 'apartment'); assert.strictEqual(bs.cash, 0);
+assert(G.buyUpgrade(Object.assign(bs, { cash: 1e4 }), 'stash'), 'apartment raises the cap');
 assert.strictEqual(bs.log[1].cat, 'base'); assert(bs.log.every((l) => l.t && l.cat && l.msg), 'log entries are timestamped and tagged');
 // v9 save: placed in the smallest base that fits, log converted
 const v9 = G.newState(); v9.v = 9; delete v9.base; v9.pots = Array(5).fill({ state: 'empty' }); v9.log = ['old line'];
 G.migrate(v9); assert.strictEqual(G.base(v9).id, 'house'); assert.strictEqual(v9.log[0].msg, 'old line');
 console.log('ok bases');
+// base raid: rare, only after a bust at high heat, seizes everything at the base
+{
+  const r = G.newState(); r.base = 2; r.cash = 1000; r.heat = 0;
+  assert.strictEqual(G.baseRaidChance(r), 0); r.heat = 100; assert(Math.abs(G.baseRaidChance(r) - 0.3) < 1e-9);
+  r.tools.light = true; r.up.drip = 2; r.ing.seeds = 5; r.prod.weed = 500; r.pots = [{ state: 'growing', growth: 0.5, water: 1, health: 1 }];
+  r.drying = [{ wet: 100, remaining: 0 }]; r.workers = [{ name: 'A', role: 'grower', task: null }, { name: 'B', role: 'runner', task: null }];
+  G.baseRaid(r);
+  assert(r.prod.weed === 0 && !r.pots.length && !r.drying.length && r.ing.seeds === 0 && !r.tools.light && r.up.drip === 0, 'everything seized');
+  assert.strictEqual(r.cash, 1000); assert.deepStrictEqual(r.workers.map((w) => w.name), ['B'], 'growers arrested, runners stay');
+  // a bust at 0 heat never escalates
+  const q = G.newState(); q.prod.weed = 100; q.pots = [{ state: 'empty', growth: 0, water: 0, health: 1 }]; Math.random = () => 0;
+  G.sell(q, 'weed', 'docks', 3.5); assert(q.stats.raids === 1 && q.pots.length === 1, 'low heat: bust only');
+  console.log('ok base raid');
+}
