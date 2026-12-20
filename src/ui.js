@@ -75,6 +75,7 @@
     if (kind === 'plug') { const c = ok && Number.isInteger(n) && n <= G.PLUG_MAX ? G.plugCost(s, a, n) : 0; return [c ? `Order · ${money(c)}` : 'Order', !!c && s.cash >= c]; }
     if (kind === 'buy') { const c = ok && Number.isInteger(n) ? s.prices[a] * n : 0; return [c ? `Buy · ${money(c)}` : 'Buy', !!c && s.cash >= c]; }
     if (kind === 'shift') { const k = s.workers.findIndex((w) => w.name === b), h = n; const c = ok && Number.isInteger(h) ? G.shiftCost(s, k, h) : 0; return [c ? `${s.workers[k] && s.workers[k].shift > 0 ? 'Add' : 'Book'} ${h} h · ${money(c)}` : 'Book', !!c && G.canBook(s, k, h)]; }
+    if (kind === 'stashin') return ['Stash', G.canStash(s, qin.stashr, n)];
     if (kind === 'plugo') return ['Send', ok && Number.isInteger(n) && n <= G.plugMaxFor(s, qin.plugr)];
     if (kind === 'offer') { const r = qin[`ofr:${b}`]; return ['Offer', ok && G.canOffer(s, s.clients.findIndex((c) => c.name === b), r, n)]; }
     return ['OK', ok];
@@ -146,6 +147,7 @@
       <div><b>${money(G.powerPerDay(s) * 30)}</b><span>power / mo</span></div><div><b>${money(B.rentMonth)}</b><span>rent / mo</span></div></div>
       <div class="rentline ${s.rent.owed ? 'late' : ''}">${s.rent.owed ? `⚠️ You owe <b>${money(s.rent.owed)}</b> in bills. Paid from your cash as it comes in. Evicted in <span data-live="evict"></span> if it isn't.`
         : `Bills are monthly (real clock). Next: <b>${money(B.rentMonth)}</b> rent + <b>${money(s.rent.power)}</b> power so far, due in <span data-live="rentdue"></span>`}</div></div></div>`, !!s.rent.owed, `<span>${B.name}${s.rent.owed ? ' · ⚠️ bills owed' : ''}</span>`);
+    h += stashHtml();
     // First-time checklist: what you start with and what to do.
     if ((!s.stats.earned || !s.stats.grown) && !s.introHidden) {
       const grew = s.pots.some((p) => p.state !== 'empty') || s.drying.length || s.stats.grown > 0;
@@ -170,6 +172,19 @@
       h += label('Side job') + '<div class="list">' + item('Work a shift', `4 h of your time · +${money(G.ACTIONS.shift.pay)}. For when you're broke.`, btn('data-task="shift:0"', why ? 'Busy' : `💼 ${secs(G.ACTIONS.shift.ms)}`, !why)) + '</div>';
     }
     return h;
+  }
+  // Home › Base › Secret stash: a hiding spot measured in liters.
+  function stashHtml() {
+    const cap = G.stashCap(s), used = G.stashUsed(s), st = s.stash || {};
+    const nm = (r) => (r === 'cash' ? 'Cash' : r === 'weed' ? 'Weed' : G.PLUG[r].name), amt = (r, n) => (r === 'cash' ? money(n) : G.amount(r, n));
+    const list = ['cash', 'weed', ...Object.keys(G.PLUG)].filter((r) => st[r] > 0 || (r === 'cash' ? s.cash : s.prod[r]) > 0);
+    if (!list.includes(qin.stashr)) qin.stashr = list[0] || 'cash';
+    const r = qin.stashr, inside = Object.keys(st).filter((k) => st[k] > 0);
+    let b = `<div class="list"><div class="pad"><div class="bar thin"><i style="width:${Math.min(100, used / cap * 100)}%"></i></div>
+      <span class="sub">${used.toFixed(2)} of ${cap} L. Safe from busts, raids and robbers; can't be sold or spent until you take it out (bills can use it).<br>100 g weed ≈ 2 L · 1,000 pills ≈ 0.5 L · $10k ≈ 0.55 L</span></div>`;
+    b += inside.map((k) => item(`${nm(k)} <em>${amt(k, st[k])}</em>`, `${G.stashL(k, st[k]).toFixed(2)} L`, '')).join('');
+    if (list.length) b += `<div class="pad"><div class="qtyrow offer stashrow"><select data-q="stashr">${list.map((k) => `<option value="${k}" ${k === r ? 'selected' : ''}>${nm(k)}</option>`).join('')}</select>${qtyRow('stashin', r === 'cash' ? 100 : 10, r === 'weed' ? 0.1 : 1, 1e7, r === 'weed' ? 0.1 : 1)}${btn('data-stashtake="1"', 'Take', !!st[r], 'ghost')}</div></div>`;
+    return fold('home:stash', 'Secret stash', b + '</div>', false, `<span>${used.toFixed(1)}/${cap} L${st.cash ? ' · ' + money(st.cash) : ''}</span>`);
   }
   // Home › Property: browse listings on your phone and pick a place (no straight upgrade).
   function propertyView() {
@@ -410,7 +425,8 @@
       sec('help:heat', 'Heat & cops', [
         `<b>Undercover cops</b> pose as clients (big buyers more often). Each sale to one is riskier than the last, and you notice more 🚩 red flags the more you deal with them. Cut shady clients off. Referrals from good clients are safer.`,
         `<b>Heat</b> only rises from busts, deaths and REP over 80; more heat means more undercover cops. A big name (REP over 80) keeps heat at a floor of up to 60; only busts push it higher, where base raids get likely. It cools over time; Lawyer helps. REP climbs slower the higher it gets.`,
-        `<b>Raids:</b> above 50 heat, a bust can lead police to your base (up to 30%). They seize all product, plants, pots, supplies, equipment and upgrades. Keep the heat down.`]),
+        `<b>Raids:</b> above 50 heat, a bust can lead police to your base (up to 30%). They seize all product, plants, pots, supplies, equipment and upgrades. Keep the heat down.`,
+        `<b>Secret stash</b> (Home › Base): a hiding spot at your place, measured in liters (bigger places and the Hidden Stash upgrade give more). Drugs and cash in it are safe from busts, raids and robberies, but you can't sell or spend them until you take them out.`]),
     ].join('');
   }
 
@@ -579,6 +595,7 @@
     if (e.target.closest('[data-payplug]')) { G.payPlug(s); render(); save(); $('view').scrollTop = 1e6; return; }
     if (e.target.closest('[data-away]')) { s.away = null; save(); render(); return; }
     const pa = e.target.closest('[data-plugask]'); if (pa) { G.plugAsk(s, pa.dataset.plugask); render(); save(); $('view').scrollTop = 1e6; return; }
+    if (e.target.closest('[data-stashtake]')) { G.stashTake(s, qin.stashr, +qin.stashin); render(); save(); return; }
     const qg = e.target.closest('[data-qgo]');
     if (qg) {
       const key = qg.dataset.qgo, [kind, a, b] = key.split(':'), n = +qin[key];
@@ -586,6 +603,7 @@
       else if (kind === 'buy') G.buy(s, a, n);
       else if (kind === 'shift') G.bookShift(s, s.workers.findIndex((w) => w.name === b), n);
       else if (kind === 'plugo') { G.plugOrder(s, qin.plugr, n); $('view').scrollTop = 1e6; }
+      else if (kind === 'stashin') G.stashPut(s, qin.stashr, n);
       else if (kind === 'offer') { G.offer(s, s.clients.findIndex((c) => c.name === b), qin[`ofr:${b}`], n); $('view').scrollTop = 1e6; }
       render(); save(); return;
     }

@@ -458,3 +458,20 @@ console.log('ok bases');
   const old = JSON.parse(JSON.stringify(G.newState())); old.v = 22; delete old.unlocked; delete old.market; old.plug.seen = { mdma: 50 }; old.pots = [{ state: 'growing', growth: 0.3, water: 1, health: 1 }];
   const mg = G.migrate(old); assert(mg.unlocked.mdma && mg.unlocked.adderall && !mg.unlocked.lsd && mg.pots[0].gen && mg.plug.prices.seeds);
   console.log('ok unlocks/seeds/quality/market'); }
+// secret stash: liters of hiding space set by the place and its upgrades
+{ const st = G.newState(); st.cash = 1000; st.prod.weed = 200; st.prod.adderall = 100;
+  assert.strictEqual(G.stashCap(st), 2); assert(Math.abs(G.stashL('weed', 100) - 2) < 1e-9);
+  assert(!G.stashPut(st, 'weed', 150), "doesn't fit"); assert(G.stashPut(st, 'weed', 50)); assert(G.stashPut(st, 'cash', 500)); assert(G.stashPut(st, 'adderall', 100));
+  assert(!G.stashPut(st, 'cash', 600), 'only what you have'); assert(!G.stashPut(st, 'adderall', 0.5), 'whole pills');
+  assert.strictEqual(st.prod.weed, 150); assert.strictEqual(st.cash, 500);
+  Math.random = () => 0.99; G.raid(st); // a bust: the stash is safe
+  assert.strictEqual(st.stash.weed, 50); assert.strictEqual(st.stash.cash, 500); assert(st.prod.weed < 150 && st.cash < 500);
+  st.heat = 100; Math.random = () => 0.001; G.raid(st); assert(st.stats.baseRaids === 1 && st.prod.weed === 0 && st.stash.weed === 50, 'base raid misses the stash');
+  assert(G.stashTake(st, 'weed', 20)); assert.strictEqual(st.prod.weed, 20); assert(!G.stashTake(st, 'weed', 31));
+  // upgrades add space; moving somewhere smaller pushes the overflow back out
+  st.up.stash = 1; assert.strictEqual(G.stashCap(st), 4); st.prod.weed = 150; assert(G.stashPut(st, 'weed', 150)); st.up.stash = 0; G.stashFit(st);
+  assert(G.stashUsed(st) <= G.stashCap(st) + 1e-9 && st.prod.weed > 0);
+  // bills come out of the stash when cash runs short
+  const b = G.newState(); b.cash = 0; b.stash = { cash: 2000 }; b.rent.due = 1; G.tick(b, 1000); assert(!b.rent.owed && b.stash.cash < 2000);
+  const old = JSON.parse(JSON.stringify(G.newState())); old.v = 23; delete old.stash; assert.deepStrictEqual(G.migrate(old).stash, {});
+  console.log('ok stash'); }

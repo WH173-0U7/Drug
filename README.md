@@ -115,7 +115,7 @@ Bulky gear **covers a set number of pots per unit**, so a bigger grow needs more
 | | Curing Jars (set) | $30 | 4 pots | weed sells up to 10% higher (share of pots covered) |
 | | Vacuum Sealer | $80 | | stock stays fresh; without it stored weed slowly goes stale (−3% quality per real day, down to 70%) |
 | | Trimming Machine | $250 | | trimming 3× faster (90s → 30s) |
-| Stealth | Smell-Proof Bags | $15 | | hide your stash: a bust finds 15% less of your weed |
+| Stealth | Smell-Proof Bags | $15 | | a bust finds less of what you carry (keep 35% instead of 20%) |
 | | Carbon Filter + Fan | $150 | 8 pots | hides the grow smell: base raids up to 30% less likely (share of pots covered) |
 
 - **Drying quality:** buds dried without gear come out at 85% quality; a drying rack adds 7.5% and a dehumidifier 7.5% (100% with both). Quality sets price and REP.
@@ -191,13 +191,16 @@ Price per gram = $10 × demand × district multiplier × (0.4 + 0.6 × purity) �
 
 Dangerous filler can cause a **customer death** when you sell (see heat).
 
+### Secret stash (Home › Base)
+A hiding spot at your place, measured in liters: bedroom closet 2 L, apartment 5 L, house 15 L, warehouse 60 L, farmhouse 200 L (`BASES[].stash`), and each Hidden Stash upgrade level adds that again. Space per unit (`STASH_L`): weed 0.02 L/g, a pill or tab 0.5 ml, cash 0.055 L per $1,000. Drugs and cash in it (`s.stash`) are safe from busts, base raids (which also don't find the upgrade) and the rival-crew robbery, but can't be sold or spent until taken out; bills are the exception (rent is paid from it when cash on hand is short). Moving or getting evicted somewhere smaller brings what doesn't fit back out (`stashFit`).
+
 ### Reputation (REP, 0 to 100)
 - Each sale of product above 60% purity raises REP (+0.8 for pure weed), below 60% lowers it.
 - Higher REP means higher prices (up to 1.3×), but above 80 REP it also raises heat over time.
 - REP gains slow down the higher it gets (above 50, each sale's gain × ((100 − REP) ÷ 50)³): about REP 80 after a week of steady sales and 90 after two; 100 is rare.
 
 ### Heat (0 to 100): only three sources, on purpose
-1. **Busts:** +20 heat, lose 80% of stock (less with Hidden Stash and Smell-Proof Bags) and pay a 15% cash fine. **Busts only ever happen when you sell to an undercover cop** (see above), never from time passing or from heat alone.
+1. **Busts:** +20 heat, lose 80% of the product lying around (65% with Smell-Proof Bags) and pay 15% of the cash on hand as a fine; the secret stash is never touched. **Busts only ever happen when you sell to an undercover cop** (see above), never from time passing or from heat alone.
    - **Base raid:** if the heat was over 50 when you got busted, police may follow it back to your base (0% at 50 heat → 30% at 100, up to 30% less with Carbon Filters; shown on Home). They seize **everything at the base**: all product, plants, pots, drying buds, seeds, soil, equipment and base upgrades; growers get arrested and heat goes to 100. You keep cash, your phone, your Lawyer, clients, runners and the lease.
 2. **High reputation:** above 80 REP, a big name keeps heat at a floor of (REP − 80) × 3, max 60, minus 5 per Lawyer level. Heat creeps up to that floor at (REP − 80) × 0.6 per real hour and cools back down to it, never below. REP alone can't push heat past 60, so base raids need busts on top of a big name.
 3. **Deaths** from bad filler: +35 heat and −25 REP. (Can't happen right now, since weed can't be cut.)
@@ -210,13 +213,13 @@ Selling volume adds no heat. Heat cools by 6 per real hour (+4 per Lawyer level)
 | Faster Gear | Cooking 15% faster per level (hidden while cooking is locked) | 8 | $150 |
 | Bigger Batches | +2 units per cook (hidden while cooking is locked) | 8 | $200 |
 | Lawyer | Heat cools faster | 6 | $300 |
-| Hidden Stash | Busts take less stock | 5 | $250 |
+| Hidden Stash | Adds your place's stash space again per level (cap set by the place) | 5 | $250 |
 | Drip Irrigation | Plants stay watered 50% longer | 4 | $180 |
 
 Costs grow with each level.
 
 ### Random story events (25% chance every 10 real minutes, only while playing)
-Informant talking (names a client who talks to cops: usually right) · Rival crew hits your stash (−30% product) · Border seizure (−40% ingredients) · Celebrity scandal (demand up) · Marketplace shutdown (+$150) · Bribed cop (pay $100, −20 heat).
+Informant talking (names a client who talks to cops: usually right) · Rival crew robs you (−30% of product lying around; the secret stash is safe) · Border seizure (−40% ingredients) · Celebrity scandal (demand up) · Marketplace shutdown (+$150) · Bribed cop (pay $100, −20 heat).
 
 ### Never stuck
 - **Work a shift** (Home, shows when you have under $500): 4 hours of your time for $60.

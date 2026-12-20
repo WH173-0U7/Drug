@@ -1,6 +1,6 @@
 // Game logic (no DOM here, so it can be tested in Node).
 (function (root) {
-  const VERSION = 23; // older saves are migrated, not wiped (see migrate)
+  const VERSION = 24; // older saves are migrated, not wiped (see migrate)
   // Everything runs on the real clock (no in-game days).
   const MIN = 60000, HOUR = 60 * MIN;
   const MARKET_MS = 10 * MIN;            // prices, demand and story events refresh this often
@@ -56,7 +56,7 @@
     sealer:   { cat: 'harvest', name: 'Vacuum Sealer',       cost: 80,               desc: 'Stored weed keeps its quality (otherwise it slowly goes stale)' },
     trimmer:  { cat: 'harvest', name: 'Trimming Machine',    cost: 250,              desc: 'Trimming is 3x faster' },
     // Stealth
-    bags:     { cat: 'stealth', name: 'Smell-Proof Bags',    cost: 15,               desc: 'Hide your stash: a bust finds 15% less of your weed' },
+    bags:     { cat: 'stealth', name: 'Smell-Proof Bags',    cost: 15,               desc: 'A bust finds less of what you carry (15% more kept)' },
     filter:   { cat: 'stealth', name: 'Carbon Filter + Fan', cost: 150, covers: 8,  power: 0.38, desc: 'Kills the grow smell: base raids up to 30% less likely' },
   };
   // Power: \$ per real day per unit while it runs, at a real \$0.16/kWh: ~150 W light 15 h/day,
@@ -78,15 +78,15 @@
   const SMALL = ['laptop', 'can', 'scissors', 'scale', 'timer', 'light', 'fan', 'hygro', 'ph', 'nutes', 'rack', 'jars', 'sealer', 'bags'];
   const BASES = [
     { id: 'closet', name: 'Bedroom closet', desc: 'A rented room in a shared apartment. The closet fits a tiny grow.',
-      cost: 0, rentMonth: 900, pots: 2, crew: 0, lab: false, tools: SMALL, caps: { drip: 1, stash: 1, lawyer: 1 } },
+      cost: 0, rentMonth: 900, pots: 2, stash: 2, crew: 0, lab: false, tools: SMALL, caps: { drip: 1, stash: 1, lawyer: 1 } },
     { id: 'apartment', name: 'One-bed apartment', desc: 'Your own place. A corner of the bedroom fits a grow tent.',
-      cost: 5000, rentMonth: 1400, pots: 4, crew: 1, tents: 1, lab: false, tools: SMALL.concat(['tent', 'filter', 'dehum']), caps: { drip: 1, stash: 2, lawyer: 2 } },
+      cost: 5000, rentMonth: 1400, pots: 4, stash: 5, crew: 1, tents: 1, lab: false, tools: SMALL.concat(['tent', 'filter', 'dehum']), caps: { drip: 1, stash: 2, lawyer: 2 } },
     { id: 'house', name: 'Rented house', desc: 'A whole house: a spare room, a basement and space to convert.',
-      cost: 25000, rentMonth: 2000, pots: 8, crew: 2, tents: 2, lab: false, tools: SMALL.concat(['tent', 'filter', 'dehum', 'trimmer', 'ac']), caps: { drip: 3, stash: 3, lawyer: 4 } },
+      cost: 25000, rentMonth: 2000, pots: 8, stash: 15, crew: 2, tents: 2, lab: false, tools: SMALL.concat(['tent', 'filter', 'dehum', 'trimmer', 'ac']), caps: { drip: 3, stash: 3, lawyer: 4 } },
     { id: 'warehouse', name: 'Warehouse unit', desc: 'An industrial unit with power, space and roll-up doors.',
-      cost: 120000, rentMonth: 4500, pots: 24, crew: 4, tents: 4, lab: true, tools: null, caps: { drip: 4, stash: 5 } },
+      cost: 120000, rentMonth: 4500, pots: 24, stash: 60, crew: 4, tents: 4, lab: true, tools: null, caps: { drip: 4, stash: 5 } },
     { id: 'farm', name: 'Rural farmhouse', desc: 'Acres of privacy and a big barn. Nobody drives by.',
-      cost: 500000, rentMonth: 3000, pots: 50, crew: 6, tents: 6, lab: true, tools: null, caps: {} },
+      cost: 500000, rentMonth: 3000, pots: 50, stash: 200, crew: 6, tents: 6, lab: true, tools: null, caps: {} },
   ];
   // Your current place: the type's rules (equipment, caps, lab) with the listing's own numbers (rent, pots, crew).
   const base = (s) => (s.prop ? Object.assign({}, BASES[s.base || 0], s.prop) : BASES[s.base || 0]);
@@ -118,9 +118,53 @@
     s.cash = c2(s.cash - L.cost); s.base = L.type;
     s.prop = { name: L.name, rentMonth: L.rentMonth, pots: L.pots, crew: L.crew };
     s.rent.due = MONTH_MS; s.rent.late = 0; // move-in cost covers the first month
+    stashFit(s);
     say(s, `Moved into the ${L.name}. ${L.pots} pot spaces, rent ${cash(L.rentMonth)}/month (first month paid).`, 'base');
     return true;
   }
+  // ---- Secret stash ----
+  // A hidden spot at your place, measured in liters: the place sets the size, each Hidden Stash upgrade
+  // adds that much again. What's in it is safe from busts, raids and robberies, but you can't sell it
+  // (or spend the cash) until you take it out. Bills are the exception: you'd grab rent money from it.
+  // Space per unit, roughly real: loose weed ~0.02 L/g, a pill or tab ~0.5 ml, cash in twenties ~0.055 L per $1,000.
+  const STASH_L = { weed: 0.02, unit: 0.0005, cash: 0.000055 };
+  const stashL = (r, n) => n * (r === 'cash' ? STASH_L.cash : r === 'weed' ? STASH_L.weed : STASH_L.unit);
+  function stashCap(s) { return base(s).stash * (1 + (s.up.stash || 0)); }
+  function stashUsed(s) { return Object.entries(s.stash || {}).reduce((a, [r, n]) => a + stashL(r, n), 0); }
+  const onHand = (s, r) => (r === 'cash' ? s.cash : s.prod[r] || 0);
+  const stashOk = (r) => r === 'cash' || r === 'weed' || !!PLUG[r];
+  // Most of r that fits in the free space.
+  function stashRoom(s, r) { const free = Math.max(0, stashCap(s) - stashUsed(s)), n = free / stashL(r, 1); return r === 'cash' ? Math.floor(n * 100) / 100 : r === 'weed' ? Math.floor(n * 10) / 10 : Math.floor(n); }
+  function canStash(s, r, n) { return stashOk(r) && n > 0 && n <= onHand(s, r) + 1e-9 && n <= stashRoom(s, r) + 1e-9 && (r === 'weed' || r === 'cash' || Number.isInteger(n)); }
+  function stashPut(s, r, n) {
+    if (!canStash(s, r, n)) return false;
+    s.stash = s.stash || {};
+    if (r === 'cash') s.cash = c2(s.cash - n); else s.prod[r] = g1(s.prod[r] - n);
+    s.stash[r] = r === 'cash' ? c2((s.stash[r] || 0) + n) : g1((s.stash[r] || 0) + n);
+    return true;
+  }
+  function stashTake(s, r, n) {
+    const have = (s.stash || {})[r] || 0;
+    if (!(n > 0) || n > have + 1e-9) return false;
+    s.stash[r] = r === 'cash' ? c2(have - n) : g1(have - n);
+    if (s.stash[r] <= 0) delete s.stash[r];
+    if (r === 'cash') s.cash = c2(s.cash + n); else s.prod[r] = g1((s.prod[r] || 0) + n);
+    return true;
+  }
+  // After a move (or eviction) to a smaller place: what doesn't fit comes back out, bulkiest first.
+  function stashFit(s) {
+    let over = stashUsed(s) - stashCap(s);
+    for (const r of ['weed', ...Object.keys(PLUG), 'cash']) {
+      if (over <= 1e-9) break;
+      const have = (s.stash || {})[r] || 0; if (!have) continue;
+      const out = Math.min(have, Math.ceil(over / stashL(r, 1) * 100) / 100);
+      stashTake(s, r, r === 'cash' ? c2(out) : r === 'weed' ? Math.min(have, g1(out + 0.05)) : Math.min(have, Math.ceil(out)));
+      over = stashUsed(s) - stashCap(s);
+    }
+  }
+  // Bills: if cash on hand is short, the rest comes out of the stash.
+  function billCash(s, need) { const st = s.stash || {}, short = Math.min(c2(need - s.cash), st.cash || 0); if (short > 0) stashTake(s, 'cash', c2(short)); }
+
   // ---- Bills (real clock) ----
   // Rent and power are billed together every 30 real days, like real monthly bills. Power is metered
   // as you go. What you can't pay is owed and taken from your cash as soon as you have it. If you
@@ -130,6 +174,7 @@
   function rentClock(s, ms) {
     s.rent.power += powerPerDay(s) * ms / (24 * HOUR);
     if (s.rent.owed > 0) { // pay down what you owe as soon as there's cash
+      billCash(s, s.rent.owed);
       const pay = Math.min(s.cash, s.rent.owed);
       if (pay > 0) { s.cash = c2(s.cash - pay); s.rent.owed = c2(s.rent.owed - pay); s.stats.bills = c2((s.stats.bills || 0) + pay); }
       if (s.rent.owed > 0) {
@@ -141,7 +186,9 @@
     s.rent.due -= ms;
     if (s.rent.due > 0) return;
     s.rent.due += MONTH_MS;
-    const rent = base(s).rentMonth, power = c2(s.rent.power), bill = c2(rent + power), paid = Math.min(s.cash, bill);
+    const rent = base(s).rentMonth, power = c2(s.rent.power), bill = c2(rent + power);
+    billCash(s, bill);
+    const paid = Math.min(s.cash, bill);
     s.rent.power = 0;
     s.cash = c2(s.cash - paid); s.stats.bills = c2((s.stats.bills || 0) + paid);
     if (paid >= bill) { say(s, `Paid this month's bills: ${cash(rent)} rent + ${cash(power)} power.`, 'base'); return; }
@@ -159,6 +206,7 @@
     if (extra) { s.pots.length = keep; s.cash = c2(s.cash + extra * GROW.potCost * RESALE); }
     if (s.task && POT_JOBS.includes(s.task.kind) && s.task.pot >= keep) s.task = null;
     s.up.drip = 0; s.up.stash = 0; s.up.lawyer = Math.min(s.up.lawyer, upgradeCap(s, 'lawyer'));
+    stashFit(s); // whatever doesn't fit the closet's hiding spot comes with you in a bag
     say(s, `EVICTED from the ${from.toLowerCase()} for unpaid rent. You moved into a rented room with a closet.${extra ? ` Sold ${extra} pots you had no room for.` : ''} You still owe ${cash(s.rent.owed)}.`, 'base');
   }
 
@@ -542,7 +590,7 @@
         const c = pool[Math.floor(Math.random() * pool.length)]; c.rumor = true;
         return `Word on the street: ${who(c)} has been talking to the cops.`;
       } },
-    { id: 'rival', text: 'A rival crew hits your stash, like cartel turf wars. You lose some product.',
+    { id: 'rival', text: 'A rival crew robs you. You lose some of the product lying around (not what\'s in your secret stash).',
       run: (s) => { for (const r in s.prod) s.prod[r] = g1(s.prod[r] * 0.7); } },
     { id: 'seizure', text: 'Supplies get seized at the border. You lose some ingredients.',
       run: (s) => { for (const k in s.ing) s.ing[k] = Math.floor(s.ing[k] * 0.6); } },
@@ -558,7 +606,7 @@
     speed:  { cook: true, name: 'Faster Gear',   desc: 'Cooking finishes 15% faster', cost: (l) => Math.round(150 * Math.pow(1.8, l)), max: 8 },
     batch:  { cook: true, name: 'Bigger Batches', desc: '+2 units per cook',         cost: (l) => Math.round(200 * Math.pow(2.0, l)), max: 8 },
     lawyer: { name: 'Lawyer',         desc: 'Heat cools off faster',      cost: (l) => Math.round(300 * Math.pow(2.2, l)), max: 6 },
-    stash:  { name: 'Hidden Stash',   desc: 'Raids take less stock',      cost: (l) => Math.round(250 * Math.pow(2.0, l)), max: 5 },
+    stash:  { name: 'Hidden Stash',   desc: 'A bigger secret hiding spot: adds your place\'s stash space again',      cost: (l) => Math.round(250 * Math.pow(2.0, l)), max: 5 },
     drip:   { name: 'Drip Irrigation', desc: 'Plants stay watered 50% longer', cost: (l) => Math.round(180 * Math.pow(2.2, l)), max: 4 },
   };
 
@@ -567,7 +615,7 @@
       v: VERSION, cash: 200, heat: 0, marketClock: 0, lastSeen: Date.now(), now: Date.now(),
       walkIn: 30 * MIN, // until the next client finds you on their own
       ing: { crop: 0, supplies: 0, precursors: 0, seeds: 0, pseeds: 0, soil: 0 },
-      unlocked: { adderall: true, seeds: true }, market: {},
+      unlocked: { adderall: true, seeds: true }, market: {}, stash: {},
       prod: { weed: 5, cocaine: 0, meth: 0, adderall: 0, xanax: 0, mdma: 0, lsd: 0 }, // a little starter stash to sell while your first plants grow
       purity: { weed: 0.875, cocaine: 1, meth: 1, adderall: 1, xanax: 1, mdma: 1, lsd: 1 },
       taint: { weed: 0, cocaine: 0, meth: 0, adderall: 0, xanax: 0, mdma: 0, lsd: 0 },
@@ -707,6 +755,10 @@
       s.ing.pseeds = s.ing.pseeds || 0; s.market = {};
       for (const p of s.pots) if (p.state === 'growing' && !p.gen) p.gen = 0.9; // planted before genetics mattered
       s.v = 23;
+    }
+    if (s.v === 23) { // secret stash: a hiding spot measured in liters (the old Hidden Stash upgrade levels now add space)
+      s.stash = {};
+      s.v = 24;
     }
     return s;
   }
@@ -1300,13 +1352,14 @@
   }
 
   function raid(s) {
-    const keep = Math.min(0.9, 0.2 + 0.12 * s.up.stash + (has(s, 'bags') ? 0.15 : 0)); // share of stock the cops don't find
+    const keep = 0.2 + (has(s, 'bags') ? 0.15 : 0); // share of what's lying around the cops don't find (the secret stash is safe)
     let lost = 0;
     const lostBy = {};
     for (const r in s.prod) { const l = g1(s.prod[r] * (1 - keep)); s.prod[r] = g1(s.prod[r] - l); lostBy[r] = l; lost += l; }
     const fine = c2(s.cash * 0.15), raidRoll = Math.random() < baseRaidChance(s);
     s.cash -= fine; s.heat = Math.min(100, s.heat + 20); s.stats.raids++;
-    say(s, `BUSTED! Lost ${lostBy.weed ? grams(lostBy.weed) + ' of weed' : g1(lost) + ' product'}, paid ${cash(fine)} in fines, and the heat is on.`, 'heat');
+    const hid = Object.keys(s.stash || {}).length;
+    say(s, `BUSTED! Lost ${lostBy.weed ? grams(lostBy.weed) + ' of weed' : g1(lost) + ' product'}, paid ${cash(fine)} in fines, and the heat is on.${hid ? ' Your secret stash wasn\'t found.' : ''}`, 'heat');
     if (raidRoll) baseRaid(s);
   }
 
@@ -1322,11 +1375,11 @@
     if (s.task && !['scout', 'browse', 'shift'].includes(s.task.kind)) s.task = null;
     for (const k in s.ing) s.ing[k] = 0;
     for (const k in s.tools) s.tools[k] = 0;
-    for (const k in s.up) if (k !== 'lawyer') s.up[k] = 0;     // your lawyer isn't at the base
+    for (const k in s.up) if (k !== 'lawyer' && k !== 'stash') s.up[k] = 0; // your lawyer isn't at the base; the hiding spot wasn't found
     const caught = s.workers.filter((w) => w.role === 'grower');
     s.workers = s.workers.filter((w) => w.role !== 'grower');
     s.heat = 100; s.stats.baseRaids = (s.stats.baseRaids || 0) + 1;
-    say(s, `RAID! Police searched your ${B.name.toLowerCase()} and seized everything: all product, plants, pots, supplies, equipment and base upgrades.${caught.length ? ' ' + caught.map((w) => w.name).join(', ') + ' got arrested.' : ''}`, 'heat');
+    say(s, `RAID! Police searched your ${B.name.toLowerCase()} and seized everything: all product, plants, pots, supplies, equipment and base upgrades.${Object.keys(s.stash || {}).length ? ' They never found your secret stash.' : ''}${caught.length ? ' ' + caught.map((w) => w.name).join(', ') + ' got arrested.' : ''}`, 'heat');
   }
 
   function buyUpgrade(s, id) {
@@ -1430,7 +1483,7 @@
     s.lastSeen = now; s.now = now;
   }
 
-  const api = { SEEDS, MARKET, plugHas, unlockAt, unlockClock, grade, goods, streetMult, plugMkt, plugMaxFor, marketEvent, marketClock, plugClock, PLUG_REL, plugTrust, plugMood, plugMult, plugUnit, canFront, frontMax, takeFront, payPlug, nextText, awaySummary, upcoming, shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, PLUG_MAX, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, bigMax, slotsUsed, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, copChance, cutOff, clientName, makeListing, moveBlock, moveTo, clientMax, baseRaidChance, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
+  const api = { STASH_L, stashL, stashCap, stashUsed, stashRoom, canStash, stashPut, stashTake, stashFit, SEEDS, MARKET, plugHas, unlockAt, unlockClock, grade, goods, streetMult, plugMkt, plugMaxFor, marketEvent, marketClock, plugClock, PLUG_REL, plugTrust, plugMood, plugMult, plugUnit, canFront, frontMax, takeFront, payPlug, nextText, awaySummary, upcoming, shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, PLUG_MAX, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, bigMax, slotsUsed, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, copChance, cutOff, clientName, makeListing, moveBlock, moveTo, clientMax, baseRaidChance, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
     sell, bustChance, productPrice, buyUpgrade, tick, catchUp, batchSize, jobTime, unlocked };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);
