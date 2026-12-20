@@ -338,8 +338,8 @@ console.log('ok bases');
   Math.random = () => 0.5;
   const p = G.newState(); p.cash = 1000; p.prod.weed = 0; p.walkIn = 1e12; G.setMenu(p, 'weed', false);
   assert(!G.openItems(p, 'downtown').length, 'selling nothing, nobody to find');
-  assert.strictEqual(G.plugCost(p, 'adderall', 10), 30); assert.strictEqual(G.plugCost(p, 'adderall', 100), 240, 'bulk is cheaper');
-  assert(G.plugOrder(p, 'adderall', 50)); assert.strictEqual(p.cash, 865); assert.strictEqual(p.prod.adderall, 0, 'not here yet');
+  assert.strictEqual(G.plugCost(p, 'adderall', 10), 40); assert.strictEqual(G.plugCost(p, 'adderall', 100), 320, 'bulk is cheaper');
+  assert(G.plugOrder(p, 'adderall', 50)); assert.strictEqual(p.cash, 820); assert.strictEqual(p.prod.adderall, 0, 'not here yet');
   G.tick(p, 5 * G.HOUR); assert.strictEqual(p.prod.adderall, 50, 'dropped off'); assert(p.log.some((l) => /dropped off 50 Adderall pills/.test(l.msg)));
   assert(G.selling(p, 'adderall') && G.openItems(p, 'downtown').some(([r]) => r === 'adderall'), 'first order puts it on your menu');
   Math.random = () => 0.01; // first item in the list, no cop
@@ -398,7 +398,7 @@ console.log('ok bases');
   Math.random = () => 0.4;
   const p = G.newState(); p.cash = 20;
   assert(p.plug.name && p.plug.phone && p.plug.msgs.length === 1, 'plug says hi');
-  assert(G.plugAsk(p, 'menu') && /addy \$3\.00/.test(p.plug.msgs[p.plug.msgs.length - 2].text));
+  assert(G.plugAsk(p, 'menu') && /addy \$4\.00/.test(p.plug.msgs[p.plug.msgs.length - 2].text));
   assert(G.plugAsk(p, 'deals') && /50\+ 10% off/.test(p.plug.msgs[p.plug.msgs.length - 2].text));
   assert(!G.plugOrder(p, 'adderall', 10) && /short/.test(p.plug.msgs[p.plug.msgs.length - 1].text), 'plug tells you you are short');
   p.cash = 100; assert(G.plugOrder(p, 'adderall', 10)); G.tick(p, 5 * G.HOUR); assert.strictEqual(p.prod.adderall, 10);
@@ -485,8 +485,9 @@ console.log('ok bases');
   // upgrades add space; moving somewhere smaller pushes the overflow back out
   st.up.stash = 1; assert.strictEqual(G.stashCap(st), 4); st.prod.weed = 150; assert(G.stashPut(st, 'weed', 150)); st.up.stash = 0; G.stashFit(st);
   assert(G.stashUsed(st) <= G.stashCap(st) + 1e-9 && st.prod.weed > 0);
-  // bills come out of the stash when cash runs short
-  const b = G.newState(); b.cash = 0; b.stash = { cash: 2000 }; b.rent.due = 1; G.tick(b, 1000); assert(!b.rent.owed && b.stash.cash < 2000);
+  // bills never touch the stash: you take cash out yourself
+  const b = G.newState(); b.cash = 0; b.stash = { cash: 2000 }; b.rent.due = 1; G.tick(b, 1000); assert(b.rent.owed > 0 && b.stash.cash === 2000);
+  assert(b.log.some((l) => /in your stash/.test(l.msg)), 'bill text points at the stash');
   const old = JSON.parse(JSON.stringify(G.newState())); old.v = 23; delete old.stash; assert.deepStrictEqual(G.migrate(old).stash, {});
   console.log('ok stash'); }
 // cancel what you're doing: nothing unused is lost; a day job pays for full hours worked

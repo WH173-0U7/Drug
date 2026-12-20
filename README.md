@@ -34,8 +34,8 @@ Hidden for now: **Store** (cutting), only useful for cocaine/meth.
 | Product | Needs | Cook time | Base price | Unlocks at |
 |---|---|---|---|---|
 | Weed | grown, see Grow room | ~7 days + chores | $10 per gram | start |
-| Adderall | the plug | 2–4 h delivery | ~$5.50 a pill (costs ~$3) | start |
-| Xanax | the plug | 2–4 h delivery | ~$4 a bar (costs ~$2) | start |
+| Adderall | the plug | 2–4 h delivery | ~$8 a pill (costs ~$4) | start |
+| Xanax | the plug | 2–4 h delivery | ~$7 a bar (costs ~$3.50) | start |
 | MDMA | the plug | 2–4 h delivery | ~$14 a pill (costs ~$6) | start |
 | LSD | the plug | 2–4 h delivery | ~$7 a tab (costs ~$3) | start |
 | Cocaine | 3 Raw Crop, 1 Precursors | 14s | $140 | **locked for now** |
@@ -195,7 +195,7 @@ Dangerous filler can cause a **customer death** when you sell (see heat).
 Your current chore shows at the top with **Cancel** (**Leave early** for the day job): `cancelTask` returns unused soil or the seed, and a day job pays $15 for each full hour worked. Crew chores and plug orders can't be cancelled (the plug is already on the way).
 
 ### Secret stash (Home › Base)
-A hiding spot at your place, measured in liters: shack 2 L, apartment 5 L, house 15 L, warehouse 60 L, farmhouse 200 L (`BASES[].stash`), and each Hidden Stash upgrade level adds that again. Space per unit (`STASH_L`): weed 0.02 L/g, a pill or tab 0.5 ml, cash 0.055 L per $1,000. Drugs and cash in it (`s.stash`) are safe from busts, base raids (which also don't find the upgrade) and the rival-crew robbery, but can't be sold or spent until taken out; bills are the exception (rent is paid from it when cash on hand is short). Moving or getting evicted somewhere smaller brings what doesn't fit back out (`stashFit`).
+A hiding spot at your place, measured in liters: shack 2 L, apartment 5 L, house 15 L, warehouse 60 L, farmhouse 200 L (`BASES[].stash`), and each Hidden Stash upgrade level adds that again. Space per unit (`STASH_L`): weed 0.02 L/g, a pill or tab 0.5 ml, cash 0.055 L per $1,000. Drugs and cash in it (`s.stash`) are safe from busts, base raids (which also don't find the upgrade) and the rival-crew robbery, but can't be sold or spent until taken out. Bills are paid from cash on hand only: take stashed money out yourself to cover them (the bill text reminds you when there is some). Moving or getting evicted somewhere smaller brings what doesn't fit back out (`stashFit`).
 
 ### Reputation (REP, 0 to 100)
 - Each sale of product above 60% purity raises REP (+0.8 for pure weed), below 60% lowers it.

@@ -162,8 +162,8 @@
       over = stashUsed(s) - stashCap(s);
     }
   }
-  // Bills: if cash on hand is short, the rest comes out of the stash.
-  function billCash(s, need) { const st = s.stash || {}, short = Math.min(c2(need - s.cash), st.cash || 0); if (short > 0) stashTake(s, 'cash', c2(short)); }
+  // Bills are paid from cash on hand only: stashed money stays hidden until you take it out yourself.
+  const stashHint = (s) => ((s.stash || {}).cash ? ` (${cash(s.stash.cash)} is in your stash: take it out to pay.)` : '');
 
   // ---- Bills (real clock) ----
   // Rent and power are billed together every 30 real days, like real monthly bills. Power is metered
@@ -174,12 +174,11 @@
   function rentClock(s, ms) {
     s.rent.power += powerPerDay(s) * ms / (24 * HOUR);
     if (s.rent.owed > 0) { // pay down what you owe as soon as there's cash
-      billCash(s, s.rent.owed);
       const pay = Math.min(s.cash, s.rent.owed);
       if (pay > 0) { s.cash = c2(s.cash - pay); s.rent.owed = c2(s.rent.owed - pay); s.stats.bills = c2((s.stats.bills || 0) + pay); }
       if (s.rent.owed > 0) {
         const before = s.rent.late; s.rent.late += ms;
-        if (before < EVICT_MS - 7 * 24 * HOUR && s.rent.late >= EVICT_MS - 7 * 24 * HOUR) say(s, `Eviction notice: pay the ${cash(s.rent.owed)} you owe within 7 days or you're out.`, 'base');
+        if (before < EVICT_MS - 7 * 24 * HOUR && s.rent.late >= EVICT_MS - 7 * 24 * HOUR) say(s, `Eviction notice: pay the ${cash(s.rent.owed)} you owe within 7 days or you're out.${stashHint(s)}`, 'base');
         if (s.rent.late >= EVICT_MS) { evict(s); return; }
       } else { s.rent.late = 0; say(s, 'Back rent paid off. The landlord is off your back.', 'base'); }
     }
@@ -187,14 +186,13 @@
     if (s.rent.due > 0) return;
     s.rent.due += MONTH_MS;
     const rent = base(s).rentMonth, power = c2(s.rent.power), bill = c2(rent + power);
-    billCash(s, bill);
     const paid = Math.min(s.cash, bill);
     s.rent.power = 0;
     s.cash = c2(s.cash - paid); s.stats.bills = c2((s.stats.bills || 0) + paid);
     if (paid >= bill) { say(s, `Paid this month's bills: ${cash(rent)} rent + ${cash(power)} power.`, 'base'); return; }
     if (!s.rent.owed) s.rent.late = 0;
     s.rent.owed = c2(s.rent.owed + bill - paid);
-    say(s, `Couldn't cover this month's bills (${cash(bill)}): you owe ${cash(s.rent.owed)}. Pay it within 30 days or you're evicted.`, 'base');
+    say(s, `Couldn't cover this month's bills (${cash(bill)}): you owe ${cash(s.rent.owed)}. Pay it within 30 days or you're evicted.${stashHint(s)}`, 'base');
   }
   // Evicted: you're out with what you can carry. You land back in a shack; extra pots
   // (and their plants) are sold off, crew you have no room for walk, base fixtures stay behind.
@@ -336,9 +334,9 @@
   const PLUG_MAX = 1000; // biggest single order
   const PLUG_MS = [2 * 3600000, 4 * 3600000];                  // delivery time
   const PLUG = {
-    adderall: { name: 'Adderall', rep: 0, unit: 'pill', cost: 3, price: 5.5, cop: 0.8, desc: 'Prescription stimulant. Students call it a study drug.',
+    adderall: { name: 'Adderall', rep: 0, unit: 'pill', cost: 4, price: 8, cop: 0.8, desc: 'Prescription stimulant. Students call it a study drug.',
       qty: { user: [2, 5, 10], regular: [10, 20, 30], dealer: [100, 200], wholesale: [500, 1000] }, bias: { docks: 0.6, downtown: 1.6, uptown: 1, darkweb: 1.2 } },
-    xanax:    { name: 'Xanax',    rep: 55, unit: 'bar',  cost: 2, price: 4, cop: 1,   desc: 'Prescription sedative, sold as bars.',
+    xanax:    { name: 'Xanax',    rep: 55, unit: 'bar',  cost: 3.5, price: 7, cop: 1,   desc: 'Prescription sedative, sold as bars.',
       qty: { user: [2, 5, 10], regular: [10, 20, 30], dealer: [100, 200], wholesale: [500, 1000] }, bias: { docks: 1.4, downtown: 1.1, uptown: 0.8, darkweb: 1.2 } },
     mdma:     { name: 'MDMA',     rep: 65, unit: 'pill', cost: 6, price: 14, cop: 1.3, desc: 'Molly / ecstasy. Big on weekends and in clubs.',
       qty: { user: [1, 2, 3], regular: [5, 10], dealer: [50, 100], wholesale: [500] }, bias: { docks: 0.4, downtown: 1, uptown: 2.5, darkweb: 1.3 } },
@@ -625,7 +623,7 @@
       demand: { weed: 1, cocaine: 1, meth: 1, adderall: 1, xanax: 1, mdma: 1, lsd: 1 },
       menu: { weed: true, adderall: false, xanax: false, mdma: false, lsd: false }, // what you're selling (clients only ask for these)
       buzz: 0, // recent sales: word of mouth (fades over a few days)
-      plug: { trust: PLUG_REL.start, idle: 0, debt: null, cut: false, front: null, orders: [], seen: {}, prices: { adderall: 3, xanax: 2, mdma: 6, lsd: 3, seeds: SEEDS.seeds.cost, pseeds: SEEDS.pseeds.cost } }, // orders: [{ item, qty, eta }]; seen = biggest order per item
+      plug: { trust: PLUG_REL.start, idle: 0, debt: null, cut: false, front: null, orders: [], seen: {}, prices: { adderall: PLUG.adderall.cost, xanax: PLUG.xanax.cost, mdma: PLUG.mdma.cost, lsd: PLUG.lsd.cost, seeds: SEEDS.seeds.cost, pseeds: SEEDS.pseeds.cost } }, // orders: [{ item, qty, eta }]; seen = biggest order per item
       job: null, // { recipe, remaining }
       up: { speed: 0, batch: 0, lawyer: 0, stash: 0, drip: 0 },
       pots: [], tools: Object.fromEntries(Object.keys(TOOLS).map((k) => [k, 0])),
