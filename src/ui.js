@@ -347,8 +347,9 @@
         if (!s.workers.length) h += empty(`No crew yet. Saved contacts you trust (★, ${G.CREW.trustBuys}+ buys) can be hired from their chat. They don't live with you: book them for paid shifts when you need help.<br>Grower: ${money(R.grower.wagePerHour)}/h, does grow chores. Runner: ${money(R.runner.wagePerHour)}/h, delivers to waiting clients.`);
         s.workers.forEach((w, k) => {
           const doing = w.task ? `${ICON[w.task.kind]} ${w.task.kind === 'deliver' ? 'Delivering to ' + (s.clients.find((c) => c.name === w.task.client) ? G.who(s.clients.find((c) => c.name === w.task.client)) : w.task.client) : G.ACTIONS[w.task.kind].name} · <span data-live="wtask:${k}"></span>` : w.shift > 0 ? 'Waiting for work' : 'Off';
-          h += `<div class="pad crewrow"><div class="row"><b>${w.name} <em>${R[w.role].name} · ${money(R[w.role].wagePerHour)}/h</em></b>${btn(`data-fire="${k}"`, fireSel === w.name ? 'Sure?' : 'Let go', true, fireSel === w.name ? 'danger' : 'ghost sm')}</div>
-            <span class="sub">${w.shift > 0 ? `On shift · <span data-live="shift:${k}"></span> left · ` : ''}${doing}</span>${qtyRow(`shift:${k}:${w.name}`, 4, 1, G.CREW.maxShiftH, 1)}</div>`;
+          h += '</div>' + fold(`crew:${w.name}`, `${w.name} · ${R[w.role].name}`, `<div class="list">${`<div class="pad crewrow"><div class="row"><b>${money(R[w.role].wagePerHour)}/h <em>${R[w.role].desc}</em></b>${btn(`data-fire="${k}"`, fireSel === w.name ? 'Sure?' : 'Let go', true, fireSel === w.name ? 'danger' : 'ghost sm')}</div>
+            <span class="sub">${w.shift > 0 ? `On shift · <span data-live="shift:${k}"></span> left · ` : ''}${doing}</span>${qtyRow(`shift:${k}:${w.name}`, 4, 1, G.CREW.maxShiftH, 1)}</div>`}</div>`, false,
+            w.shift > 0 ? `<span>On shift · <span data-live="shift:${k}"></span></span>` : '<span>Off</span>') + '<div class="list">';
         });
         if (s.workers.length) h += '<p class="empty">Type hours and book: paid up front. They finish the job in hand when the shift ends.</p>';
       }
@@ -386,25 +387,33 @@
       + '<div class="list">' + (rows.map(logRow).join('') || empty('Nothing here yet.')) + '</div>';
   }
   function helpHtml() {
-    return `<div class="list help"><ul>
-      <li><b>Drugs:</b> Stock (what you have, its street price, and whether you're selling it), Pots and Drying.</li>
-      <li><b>Shop:</b> gear by what it's for: Grow (pots, soil, can, timer, lights, plant care), Harvest (cutting, drying, curing) and Dealing (scale, bags, stealth, laptop). Seeds are illegal: text your plug.</li>
-      <li><b>Weed quality</b> (Schwag, Mids, Good, Top shelf): the seeds' genetics (premium seeds unlock at REP 58), how healthy the plant stayed, and drying (rack, dehumidifier). Better weed sells for more, builds REP and gets talked about; stored weed goes stale without a vacuum sealer.</li>
-      <li><b>Market:</b> sometimes a drug dries up in town (drought: street price up, your plug charges more and caps orders) or floods in (cheap everywhere). Lasts 2–5 days; shown in Drugs › Stock.</li>
-      <li><b>Grow:</b> fill → plant → water (lasts ~1 day) → harvest after ~7 days of watered growth → dry 1 day (a rack and dehumidifier keep quality up) → trim. ~100 g per healthy plant. 1 real hour ≈ 4 days of plant life.</li>
-      <li>You do one chore at a time. A dry plant stops growing and dies after ~1 day (never while you're away).</li>
-      <li><b>Plug</b> (pinned in Clients › Chats): your supplier, a contact you text. Ask what they've got and about deals, then text an order (Adderall and seeds at first; Xanax at REP 55, LSD at 60, MDMA at 65); you pay up front and it's dropped off in 2–4 h. Your first order of something adds it to what you're selling. Something to sell while your weed grows.</li>
-      <li><b>Clients:</b> they text when they want something (users every 1–3 days, regulars weekly, big buyers every week or two) and wait a few hours for your answer. Most only want one product, and they only ask for what you're selling (toggle it at the top of Chats). Out of it? Tell them, or offer something else: they'll check back later. New numbers are unknown until you deal with them; then you can save the contact (only saved contacts can be hired). Tap <b>i</b> in a chat for their profile. Ignore 3 times and they leave. New people reach out faster the more you sell and the higher your REP; REP caps how many you can have.</li>
-      <li><b>Your base</b> (Home) sets the limits: pot space, crew, which equipment fits, upgrade caps and lab space. Rent and power are billed together every 30 real days. If you can't pay, you owe it and it comes out of your cash as money comes in; still owing 30 days later gets you evicted back to a rented room. Lights, fans, AC, dehumidifiers and carbon filters also run up the power bill while plants are growing (real rates, shown on Home). To move, browse listings on your phone (Home › Property): each place has its own price, rent and space.</li>
-      <li><b>Gear</b> (Shop › Basics / Grow / Gear): a light timer is needed to flower. Bulky gear covers a few pots per unit, so bigger grows need more units. Bigger places fit bigger gear.</li>
-      <li><b>Crew:</b> saved contacts who've bought ${G.CREW.trustBuys}+ times (★) can be hired. They don't need room at your place: book them for paid shifts (Clients › Crew, up to ${G.CREW.maxShiftH} h, paid up front). Growers do chores ($${G.CREW.roles.grower.wagePerHour}/h), runners deliver ($${G.CREW.roles.runner.wagePerHour}/h). They keep working while you're away.</li>
-      <li><b>Buyers</b> are users, regulars, dealers or wholesale, and never change. Dealers come from 40 REP and wholesale from 70 REP (more on the dark web, which needs a laptop), and only if you can supply them. Big buyers get their own slots. Bigger orders, lower price per gram.</li>
-      <li><b>Undercover cops</b> pose as clients (big buyers more often). Each sale to one is riskier than the last, and you notice more 🚩 red flags the more you deal with them. Cut shady clients off. Referrals from good clients are safer.</li>
-      <li><b>Broke?</b> Work a shift (Home) or sell gear back for half (Shop).</li>
-      <li><b>Heat</b> only rises from busts, deaths and REP over 80; more heat means more undercover cops. A big name (REP over 80) keeps heat at a floor of up to 60; only busts push it higher, where base raids get likely. It cools over time; Lawyer helps. REP climbs slower the higher it gets.</li>
-      <li><b>Raids:</b> above 50 heat, a bust can lead police to your base (up to 30%). They seize all product, plants, pots, supplies, equipment and upgrades. Keep the heat down.</li>
-      <li>Swipe left/right to change tabs.</li></ul></div>`;
+    const sec = (k, t, items) => fold(k, t, `<div class="list help"><ul>${items.map((x) => `<li>${x}</li>`).join('')}</ul></div>`, false, `<span>${items.length}</span>`);
+    return [
+      sec('help:around', 'Getting around', [
+        `<b>Drugs:</b> Stock (what you have, its street price, and whether you're selling it), Pots and Drying.`,
+        `<b>Shop:</b> gear by what it's for: Grow (pots, soil, can, timer, lights, plant care), Harvest (cutting, drying, curing) and Dealing (scale, bags, stealth, laptop). Seeds are illegal: text your plug.`,
+        `Bottom dial: roll the lower reel to change screens and the upper reel to change sections. Tap a section header to fold it open or shut.`]),
+      sec('help:grow', 'Growing', [
+        `<b>Grow:</b> fill → plant → water (lasts ~1 day) → harvest after ~7 days of watered growth → dry 1 day (a rack and dehumidifier keep quality up) → trim. ~100 g per healthy plant. 1 real hour ≈ 4 days of plant life.`,
+        `You do one chore at a time. A dry plant stops growing and dies after ~1 day (never while you're away).`,
+        `<b>Weed quality</b> (Schwag, Mids, Good, Top shelf): the seeds' genetics (premium seeds unlock at REP 58), how healthy the plant stayed, and drying (rack, dehumidifier). Better weed sells for more, builds REP and gets talked about; stored weed goes stale without a vacuum sealer.`,
+        `<b>Gear</b> (Shop › Grow / Harvest / Dealing): a light timer is needed to flower. Bulky gear covers a few pots per unit, so bigger grows need more units. Bigger places fit bigger gear.`]),
+      sec('help:sell', 'Selling', [
+        `<b>Plug</b> (pinned in Clients › Chats): your supplier, a contact you text. Ask what they've got and about deals, then text an order (Adderall and seeds at first; Xanax at REP 55, LSD at 60, MDMA at 65); you pay up front and it's dropped off in 2–4 h. Your first order of something adds it to what you're selling. Something to sell while your weed grows.`,
+        `<b>Clients:</b> they text when they want something (users every 1–3 days, regulars weekly, big buyers every week or two) and wait a few hours for your answer. Most only want one product, and they only ask for what you're selling (switch it in Drugs › Stock). Out of it? Tell them, or offer something else: they'll check back later. New numbers are unknown until you deal with them; then you can save the contact (only saved contacts can be hired). Tap <b>i</b> in a chat for their profile. Ignore 3 times and they leave. New people reach out faster the more you sell and the higher your REP; REP caps how many you can have.`,
+        `<b>Buyers</b> are users, regulars, dealers or wholesale, and never change. Dealers come from 40 REP and wholesale from 70 REP (more on the dark web, which needs a laptop), and only if you can supply them. Big buyers get their own slots. Bigger orders, lower price per gram.`,
+        `<b>Market:</b> sometimes a drug dries up in town (drought: street price up, your plug charges more and caps orders) or floods in (cheap everywhere). Lasts 2–5 days; shown in Drugs › Stock.`]),
+      sec('help:ops', 'Your operation', [
+        `<b>Your base</b> (Home) sets the limits: pot space, crew, which equipment fits, upgrade caps and lab space. Rent and power are billed together every 30 real days. If you can't pay, you owe it and it comes out of your cash as money comes in; still owing 30 days later gets you evicted back to a rented room. Lights, fans, AC, dehumidifiers and carbon filters also run up the power bill while plants are growing (real rates, shown on Home). To move, browse listings on your phone (Home › Property): each place has its own price, rent and space.`,
+        `<b>Crew:</b> saved contacts who've bought ${G.CREW.trustBuys}+ times (★) can be hired. They don't need room at your place: book them for paid shifts (Clients › Crew, up to ${G.CREW.maxShiftH} h, paid up front). Growers do chores ($${G.CREW.roles.grower.wagePerHour}/h), runners deliver ($${G.CREW.roles.runner.wagePerHour}/h). They keep working while you're away.`,
+        `<b>Broke?</b> Work a shift (Home) or sell gear back for half (Shop).`]),
+      sec('help:heat', 'Heat & cops', [
+        `<b>Undercover cops</b> pose as clients (big buyers more often). Each sale to one is riskier than the last, and you notice more 🚩 red flags the more you deal with them. Cut shady clients off. Referrals from good clients are safer.`,
+        `<b>Heat</b> only rises from busts, deaths and REP over 80; more heat means more undercover cops. A big name (REP over 80) keeps heat at a floor of up to 60; only busts push it higher, where base raids get likely. It cools over time; Lawyer helps. REP climbs slower the higher it gets.`,
+        `<b>Raids:</b> above 50 heat, a bust can lead police to your base (up to 30%). They seize all product, plants, pots, supplies, equipment and upgrades. Keep the heat down.`]),
+    ].join('');
   }
+
 
   function render() {
     $('cash').textContent = money(s.cash);

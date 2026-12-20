@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 52;
+self.BUILD = 53;
 self.NOTES = [
+  {"build": 53, "notes": ["Help is grouped into foldable topics (Getting around, Growing, Selling, Your operation, Heat & cops)", "Each crew member folds into one line showing whether they're on shift"]},
   {"build": 52, "notes": ["More compact: sections fold open and shut (tap a header). Shop groups, seeds, locked drugs, healthy pots, unknown numbers and Settings start folded; your choices are remembered"]},
   {"build": 51, "notes": ["Your plug starts with Adderall and weed seeds; Xanax, LSD and MDMA unlock as your REP grows", "Seeds come from your plug now (premium seeds unlock at REP 58)", "Weed quality: Schwag, Mids, Good, Top shelf. Seeds, plant health and drying decide it; it sets your price and clients notice", "Market droughts and floods move prices for days at a time", "Grow is now Drugs: Stock (prices, quality, what you sell), Pots, Drying", "Shop sorted by what things are for: Grow, Harvest, Dealing"]},
   {"build": 50, "notes": ["Much faster start with a bad or no connection (no more long delay before the game loads offline)"]},
