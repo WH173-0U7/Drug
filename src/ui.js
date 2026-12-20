@@ -44,7 +44,8 @@
   function busy() {
     if (!s.task) return '';
     const k = s.task.kind, where = k === 'scout' ? G.DISTRICTS[s.task.pot].name : k === 'browse' ? 'your phone' : k === 'shift' ? 'your day job' : k === 'trim' ? 'drying rack' : 'pot ' + (s.task.pot + 1);
-    return `<div class="busy"><div class="row"><span>${ICON[k]} ${G.ACTIONS[k].name} · ${where}</span><span data-live="tasktime"></span></div>
+    const stop = k === 'shift' ? `Leave early${G.shiftPaySoFar(s.task) ? ' · +' + money(G.shiftPaySoFar(s.task)) : ''}` : 'Cancel';
+    return `<div class="busy"><div class="row"><span>${ICON[k]} ${G.ACTIONS[k].name} · ${where}</span><span class="fx"><span data-live="tasktime"></span>${btn('data-canceltask="1"', stop, true, 'ghost sm')}</span></div>
       <div class="bar thin"><i data-live="taskbar"></i></div></div>`;
   }
 
@@ -611,6 +612,7 @@
     if (e.target.closest('[data-payplug]')) { G.payPlug(s); render(); save(); $('view').scrollTop = 1e6; return; }
     if (e.target.closest('[data-away]')) { s.away = null; save(); render(); return; }
     const pa = e.target.closest('[data-plugask]'); if (pa) { G.plugAsk(s, pa.dataset.plugask); render(); save(); $('view').scrollTop = 1e6; return; }
+    if (e.target.closest('[data-canceltask]')) { G.cancelTask(s); render(); save(); return; }
     if (e.target.closest('[data-low]')) { G.lieLow(s, !s.low); render(); save(); return; }
     if (e.target.closest('[data-stashtake]')) { G.stashTake(s, qin.stashr, +qin.stashin); render(); save(); return; }
     const qg = e.target.closest('[data-qgo]');

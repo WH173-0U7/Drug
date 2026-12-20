@@ -191,6 +191,9 @@ Price per gram = $10 × demand × district multiplier × (0.4 + 0.6 × purity) �
 
 Dangerous filler can cause a **customer death** when you sell (see heat).
 
+### Cancelling
+Your current chore shows at the top with **Cancel** (**Leave early** for the day job): `cancelTask` returns unused soil or the seed, and a day job pays $15 for each full hour worked. Crew chores and plug orders can't be cancelled (the plug is already on the way).
+
 ### Secret stash (Home › Base)
 A hiding spot at your place, measured in liters: bedroom closet 2 L, apartment 5 L, house 15 L, warehouse 60 L, farmhouse 200 L (`BASES[].stash`), and each Hidden Stash upgrade level adds that again. Space per unit (`STASH_L`): weed 0.02 L/g, a pill or tab 0.5 ml, cash 0.055 L per $1,000. Drugs and cash in it (`s.stash`) are safe from busts, base raids (which also don't find the upgrade) and the rival-crew robbery, but can't be sold or spent until taken out; bills are the exception (rent is paid from it when cash on hand is short). Moving or getting evicted somewhere smaller brings what doesn't fit back out (`stashFit`).
 

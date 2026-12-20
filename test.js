@@ -489,3 +489,10 @@ console.log('ok bases');
   const b = G.newState(); b.cash = 0; b.stash = { cash: 2000 }; b.rent.due = 1; G.tick(b, 1000); assert(!b.rent.owed && b.stash.cash < 2000);
   const old = JSON.parse(JSON.stringify(G.newState())); old.v = 23; delete old.stash; assert.deepStrictEqual(G.migrate(old).stash, {});
   console.log('ok stash'); }
+// cancel what you're doing: nothing unused is lost; a day job pays for full hours worked
+{ const st = G.newState(); st.ing.soil = 1; st.ing.seeds = 1; st.tools.can = 1; st.pots = [{ state: 'empty', growth: 0, water: 0, health: 1 }, { state: 'soil', growth: 0, water: 0, health: 1 }];
+  assert(G.startTask(st, 'fill', 0)); assert.strictEqual(st.ing.soil, 0.5); assert(G.cancelTask(st)); assert.strictEqual(st.ing.soil, 1); assert.strictEqual(st.pots[0].state, 'empty');
+  assert(G.startTask(st, 'plant', 1)); assert.strictEqual(st.ing.seeds, 0); G.cancelTask(st); assert.strictEqual(st.ing.seeds, 1); assert.strictEqual(st.pots[1].state, 'soil');
+  const cash0 = st.cash; assert(G.startTask(st, 'shift', 0)); G.tick(st, 2.5 * G.HOUR); G.cancelTask(st); assert.strictEqual(st.cash, cash0 + 30, '2 full hours at $15');
+  assert(!st.task && !G.cancelTask(st)); assert(G.startTask(st, 'fill', 0), 'free to do something else');
+  console.log('ok cancel'); }

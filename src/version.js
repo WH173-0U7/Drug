@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 55;
+self.BUILD = 56;
 self.NOTES = [
+  {"build": 56, "notes": ["Cancel what you're doing (top of the screen): unused soil or seeds go back, and leaving your day job early pays for the full hours worked"]},
   {"build": 55, "notes": ["Busts only cost the deal and a fine ($200 + the deal). Nothing at home is touched", "Raids now come from a police case that builds while heat is over 50, with warning signs first. Home › Heat & cops shows where it stands", "Lie low: stop dealing and cool off 3x faster", "REP climbs more smoothly above 60", "Plug orders show the total (and bulk discount) before you send"]},
   {"build": 54, "notes": ["Secret stash (Home › Base): hide a set amount of drugs or cash. Space depends on your place and the Hidden Stash upgrade. Busts, raids and robberies never find it", "A bust now takes most of what's lying around, so stash what you're not selling"]},
   {"build": 53, "notes": ["Help is grouped into foldable topics (Getting around, Growing, Selling, Your operation, Heat & cops)", "Each crew member folds into one line showing whether they're on shift"]},
