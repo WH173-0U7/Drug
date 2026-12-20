@@ -2,6 +2,7 @@
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
 self.BUILD = 60;
 self.NOTES = [
+  {"build": 60, "notes": ["Chats: the reply and order bar always sits above the dial.", "The dial hides while Settings or the away summary is open."]},
   {"build": 60, "notes": ["The dial steps aside when the menu or the away summary is open, and every screen leaves room for it at the bottom."]},
   {"build": 59, "notes": ["Adderall now sells for about $8 a pill and Xanax for about $7 a bar (the plug charges more too).", "Bills are paid from cash on hand only. Money in your stash stays put until you take it out."]},
   {"build": 58, "notes": ["Slimmer dial. Swipe up or down on it to scroll the page; the section row tucks away while you scroll down and comes back when you scroll up."]},
