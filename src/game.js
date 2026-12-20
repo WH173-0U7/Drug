@@ -150,6 +150,10 @@
   function stashPut(s, r, n) {
     if (!canStash(s, r, n)) return false;
     s.stash = s.stash || {};
+    if (r !== 'cash') { // what goes in keeps its quality (strength, risk, look, design)
+      const q = (s.stashQ = s.stashQ || {}), had = s.stash[r] || 0, old = q[r] || {}, mix = (a, b) => (had * (a == null ? b : a) + n * b) / (had + n);
+      q[r] = { purity: mix(old.purity, s.purity[r] == null ? 1 : s.purity[r]), taint: mix(old.taint, s.taint[r] || 0), look: mix(old.look, (s.look || {})[r] == null ? PILL_LOOK : s.look[r]), brand: (s.brand || {})[r] || old.brand || null };
+    }
     if (r === 'cash') s.cash = c2(s.cash - n); else s.prod[r] = g1(s.prod[r] - n);
     s.stash[r] = r === 'cash' ? c2((s.stash[r] || 0) + n) : g1((s.stash[r] || 0) + n);
     return true;
@@ -159,7 +163,13 @@
     if (!(n > 0) || n > have + 1e-9) return false;
     s.stash[r] = r === 'cash' ? c2(have - n) : g1(have - n);
     if (s.stash[r] <= 0) delete s.stash[r];
-    if (r === 'cash') s.cash = c2(s.cash + n); else s.prod[r] = g1((s.prod[r] || 0) + n);
+    if (r === 'cash') s.cash = c2(s.cash + n);
+    else {
+      const q = (s.stashQ || {})[r], empty = !(s.prod[r] > 0);
+      if (q) { addStock(s, r, n, q.purity, q.taint, q.look); if (empty && q.brand) (s.brand = s.brand || {})[r] = q.brand; }
+      else s.prod[r] = g1((s.prod[r] || 0) + n);
+      if (!s.stash[r] && s.stashQ) delete s.stashQ[r];
+    }
     return true;
   }
   // After a move (or eviction) to a smaller place: what doesn't fit comes back out, bulkiest first.
@@ -421,13 +431,20 @@
   };
   // Mix new units into a product's pool: strength (purity), risk per unit (taint) and look are averaged.
   function addStock(s, r, n, purity, taint, look) {
+    if (!(s.prod[r] > 0)) cleanPool(s, r);
     const have = Math.max(0, s.prod[r] || 0), tot = have + n;
     if (tot <= 0) return;
     s.look = s.look || {};
     s.purity[r] = (have * (s.purity[r] == null ? 1 : s.purity[r]) + n * purity) / tot;
     s.taint[r] = (have * (s.taint[r] || 0) + n * taint) / tot;
     s.look[r] = (have * (s.look[r] == null ? PILL_LOOK : s.look[r]) + n * look) / tot;
-    s.prod[r] = tot;
+    s.prod[r] = r === 'weed' ? g1(tot) : tot;
+  }
+  // A product you've run out of: forget the last batch's design, so new stock starts as what it really is.
+  function cleanPool(s, r) {
+    if (s.prod[r] > 0) return;
+    if (s.brand) delete s.brand[r];
+    if (PLUG[r]) { s.taint[r] = 0; (s.look = s.look || {})[r] = PILL_LOOK; }
   }
   // What a batch would make. b = { r, base, fill: { bulk: n, ... }, stamp, color, shape }.
   function pressPlan(s, b) {
@@ -475,14 +492,16 @@
     const plan = pressPlan(s, { ...b, fill });
     const design = { stamp: has(s, 'stamps') ? b.stamp || 'plain' : 'plain', color: plan.color, shape: b.shape || 'round' };
     let rec = b.recipe != null ? (s.recipes || []).find((x) => x.id === b.recipe) : null;
-    if (saveAs) { // save it as a recipe: the mix per 10 pills, plus the look
+    if (saveAs) { // save it as a recipe: the mix per 10 pills, plus the look (name shown as HTML, so no markup)
       s.recipes = s.recipes || [];
-      rec = { id: (s.recipeId = (s.recipeId || 0) + 1), name: String(saveAs).slice(0, 24), r: b.r, per10: Object.fromEntries(Object.entries(fill).map(([f, n]) => [f, Math.round((n / base) * 100) / 10])), ...design, batches: 0, pills: 0, sold: 0, sick: 0 };
+      rec = { id: (s.recipeId = (s.recipeId || 0) + 1), name: String(saveAs).replace(/[<>&"'`]/g, '').trim().slice(0, 24) || `Recipe ${s.recipeId}`, r: b.r, per10: Object.fromEntries(Object.entries(fill).map(([f, n]) => [f, Math.round((n / base) * 100) / 10])), ...design, batches: 0, pills: 0, sold: 0, sick: 0 };
       s.recipes.push(rec);
     }
     s.prod[b.r] = Math.max(0, s.prod[b.r] - base);
     for (const f in fill) s.ing[f] -= fill[f];
-    s.task = { kind: 'press', pot: 0, remaining: plan.ms, total: plan.ms, batch: { r: b.r, base, fill, ...design, out: plan.out, strength: plan.strength, look: plan.look, risk: plan.risk, recipe: rec ? rec.id : null, purity: s.purity[b.r] } };
+    // (the pool's brand stays while the press runs: cleanPool happens on the next delivery or batch)
+    const was = { purity: s.purity[b.r], taint: s.taint[b.r] || 0, look: (s.look || {})[b.r] == null ? PILL_LOOK : s.look[b.r], brand: (s.brand || {})[b.r] || null };
+    s.task = { kind: 'press', pot: 0, remaining: plan.ms, total: plan.ms, batch: { r: b.r, base, fill, ...design, out: plan.out, strength: plan.strength, look: plan.look, risk: plan.risk, recipe: rec ? rec.id : null, purity: was.purity, was } };
     return true;
   }
   // A saved recipe scaled to `base` pills.
@@ -501,8 +520,10 @@
     say(s, `Pressed ${B.out} ${PLUG[B.r].name} ${PLUG[B.r].unit}s${rec ? ` (${rec.name})` : ''}: strength ${Math.round(B.strength * 100)}%.`, 'grow');
   }
   function cancelPress(s, t) {
-    const B = t.batch;
-    addStock(s, B.r, B.base, B.purity == null ? 1 : B.purity, 0, PILL_LOOK);
+    const B = t.batch, w = B.was || { purity: B.purity == null ? 1 : B.purity, taint: 0, look: PILL_LOOK, brand: null };
+    const empty = !(s.prod[B.r] > 0);
+    addStock(s, B.r, B.base, w.purity, w.taint, w.look);
+    if (empty && w.brand) (s.brand = s.brand || {})[B.r] = w.brand; // the same pills back, still yours
     for (const f in B.fill) s.ing[f] = (s.ing[f] || 0) + B.fill[f];
   }
   // A sale of pills that are risky: someone may get sick (or, rarely, die). Tracked on the recipe
@@ -522,7 +543,7 @@
       return;
     }
     s.rep = Math.max(0, s.rep - PRESS.sickRep);
-    if (buyer) { buyer.wait = (buyer.wait || 0) * PRESS.sickBack + 24 * HOUR; buyer.sick = (buyer.sick || 0) + 1; msg(buyer, false, pick(['yo I got really sick off those. what was in them??', 'bro I was throwing up all night. those were bad', 'something was off with that batch. not ok', 'my friend ended up in the ER after those. wtf']), s.now); }
+    if (buyer) { buyer.sickHold = true; buyer.sick = (buyer.sick || 0) + 1; msg(buyer, false, pick(['yo I got really sick off those. what was in them??', 'bro I was throwing up all night. those were bad', 'something was off with that batch. not ok', 'my friend ended up in the ER after those. wtf']), s.now); }
     say(s, `${nm} got sick from your ${PLUG[r] ? PLUG[r].name : r}.${rec ? ` (${rec.name})` : ''}`, 'client');
   }
 
@@ -723,11 +744,12 @@
   }
 
   // Cutting agents: arbitrary game balance. danger = chance weight of an "incident" per sale.
+  // Hidden cutting (cocaine/meth, not in the game yet). Made-up names only (content rule); ids are old save keys.
   const AGENTS = {
-    babypowder: { name: 'Baby Powder',  cost: 3, danger: 0.00, blurb: 'Cheap and harmless filler' },
-    bakingsoda: { name: 'Baking Soda',  cost: 4, danger: 0.02, blurb: 'Common household filler' },
-    creatine:   { name: 'Creatine',     cost: 9, danger: 0.01, blurb: 'Pricier, customers rarely notice' },
-    sketchy:    { name: 'Sketchy Filler', cost: 1, danger: 0.35, blurb: 'Dirt cheap. Dangerous. Bad idea.' },
+    babypowder: { name: 'Cutrite',      cost: 3, danger: 0.00, blurb: 'Cheap and harmless filler' },
+    bakingsoda: { name: 'Fizzbase',     cost: 4, danger: 0.02, blurb: 'Common household filler' },
+    creatine:   { name: 'Powerline',   cost: 9, danger: 0.01, blurb: 'Pricier, customers rarely notice' },
+    sketchy:    { name: 'Street Mix', cost: 1, danger: 0.35, blurb: 'Dirt cheap. Dangerous. Bad idea.' },
   };
 
   const DISTRICTS = {
@@ -1356,6 +1378,7 @@
       if (!byRunner) say(s, `Sold ${amount(r, qty)} to ${who(c)} for ${cash(e)}.`, 'sale'); }, { byRunner }));
     if (!s.clients.includes(c)) return 0; // busted: the cop is gone, and so is the deal
     c.want = 0; c.missed = 0; c.bought = (c.bought || 0) + 1; c.wait = rnd(...tierOf(c).returnMs);
+    if (c.sickHold) { c.wait = c.wait * PRESS.sickBack + 24 * HOUR; delete c.sickHold; } // got sick: stays away much longer
     s.buzz = (s.buzz || 0) + 1; // word gets around
     // People notice what they smoke: fire gets talked about and they come back sooner; mids, not so much.
     if (isWeed(r) && s.clients.includes(c)) {
@@ -1648,6 +1671,7 @@
   function advance(s, ms, offline) {
     if (s.listings && s.listings.length) s.listings = s.listings.filter((L) => (L.expires -= ms) > 0);
     s.now = (s.now || Date.now()) + ms;
+    for (const r in PLUG) if (!(s.prod[r] > 0) && s.brand && s.brand[r]) cleanPool(s, r); // sold out: next stock starts fresh
     rentClock(s, ms);
     plugClock(s, ms);
     marketClock(s, ms);

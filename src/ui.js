@@ -199,7 +199,7 @@
     if (!list.includes(qin.stashr)) qin.stashr = list[0] || 'cash';
     const r = qin.stashr, inside = Object.keys(st).filter((k) => st[k] > 0);
     let b = `<div class="list"><div class="pad"><div class="bar thin"><i style="width:${Math.min(100, used / cap * 100)}%"></i></div>
-      <span class="sub">${used.toFixed(2)} of ${cap} L. Safe from busts, raids and robbers; can't be sold or spent until you take it out (bills can use it).<br>100 g weed ≈ 2 L · 1,000 pills ≈ 0.5 L · $10k ≈ 0.55 L</span></div>`;
+      <span class="sub">${used.toFixed(2)} of ${cap} L. Safe from busts, raids and robbers; can't be sold or spent until you take it out (bills only use cash on hand).<br>100 g weed ≈ 2 L · 1,000 pills ≈ 0.5 L · $10k ≈ 0.55 L</span></div>`;
     b += inside.map((k) => item(`${nm(k)} <em>${amt(k, st[k])}</em>`, `${G.stashL(k, st[k]).toFixed(2)} L`, '')).join('');
     if (list.length) b += `<div class="pad"><div class="qtyrow offer stashrow"><select data-q="stashr">${list.map((k) => `<option value="${k}" ${k === r ? 'selected' : ''}>${nm(k)}</option>`).join('')}</select>${qtyRow('stashin', r === 'cash' ? 100 : 10, r === 'weed' ? 0.1 : 1, 1e7, r === 'weed' ? 0.1 : 1)}${btn('data-stashtake="1"', 'Take', !!st[r], 'ghost')}</div></div>`;
     return fold('home:stash', 'Secret stash', b + '</div>', false, `<span>${used.toFixed(1)}/${cap} L${st.cash ? ' · ' + money(st.cash) : ''}</span>`);
@@ -487,7 +487,12 @@
         `<b>Grow:</b> fill → plant → water (lasts ~1 day) → harvest after ~7 days of watered growth → dry 1 day (a rack and dehumidifier keep quality up) → trim. ~100 g per healthy plant. 1 real hour ≈ 4 days of plant life.`,
         `You do one chore at a time. A dry plant stops growing and dies after ~1 day (never while you're away).`,
         `<b>Weed quality</b> (Schwag, Mids, Good, Top shelf): the seeds' genetics (premium seeds unlock at REP 58), how healthy the plant stayed, and drying (rack, dehumidifier). Better weed sells for more, builds REP and gets talked about; stored weed goes stale without a vacuum sealer.`,
-        `<b>Gear</b> (Shop › Grow / Harvest / Dealing): a light timer is needed to flower. Bulky gear covers a few pots per unit, so bigger grows need more units. Bigger places fit bigger gear.`]),
+        `<b>Gear</b> (Shop › Grow / Harvest / Dealing / Lab): a light timer is needed to flower. Bulky gear covers a few pots per unit, so bigger grows need more units. Bigger places fit bigger gear.`]),
+      sec('help:press', 'Pressing pills', [
+        `<b>Press</b> (Drugs › Press, needs a pill press from Shop › Lab): crush pills from your plug and press them again with fillers. Name a batch to save it as a recipe.`,
+        `<b>Fillers:</b> Pressadine and Calvexa make more but weaker pills, Quellex Coat makes them look better, Velorin Base (plug) makes more at full strength, Sorvane (plug) makes them much stronger but can make people sick.`,
+        `<b>Strength</b> sets the price, <b>look</b> adds to it (stamps, colors, a mixer, a convincing copy of the real pill). <b>Risk</b> only shows with test kits.`,
+        `<b>Sick clients</b> lose you REP and stay away much longer; rarely someone dies (big heat). Recipes track it: 50 sold with nobody sick makes one Proven ✓.`]),
       sec('help:sell', 'Selling', [
         `<b>Plug</b> (pinned in Clients › Chats): your supplier, a contact you text. Ask what they've got and about deals, then text an order (Adderall and seeds at first; Xanax at REP 55, LSD at 60, MDMA at 65); you pay up front and it's dropped off in 2–4 h. Your first order of something adds it to what you're selling. Something to sell while your weed grows.`,
         `<b>Clients:</b> they text when they want something, between 10 am and midnight (users every 12 h to 2 days, regulars every few days, big buyers every week or two) and wait a few hours for your answer. Most only want one product, and they only ask for what you're selling (switch it in Drugs › Stock). Out of it? Tell them, or offer something else: they'll check back later. New numbers are unknown until you deal with them; then you can save the contact (only saved contacts can be hired). Tap <b>i</b> in a chat for their profile. Ignore 3 times and they leave. New people reach out faster the more you sell and the higher your REP; REP caps how many you can have.`,

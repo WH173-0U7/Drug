@@ -590,3 +590,25 @@ console.log('ok bases');
   assert(m.v === G.VERSION && m.ing.coat === 0 && m.prices.coat === 1);
   console.log('ok filler names');
 }
+// bug check fixes: sick clients stay away longer; sold-out pills forget their design; cancel keeps the pills' own risk;
+// the stash keeps what's inside as it was; recipe names can't carry markup
+{
+  const st = G.newState(); st.prod.adderall = 50; st.tools.press = 1; st.ing.booster = 20; G.setMenu(st, 'adderall', true);
+  const c = G.addClient(st, 'docks'); c.cop = false; c.item = 'adderall'; c.items = ['adderall']; c.qty = 3; c.want = G.HOUR;
+  st.taint.adderall = 0.5; Math.random = () => 0.5; // sure to get sick, not die
+  G.sellToClient(st, st.clients.indexOf(c)); assert(c.sick === 1 && c.wait >= 24 * G.HOUR + 12 * G.HOUR * G.PRESS.sickBack - 1, 'sick: stays away much longer');
+  // sold out: the next stock is plain plug pills, not the old recipe
+  st.taint.adderall = 0; assert(G.startPress(st, { r: 'adderall', base: 10, fill: { booster: 1 } }, '<b>Hot</b>')); G.tick(st, st.task.remaining + 1000);
+  assert.strictEqual(st.recipes[0].name, 'bHot/b', 'no markup in names');
+  assert(st.brand.adderall && st.taint.adderall > 0);
+  st.prod.adderall = 0; G.tick(st, 1000); assert(!st.brand.adderall && st.taint.adderall === 0, 'sold out: design and risk forgotten');
+  // cancel gives back pills with the risk they had
+  G.addStock(st, 'adderall', 20, 1, 0.1, 0.5); const t0 = st.taint.adderall;
+  assert(G.startPress(st, { r: 'adderall', base: 20 })); assert(!(st.prod.adderall > 0)); G.cancelTask(st);
+  assert(st.prod.adderall === 20 && Math.abs(st.taint.adderall - t0) < 1e-9 && Math.abs(st.look.adderall - 0.5) < 1e-9, 'cancel: same pills back');
+  // stash: pills keep their risk while hidden, even if the pool sells out and restocks clean
+  st.stash = {}; st.base = 0; G.stashPut(st, 'adderall', 10); st.prod.adderall = 0; G.tick(st, 1000);
+  G.addStock(st, 'adderall', 10, 1, 0, G.PILL_LOOK); G.stashTake(st, 'adderall', 10);
+  assert(st.prod.adderall === 20 && Math.abs(st.taint.adderall - t0 / 2) < 1e-9, 'stash keeps their quality');
+  console.log('ok bugcheck');
+}

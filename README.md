@@ -12,10 +12,10 @@ Offline-first mobile tycoon game about running a drug business. Real drug names 
 ## What's in the game (progress so far)
 **Current focus: weed only.** Cocaine and meth are locked for now.
 
-The loop: **buy gear and supplies (Shop) → grow weed (Grow) → sell to clients (Clients) → buy upgrades.** **Everything runs on the real clock** (there are no in-game days). You start with **$200.00, a shack with room for 2 pots, 5 g of weed to sell while your first plants grow, and no gear** (50 REP, 0 heat). Money shows cents and weights show decimals. The header shows cash, bagged weed, REP and heat, plus the ☰ menu (**Settings**, **Help**). The **Activity** log (times, icons, filters) is Home › Activity. Every log entry is timestamped and tagged (💵 sale, 🌱 grow, 💬 client, 👷 crew, 🚨 heat, 📰 news, 🏠 base). A strip at the top of every screen shows the chore you're doing. Timers show hours, minutes and seconds (e.g. `2h 05m 30s`).
+The loop: **buy gear and supplies (Shop) → grow weed (Drugs) → sell to clients (Clients) → buy upgrades.** **Everything runs on the real clock** (there are no in-game days). You start with **$200.00, a shack with room for 2 pots, 5 g of weed to sell while your first plants grow, and no gear** (50 REP, 0 heat). Money shows cents and weights show decimals. The header shows cash, bagged weed, REP and heat, plus the ☰ menu (**Settings**, **Help**). The **Activity** log (times, icons, filters) is Home › Activity. Every log entry is timestamped and tagged (💵 sale, 🌱 grow, 💬 client, 👷 crew, 🚨 heat, 📰 news, 🏠 base). A strip at the top of every screen shows the chore you're doing. Timers show hours, minutes and seconds (e.g. `2h 05m 30s`).
 
 ### Tabs
-**The dial** (`src/wheel.js`): the menu is two horizontal reels floating at the bottom. The lower reel holds the 4 tabs, the upper reel the open tab's sections (Home: Base / Property / Upgrades / Activity; Grow: Pots / Drying; Shop: Supplies / Basics / Grow / Gear (harvest and stealth equipment); Clients: Chats / Contacts / Crew). The ☰ menu holds only Settings and Help. Swipe sideways to roll a reel: it's notched (sticks at each item and clicks over to the next, with a phone haptic tick per notch and a firmer click when it locks in), keeps a little momentum on a flick, and stops at its ends (each item appears once). Whatever stops in the center window opens. Tap an item to roll it there. A mostly-vertical swipe on the dial scrolls the page instead, and scrolling down tucks the section reel away (scrolling up or changing tabs brings it back). Swiping left/right on the page still changes tabs. The Android app's haptics come from a small `BurnerHaptics` bridge in `MainActivity.java` (the vibration motor's built-in tick/click effects on Android 10+, else system haptic feedback); in a browser it falls back to a short vibration where supported.
+**The dial** (`src/wheel.js`): the menu is two horizontal reels floating at the bottom. The lower reel holds the 4 tabs, the upper reel the open tab's sections (Home: Base / Property / Upgrades / Activity; Drugs: Stock / Pots / Drying / Press; Shop: Grow / Harvest / Dealing / Lab; Clients: Chats / Contacts / Crew). The ☰ menu holds only Settings and Help. Swipe sideways to roll a reel: it's notched (sticks at each item and clicks over to the next, with a phone haptic tick per notch and a firmer click when it locks in), keeps a little momentum on a flick, and stops at its ends (each item appears once). Whatever stops in the center window opens. Tap an item to roll it there. A mostly-vertical swipe on the dial scrolls the page instead, and scrolling down tucks the section reel away (scrolling up or changing tabs brings it back). Swiping left/right on the page still changes tabs. The Android app's haptics come from a small `BurnerHaptics` bridge in `MainActivity.java` (the vibration motor's built-in tick/click effects on Android 10+, else system haptic feedback); in a browser it falls back to a short vibration where supported.
 
 **While you were away:** after 15+ minutes away, `catchUp` builds `s.away` (sales, day job, bills, plug drop-offs and debts, new and lost clients, texts waiting, plants ready or dry, batches dried, crew and heat events) and the UI shows it as a card until you tap Got it. Saves record `s.lastSeen` as how far the game has actually run, so a paused app catches up instead of losing the time.
 
@@ -94,7 +94,7 @@ Your base sets the limits and drives progression. **Bills run on the real clock:
 
 Lab space is for cooking later (cocaine/meth are locked for now). Old saves were placed in the smallest base that fits their pots and crew.
 
-### Gear (Shop › Basics / Grow / Gear, real retail prices)
+### Gear (Shop › Grow / Harvest / Dealing / Lab, real retail prices)
 Bulky gear **covers a set number of pots per unit**, so a bigger grow needs more units (the Shop shows how many of your pots are covered; units cover pots in order). Small items are one per operation. Gear that doesn't fit your place goes into storage.
 
 | Group | Item | Price | Covers | Effect |
@@ -205,10 +205,10 @@ Crush pills from the plug (Adderall or Xanax) and press them again with fillers.
 **Weed can't be cut** (people don't really do that). Cutting only applies to cocaine and meth, so the Store tab is hidden while they're locked. The code is still there. Each unit of filler adds one unit of product and lowers purity (cutting 1:1 halves purity, which is still more total money).
 | Agent | Cost | Danger |
 |---|---|---|
-| Baby Powder | $3 | none |
-| Baking Soda | $4 | low |
-| Creatine | $9 | very low |
-| Sketchy Filler | $1 | high |
+| Cutrite | $3 | none |
+| Fizzbase | $4 | low |
+| Powerline | $9 | very low |
+| Street Mix | $1 | high |
 
 Dangerous filler can cause a **customer death** when you sell (see heat).
 

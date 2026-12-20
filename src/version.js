@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 64;
+self.BUILD = 65;
 self.NOTES = [
+  {"build": 65, "notes": ["Fixes: a client who gets sick from your pills now really stays away longer; once a drug sells out, new pills from your plug no longer count toward your last recipe; cancelling a press gives back the same pills you put in; pills and weed in your stash keep their quality.", "Help has a new Pressing pills topic."]},
   {"build": 64, "notes": ["Fillers have new names: Pressadine (bulk), Calvexa (binder), Velorin Base (from your plug) and Sorvane, street name \"sorv\" (from your plug). Your recipes keep working.", "New filler: Quellex Coat (Shop › Lab), a coating that makes pills shinier and better looking."]},
   {"build": 63, "notes": ["Clients text more often (users every 12 hours to 2 days) and keep normal hours: 10 am to midnight. Overnight texts come in the morning, and nobody gives up on you while you sleep.", "Early on, new people find you every couple of hours until you have a few regulars."]},
   {"build": 62, "notes": ["New: press your own pills (Drugs › Press). Crush plug pills and re-press them with fillers: bulk filler and binder make more but weaker pills, pharma-grade base makes more pills at full strength, and gray-market booster makes them stronger but can make people sick (or worse).", "Pick a logo, color and shape, save a batch as a recipe, and press it again later. Recipes track who got sick: 50 sold with nobody sick makes one Proven.", "Gear in Shop › Lab: pill press, mixer, stamps, colors, test kits.", "Weed is gone from the top bar (it's on Home and Drugs › Stock)."]},
