@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 59;
+self.BUILD = 60;
 self.NOTES = [
+  {"build": 60, "notes": ["The dial steps aside when the menu or the away summary is open, and every screen leaves room for it at the bottom."]},
   {"build": 59, "notes": ["Adderall now sells for about $8 a pill and Xanax for about $7 a bar (the plug charges more too).", "Bills are paid from cash on hand only. Money in your stash stays put until you take it out."]},
   {"build": 58, "notes": ["Slimmer dial. Swipe up or down on it to scroll the page; the section row tucks away while you scroll down and comes back when you scroll up."]},
   {"build": 57, "notes": ["New games start in a run-down shack at the edge of town ($500/mo rent)."]},

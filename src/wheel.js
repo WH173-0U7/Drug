@@ -174,6 +174,11 @@
       }, { passive: true });
     }
     const untuck = () => host.classList.remove('tucked');
+    // How much of the screen the dial covers (its height + gap from the bottom), as --dialh for the page's
+    // bottom padding and the chats' pinned reply bar, kept in step as the section reel tucks/untucks.
+    const measure = () => { const b = host.getBoundingClientRect(); if (b.height) { const h = Math.round(innerHeight - b.top) + 'px', st = document.documentElement.style; st.setProperty('--dialh', h); if (!host.classList.contains('tucked')) st.setProperty('--dialpad', h); } };
+    if (root.ResizeObserver) new ResizeObserver(measure).observe(host);
+    addEventListener('resize', measure); measure();
     return {
       setMain: (items, sel) => main.setItems(items, sel),
       untuck,

@@ -20,8 +20,7 @@ header b.warm{color:var(--warn)}header b.hot{color:var(--bad)}
 #heatbar{height:3px;background:var(--line)}
 #heatfill{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--ok),var(--warn),var(--bad));transition:width .4s ease-out;border-radius:0 2px 2px 0}
 
-main{flex:1;overflow-y:auto;padding:12px 12px calc(104px + env(safe-area-inset-bottom));touch-action:pan-y;transition:padding .3s}
-body:has(#dial.nosubs) main{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+main{flex:1;overflow-y:auto;padding:12px 12px calc(var(--dialpad,100px) + 18px);touch-action:pan-y;transition:padding .3s}
 
 .badge{display:inline-block;min-width:17px;padding:0 5px;border-radius:9px;background:var(--warn);color:#111;font-style:normal;font-size:10.5px;font-weight:700;line-height:17px;text-align:center}
 
@@ -180,7 +179,7 @@ button.tile:active{transform:scale(.96)}
 .bub{max-width:78%;align-self:flex-start;background:var(--panel2);color:var(--txt);padding:8px 12px 6px;border-radius:16px 16px 16px 5px;font-size:14px;line-height:1.3}
 .bub.me{align-self:flex-end;background:var(--acc);color:var(--acc-txt);border-radius:16px 16px 5px 16px}
 .bub i{display:block;font-style:normal;font-size:10px;opacity:.6;margin-top:2px;text-align:right}
-.actions{position:sticky;bottom:-20px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0 14px;background:linear-gradient(transparent,var(--bg) 30%)}
+.actions{position:sticky;bottom:-12px;box-shadow:0 70px 0 var(--bg);display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0 14px;background:linear-gradient(transparent,var(--bg) 30%)}
 .actions button.act:first-child{flex:1 1 100%}
 .seg .badge{margin-left:4px;vertical-align:1px}
 .selling .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
@@ -254,3 +253,7 @@ em.gr,em.mk{font-style:normal;font-size:11px;font-weight:600;padding:1px 6px;bor
 .bar.heat i{background:linear-gradient(90deg,#3dd68c,#f5a623 55%,#e5484d)}
 .busy .fx{display:flex;align-items:center;gap:8px}
 .busy [data-live="tasktime"]{white-space:nowrap}
+
+/* the dial steps aside for full-screen sheets (menu, away summary) */
+body:has(#menu:not([hidden])) #dial,body:has(#away:not([hidden])) #dial{opacity:0;pointer-events:none}
+#dial{transition:opacity .2s}
