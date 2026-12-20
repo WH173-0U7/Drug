@@ -251,3 +251,4 @@ em.gr,em.mk{font-style:normal;font-size:11px;font-weight:600;padding:1px 6px;bor
 .lbl.fold.open{margin-bottom:7px}
 .list:empty{display:none}
 .stashrow select{flex:1 1 30%;min-width:0}.stashrow .qtyrow{flex:2 1 auto}
+.bar.heat i{background:linear-gradient(90deg,#3dd68c,#f5a623 55%,#e5484d)}

@@ -76,7 +76,11 @@
     if (kind === 'buy') { const c = ok && Number.isInteger(n) ? s.prices[a] * n : 0; return [c ? `Buy · ${money(c)}` : 'Buy', !!c && s.cash >= c]; }
     if (kind === 'shift') { const k = s.workers.findIndex((w) => w.name === b), h = n; const c = ok && Number.isInteger(h) ? G.shiftCost(s, k, h) : 0; return [c ? `${s.workers[k] && s.workers[k].shift > 0 ? 'Add' : 'Book'} ${h} h · ${money(c)}` : 'Book', !!c && G.canBook(s, k, h)]; }
     if (kind === 'stashin') return ['Stash', G.canStash(s, qin.stashr, n)];
-    if (kind === 'plugo') return ['Send', ok && Number.isInteger(n) && n <= G.plugMaxFor(s, qin.plugr)];
+    if (kind === 'plugo') { // live price check before you text the order
+      const r = qin.plugr, valid = ok && Number.isInteger(n) && n <= G.plugMaxFor(s, r), c = valid ? G.plugCost(s, r, n) : 0;
+      const off = valid ? Math.round((1 - c / (G.plugUnit(s, r) * n)) * 100) : 0;
+      return [valid ? `Send · ${money(c)}${off > 0 ? ` (${off}% off)` : ''}${c > s.cash ? ' · short' : ''}` : n > G.plugMaxFor(s, r) ? `Max ${G.plugMaxFor(s, r)}` : 'Send', valid];
+    }
     if (kind === 'offer') { const r = qin[`ofr:${b}`]; return ['Offer', ok && G.canOffer(s, s.clients.findIndex((c) => c.name === b), r, n)]; }
     return ['OK', ok];
   }
@@ -123,6 +127,7 @@
     // What you can do.
     const full = G.fullOnly(c), short = q < c.qty, acts = [];
     if (rk >= 0) acts.push(`<span class="crew">🚗 ${s.workers[rk].name} is on the way · <span data-live="wtask:${rk}"></span></span>`);
+    else if (c.want > 0 && q > 0 && s.low) acts.push(btn('data-goto="home:base"', 'Lying low · no deals', false));
     else if (c.want > 0 && q > 0) acts.push(full && short ? btn(`data-client="${k}"`, `Need ${amt(c.qty)} (have ${amt(q)})`, false) : btn(`data-client="${k}"`, `Send ${short ? amt(q) : G.amount(r, c.qty)} · ${money(G.orderPrice(s, c.d, q, r))}`, true));
     if (c.want > 0 && rk < 0) {
       // Don't have it? Say so, or offer something else you've got (once per request).
@@ -147,7 +152,7 @@
       <div><b>${money(G.powerPerDay(s) * 30)}</b><span>power / mo</span></div><div><b>${money(B.rentMonth)}</b><span>rent / mo</span></div></div>
       <div class="rentline ${s.rent.owed ? 'late' : ''}">${s.rent.owed ? `⚠️ You owe <b>${money(s.rent.owed)}</b> in bills. Paid from your cash as it comes in. Evicted in <span data-live="evict"></span> if it isn't.`
         : `Bills are monthly (real clock). Next: <b>${money(B.rentMonth)}</b> rent + <b>${money(s.rent.power)}</b> power so far, due in <span data-live="rentdue"></span>`}</div></div></div>`, !!s.rent.owed, `<span>${B.name}${s.rent.owed ? ' · ⚠️ bills owed' : ''}</span>`);
-    h += stashHtml();
+    h += stashHtml() + heatHtml();
     // First-time checklist: what you start with and what to do.
     if ((!s.stats.earned || !s.stats.grown) && !s.introHidden) {
       const grew = s.pots.some((p) => p.state !== 'empty') || s.drying.length || s.stats.grown > 0;
@@ -164,7 +169,7 @@
     const tile = (go, v, t) => `<button class="tile" data-goto="${go}"><b>${v}</b><span>${t}</span></button>`;
     h += label('Overview') + '<div class="tiles">' + tile('grow:stock', `${G.grams(s.prod.weed)} <em>${G.grade(s.purity.weed)}</em>${plugStock() ? ` <em>+ ${plugStock()} pills/tabs</em>` : ''}`, 'in stock') + tile('grow:pots', `${growing}${ready ? ` <em>${ready} ready</em>` : ''}`, 'plants')
       + tile('grow:drying', s.drying.length, 'drying') + tile('clients:chats', waiting, 'clients waiting') + tile('clients:crew', `${s.workers.filter((w) => w.shift > 0).length}/${s.workers.length}`, 'crew on shift')
-      + `<div class="tile"><b>${heatTxt}</b><span>heat${G.baseRaidChance(s) ? ` · raid ${Math.round(G.baseRaidChance(s) * 100)}% if busted` : ''}</span></div></div>`;
+      + `<div class="tile" data-fold="home:heat" data-def="0"><b>${heatTxt}</b><span>heat · ${CASE_TXT[G.caseLevel(s)].toLowerCase()}${s.low ? ' · lying low' : ''}</span></div></div>`;
     h += fold('home:recent', 'Recent', '<div class="list">' + s.log.slice(0, 5).map(logRow).join('') + '</div>', true, '<button class="act sm ghost" data-goto="home:activity">All</button>');
     // A way out of zero: a legit shift for some cash.
     if (s.cash < 500) {
@@ -172,6 +177,16 @@
       h += label('Side job') + '<div class="list">' + item('Work a shift', `4 h of your time · +${money(G.ACTIONS.shift.pay)}. For when you're broke.`, btn('data-task="shift:0"', why ? 'Busy' : `💼 ${secs(G.ACTIONS.shift.ms)}`, !why)) + '</div>';
     }
     return h;
+  }
+  // Home › Base › Heat & cops: heat, what the police are doing, and lying low.
+  const CASE_TXT = ['Quiet', 'Being watched', 'Under investigation', 'Raid coming'];
+  function heatHtml() {
+    const lv = G.caseLevel(s), hot = s.heat > 50;
+    const b = `<div class="list"><div class="pad"><div class="bar thin heat"><i style="width:${Math.round(s.heat)}%"></i></div>
+      <span class="sub">Heat ${Math.round(s.heat)}/100 · Police: <b>${CASE_TXT[lv]}</b>${hot ? ' (a case builds while heat is over 50)' : lv ? ' (going cold)' : ''}.<br>
+      Busts only cost the deal and a fine. Raids hit your place when a case is complete; your secret stash is never found. Heat comes from busts, deaths and a big name (REP over 80); a Lawyer cools it faster.</span></div>
+      ${item(s.low ? 'Lying low' : 'Lie low', s.low ? 'No deals at all (you or runners). Heat cools 3× faster. Clients still text; they\'ll wait or move on.' : 'Stop dealing for a while: heat cools 3× faster.', `<button class="chip ${s.low ? 'on' : ''}" data-low="1">${s.low ? '✓ On' : 'Off'}</button>`)}</div>`;
+    return fold('home:heat', 'Heat & cops', b, lv >= 2, `<span>${Math.round(s.heat)} · ${CASE_TXT[lv]}${s.low ? ' · lying low' : ''}</span>`);
   }
   // Home › Base › Secret stash: a hiding spot measured in liters.
   function stashHtml() {
@@ -424,8 +439,9 @@
         `<b>Broke?</b> Work a shift (Home) or sell gear back for half (Shop).`]),
       sec('help:heat', 'Heat & cops', [
         `<b>Undercover cops</b> pose as clients (big buyers more often). Each sale to one is riskier than the last, and you notice more 🚩 red flags the more you deal with them. Cut shady clients off. Referrals from good clients are safer.`,
-        `<b>Heat</b> only rises from busts, deaths and REP over 80; more heat means more undercover cops. A big name (REP over 80) keeps heat at a floor of up to 60; only busts push it higher, where base raids get likely. It cools over time; Lawyer helps. REP climbs slower the higher it gets.`,
-        `<b>Raids:</b> above 50 heat, a bust can lead police to your base (up to 30%). They seize all product, plants, pots, supplies, equipment and upgrades. Keep the heat down.`,
+        `<b>Heat</b> only rises from busts, deaths and REP over 80; more heat means more undercover cops among new clients. A big name (REP over 80) keeps heat at a floor of up to 60 (a Lawyer lowers it). It cools over time; a Lawyer and lying low cool it faster. REP climbs slower the higher it gets.`,
+        `<b>Busts</b> only happen when you sell to an undercover cop: you lose that deal and pay a fine ($200 + the deal, from the cash on you). Nothing at home is touched. A runner who gets caught is arrested instead.`,
+        `<b>Raids:</b> while heat is over 50, police build a case on your place (you'll see signs: a car outside, someone asking about you). If it completes, they raid and seize all product, plants, pots, supplies, gear and upgrades (not your secret stash or Lawyer). Under 50 the case goes cold. <b>Lie low</b> (Home › Heat & cops) to stop dealing and cool off 3× faster.`,
         `<b>Secret stash</b> (Home › Base): a hiding spot at your place, measured in liters (bigger places and the Hidden Stash upgrade give more). Drugs and cash in it are safe from busts, raids and robberies, but you can't sell or spend them until you take them out.`]),
     ].join('');
   }
@@ -595,6 +611,7 @@
     if (e.target.closest('[data-payplug]')) { G.payPlug(s); render(); save(); $('view').scrollTop = 1e6; return; }
     if (e.target.closest('[data-away]')) { s.away = null; save(); render(); return; }
     const pa = e.target.closest('[data-plugask]'); if (pa) { G.plugAsk(s, pa.dataset.plugask); render(); save(); $('view').scrollTop = 1e6; return; }
+    if (e.target.closest('[data-low]')) { G.lieLow(s, !s.low); render(); save(); return; }
     if (e.target.closest('[data-stashtake]')) { G.stashTake(s, qin.stashr, +qin.stashin); render(); save(); return; }
     const qg = e.target.closest('[data-qgo]');
     if (qg) {

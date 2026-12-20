@@ -193,10 +193,10 @@ const st2 = G.newState(); st2.prod.weed = 100; st2.tools.sealer = 1; G.tick(st2,
 // stealth
 const e2 = G.newState(); e2.cash = 5000; e2.base = 2; e2.pots = Array.from({ length: 8 }, () => ({ state: 'empty', growth: 0, water: 0, health: 1 }));
 for (const t of ['bags', 'filter']) assert(G.buyTool(e2, t), t);
-{ const bz = G.newState(); bz.prod.weed = 100; bz.tools.bags = 1; G.raid(bz); const nb = G.newState(); nb.prod.weed = 100; G.raid(nb);
-  assert(Math.abs(bz.prod.weed - 35) < 0.11 && Math.abs(nb.prod.weed - 20) < 0.11, 'smell-proof bags hide 15% more from a bust'); }
-e2.heat = 100; assert(Math.abs(G.baseRaidChance(e2) - 0.3 * 0.7) < 1e-9, 'carbon filter covering all pots: raids 30% less likely');
-e2.pots.push(...e2.pots.slice()); assert(G.baseRaidChance(e2) > 0.3 * 0.7, 'filter too small for 16 pots'); e2.heat = 0;
+{ const bz = G.newState(); bz.tools.bags = 1; const cop = { cop: true, bought: 0 }; assert(Math.abs(G.bustChance(bz, cop) - G.bustChance(G.newState(), cop) * 0.8) < 1e-9, 'smell-proof bags: fewer busts'); }
+{ const f1 = G.newState(), f2 = G.newState(); f1.heat = f2.heat = 100; f2.tools.filter = 9; f2.base = 2; f2.pots = e2.pots; f1.pots = e2.pots; G.caseClock(f1, G.HOUR, true); G.caseClock(f2, G.HOUR, true);
+  assert(Math.abs(f2.case - f1.case * 0.7) < 1e-6, 'carbon filter: the case builds 30% slower'); }
+e2.pots.push(...e2.pots.slice()); assert(G.coverage(e2, 'filter') < 1, 'filter too small for 16 pots'); e2.heat = 0;
 // no scale: you over-pour ~10%
 Math.random = () => 0.99; const ns = supply(G.newState()); ns.prod.weed = 100; G.addClient(ns, 'docks'); ns.clients[0].qty = 3.5; const nq = 3.5; G.sellToClient(ns, 0);
 assert(Math.abs(ns.prod.weed - (100 - nq * 1.1)) < 0.11, 'eyeballing costs ~10% extra');
@@ -273,15 +273,29 @@ console.log('ok bases');
 // base raid: rare, only after a bust at high heat, seizes everything at the base
 {
   const r = G.newState(); r.base = 2; r.cash = 1000; r.heat = 0;
-  assert.strictEqual(G.baseRaidChance(r), 0); r.heat = 100; assert(Math.abs(G.baseRaidChance(r) - 0.3) < 1e-9);
   r.tools.light = 1; r.up.lawyer = 2; r.up.drip = 2; r.ing.seeds = 5; r.prod.weed = 500; r.pots = [{ state: 'growing', growth: 0.5, water: 1, health: 1 }];
   r.drying = [{ wet: 100, remaining: 0 }]; r.workers = [{ name: 'A', role: 'grower', task: null }, { name: 'B', role: 'runner', task: null }];
   G.baseRaid(r);
   assert(r.prod.weed === 0 && !r.pots.length && !r.drying.length && r.ing.seeds === 0 && !r.tools.light && r.up.drip === 0, 'everything seized');
   assert(r.up.lawyer === 2, 'lawyer survives'); assert.strictEqual(r.cash, 1000); assert.deepStrictEqual(r.workers.map((w) => w.name), ['B'], 'growers arrested, runners stay');
-  // a bust at 0 heat never escalates
-  const q = G.newState(); q.prod.weed = 100; q.pots = [{ state: 'empty', growth: 0, water: 0, health: 1 }]; Math.random = () => 0;
-  G.sell(q, 'weed', 'docks', 3.5, 1, { cop: true }); assert(q.stats.raids === 1 && q.pots.length === 1, 'low heat: bust only');
+  // a bust never touches home, even red hot: it costs the deal and a fine
+  const q = G.newState(); q.prod.weed = 100; q.cash = 1000; q.heat = 100; q.pots = [{ state: 'empty', growth: 0, water: 0, health: 1 }]; Math.random = () => 0;
+  const val = G.productPrice(q, 'weed', 'docks') * 3.5;
+  assert.strictEqual(G.sell(q, 'weed', 'docks', 3.5, 1, { cop: true }), 0, 'no payment'); assert(q.stats.raids === 1 && q.pots.length === 1 && !q.stats.baseRaids, 'bust only');
+  assert(Math.abs(q.prod.weed - 96.5) < 1e-9, 'lost just the deal'); assert(Math.abs(q.cash - (1000 - 200 - val)) < 0.02, 'fine: $200 + the deal');
+  const poor = G.newState(); poor.cash = 50; poor.prod.weed = 10; G.sell(poor, 'weed', 'docks', 3.5, 1, { cop: true }); assert.strictEqual(poor.cash, 0, 'fine capped at the cash you have');
+  // raids come from a police case built while heat is over 50, with signs along the way
+  const pc = G.newState(); pc.heat = 90; pc.pots = [{ state: 'empty', growth: 0, water: 0, health: 1 }]; pc.rep = 100; pc.up.lawyer = 0;
+  let hours = 0; const seen = new Set(); while (!pc.stats.baseRaids && hours < 200) { pc.heat = 90; G.tick(pc, G.HOUR); hours++; pc.log.slice(0, 20).forEach((l) => seen.add(l.msg)); }
+  assert(pc.stats.baseRaids === 1 && hours > 20 && hours < 40, 'raid after ~a day at heat 90: ' + hours);
+  assert([...seen].some((m) => /unmarked car/.test(m)) && [...seen].some((m) => /building a case/.test(m)), 'signs first');
+  assert(!pc.pots.length && pc.case === 0, 'raid seizes and resets the case');
+  const off = G.newState(); off.heat = 100; G.caseClock(off, 100 * G.HOUR, true); assert(off.case < 100 && !off.stats.baseRaids, 'no raid while away');
+  const cool = G.newState(); cool.case = 60; cool.heat = 0; G.tick(cool, 10 * G.HOUR); assert(cool.case < 50, 'cools off under 50 heat');
+  // lying low: no deals, heat cools three times as fast
+  const lw = G.newState(), nl = G.newState(); lw.heat = nl.heat = 90; G.lieLow(lw, true); G.tick(lw, G.HOUR); G.tick(nl, G.HOUR);
+  assert(Math.abs((90 - lw.heat) - 3 * (90 - nl.heat)) < 0.01);
+  G.addClient(lw, 'docks'); lw.clients[0].want = G.HOUR; lw.prod.weed = 50; assert.strictEqual(G.sellToClient(lw, 0), 0, 'no deals while lying low');
   console.log('ok base raid');
 }
 // buyer kinds: bigger fish come with REP, and only if you can supply them; a user stays a user
@@ -465,8 +479,8 @@ console.log('ok bases');
   assert(!G.stashPut(st, 'cash', 600), 'only what you have'); assert(!G.stashPut(st, 'adderall', 0.5), 'whole pills');
   assert.strictEqual(st.prod.weed, 150); assert.strictEqual(st.cash, 500);
   Math.random = () => 0.99; G.raid(st); // a bust: the stash is safe
-  assert.strictEqual(st.stash.weed, 50); assert.strictEqual(st.stash.cash, 500); assert(st.prod.weed < 150 && st.cash < 500);
-  st.heat = 100; Math.random = () => 0.001; G.raid(st); assert(st.stats.baseRaids === 1 && st.prod.weed === 0 && st.stash.weed === 50, 'base raid misses the stash');
+  assert.strictEqual(st.stash.weed, 50); assert.strictEqual(st.stash.cash, 500); assert(st.prod.weed === 150 && st.cash < 500, 'bust: fine only, product at home untouched');
+  G.baseRaid(st); assert(st.stats.baseRaids === 1 && st.prod.weed === 0 && st.stash.weed === 50, 'base raid misses the stash');
   assert(G.stashTake(st, 'weed', 20)); assert.strictEqual(st.prod.weed, 20); assert(!G.stashTake(st, 'weed', 31));
   // upgrades add space; moving somewhere smaller pushes the overflow back out
   st.up.stash = 1; assert.strictEqual(G.stashCap(st), 4); st.prod.weed = 150; assert(G.stashPut(st, 'weed', 150)); st.up.stash = 0; G.stashFit(st);

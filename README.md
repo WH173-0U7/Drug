@@ -115,8 +115,8 @@ Bulky gear **covers a set number of pots per unit**, so a bigger grow needs more
 | | Curing Jars (set) | $30 | 4 pots | weed sells up to 10% higher (share of pots covered) |
 | | Vacuum Sealer | $80 | | stock stays fresh; without it stored weed slowly goes stale (−3% quality per real day, down to 70%) |
 | | Trimming Machine | $250 | | trimming 3× faster (90s → 30s) |
-| Stealth | Smell-Proof Bags | $15 | | a bust finds less of what you carry (keep 35% instead of 20%) |
-| | Carbon Filter + Fan | $150 | 8 pots | hides the grow smell: base raids up to 30% less likely (share of pots covered) |
+| Stealth | Smell-Proof Bags | $15 | | each sale to an undercover cop is 20% less likely to end in a bust |
+| | Carbon Filter + Fan | $150 | 8 pots | hides the grow smell: a police case builds up to 30% slower (share of pots covered) |
 
 - **Drying quality:** buds dried without gear come out at 85% quality; a drying rack adds 7.5% and a dehumidifier 7.5% (100% with both). Quality sets price and REP.
 - Yield effects stack (multiply). Small gear fits anywhere; tents, carbon filter and dehumidifier need an apartment; trimming machine and AC a house; CO2 a warehouse.
@@ -197,15 +197,15 @@ A hiding spot at your place, measured in liters: bedroom closet 2 L, apartment 5
 ### Reputation (REP, 0 to 100)
 - Each sale of product above 60% purity raises REP (+0.8 for pure weed), below 60% lowers it.
 - Higher REP means higher prices (up to 1.3×), but above 80 REP it also raises heat over time.
-- REP gains slow down the higher it gets (above 50, each sale's gain × ((100 − REP) ÷ 50)³): about REP 80 after a week of steady sales and 90 after two; 100 is rare.
+- REP gains slow down the higher it gets (above 50, each sale's gain × ((100 − REP) ÷ 50)^1.5): a steady weed seller reaches about 60–75 in a month; 90+ takes a long time.
 
 ### Heat (0 to 100): only three sources, on purpose
-1. **Busts:** +20 heat, lose 80% of the product lying around (65% with Smell-Proof Bags) and pay 15% of the cash on hand as a fine; the secret stash is never touched. **Busts only ever happen when you sell to an undercover cop** (see above), never from time passing or from heat alone.
-   - **Base raid:** if the heat was over 50 when you got busted, police may follow it back to your base (0% at 50 heat → 30% at 100, up to 30% less with Carbon Filters; shown on Home). They seize **everything at the base**: all product, plants, pots, drying buds, seeds, soil, equipment and base upgrades; growers get arrested and heat goes to 100. You keep cash, your phone, your Lawyer, clients, runners and the lease.
+1. **Busts:** only when you sell to an undercover cop (never from time or heat alone). You lose that deal's product and get no payment, pay a fine of $200 + the deal's value (from cash on hand, never more than you have), and heat +20. **Nothing at home is touched.** Smell-Proof Bags make each risky sale 20% less likely to end in a bust. A runner who gets caught is arrested instead (you lose the deal, heat +10, no fine). Hiring an undercover cop: heat +20 and the police case jumps to 60.
+   - **Raids come from a police case** (`CASE`), not from busts: while heat is over 50 the case grows by (heat − 50) × 0.085 per real hour (up to 30% slower with Carbon Filters), and cools 1.5/hour under 50. Signs at 25 / 50 / 75 (Home › Heat & cops shows Quiet / Being watched / Under investigation / Raid coming). At 100 they raid: **everything at the base** is seized (product, plants, pots, drying buds, seeds, soil, equipment, base upgrades except the Lawyer and Hidden Stash); growers are arrested; heat ≥ 80, case resets. The secret stash, cash, clients and runners are kept. A case never completes while you're away (it waits at 99.9). At heat 90 a raid takes about a day.
 2. **High reputation:** above 80 REP, a big name keeps heat at a floor of (REP − 80) × 3, max 60, minus 5 per Lawyer level. Heat creeps up to that floor at (REP − 80) × 0.6 per real hour and cools back down to it, never below. REP alone can't push heat past 60, so base raids need busts on top of a big name.
 3. **Deaths** from bad filler: +35 heat and −25 REP. (Can't happen right now, since weed can't be cut.)
 
-Selling volume adds no heat. Heat cools by 6 per real hour (+4 per Lawyer level) down to the REP floor, so a bust (+20) takes about 3 hours to cool off. The bribe event also cools it.
+Selling volume adds no heat. Heat cools by 3 per real hour (+2 per Lawyer level) down to the REP floor, three times as fast while **lying low** (Home › Heat & cops: no deals by you or runners until you switch it off). The bribe event also cools it.
 
 ### Upgrades (Home › Upgrades)
 | Upgrade | Effect | Max level | First cost |

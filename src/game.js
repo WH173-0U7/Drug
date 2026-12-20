@@ -1,6 +1,6 @@
 // Game logic (no DOM here, so it can be tested in Node).
 (function (root) {
-  const VERSION = 24; // older saves are migrated, not wiped (see migrate)
+  const VERSION = 25; // older saves are migrated, not wiped (see migrate)
   // Everything runs on the real clock (no in-game days).
   const MIN = 60000, HOUR = 60 * MIN;
   const MARKET_MS = 10 * MIN;            // prices, demand and story events refresh this often
@@ -56,8 +56,8 @@
     sealer:   { cat: 'harvest', name: 'Vacuum Sealer',       cost: 80,               desc: 'Stored weed keeps its quality (otherwise it slowly goes stale)' },
     trimmer:  { cat: 'harvest', name: 'Trimming Machine',    cost: 250,              desc: 'Trimming is 3x faster' },
     // Stealth
-    bags:     { cat: 'stealth', name: 'Smell-Proof Bags',    cost: 15,               desc: 'A bust finds less of what you carry (15% more kept)' },
-    filter:   { cat: 'stealth', name: 'Carbon Filter + Fan', cost: 150, covers: 8,  power: 0.38, desc: 'Kills the grow smell: base raids up to 30% less likely' },
+    bags:     { cat: 'stealth', name: 'Smell-Proof Bags',    cost: 15,               desc: 'Less to notice on you: each sale to an undercover cop is 20% less likely to end in a bust' },
+    filter:   { cat: 'stealth', name: 'Carbon Filter + Fan', cost: 150, covers: 8,  power: 0.38, desc: 'Kills the grow smell: a police case on your place builds up to 30% slower' },
   };
   // Power: \$ per real day per unit while it runs, at a real \$0.16/kWh: ~150 W light 15 h/day,
   // ~20 W clip fan 24 h, ~1 kW AC 12 h, ~300 W dehumidifier 12 h, ~100 W inline fan 24 h.
@@ -615,7 +615,7 @@
       v: VERSION, cash: 200, heat: 0, marketClock: 0, lastSeen: Date.now(), now: Date.now(),
       walkIn: 30 * MIN, // until the next client finds you on their own
       ing: { crop: 0, supplies: 0, precursors: 0, seeds: 0, pseeds: 0, soil: 0 },
-      unlocked: { adderall: true, seeds: true }, market: {}, stash: {},
+      unlocked: { adderall: true, seeds: true }, market: {}, stash: {}, case: 0, low: false,
       prod: { weed: 5, cocaine: 0, meth: 0, adderall: 0, xanax: 0, mdma: 0, lsd: 0 }, // a little starter stash to sell while your first plants grow
       purity: { weed: 0.875, cocaine: 1, meth: 1, adderall: 1, xanax: 1, mdma: 1, lsd: 1 },
       taint: { weed: 0, cocaine: 0, meth: 0, adderall: 0, xanax: 0, mdma: 0, lsd: 0 },
@@ -759,6 +759,10 @@
     if (s.v === 23) { // secret stash: a hiding spot measured in liters (the old Hidden Stash upgrade levels now add space)
       s.stash = {};
       s.v = 24;
+    }
+    if (s.v === 24) { // busts only cost the deal and a fine; raids come from a police case built while heat is high
+      s.case = 0; s.low = false;
+      s.v = 25;
     }
     return s;
   }
@@ -1124,7 +1128,7 @@
   const fullOnly = (c) => c.tier === 'dealer' || c.tier === 'wholesale';
   function sellToClient(s, k, byRunner) {
     const c = s.clients[k], r = c ? itemOf(c) : 'weed';
-    if (!c || c.want <= 0 || !s.prod[r]) return 0;
+    if (!c || c.want <= 0 || !s.prod[r] || s.low) return 0;
     // Weed without a scale: you eyeball it and over-pour about 10%: the client pays for qty, your stock loses more.
     const pour = isWeed(r) && !has(s, 'scale') ? 1.1 : 1;
     if (DISTRICTS[c.d].laptop && !has(s, 'laptop')) return 0; // dark web orders need your laptop
@@ -1132,9 +1136,10 @@
     const qty = isWeed(r) ? g1(Math.min(c.qty, s.prod.weed / pour)) : Math.min(c.qty, Math.floor(s.prod[r])), good = s.purity[r] >= 0.8;
     if (qty <= 0) return 0;
     const extra = g1(qty * (pour - 1));
-    const earn = sell(s, r, c.d, qty, isWeed(r) ? bulk(qty) : bulkUnits(qty), c, (e) => { if (extra) s.prod.weed = Math.max(0, g1(s.prod.weed - extra)); c.spent = c2((c.spent || 0) + e); (c.got = c.got || {})[r] = g1((c.got[r] || 0) + qty); c.last = s.now; c.met = true;
+    const earn = sell(s, r, c.d, qty, isWeed(r) ? bulk(qty) : bulkUnits(qty), c, Object.assign((e) => { if (extra) s.prod.weed = Math.max(0, g1(s.prod.weed - extra)); c.spent = c2((c.spent || 0) + e); (c.got = c.got || {})[r] = g1((c.got[r] || 0) + qty); c.last = s.now; c.met = true;
       msg(c, true, `${byRunner ? 'Runner dropped off' : 'Sold'} ${amount(r, qty)} · ${cash(e)}`, s.now);
-      if (!byRunner) say(s, `Sold ${amount(r, qty)} to ${who(c)} for ${cash(e)}.`, 'sale'); });
+      if (!byRunner) say(s, `Sold ${amount(r, qty)} to ${who(c)} for ${cash(e)}.`, 'sale'); }, { byRunner }));
+    if (!s.clients.includes(c)) return 0; // busted: the cop is gone, and so is the deal
     c.want = 0; c.missed = 0; c.bought = (c.bought || 0) + 1; c.wait = rnd(...tierOf(c).returnMs);
     s.buzz = (s.buzz || 0) + 1; // word gets around
     // People notice what they smoke: fire gets talked about and they come back sooner; mids, not so much.
@@ -1239,7 +1244,7 @@
   function hire(s, k, role) {
     if (!canHire(s, k) || !CREW.roles[role]) return false;
     const c = s.clients.splice(k, 1)[0];
-    if (c.cop) { say(s, `${c.name} was an undercover cop, and you just showed them everything.`, 'heat'); raid(s); return false; }
+    if (c.cop) { s.heat = Math.min(100, s.heat + BUST.heat); s.case = Math.max(s.case || 0, 60); s.stats.raids++; say(s, `${c.name} was an undercover cop, and you just showed them everything. They know where you work: expect a raid unless you cool off fast.`, 'heat'); return false; }
     s.workers.push({ name: c.name, nick: c.nick, d: c.d, role, task: null, shift: 0 });
     say(s, `${c.name} now works for you as a ${CREW.roles[role].name.toLowerCase()}. Book them for a shift when you need help.`, 'crew');
     return true;
@@ -1318,7 +1323,7 @@
   function orderPrice(s, d, qty, r = 'weed') { return c2(productPrice(s, r, d) * qty * (isWeed(r) ? bulk(qty) : bulkUnits(qty))); }
 
   // Selling to a cop: they build a case, so each sale is riskier than the last.
-  function bustChance(s, c) { return c && c.cop ? Math.min(0.9, CLIENTS.copBust * ((c.bought || 0) + 1)) : 0; }
+  function bustChance(s, c) { return c && c.cop ? Math.min(0.9, CLIENTS.copBust * ((c.bought || 0) + 1)) * (has(s, 'bags') ? 0.8 : 1) : 0; }
   // Cut a client off: they're gone (a good way to drop someone who looks like a cop).
   function cutOff(s, k) {
     const c = s.clients[k]; if (!c) return false;
@@ -1332,40 +1337,55 @@
     qty = Math.min(qty, s.prod[r]);
     if (qty <= 0) return 0;
     const earn = c2(productPrice(s, r, d) * qty * mult);
+    // Selling to an undercover cop can end in a bust: you lose this deal (product and payment), nothing else.
+    if (buyer && buyer.cop && Math.random() < bustChance(s, buyer)) { s.prod[r] = g1(s.prod[r] - qty); bust(s, buyer, r, qty, earn, onSold && onSold.byRunner); return 0; }
     s.prod[r] = g1(s.prod[r] - qty); s.cash += earn; s.stats.earned += earn; s.stats.sales = (s.stats.sales || 0) + 1;
     if (onSold) onSold(earn); // logged before anything the sale leads to
     // Saturating the market; reputation moves per sale. Pure product earns REP, cut product costs it.
     s.demand[r] = Math.max(0.5, s.demand[r] - (PLUG[r] ? 0.003 : RECIPES[r].grams ? 0.002 : 0.02) * qty);
     const dRep = (s.purity[r] - (r === 'weed' ? 0.5 : 0.6)) * 2; // good product builds REP, slower the bigger your name already is
-    s.rep = Math.max(0, Math.min(100, s.rep + (dRep > 0 && s.rep > 50 ? dRep * Math.pow((100 - s.rep) / 50, 3) : dRep)));
+    s.rep = Math.max(0, Math.min(100, s.rep + (dRep > 0 && s.rep > 50 ? dRep * Math.pow((100 - s.rep) / 50, 1.5) : dRep)));
     if (Math.random() < s.taint[r] * Math.min(qty, 5) * 0.15) {
       s.rep = Math.max(0, s.rep - 25); s.heat = Math.min(100, s.heat + 35); s.stats.deaths = (s.stats.deaths || 0) + 1;
       say(s, 'A customer died from bad product. It made the news and the heat is on.', 'heat');
     }
-    // Busts only come from selling to an undercover cop posing as a client.
-    if (buyer && buyer.cop && Math.random() < bustChance(s, buyer)) {
-      const i = s.clients.indexOf(buyer); if (i >= 0) s.clients.splice(i, 1);
-      say(s, `${buyer.name} was an undercover cop.`, 'heat');
-      raid(s);
-    }
     return earn;
   }
 
-  function raid(s) {
-    const keep = 0.2 + (has(s, 'bags') ? 0.15 : 0); // share of what's lying around the cops don't find (the secret stash is safe)
-    let lost = 0;
-    const lostBy = {};
-    for (const r in s.prod) { const l = g1(s.prod[r] * (1 - keep)); s.prod[r] = g1(s.prod[r] - l); lostBy[r] = l; lost += l; }
-    const fine = c2(s.cash * 0.15), raidRoll = Math.random() < baseRaidChance(s);
-    s.cash -= fine; s.heat = Math.min(100, s.heat + 20); s.stats.raids++;
-    const hid = Object.keys(s.stash || {}).length;
-    say(s, `BUSTED! Lost ${lostBy.weed ? grams(lostBy.weed) + ' of weed' : g1(lost) + ' product'}, paid ${cash(fine)} in fines, and the heat is on.${hid ? ' Your secret stash wasn\'t found.' : ''}`, 'heat');
-    if (raidRoll) baseRaid(s);
+  // A bust: an undercover cop arrests you mid-deal. You lose that deal's product and payment and pay a
+  // fine ($200 + the deal's value, from the cash you have on you). Nothing at home is touched: that would
+  // take a raid (see caseClock). A runner who gets caught is arrested instead; you lose the deal only.
+  const BUST = { fineBase: 200, heat: 20, runnerHeat: 10 };
+  function bust(s, cop, r, qty, value, byRunner) {
+    const i = s.clients.indexOf(cop); if (i >= 0) s.clients.splice(i, 1);
+    s.stats.raids++; // busts (the name is historical)
+    if (byRunner) { s.heat = Math.min(100, s.heat + BUST.runnerHeat); say(s, `${cop.name} was an undercover cop. Your runner got arrested with ${amount(r, qty)}.`, 'heat'); return; }
+    const fine = c2(Math.min(s.cash, BUST.fineBase + value));
+    s.cash = c2(s.cash - fine); s.heat = Math.min(100, s.heat + BUST.heat);
+    say(s, `BUSTED! ${cop.name} was an undercover cop. They took the ${amount(r, qty)} and you paid a ${cash(fine)} fine. Nothing at home was touched, but the heat is on.`, 'heat');
   }
+  // Kept for old callers: a bust with nothing in hand.
+  function raid(s) { s.stats.raids++; const fine = c2(Math.min(s.cash, BUST.fineBase)); s.cash = c2(s.cash - fine); s.heat = Math.min(100, s.heat + BUST.heat); say(s, `BUSTED! Paid a ${cash(fine)} fine. The heat is on.`, 'heat'); }
 
-  // A bust can lead the police back to your base, but only when the heat is already high:
-  // 0% under 50 heat, rising to 30% at 100. Rolled on the heat before this bust.
-  function baseRaidChance(s) { return (s.heat <= 50 ? 0 : Math.min(0.3, (s.heat - 50) / 50 * 0.3)) * (1 - 0.3 * coverage(s, 'filter')); }
+  // ---- Police case on your place (how raids happen) ----
+  // While heat is over 50, police build a case on where you work: faster the hotter you are, slower with
+  // carbon filters. You notice signs along the way. At 100 they raid. Under 50 the case goes cold.
+  // Never reaches a raid while you're away (you get raided when you're back, if it's still building).
+  const CASE = { grow: 0.085, decay: 1.5, signs: [
+    [25, 'An unmarked car sat across the street for an hour. Might be nothing.'],
+    [50, 'A neighbor says someone was asking about you. You\'re being watched.'],
+    [75, 'Same faces, same cars. They\'re building a case. Cool it down or expect a raid.']] };
+  function caseClock(s, ms, offline) {
+    const h = ms / HOUR, before = s.case || 0;
+    if (s.heat > 50) s.case = before + (s.heat - 50) * CASE.grow * h * (1 - 0.3 * coverage(s, 'filter'));
+    else s.case = Math.max(0, before - CASE.decay * h);
+    for (const [at, text] of CASE.signs) if (before < at && s.case >= at) say(s, text, 'heat');
+    if (before >= 25 && s.case < 25 && s.heat <= 50) say(s, 'The cars outside are gone. Things have cooled off.', 'heat');
+    if (s.case >= 100) { if (offline) s.case = 99.9; else { s.case = 0; baseRaid(s); } }
+  }
+  function caseLevel(s) { const c = s.case || 0; return c < 25 ? 0 : c < 50 ? 1 : c < 75 ? 2 : 3; }
+  // Lie low: no deals at all (you, or runners) while it's on, and heat cools three times as fast.
+  function lieLow(s, on) { s.low = !!on; say(s, on ? 'Lying low: no deals until you say so. Heat cools off faster.' : 'Back in business.', 'heat'); return true; }
 
   // Base raid: everything at the base is seized. You keep your cash, your clients, your runners and the lease.
   function baseRaid(s) {
@@ -1378,7 +1398,7 @@
     for (const k in s.up) if (k !== 'lawyer' && k !== 'stash') s.up[k] = 0; // your lawyer isn't at the base; the hiding spot wasn't found
     const caught = s.workers.filter((w) => w.role === 'grower');
     s.workers = s.workers.filter((w) => w.role !== 'grower');
-    s.heat = 100; s.stats.baseRaids = (s.stats.baseRaids || 0) + 1;
+    s.heat = Math.max(s.heat, 80); s.case = 0; s.stats.baseRaids = (s.stats.baseRaids || 0) + 1;
     say(s, `RAID! Police searched your ${B.name.toLowerCase()} and seized everything: all product, plants, pots, supplies, equipment and base upgrades.${Object.keys(s.stash || {}).length ? ' They never found your secret stash.' : ''}${caught.length ? ' ' + caught.map((w) => w.name).join(', ') + ' got arrested.' : ''}`, 'heat');
   }
 
@@ -1402,12 +1422,13 @@
   // Heat per real hour. Sources: busts, deaths, and a big name on the street (REP over 80).
   // A big name keeps heat at a floor of up to 60 (REP 100); the Lawyer lowers it 5 per level.
   // Below the floor heat creeps up; above it, time and the Lawyer cool it down to the floor.
-  // Only busts and deaths push heat past 60, where base raids start to get likely.
+  // Over 50, police build a case on your place (caseClock): a big name at REP ~97+ needs a Lawyer to stay
+  // under it. Lying low triples the cool-down.
   function heatFloor(s) { return s.rep > 80 ? Math.max(0, Math.min(60, (s.rep - 80) * 3) - 5 * s.up.lawyer) : 0; }
   function heatClock(s, ms) {
     const floor = heatFloor(s), h = ms / HOUR;
     if (s.heat < floor) s.heat = Math.min(floor, s.heat + (s.rep - 80) * 0.6 * h);
-    else s.heat = Math.max(floor, s.heat - (6 + 4 * s.up.lawyer) * h);
+    else s.heat = Math.max(floor, s.heat - (3 + 2 * s.up.lawyer) * h * (s.low ? 3 : 1));
     s.heat = Math.min(100, s.heat);
   }
 
@@ -1421,6 +1442,7 @@
     unlockClock(s);
     for (const r in PLUG) if (s.prod[r] % 1) s.prod[r] = Math.floor(s.prod[r] + 1e-6); // pills and tabs come whole
     heatClock(s, ms);
+    caseClock(s, ms, offline);
     clientClock(s, ms);
     if (s.task) { s.task.remaining -= ms; if (s.task.remaining <= 0) { const t = s.task; s.task = null; finishTask(s, t); } }
     crewClock(s, ms);
@@ -1483,7 +1505,7 @@
     s.lastSeen = now; s.now = now;
   }
 
-  const api = { STASH_L, stashL, stashCap, stashUsed, stashRoom, canStash, stashPut, stashTake, stashFit, SEEDS, MARKET, plugHas, unlockAt, unlockClock, grade, goods, streetMult, plugMkt, plugMaxFor, marketEvent, marketClock, plugClock, PLUG_REL, plugTrust, plugMood, plugMult, plugUnit, canFront, frontMax, takeFront, payPlug, nextText, awaySummary, upcoming, shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, PLUG_MAX, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, bigMax, slotsUsed, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, copChance, cutOff, clientName, makeListing, moveBlock, moveTo, clientMax, baseRaidChance, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
+  const api = { STASH_L, stashL, stashCap, stashUsed, stashRoom, canStash, stashPut, stashTake, stashFit, SEEDS, MARKET, plugHas, unlockAt, unlockClock, grade, goods, streetMult, plugMkt, plugMaxFor, marketEvent, marketClock, plugClock, PLUG_REL, plugTrust, plugMood, plugMult, plugUnit, canFront, frontMax, takeFront, payPlug, nextText, awaySummary, upcoming, shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, PLUG_MAX, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, bigMax, slotsUsed, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, bust, BUST, CASE, caseClock, caseLevel, lieLow, copChance, cutOff, clientName, makeListing, moveBlock, moveTo, clientMax, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
     sell, bustChance, productPrice, buyUpgrade, tick, catchUp, batchSize, jobTime, unlocked };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);
