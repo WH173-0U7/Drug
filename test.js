@@ -579,3 +579,14 @@ console.log('ok bases');
   for (let i = 0; i < 12; i++) G.addClient(w, 'docks'); assert(G.walkInMs(w) > G.CLIENTS.fewWalkInMs, 'normal pace once you have a few');
   console.log('ok hours');
 }
+// filler names are made up; Quellex Coat is a coating (barely more pills, better look)
+{
+  const st = G.newState(); st.cash = 100; st.prod.adderall = 50; st.tools.press = 1;
+  assert.deepStrictEqual(['bulk', 'binder', 'coat', 'pbase', 'booster'].map(G.fillerName), ['Pressadine', 'Calvexa', 'Quellex Coat', 'Velorin Base', 'Sorvane']);
+  assert(G.buy(st, 'coat', 10)); assert.strictEqual(st.cash, 90);
+  const plain = G.pressPlan(st, { r: 'adderall', base: 20 }), coat = G.pressPlan(st, { r: 'adderall', base: 20, fill: { coat: 10 } });
+  assert(coat.out === 21 && coat.look > plain.look && coat.risk === 0);
+  const old = JSON.parse(JSON.stringify(G.newState())); old.v = 27; delete old.ing.coat; delete old.prices.coat; const m = G.migrate(old);
+  assert(m.v === G.VERSION && m.ing.coat === 0 && m.prices.coat === 1);
+  console.log('ok filler names');
+}

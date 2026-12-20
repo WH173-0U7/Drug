@@ -1,6 +1,6 @@
 // Game logic (no DOM here, so it can be tested in Node).
 (function (root) {
-  const VERSION = 27; // older saves are migrated, not wiped (see migrate)
+  const VERSION = 28; // older saves are migrated, not wiped (see migrate)
   // Everything runs on the real clock (no in-game days).
   const MIN = 60000, HOUR = 60 * MIN;
   const MARKET_MS = 10 * MIN;            // prices, demand and story events refresh this often
@@ -15,8 +15,10 @@
     seeds:      { name: 'Seed',             base: 12, grow: true, fixed: true, plug: true }, // from the plug now (see SEEDS)
     soil:       { name: 'Potting soil bag', base: 18, grow: true, fixed: true }, // 50 L bag, fills 2 pots
     // Pill pressing fillers sold in the shop (see FILLERS): price per scoop (one scoop makes about one pill).
-    bulk:       { name: 'Bulk filler', base: 0.5, fixed: true },
-    binder:     { name: 'Binder',      base: 1.5, fixed: true },
+    // Names are made up on purpose (medicine-sounding, not real products): see the content rule.
+    bulk:       { name: 'Pressadine',   base: 0.5, fixed: true }, // bulking powder
+    binder:     { name: 'Calvexa',      base: 1.5, fixed: true }, // binding agent
+    coat:       { name: 'Quellex Coat', base: 1,   fixed: true }, // a coating
   };
 
   // Grow room (weed). Hands-on actions take real time and you can only do one at a time.
@@ -373,8 +375,8 @@
     seeds:  { name: 'Weed seeds',    slang: 'seeds',     cost: 8,  gen: 0.8,  rep: 0,  max: 50, desc: 'Regular bag seeds. Decent weed at best.' },
     pseeds: { name: 'Premium seeds', slang: 'fem seeds', cost: 22, gen: 0.95, rep: 58, max: 50, desc: 'Feminized, known genetics. Top-shelf potential.' },
     // Rare pressing fillers only the plug can get (see FILLERS). Not seeds, but bought and stored the same way.
-    booster: { name: 'Gray-market booster', slang: 'booster', cost: 6, rep: 45, max: 40, filler: true, desc: 'A little makes pills hit much harder. Nobody knows what is really in it.' },
-    pbase:   { name: 'Pharma-grade base',   slang: 'pharma base', cost: 3, rep: 62, max: 60, filler: true, desc: 'Clean, hard to find and pricey. More pills, as strong as the real thing.' },
+    booster: { name: 'Sorvane',      slang: 'sorv', cost: 6, rep: 45, max: 40, filler: true, desc: 'A little makes pills hit much harder. Nobody knows what is really in it.' },
+    pbase:   { name: 'Velorin Base', slang: 'velorin', cost: 3, rep: 62, max: 60, filler: true, desc: 'Clean, hard to find and pricey. More pills, as strong as the real thing.' },
   };
   // What the plug will sell you: Adderall and seeds from the start; more as your REP (your name) grows.
   const plugHas = (s, r) => (!!PLUG[r] || !!SEEDS[r]) && !!(s.unlocked || {})[r];
@@ -401,6 +403,7 @@
     binder:  { vol: 1,   str: 0,   look: 0.15, tox: 0,    note: 'more pills, cleaner and harder, each one weaker' },
     pbase:   { vol: 1,   str: 1.1, look: 0.15, tox: 0,    note: 'more pills, just as strong, better looking' },
     booster: { vol: 0.2, str: 4,   look: 0,    tox: 0.06, note: 'much stronger pills, but it can make people sick' },
+    coat:    { vol: 0.1, str: 0,   look: 0.5,  tox: 0,    note: 'a coating: shinier, better looking pills, no strength' },
   };
   const fillerName = (f) => (INGREDIENTS[f] || SEEDS[f]).name;
   const PILL_LOOK = 0.85; // pills straight from the plug: the real thing
@@ -574,7 +577,7 @@
   function canFront(s, cost) { return !s.plug.debt && !s.plug.cut && cost <= frontMax(s); }
   // Your plug is a contact you text. One plug at a time; if this one ever gets burned, you'd need a new
   // one (newPlug), with a new name and number.
-  const SLANG = { adderall: 'addy', xanax: 'bars', mdma: 'molly', lsd: 'tabs', seeds: 'seeds', pseeds: 'fem seeds', booster: 'booster', pbase: 'pharma base' };
+  const SLANG = { adderall: 'addy', xanax: 'bars', mdma: 'molly', lsd: 'tabs', seeds: 'seeds', pseeds: 'fem seeds', booster: 'sorv', pbase: 'velorin' };
   function newPlug(s) {
     const id = clientName(s);
     Object.assign(s.plug, { name: id.name, nick: id.nick, sex: id.sex, phone: id.phone, msgs: [], unread: true, since: s.now || Date.now(), trust: PLUG_REL.start, idle: 0, debt: null, cut: false, front: null });
@@ -769,7 +772,7 @@
     const st = {
       v: VERSION, cash: 200, heat: 0, marketClock: 0, lastSeen: Date.now(), now: Date.now(),
       walkIn: 30 * MIN, // until the next client finds you on their own
-      ing: { crop: 0, supplies: 0, precursors: 0, seeds: 0, pseeds: 0, soil: 0, bulk: 0, binder: 0, booster: 0, pbase: 0 },
+      ing: { crop: 0, supplies: 0, precursors: 0, seeds: 0, pseeds: 0, soil: 0, bulk: 0, binder: 0, coat: 0, booster: 0, pbase: 0 },
       look: {}, brand: {}, recipes: [], recipeId: 0, // pressed pills: pool look, current design per drug, saved recipes
       unlocked: { adderall: true, seeds: true }, market: {}, stash: {}, case: 0, low: false,
       prod: { weed: 5, cocaine: 0, meth: 0, adderall: 0, xanax: 0, mdma: 0, lsd: 0 }, // a little starter stash to sell while your first plants grow
@@ -777,7 +780,7 @@
       taint: { weed: 0, cocaine: 0, meth: 0, adderall: 0, xanax: 0, mdma: 0, lsd: 0 },
       agents: { babypowder: 0, bakingsoda: 0, creatine: 0, sketchy: 0 },
       rep: 50,
-      prices: { crop: 8, supplies: 14, precursors: 25, seeds: 12, soil: 18, bulk: INGREDIENTS.bulk.base, binder: INGREDIENTS.binder.base },
+      prices: { crop: 8, supplies: 14, precursors: 25, seeds: 12, soil: 18, bulk: INGREDIENTS.bulk.base, binder: INGREDIENTS.binder.base, coat: INGREDIENTS.coat.base },
       demand: { weed: 1, cocaine: 1, meth: 1, adderall: 1, xanax: 1, mdma: 1, lsd: 1 },
       menu: { weed: true, adderall: false, xanax: false, mdma: false, lsd: false }, // what you're selling (clients only ask for these)
       buzz: 0, // recent sales: word of mouth (fades over a few days)
@@ -930,6 +933,10 @@
       s.look = s.look || {}; s.brand = s.brand || {}; s.recipes = s.recipes || []; s.recipeId = s.recipeId || 0;
       for (const r of ['booster', 'pbase']) { if (s.rep >= SEEDS[r].rep) s.unlocked[r] = true; s.plug.prices[r] = SEEDS[r].cost; }
       s.v = 27;
+    }
+    if (s.v === 27) { // fillers renamed (same ids) and a new coating, Quellex Coat
+      s.ing.coat = s.ing.coat || 0; s.prices.coat = INGREDIENTS.coat.base;
+      s.v = 28;
     }
     return s;
   }

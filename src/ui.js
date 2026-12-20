@@ -261,7 +261,7 @@
     return `<span class="pill p-${d.shape || 'round'}" style="--pc:${PILL_COLORS[d.color] || PILL_COLORS.white}">${sym}</span>`;
   }
   const pc100 = (x) => Math.round(x * 100) + '%';
-  const fillerOk = (f) => f in G.INGREDIENTS || G.plugHas(s, f) || s.ing[f] > 0; // shop fillers always; plug ones once unlocked
+  const fillerOk = (f) => s.ing[f] > 0 || +qin['pr:f:' + f] > 0; // only fillers you have (the form stays short)
   function prBatch() {
     const fill = {}; for (const f in G.FILLERS) fill[f] = Math.max(0, Math.floor(+qin['pr:f:' + f] || 0));
     return { r: qin['pr:r'] || 'adderall', base: Math.floor(+qin['pr:base'] || 0), fill, stamp: qin['pr:stamp'] || 'plain', color: qin['pr:color'] || 'white', shape: qin['pr:shape'] || 'round' };
@@ -283,6 +283,7 @@
     let f = `<div class="pad prform">
       <div class="prrow"><span>Pills in</span>${sel('pr:r', drugs.map((d) => [d, `${G.PLUG[d].name} (${Math.floor(s.prod[d] || 0)})`]))}${num('pr:base', 20, 500)}</div>`;
     for (const k in G.FILLERS) if (fillerOk(k)) f += `<div class="prrow"><span>${G.fillerName(k)} <em class="dim">${s.ing[k] || 0}</em><small>${G.FILLERS[k].note}</small></span>${num('pr:f:' + k, 0, 999)}</div>`;
+    if (!Object.keys(G.FILLERS).some(fillerOk)) f += '<div class="sub">No fillers yet: <a data-goto="shop:lab">Shop › Lab</a> or your plug.</div>';
     f += `<div class="prrow design">${sel('pr:stamp', Object.entries(G.PRESS.stamps).map(([v, t]) => [v, s.tools.stamps ? t : 'No logo (stamps)']), !!s.tools.stamps)}
       ${sel('pr:color', G.PRESS.colors.map((c) => [c, s.tools.dyes ? c[0].toUpperCase() + c.slice(1) : 'White (colors)']), !!s.tools.dyes)}
       ${sel('pr:shape', Object.entries(G.PRESS.shapes))}</div>
@@ -309,7 +310,7 @@
     grow: [['Essentials', ['pot', 'soil', 'seedsnote', 'can', 'timer']], ['Lights & climate', ['light', 'fan', 'tent', 'ac', 'co2']], ['Plant care', ['hygro', 'ph', 'nutes']]],
     harvest: [['Cutting', ['scissors', 'trimmer']], ['Drying & curing', ['rack', 'dehum', 'jars', 'sealer']]],
     dealing: [['Selling', ['scale', 'bags']], ['Stealth', ['filter']], ['Online', ['laptop']]],
-    lab: [['Pressing', ['press', 'mixer', 'stamps', 'dyes', 'testkit']], ['Fillers', ['bulk', 'binder', 'fillnote']], ['Lab supplies', ['crop', 'supplies', 'precursors']]],
+    lab: [['Pressing', ['press', 'mixer', 'stamps', 'dyes', 'testkit']], ['Fillers', ['bulk', 'binder', 'coat', 'fillnote']], ['Lab supplies', ['crop', 'supplies', 'precursors']]],
   };
 
   const views = {
@@ -380,7 +381,7 @@
           return item(`Pot <em>${s.pots.length}/${G.maxPots(s)}</em>`, `${money(G.GROW.potCost)} · 5-gallon fabric pot`, `<div class="btns col">${full ? '<span class="ok">Full</span>' : btn('data-pot="1"', '+1', s.cash >= G.GROW.potCost)}${potSell}</div>`);
         }
         if (id === 'seedsnote') return item('Seeds', "Illegal, so not sold here: your plug has them", btn('data-goto="clients:@plug"', 'Text plug', true, 'ghost'));
-        if (id === 'fillnote') return item('Booster & pharma base', `Stronger fillers aren't sold here: your plug gets them (REP ${G.SEEDS.booster.rep} and ${G.SEEDS.pbase.rep})`, btn('data-goto="clients:@plug"', 'Text plug', true, 'ghost'));
+        if (id === 'fillnote') return item(`${G.SEEDS.booster.name} & ${G.SEEDS.pbase.name}`, `Stronger fillers aren't sold here: your plug gets them (REP ${G.SEEDS.booster.rep} and ${G.SEEDS.pbase.rep})`, btn('data-goto="clients:@plug"', 'Text plug', true, 'ghost'));
         if (id in G.INGREDIENTS) return supply(id);
         return tool(id);
       };

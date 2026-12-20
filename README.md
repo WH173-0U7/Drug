@@ -27,7 +27,7 @@ The loop: **buy gear and supplies (Shop) → grow weed (Grow) → sell to client
 |---|---|
 | **Home** (opens first) | Your base and its limits, a getting-started checklist (until your first sale and harvest; ✕ Hide dismisses it), an overview (stock, plants, drying, clients waiting, crew, heat; tap to jump), recent activity, and **Property** listings to move to. |
 | **Drugs** (tab id `grow`) | **Stock**: each product with amount, weed grade, street price (average over your districts), plug price, drought/flood tag, and its Selling switch (the only place to change what you sell; Chats shows a summary line); seeds on hand; what's still locked and at what REP. **Pots**: grouped **needs you** then **growing fine** (seed count on top; Premium tag). **Drying**: batches with their grade. **Press**: press your own pills (see Pressing pills). |
-| **Shop** | By purpose, each group a collapsible section (first one open; folded headers show owned/total): **Grow** (Essentials: pot, soil, a "seeds: text your plug" row, can, timer · Lights & climate · Plant care), **Harvest** (Cutting · Drying & curing), **Dealing** (Selling: scale, bags · Stealth: carbon filter · Online: laptop), plus **Lab** if cooking ever unlocks. Gear that doesn't fit your place is listed last under "Needs a bigger place". **Lab** (always shown): Pressing gear, Fillers (bulk filler, binder, a note that the strong ones come from the plug), and Lab supplies only once cooking unlocks. |
+| **Shop** | By purpose, each group a collapsible section (first one open; folded headers show owned/total): **Grow** (Essentials: pot, soil, a "seeds: text your plug" row, can, timer · Lights & climate · Plant care), **Harvest** (Cutting · Drying & curing), **Dealing** (Selling: scale, bags · Stealth: carbon filter · Online: laptop), plus **Lab** if cooking ever unlocks. Gear that doesn't fit your place is listed last under "Needs a bigger place". **Lab** (always shown): Pressing gear, Fillers (Pressadine, Calvexa, Quellex Coat, and a note that Sorvane and Velorin Base come from the plug), and Lab supplies only once cooking unlocks. |
 | **Clients** | A phone messaging app. Sub-tabs **Chats** (what you're selling as toggles on top, your plug pinned, then one thread per number, waiting requests first, unread badge), **Contacts** (saved contacts A–Z, unknown numbers, how fast word of mouth brings people), **Crew** (book shifts). There's no way to go looking for clients: they find you. |
 
 Hidden for now: **Store** (cutting), only useful for cocaine/meth.
@@ -187,14 +187,15 @@ Price per gram = $10 × demand × district multiplier × (0.4 + 0.6 × purity) �
 Crush pills from the plug (Adderall or Xanax) and press them again with fillers. It's a timed chore (1 min + 1 s per pill out, max 500), cancellable with everything refunded. Code: `FILLERS`, `PRESS`, `pressPlan`, `startPress`, `sickness` in `src/game.js`.
 
 - **Gear:** Hand Pill Press $450 (required), Powder Mixer $200 (even batches: less risk, better look), Custom Stamp Set $150 (logo or a copy of the real imprint), Colors & Coating $120 (pick a color, cleaner finish), Test Kits $80 (shows a batch's risk; without them risk is unknown). All fit any place.
-- **Fillers** are game categories, not real substances (content rule). Per scoop:
+- **Fillers** are made-up, medicine-sounding names, not real products or substances (content rule: never real fillers, and never a real medicine under a fake name). Per scoop:
 
 | Filler | Where | Cost | Pills | Strength | Look | Risk |
 |---|---|---|---|---|---|---|
-| Bulk filler | Shop | $0.50 | +1 | none (dilutes) | worse | none |
-| Binder | Shop | $1.50 | +1 | none (dilutes) | better | none |
-| Pharma-grade base | Plug, REP 62, max 60/order | $3 | +1 | 110% of a real pill | better | none |
-| Gray-market booster | Plug, REP 45, max 40/order | $6 | +0.2 | 4 pills' worth | — | toxic |
+| Pressadine (`bulk`) | Shop | $0.50 | +1 | none (dilutes) | worse | none |
+| Calvexa (`binder`) | Shop | $1.50 | +1 | none (dilutes) | better | none |
+| Quellex Coat (`coat`) | Shop | $1 | +0.1 | none | much better (a coating) | none |
+| Velorin Base (`pbase`) | Plug, REP 62, max 60/order | $3 | +1 | 110% of a real pill | better | none |
+| Sorvane, street name "sorv" (`booster`) | Plug, REP 45, max 40/order | $6 | +0.2 | 4 pills' worth | — | toxic |
 
 - **A batch:** strength = active content per pill vs. a real pill; look = finish (filler mix, stamp, color, mixer, plus a bonus for a convincing copy of the real pill: real imprint + right color and shape); risk per pill = toxicity (×1.3 without a mixer) + being over 130% strength. Pressed pills mix into that drug's stock (strength → purity, risk → taint, look → `s.look`), and plug deliveries mix back toward the real thing.
 - **Selling:** price × (0.4 + 0.6 × strength) × (1 + 0.25 × (look − 0.85)); REP from strength is capped at 100%. Each sale of risky stock can make the buyer sick: −3 REP, they text you about it and stay away much longer. 1 in 12 sicknesses is a death (the existing death rule: +35 heat, −25 REP, the client is gone).
