@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 57;
+self.BUILD = 58;
 self.NOTES = [
+  {"build": 58, "notes": ["Slimmer dial. Swipe up or down on it to scroll the page; the section row tucks away while you scroll down and comes back when you scroll up."]},
   {"build": 57, "notes": ["New games start in a run-down shack at the edge of town ($500/mo rent)."]},
   {"build": 56, "notes": ["Cancel what you're doing (top of the screen): unused soil or seeds go back, and leaving your day job early pays for the full hours worked"]},
   {"build": 55, "notes": ["Busts only cost the deal and a fine ($200 + the deal). Nothing at home is touched", "Raids now come from a police case that builds while heat is over 50, with warning signs first. Home › Heat & cops shows where it stands", "Lie low: stop dealing and cool off 3x faster", "REP climbs more smoothly above 60", "Plug orders show the total (and bulk discount) before you send"]},

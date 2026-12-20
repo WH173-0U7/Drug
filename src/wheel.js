@@ -19,6 +19,22 @@
   
   // One reel. items: [{ id, html }], each shown once (no looping: it has two ends). off = how far it has
   // rolled in px: 0 puts the first item in the center, -(n-1)*w the last.
+  // The page scroller behind the dial, and a short coast after a vertical swipe on the dial.
+  const scroller = () => document.querySelector('main');
+  let coastAnim = null;
+  function coast(v) {
+    if (coastAnim) cancelAnimationFrame(coastAnim);
+    const sc = scroller(); if (!sc || Math.abs(v) < 0.05) return;
+    let last = performance.now();
+    const step = (now) => {
+      const dt = Math.min(40, now - last); last = now;
+      sc.scrollTop -= v * dt; v *= Math.pow(0.995, dt);
+      coastAnim = Math.abs(v) > 0.03 ? requestAnimationFrame(step) : null;
+    };
+    coastAnim = requestAnimationFrame(step);
+  }
+  addEventListener('pointerdown', () => { if (coastAnim) { cancelAnimationFrame(coastAnim); coastAnim = null; } }, true);
+
   function Reel(host, cls, w, onSelect, onTick) {
     const el = document.createElement('div');
     el.className = 'reel ' + cls;
@@ -98,11 +114,24 @@
     el.addEventListener('pointerdown', (e) => {
       if (!r.items.length) return;
       stop(); r.raw = r.off;
-      drag = { x: e.clientX, last: e.clientX, t: performance.now(), v: 0, moved: 0, id: e.pointerId };
+      drag = { x: e.clientX, y: e.clientY, last: e.clientX, lastY: e.clientY, t: performance.now(), v: 0, vy: 0, moved: 0, id: e.pointerId, axis: null };
       el.setPointerCapture(e.pointerId); e.preventDefault();
     });
     el.addEventListener('pointermove', (e) => {
       if (!drag || e.pointerId !== drag.id) return;
+      // Axis lock: a mostly-vertical swipe that starts on the dial scrolls the page behind it instead.
+      if (!drag.axis) {
+        const ax = Math.abs(e.clientX - drag.x), ay = Math.abs(e.clientY - drag.y);
+        if (Math.max(ax, ay) < 8) return;
+        drag.axis = ay > ax ? 'y' : 'x';
+        if (drag.axis === 'y') { r.snap(); drag.lastY = e.clientY; drag.t = performance.now(); return; }
+      }
+      if (drag.axis === 'y') {
+        const dy = e.clientY - drag.lastY, now = performance.now(), dt = Math.max(1, now - drag.t);
+        drag.lastY = e.clientY; drag.t = now; drag.vy = 0.6 * drag.vy + 0.4 * (dy / dt);
+        const sc = scroller(); if (sc) sc.scrollTop -= dy;
+        return;
+      }
       const dx = e.clientX - drag.last, now = performance.now(), dt = Math.max(1, now - drag.t);
       drag.last = e.clientX; drag.t = now; drag.moved += Math.abs(dx);
       drag.v = 0.6 * drag.v + 0.4 * (dx / dt);
@@ -112,6 +141,8 @@
     });
     const up = (e) => {
       if (!drag || e.pointerId !== drag.id) return;
+      if (drag.axis === 'y') { coast(drag.vy); drag = null; return; }
+      if (e.type === 'pointercancel') { r.raw = clamp(r.raw); r.snap(); drag = null; return; }
       if (drag.moved < 6 && Math.abs(e.clientX - drag.x) < 10) {
         // A tap: roll the tapped item to the center.
         const b = el.getBoundingClientRect(), tx = e.clientX - (b.left + b.width / 2);
@@ -123,7 +154,7 @@
     };
     el.addEventListener('pointerup', up);
     el.addEventListener('pointercancel', up);
-    el.addEventListener('wheel', (e) => { e.preventDefault(); const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY; r.rollTo(clamp((Math.round(r.off / w) + (d > 0 ? -1 : 1)) * w)); }, { passive: false });
+    el.addEventListener('wheel', (e) => { e.preventDefault(); if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { const sc = scroller(); if (sc) sc.scrollTop += e.deltaY; return; } const d = e.deltaX; r.rollTo(clamp((Math.round(r.off / w) + (d > 0 ? -1 : 1)) * w)); }, { passive: false });
     return r;
   }
 
@@ -132,8 +163,20 @@
     const tick = () => { host.classList.remove('tick'); void host.offsetWidth; host.classList.add('tick'); };
     const subs = Reel(host, 'subs', opts.subW || 100, (id) => opts.onSub(id), tick);
     const main = Reel(host, 'main', opts.mainW || 92, (id) => opts.onMain(id), tick);
+    // Scrolling down tucks the section reel away so the dial covers less; scrolling up (or reaching the top) brings it back.
+    const sc = scroller();
+    if (sc) {
+      let y = sc.scrollTop;
+      sc.addEventListener('scroll', () => {
+        const ny = sc.scrollTop, d = ny - y;
+        if (ny < 40 || d < -12) { host.classList.remove('tucked'); y = ny; }
+        else if (d > 12) { host.classList.add('tucked'); y = ny; }
+      }, { passive: true });
+    }
+    const untuck = () => host.classList.remove('tucked');
     return {
       setMain: (items, sel) => main.setItems(items, sel),
+      untuck,
       setSubs: (items, sel) => { subs.setItems(items, sel); host.classList.toggle('nosubs', !items.length); },
       selectMain: (id) => main.select(id, true),
       selectSub: (id) => subs.select(id, true),

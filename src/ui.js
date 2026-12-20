@@ -509,7 +509,7 @@
   ];
   const TAB_IDS = TABS.map((t) => t[0]);
   const dial = window.Wheel.Dial($('dial'), {
-    mainW: 92, subW: 100,
+    mainW: 84, subW: 100,
     onMain: (id) => { if (id !== tab) { setTab(id, TAB_IDS.indexOf(id) > TAB_IDS.indexOf(tab) ? 1 : -1); render(); save(); } },
     onSub: (id) => { if (sub[tab] !== id) { sub[tab] = id; chatSel = ''; $('view').scrollTop = 0; render(); save(); } },
   });
@@ -527,6 +527,7 @@
   function setTab(next, dir) {
     tab = next;
     dial.selectMain(tab);
+    dial.untuck();
     const v = $('view');
     v.classList.remove('slide-l', 'slide-r'); void v.offsetWidth; // restart the animation
     if (dir) v.classList.add(dir > 0 ? 'slide-l' : 'slide-r');
