@@ -17,11 +17,11 @@
   const secs = G.dur; // 45s, 12m 05s, 2h 05m 30s
   const STAGE = { empty: 'Empty', soil: 'Soil ready', seedling: 'Seedling', vegetative: 'Vegetative', flowering: 'Flowering', ready: 'Ready', dead: 'Dead' };
   const NEXT = { empty: 'fill', soil: 'plant', seedling: 'water', vegetative: 'water', flowering: 'water', ready: 'harvest', dead: 'clear' };
-  const ICON = { fill: '🪴', plant: '🌱', water: '💧', harvest: '✂️', trim: '✂️', clear: '🗑️', scout: '🔎', deliver: '🚗', browse: '📱', shift: '💼' };
-  const VERB = { fill: 'Fill', plant: 'Plant', water: 'Water', harvest: 'Harvest', trim: 'Trim', clear: 'Clear', scout: 'Find', browse: 'Browse', shift: 'Work' };
+  const ICON = { press: '💊', fill: '🪴', plant: '🌱', water: '💧', harvest: '✂️', trim: '✂️', clear: '🗑️', scout: '🔎', deliver: '🚗', browse: '📱', shift: '💼' };
+  const VERB = { press: 'Press', fill: 'Fill', plant: 'Plant', water: 'Water', harvest: 'Harvest', trim: 'Trim', clear: 'Clear', scout: 'Find', browse: 'Browse', shift: 'Work' };
   const cooking = () => Object.keys(G.RECIPES).some((r) => !G.RECIPES[r].grown && G.unlocked(s, r));
   const sub = { home: 'base', shop: 'grow', clients: 'chats', menu: 'updates', log: 'all', grow: 'stock' }; // sub-tab per screen
-  let hireSel = '', fireSel = '', cutSel = '', sellSel = ''; // open Hire options / pending 'Let go' confirm (no browser dialogs: the Android app can't show them)
+  let hireSel = '', fireSel = '', cutSel = '', sellSel = '', delSel = 0; // open Hire options / pending 'Let go' confirm (no browser dialogs: the Android app can't show them)
   // Which crew member (index) is working on pot i, if any.
   const crewOn = (i) => s.workers.findIndex((w) => w.task && w.task.pot === i && w.task.kind !== 'deliver' && w.task.kind !== 'trim');
   const crewTag = (k) => `<span class="crew">👷 ${s.workers[k].name} · ${G.ACTIONS[s.workers[k].task.kind].name.split(' ')[0]} <span data-live="wtask:${k}"></span></span>`;
@@ -43,7 +43,7 @@
   // What your hands are doing (shown on every screen while busy).
   function busy() {
     if (!s.task) return '';
-    const k = s.task.kind, where = k === 'scout' ? G.DISTRICTS[s.task.pot].name : k === 'browse' ? 'your phone' : k === 'shift' ? 'your day job' : k === 'trim' ? 'drying rack' : 'pot ' + (s.task.pot + 1);
+    const k = s.task.kind, where = k === 'scout' ? G.DISTRICTS[s.task.pot].name : k === 'browse' ? 'your phone' : k === 'shift' ? 'your day job' : k === 'trim' ? 'drying rack' : k === 'press' ? 'pill press' : 'pot ' + (s.task.pot + 1);
     const stop = k === 'shift' ? `Leave early${G.shiftPaySoFar(s.task) ? ' · +' + money(G.shiftPaySoFar(s.task)) : ''}` : 'Cancel';
     return `<div class="busy"><div class="row"><span>${ICON[k]} ${G.ACTIONS[k].name} · ${where}</span><span class="fx"><span data-live="tasktime"></span>${btn('data-canceltask="1"', stop, true, 'ghost sm')}</span></div>
       <div class="bar thin"><i data-live="taskbar"></i></div></div>`;
@@ -77,6 +77,8 @@
     if (kind === 'buy') { const c = ok && Number.isInteger(n) ? s.prices[a] * n : 0; return [c ? `Buy · ${money(c)}` : 'Buy', !!c && s.cash >= c]; }
     if (kind === 'shift') { const k = s.workers.findIndex((w) => w.name === b), h = n; const c = ok && Number.isInteger(h) ? G.shiftCost(s, k, h) : 0; return [c ? `${s.workers[k] && s.workers[k].shift > 0 ? 'Add' : 'Book'} ${h} h · ${money(c)}` : 'Book', !!c && G.canBook(s, k, h)]; }
     if (kind === 'stashin') return ['Stash', G.canStash(s, qin.stashr, n)];
+    if (kind === 'rec') { const rec = (s.recipes || []).find((x) => x.id === +a); if (!rec) return ['Press', false]; const b = G.recipeBatch(rec, Math.floor(n) || 0), why = G.pressBlock(s, b);
+      return [why && why !== 'Busy' ? why : `Press → ${G.pressPlan(s, b).out}`, !why]; }
     if (kind === 'plugo') { // live price check before you text the order
       const r = qin.plugr, valid = ok && Number.isInteger(n) && n <= G.plugMaxFor(s, r), c = valid ? G.plugCost(s, r, n) : 0;
       const off = valid ? Math.round((1 - c / (G.plugUnit(s, r) * n)) * 100) : 0;
@@ -230,7 +232,9 @@
     for (const r in G.PLUG) {
       if (!G.plugHas(s, r) && !(s.prod[r] > 0)) { locked.push(r); continue; }
       const P = G.PLUG[r];
-      h += item(`${P.name} <em>${s.prod[r] || 0}</em>${mtag(r)}`, `Street ~${money(street(r))} a ${P.unit} · plug ${money(G.plugUnit(s, r))}`, sellBtn(r));
+      const br = (s.brand || {})[r], lk = (s.look || {})[r];
+      const pressed = br && s.prod[r] > 0 ? `<br>${pillChip(br)} strength ${Math.round(s.purity[r] * 100)}% · look ${Math.round((lk == null ? G.PILL_LOOK : lk) * 100)}%${s.tools.testkit ? ` · ${G.riskWord(s.taint[r] || 0)}` : ''}` : '';
+      h += item(`${P.name} <em>${Math.floor(s.prod[r] || 0)}</em>${mtag(r)}`, `Street ~${money(street(r))} a ${P.unit} · plug ${money(G.plugUnit(s, r))}${pressed}`, sellBtn(r));
     }
     h += '</div>';
     const stock = h;
@@ -238,6 +242,7 @@
     let sd = '<div class="list">';
     for (const r in G.SEEDS) {
       const S = G.SEEDS[r];
+      if (S.filler) continue;
       sd += G.plugHas(s, r) || s.ing[r] ? item(`${S.name} <em>${s.ing[r] || 0}</em>`, `${S.desc} Plug ${money(G.plugUnit(s, r))} each.`, '')
         : item(`🔒 ${S.name}`, `${S.desc} Your plug gets them at REP ${S.rep} (you: ${Math.round(s.rep)}).`, '', 'locked');
     }
@@ -248,12 +253,63 @@
     return h;
   }
 
+  // ---- Drugs › Press: crush plug pills and press your own, with fillers and your own look ----
+  const PILL_COLORS = { white: '#eceff3', blue: '#5b8def', pink: '#f28cb8', green: '#58c98a', yellow: '#f2d45c', orange: '#f29a4a', purple: '#a77cf0' };
+  function pillChip(d) {
+    if (!d) return '';
+    const sym = !d.stamp || d.stamp === 'plain' ? '' : d.stamp === 'copy' ? '≡' : (G.PRESS.stamps[d.stamp] || '').split(' ')[0];
+    return `<span class="pill p-${d.shape || 'round'}" style="--pc:${PILL_COLORS[d.color] || PILL_COLORS.white}">${sym}</span>`;
+  }
+  const pc100 = (x) => Math.round(x * 100) + '%';
+  const fillerOk = (f) => f in G.INGREDIENTS || G.plugHas(s, f) || s.ing[f] > 0; // shop fillers always; plug ones once unlocked
+  function prBatch() {
+    const fill = {}; for (const f in G.FILLERS) fill[f] = Math.max(0, Math.floor(+qin['pr:f:' + f] || 0));
+    return { r: qin['pr:r'] || 'adderall', base: Math.floor(+qin['pr:base'] || 0), fill, stamp: qin['pr:stamp'] || 'plain', color: qin['pr:color'] || 'white', shape: qin['pr:shape'] || 'round' };
+  }
+  function prPreview() {
+    const b = prBatch(), P = G.pressPlan(s, b), why = G.pressBlock(s, b);
+    if (!P.out) return 'Put in some pills to see what comes out.';
+    const risk = s.tools.testkit ? `<b class="rk rk-${G.riskWord(P.risk).split(' ')[0].toLowerCase()}">${G.riskWord(P.risk)}</b>` : '<span class="dim">risk unknown (test kits)</span>';
+    return `${pillChip({ ...b, stamp: s.tools.stamps ? b.stamp : 'plain', color: s.tools.dyes ? b.color : 'white' })} <b>${P.out}</b> pills · strength <b>${pc100(P.strength)}</b> · look <b>${pc100(P.look)}</b> · ${risk} · ${secs(P.ms)}${why && why !== 'Busy' ? ` · <span class="warnt">${why}</span>` : ''}`;
+  }
+  const prLabel = () => { const why = G.pressBlock(s, prBatch()); return [why === 'Busy' ? 'Busy' : (qin['pr:name'] || '').trim() ? 'Press & save' : 'Press', !why]; };
+  function pressView() {
+    if (!s.tools.press) return '<div class="list">' + item('You need a pill press', 'Crush pills from your plug and press them again with fillers: more pills, your own logo and color. Shop › Lab.', btn('data-goto="shop:lab"', 'Shop')) + '</div>';
+    const drugs = G.PRESS.drugs.filter((r) => G.plugHas(s, r) || s.prod[r] > 0);
+    if (!drugs.includes(qin['pr:r'])) qin['pr:r'] = drugs[0] || 'adderall';
+    if (qin['pr:base'] === undefined) qin['pr:base'] = 20;
+    const r = qin['pr:r'], sel = (key, opts, on = true) => `<select data-q="${key}" ${on ? '' : 'disabled'}>${opts.map(([v, t]) => `<option value="${v}" ${(qin[key] || opts[0][0]) === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+    const num = (key, def, max) => { if (qin[key] === undefined) qin[key] = def; return `<input class="qty" type="number" inputmode="numeric" min="0" max="${max}" step="1" value="${qin[key]}" data-q="${key}">`; };
+    let f = `<div class="pad prform">
+      <div class="prrow"><span>Pills in</span>${sel('pr:r', drugs.map((d) => [d, `${G.PLUG[d].name} (${Math.floor(s.prod[d] || 0)})`]))}${num('pr:base', 20, 500)}</div>`;
+    for (const k in G.FILLERS) if (fillerOk(k)) f += `<div class="prrow"><span>${G.fillerName(k)} <em class="dim">${s.ing[k] || 0}</em><small>${G.FILLERS[k].note}</small></span>${num('pr:f:' + k, 0, 999)}</div>`;
+    f += `<div class="prrow design">${sel('pr:stamp', Object.entries(G.PRESS.stamps).map(([v, t]) => [v, s.tools.stamps ? t : 'No logo (stamps)']), !!s.tools.stamps)}
+      ${sel('pr:color', G.PRESS.colors.map((c) => [c, s.tools.dyes ? c[0].toUpperCase() + c.slice(1) : 'White (colors)']), !!s.tools.dyes)}
+      ${sel('pr:shape', Object.entries(G.PRESS.shapes))}</div>
+      <input class="prname" type="text" maxlength="24" placeholder="Name it to save as a recipe (optional)" value="${(qin['pr:name'] || '').replace(/"/g, '&quot;')}" data-q="pr:name">
+      <div class="prprev" id="prprev">${prPreview()}</div>
+      ${btn('data-qgo="press"', ...prLabel())}</div>`;
+    let h = fold('press:new', 'New batch', '<div class="list">' + f + '</div>', true, `<span>${G.PLUG[r].name}</span>`);
+    const recs = (s.recipes || []);
+    let rl = '<div class="list">';
+    if (!recs.length) rl += empty('Name a batch before you press it to save the recipe. Sell from it and you\'ll learn if it\'s safe: 50 pills sold with nobody sick makes it Proven.');
+    for (const rec of recs) {
+      const mix = Object.entries(rec.per10).map(([k, n]) => `${n} ${G.fillerName(k).toLowerCase()}`).join(', ') || 'no filler';
+      const safety = rec.sick ? `<span class="warnt">🤢 ${rec.sick} got sick</span>` : G.proven(rec) ? '<em class="gr g-top">Proven ✓</em>' : `${rec.sold}/${G.PRESS.provenSold} sold, nobody sick yet`;
+      rl += item(`${pillChip(rec)} ${rec.name}`, `${G.PLUG[rec.r].name} · per 10 pills: ${mix}<br>${rec.pills} made · ${safety}`, `<div class="btns col">${qtyRow(`rec:${rec.id}`, 20, 1, 500, 1)}${btn(`data-delrec="${rec.id}"`, delSel === rec.id ? 'Sure?' : 'Delete', true, delSel === rec.id ? 'danger sm' : 'ghost sm')}</div>`);
+    }
+    h += fold('press:recipes', 'Recipes', rl + '</div>', true, `<span>${recs.length} saved${recs.filter(G.proven).length ? ` · ${recs.filter(G.proven).length} proven` : ''}</span>`);
+    const kit = ['mixer', 'stamps', 'dyes', 'testkit'].filter((t) => s.tools[t]).length;
+    h += fold('press:gear', 'Gear', '<div class="list">' + ['press', 'mixer', 'stamps', 'dyes', 'testkit'].map((t) => item(G.TOOLS[t].name, G.TOOLS[t].desc, s.tools[t] ? '<span class="ok">✓</span>' : btn('data-goto="shop:lab"', 'Shop', true, 'ghost sm'))).join('') + '</div>', false, `<span>press + ${kit}/4</span>`);
+    return h;
+  }
+
   // ---- Shop, by what the gear is for ----
   const SHOP = {
     grow: [['Essentials', ['pot', 'soil', 'seedsnote', 'can', 'timer']], ['Lights & climate', ['light', 'fan', 'tent', 'ac', 'co2']], ['Plant care', ['hygro', 'ph', 'nutes']]],
     harvest: [['Cutting', ['scissors', 'trimmer']], ['Drying & curing', ['rack', 'dehum', 'jars', 'sealer']]],
     dealing: [['Selling', ['scale', 'bags']], ['Stealth', ['filter']], ['Online', ['laptop']]],
-    lab: [['Lab supplies', ['crop', 'supplies', 'precursors']]],
+    lab: [['Pressing', ['press', 'mixer', 'stamps', 'dyes', 'testkit']], ['Fillers', ['bulk', 'binder', 'fillnote']], ['Lab supplies', ['crop', 'supplies', 'precursors']]],
   };
 
   const views = {
@@ -263,8 +319,9 @@
       return h + ({ property: propertyView, upgrades: views.upgrades, activity: activityHtml }[sub.home] || homeView)();
     },
     grow() {
-      let h = seg('grow', [['stock', 'Stock'], ['pots', `Pots ${s.pots.filter((p) => G.plantStage(p) === 'ready' || p.state === 'dead').length ? '<i class="badge">!</i>' : ''}`], ['drying', `Drying${s.drying.length ? ` <i class="badge">${s.drying.length}</i>` : ''}`]]);
+      let h = seg('grow', [['stock', 'Stock'], ['pots', `Pots ${s.pots.filter((p) => G.plantStage(p) === 'ready' || p.state === 'dead').length ? '<i class="badge">!</i>' : ''}`], ['drying', `Drying${s.drying.length ? ` <i class="badge">${s.drying.length}</i>` : ''}`], ['press', 'Press']]);
       if (sub.grow === 'stock') return h + stockView();
+      if (sub.grow === 'press') return h + pressView();
       if (sub.grow === 'drying') {
         if (!s.drying.length) return h + `<div class="list">${empty('Nothing drying. Harvest a ready plant (Pots) and the buds hang here for ~1 day, then trim and bag them.')}</div>`;
         const why = G.taskBlock(s, 'trim', 0);
@@ -299,7 +356,7 @@
       return h;
     },
     shop() {
-      const secs = [['grow', 'Grow'], ['harvest', 'Harvest'], ['dealing', 'Dealing'], ...(cooking() ? [['lab', 'Lab']] : [])];
+      const secs = [['grow', 'Grow'], ['harvest', 'Harvest'], ['dealing', 'Dealing'], ['lab', 'Lab']];
       if (!secs.some(([k]) => k === sub.shop)) sub.shop = 'grow';
       let h = seg('shop', secs);
       const tool = (id) => {
@@ -313,8 +370,8 @@
       };
       const supply = (id) => {
         const I = G.INGREDIENTS[id], p = s.prices[id];
-        const have = id === 'soil' ? `${s.ing.soil} bag${s.ing.soil === 1 ? '' : 's'} · fills 2 pots` : `have ${s.ing[id]}`;
-        return item(I.name, `${money(p)} · ${have}`, qtyRow(`buy:${id}`, 1, 1, 99, 1));
+        const have = id in G.FILLERS ? `have ${s.ing[id] || 0} scoops · ${G.FILLERS[id].note}` : id === 'soil' ? `${s.ing.soil} bag${s.ing.soil === 1 ? '' : 's'} · fills 2 pots` : `have ${s.ing[id]}`;
+        return item(I.name, `${money(p)}${id in G.FILLERS ? ' a scoop' : ''} · ${have}`, id in G.FILLERS ? qtyRow(`buy:${id}`, 50, 1, 999, 1) : qtyRow(`buy:${id}`, 1, 1, 99, 1));
       };
       const row = (id) => {
         if (id === 'pot') {
@@ -323,11 +380,12 @@
           return item(`Pot <em>${s.pots.length}/${G.maxPots(s)}</em>`, `${money(G.GROW.potCost)} · 5-gallon fabric pot`, `<div class="btns col">${full ? '<span class="ok">Full</span>' : btn('data-pot="1"', '+1', s.cash >= G.GROW.potCost)}${potSell}</div>`);
         }
         if (id === 'seedsnote') return item('Seeds', "Illegal, so not sold here: your plug has them", btn('data-goto="clients:@plug"', 'Text plug', true, 'ghost'));
+        if (id === 'fillnote') return item('Booster & pharma base', `Stronger fillers aren't sold here: your plug gets them (REP ${G.SEEDS.booster.rep} and ${G.SEEDS.pbase.rep})`, btn('data-goto="clients:@plug"', 'Text plug', true, 'ghost'));
         if (id in G.INGREDIENTS) return supply(id);
         return tool(id);
       };
       const later = [];
-      SHOP[sub.shop].forEach(([name, ids], n) => {
+      SHOP[sub.shop].filter(([name]) => name !== 'Lab supplies' || cooking()).forEach(([name, ids], n) => {
         const fit = ids.filter((id) => !(id in G.TOOLS) || G.toolFits(s, id));
         later.push(...ids.filter((id) => !fit.includes(id)));
         const gear = fit.filter((id) => id in G.TOOLS), owned = gear.filter((id) => +s.tools[id] > 0).length;
@@ -450,7 +508,6 @@
 
   function render() {
     $('cash').textContent = money(s.cash);
-    $('weed').textContent = G.grams(s.prod.weed);
     const asks = s.clients.filter((c) => c.want > 0).length;
     document.querySelectorAll('.wbadge').forEach((b) => { const want = asks ? String(asks) : ''; if (b.textContent !== want) b.textContent = want; });
     $('heat').textContent = Math.round(s.heat);
@@ -613,6 +670,7 @@
     if (e.target.closest('[data-payplug]')) { G.payPlug(s); render(); save(); $('view').scrollTop = 1e6; return; }
     if (e.target.closest('[data-away]')) { s.away = null; save(); render(); return; }
     const pa = e.target.closest('[data-plugask]'); if (pa) { G.plugAsk(s, pa.dataset.plugask); render(); save(); $('view').scrollTop = 1e6; return; }
+    const dr = e.target.closest('[data-delrec]'); if (dr) { const id = +dr.dataset.delrec; if (delSel === id) { s.recipes = s.recipes.filter((x) => x.id !== id); delSel = 0; } else delSel = id; render(); save(); return; }
     if (e.target.closest('[data-canceltask]')) { G.cancelTask(s); render(); save(); return; }
     if (e.target.closest('[data-low]')) { G.lieLow(s, !s.low); render(); save(); return; }
     if (e.target.closest('[data-stashtake]')) { G.stashTake(s, qin.stashr, +qin.stashin); render(); save(); return; }
@@ -624,6 +682,8 @@
       else if (kind === 'shift') G.bookShift(s, s.workers.findIndex((w) => w.name === b), n);
       else if (kind === 'plugo') { G.plugOrder(s, qin.plugr, n); $('view').scrollTop = 1e6; }
       else if (kind === 'stashin') G.stashPut(s, qin.stashr, n);
+      else if (key === 'press') { if (G.startPress(s, prBatch(), (qin['pr:name'] || '').trim() || null)) qin['pr:name'] = ''; }
+      else if (kind === 'rec') { const rec = (s.recipes || []).find((x) => x.id === +a); if (rec) G.startPress(s, G.recipeBatch(rec, Math.floor(n))); }
       else if (kind === 'offer') { G.offer(s, s.clients.findIndex((c) => c.name === b), qin[`ofr:${b}`], n); $('view').scrollTop = 1e6; }
       render(); save(); return;
     }
@@ -775,6 +835,7 @@
     const q = e.target.dataset && e.target.dataset.q; if (!q) return;
     qin[q] = e.target.value;
     if (q.startsWith('ofr:') || q === 'plugr') { render(); return; } // picked another product: its usual amount
+    if (q.startsWith('pr:')) { const pv = $('prprev'); if (pv) pv.innerHTML = prPreview(); const pb = document.querySelector('[data-qgo="press"]'); if (pb) { const [t, ok] = prLabel(); pb.textContent = t; pb.disabled = !ok; } lastHtml = busy() + views[tab](); return; }
     const b = document.querySelector(`[data-qgo="${CSS.escape(q)}"]`);
     if (b) { const [t, ok] = qtyLabel(q, +qin[q]); b.textContent = t; b.disabled = !ok; }
     lastHtml = busy() + views[tab]();

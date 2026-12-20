@@ -1,6 +1,6 @@
 // Game logic (no DOM here, so it can be tested in Node).
 (function (root) {
-  const VERSION = 26; // older saves are migrated, not wiped (see migrate)
+  const VERSION = 27; // older saves are migrated, not wiped (see migrate)
   // Everything runs on the real clock (no in-game days).
   const MIN = 60000, HOUR = 60 * MIN;
   const MARKET_MS = 10 * MIN;            // prices, demand and story events refresh this often
@@ -14,6 +14,9 @@
     // Grow supplies: real retail prices, fixed (store prices don't swing).
     seeds:      { name: 'Seed',             base: 12, grow: true, fixed: true, plug: true }, // from the plug now (see SEEDS)
     soil:       { name: 'Potting soil bag', base: 18, grow: true, fixed: true }, // 50 L bag, fills 2 pots
+    // Pill pressing fillers sold in the shop (see FILLERS): price per scoop (one scoop makes about one pill).
+    bulk:       { name: 'Bulk filler', base: 0.5, fixed: true },
+    binder:     { name: 'Binder',      base: 1.5, fixed: true },
   };
 
   // Grow room (weed). Hands-on actions take real time and you can only do one at a time.
@@ -39,6 +42,12 @@
     scissors: { cat: 'basics',  name: 'Trimming Scissors',   cost: 15,  desc: 'Needed to harvest and trim' },
     scale:    { cat: 'basics',  name: 'Digital Scale',       cost: 25,  desc: 'Exact weights: without one you eyeball bags and give away ~10% extra' },
     laptop:   { cat: 'basics',  name: 'Laptop + VPN',        cost: 600, desc: 'Access the dark web market (opens at $5,000 earned)' },
+    // Pressing your own pills (Drugs › Press)
+    press:    { cat: 'press', name: 'Hand Pill Press',   cost: 450, desc: 'Crush plug pills and re-press them with fillers into your own pills' },
+    mixer:    { cat: 'press', name: 'Powder Mixer',      cost: 200, desc: 'Even batches: every pill gets the same dose, so far fewer "hot" pills that make people sick' },
+    stamps:   { cat: 'press', name: 'Custom Stamp Set',  cost: 150, desc: 'Put a logo on your pills (or copy the real imprint): better looking pills sell better' },
+    dyes:     { cat: 'press', name: 'Colors & Coating',  cost: 120, desc: 'Pick the color of your pills and give them a clean finish' },
+    testkit:  { cat: 'press', name: 'Test Kits',         cost: 80,  desc: 'Check a batch before you sell it: shows how risky it is' },
     // Grow
     timer:    { cat: 'grow',    name: 'Outlet Timer',        cost: 12,  covers: 4,  desc: 'Switches the light to 12/12: plants can\'t flower without one' },
     light:    { cat: 'grow',    name: 'LED Grow Light',      cost: 100, covers: 2,  power: 0.36, desc: '+25% yield (real light beats a window)' },
@@ -70,12 +79,12 @@
     for (const id in TOOLS) if (TOOLS[id].power) d += Math.min(+s.tools[id] || 0, Math.ceil(growing / TOOLS[id].covers)) * TOOLS[id].power;
     return d;
   }
-  const TOOL_CATS = { basics: 'Basics', grow: 'Grow', harvest: 'Harvest', stealth: 'Stealth' };
+  const TOOL_CATS = { basics: 'Basics', grow: 'Grow', harvest: 'Harvest', stealth: 'Stealth', press: 'Pressing' };
 
   // Bases: where you operate. Your base sets the limits: pot space, crew, which equipment fits,
   // upgrade caps and lab space. Rent and power are billed monthly on the real clock (see Bills).
   // Small gear fits anywhere; bulky or power-hungry gear needs a bigger place.
-  const SMALL = ['laptop', 'can', 'scissors', 'scale', 'timer', 'light', 'fan', 'hygro', 'ph', 'nutes', 'rack', 'jars', 'sealer', 'bags'];
+  const SMALL = ['laptop', 'can', 'scissors', 'scale', 'timer', 'light', 'fan', 'hygro', 'ph', 'nutes', 'rack', 'jars', 'sealer', 'bags', 'press', 'mixer', 'stamps', 'dyes', 'testkit'];
   const BASES = [
     { id: 'closet', name: 'Shack', desc: 'A run-down shack at the edge of town. Leaky roof, cheap rent, and nobody asks questions. Room for a tiny grow.',
       cost: 0, rentMonth: 500, pots: 2, stash: 2, crew: 0, lab: false, tools: SMALL, caps: { drip: 1, stash: 1, lawyer: 1 } },
@@ -228,6 +237,7 @@
     browse:  { name: 'Browse listings',    ms: 10 * 60000 },
     shift:   { name: 'Work a shift',       ms: 4 * 3600000, pay: 60 }, // a legit day job: 4 h at $15/h
     deliver: { name: 'Delivering',         ms: 15 * 60000 },
+    press:   { name: 'Press pills',        ms: 60000 },    // + PRESS.msPerPill each
   };
 
   // Clients: you can only sell to people you know. Each buys a set amount, then comes back later.
@@ -361,6 +371,9 @@
   const SEEDS = {
     seeds:  { name: 'Weed seeds',    slang: 'seeds',     cost: 8,  gen: 0.8,  rep: 0,  max: 50, desc: 'Regular bag seeds. Decent weed at best.' },
     pseeds: { name: 'Premium seeds', slang: 'fem seeds', cost: 22, gen: 0.95, rep: 58, max: 50, desc: 'Feminized, known genetics. Top-shelf potential.' },
+    // Rare pressing fillers only the plug can get (see FILLERS). Not seeds, but bought and stored the same way.
+    booster: { name: 'Gray-market booster', slang: 'booster', cost: 6, rep: 45, max: 40, filler: true, desc: 'A little makes pills hit much harder. Nobody knows what is really in it.' },
+    pbase:   { name: 'Pharma-grade base',   slang: 'pharma base', cost: 3, rep: 62, max: 60, filler: true, desc: 'Clean, hard to find and pricey. More pills, as strong as the real thing.' },
   };
   // What the plug will sell you: Adderall and seeds from the start; more as your REP (your name) grows.
   const plugHas = (s, r) => (!!PLUG[r] || !!SEEDS[r]) && !!(s.unlocked || {})[r];
@@ -377,8 +390,140 @@
   }
   // Weed quality grades (street terms).
   function grade(q) { return q >= 0.88 ? 'Top shelf' : q >= 0.76 ? 'Good' : q >= 0.66 ? 'Mids' : 'Schwag'; }
+  // ---- Pressing pills (Drugs › Press) ----
+  // Crush pills from the plug and press them again with fillers: more pills out than you put in, with your
+  // own look. Fillers are game categories, not real substances (see the content rule in CLAUDE.md).
+  // Per scoop (one scoop makes `vol` pills' worth): str = strength it adds compared with one real pill,
+  // look = how it changes the finish, tox = how likely it is to make someone sick.
+  const FILLERS = {
+    bulk:    { vol: 1,   str: 0,   look: -0.2, tox: 0,    note: 'more pills, each one weaker' },
+    binder:  { vol: 1,   str: 0,   look: 0.15, tox: 0,    note: 'more pills, cleaner and harder, each one weaker' },
+    pbase:   { vol: 1,   str: 1.1, look: 0.15, tox: 0,    note: 'more pills, just as strong, better looking' },
+    booster: { vol: 0.2, str: 4,   look: 0,    tox: 0.06, note: 'much stronger pills, but it can make people sick' },
+  };
+  const fillerName = (f) => (INGREDIENTS[f] || SEEDS[f]).name;
+  const PILL_LOOK = 0.85; // pills straight from the plug: the real thing
+  const PRESS = {
+    msPerPill: 1000, max: 500,
+    stamps: { plain: 'No logo', copy: 'Real imprint (copy)', star: '★ Star', crown: '♛ Crown', bolt: '⚡ Bolt', heart: '♥ Heart', skull: '☠ Skull', clover: '♣ Clover', diamond: '♦ Diamond' },
+    colors: ['white', 'blue', 'pink', 'green', 'yellow', 'orange', 'purple'],
+    shapes: { round: 'Round', oval: 'Oval', bar: 'Bar' },
+    real: { adderall: { color: 'orange', shape: 'round' }, xanax: { color: 'white', shape: 'bar' } }, // what the genuine pill looks like
+    drugs: ['adderall', 'xanax'],
+    sickBack: 3,     // a client who got sick waits this many times longer before texting again
+    sickRep: 3,      // REP lost when someone gets sick
+    deathShare: 1 / 12, // of the people who get sick, this many die (heat +35, REP -25)
+    provenSold: 50,  // pills sold from a recipe with nobody getting sick: it's proven
+  };
+  // Mix new units into a product's pool: strength (purity), risk per unit (taint) and look are averaged.
+  function addStock(s, r, n, purity, taint, look) {
+    const have = Math.max(0, s.prod[r] || 0), tot = have + n;
+    if (tot <= 0) return;
+    s.look = s.look || {};
+    s.purity[r] = (have * (s.purity[r] == null ? 1 : s.purity[r]) + n * purity) / tot;
+    s.taint[r] = (have * (s.taint[r] || 0) + n * taint) / tot;
+    s.look[r] = (have * (s.look[r] == null ? PILL_LOOK : s.look[r]) + n * look) / tot;
+    s.prod[r] = tot;
+  }
+  // What a batch would make. b = { r, base, fill: { bulk: n, ... }, stamp, color, shape }.
+  function pressPlan(s, b) {
+    const fill = b.fill || {}, base = Math.floor(+b.base || 0);
+    let vol = base, str = base * Math.min(1.2, s.purity[b.r] == null ? 1 : s.purity[b.r]), look = 0, tox = 0, scoops = 0;
+    for (const f in FILLERS) {
+      const n = Math.max(0, Math.floor(+fill[f] || 0)); if (!n) continue;
+      const F = FILLERS[f]; vol += n * F.vol; str += n * F.str; look += n * F.look; tox += n * F.tox; scoops += n;
+    }
+    const out = Math.floor(vol);
+    if (!out) return { out: 0, strength: 0, look: 0, risk: 0, ms: 0 };
+    const strength = str / vol, even = has(s, 'mixer') ? 0.95 : 0.7;
+    const real = PRESS.real[b.r] || {};
+    const stampLook = !has(s, 'stamps') || !b.stamp || b.stamp === 'plain' ? 0 : b.stamp === 'copy' ? 0.12 : 0.08;
+    const finish = has(s, 'dyes') ? 0.08 : 0, color = has(s, 'dyes') ? b.color || 'white' : 'white';
+    const matches = b.stamp === 'copy' && color === real.color && b.shape === real.shape ? 0.08 : 0; // a convincing fake
+    const pillLook = Math.max(0, Math.min(1, 0.55 + look / vol + stampLook + finish + matches + (even - 0.7) * 0.4));
+    // Risk per pill: anything toxic (worse in uneven batches, where some pills get far more than others),
+    // plus pills that are simply too strong.
+    const risk = Math.min(0.5, (tox / vol) * (2 - even) + Math.max(0, strength - 1.3) * 0.12 * (2 - even));
+    return { out, strength, look: pillLook, risk, ms: ACTIONS.press.ms + out * PRESS.msPerPill, scoops, color };
+  }
+  // How risky in words, from the chance a 3-pill sale makes someone sick.
+  function riskWord(risk) {
+    const p = 1 - Math.pow(1 - risk, 3);
+    return p <= 0 ? 'Safe' : p < 0.01 ? 'Low' : p < 0.04 ? 'Some risk' : p < 0.12 ? 'Risky' : 'Dangerous';
+  }
+  function pressBlock(s, b) {
+    if (!has(s, 'press')) return 'Need a pill press';
+    if (s.task) return 'Busy';
+    if (!PRESS.drugs.includes(b.r)) return 'Pick a drug';
+    const base = Math.floor(+b.base || 0);
+    if (base < 1) return 'Add some pills';
+    if (base > (s.prod[b.r] || 0)) return `Only ${Math.floor(s.prod[b.r] || 0)} ${PLUG[b.r].unit}s`;
+    for (const f in FILLERS) { const n = Math.floor(+(b.fill || {})[f] || 0); if (n > (s.ing[f] || 0)) return `Not enough ${fillerName(f).toLowerCase()}`; }
+    const plan = pressPlan(s, b);
+    if (plan.out > PRESS.max) return `Max ${PRESS.max} pills`;
+    return '';
+  }
+  // Start pressing: the pills and fillers go in now (they come back if you cancel), pills come out at the end.
+  function startPress(s, b, saveAs) {
+    if (pressBlock(s, b)) return false;
+    const base = Math.floor(+b.base), fill = {};
+    for (const f in FILLERS) { const n = Math.floor(+(b.fill || {})[f] || 0); if (n) fill[f] = n; }
+    const plan = pressPlan(s, { ...b, fill });
+    const design = { stamp: has(s, 'stamps') ? b.stamp || 'plain' : 'plain', color: plan.color, shape: b.shape || 'round' };
+    let rec = b.recipe != null ? (s.recipes || []).find((x) => x.id === b.recipe) : null;
+    if (saveAs) { // save it as a recipe: the mix per 10 pills, plus the look
+      s.recipes = s.recipes || [];
+      rec = { id: (s.recipeId = (s.recipeId || 0) + 1), name: String(saveAs).slice(0, 24), r: b.r, per10: Object.fromEntries(Object.entries(fill).map(([f, n]) => [f, Math.round((n / base) * 100) / 10])), ...design, batches: 0, pills: 0, sold: 0, sick: 0 };
+      s.recipes.push(rec);
+    }
+    s.prod[b.r] = Math.max(0, s.prod[b.r] - base);
+    for (const f in fill) s.ing[f] -= fill[f];
+    s.task = { kind: 'press', pot: 0, remaining: plan.ms, total: plan.ms, batch: { r: b.r, base, fill, ...design, out: plan.out, strength: plan.strength, look: plan.look, risk: plan.risk, recipe: rec ? rec.id : null, purity: s.purity[b.r] } };
+    return true;
+  }
+  // A saved recipe scaled to `base` pills.
+  function recipeBatch(rec, base) {
+    const fill = {}; for (const f in rec.per10) fill[f] = Math.round((rec.per10[f] * base) / 10);
+    return { r: rec.r, base, fill, stamp: rec.stamp, color: rec.color, shape: rec.shape, recipe: rec.id };
+  }
+  const proven = (rec) => rec.sold >= PRESS.provenSold && !rec.sick;
+  function finishPress(s, t) {
+    const B = t.batch;
+    addStock(s, B.r, B.out, Math.min(1.25, B.strength), B.risk, B.look);
+    s.brand = s.brand || {}; s.brand[B.r] = { stamp: B.stamp, color: B.color, shape: B.shape, recipe: B.recipe };
+    const rec = B.recipe != null ? (s.recipes || []).find((x) => x.id === B.recipe) : null;
+    if (rec) { rec.batches++; rec.pills += B.out; }
+    s.stats.pressed = (s.stats.pressed || 0) + B.out;
+    say(s, `Pressed ${B.out} ${PLUG[B.r].name} ${PLUG[B.r].unit}s${rec ? ` (${rec.name})` : ''}: strength ${Math.round(B.strength * 100)}%.`, 'grow');
+  }
+  function cancelPress(s, t) {
+    const B = t.batch;
+    addStock(s, B.r, B.base, B.purity == null ? 1 : B.purity, 0, PILL_LOOK);
+    for (const f in B.fill) s.ing[f] = (s.ing[f] || 0) + B.fill[f];
+  }
+  // A sale of pills that are risky: someone may get sick (or, rarely, die). Tracked on the recipe
+  // the pills were pressed from, so you learn which recipes are safe.
+  function sickness(s, r, qty, buyer) {
+    const risk = s.taint[r] || 0;
+    const rec = s.brand && s.brand[r] && s.brand[r].recipe != null ? (s.recipes || []).find((x) => x.id === s.brand[r].recipe) : null;
+    if (rec) rec.sold += qty;
+    if (risk <= 0 || Math.random() >= 1 - Math.pow(1 - risk, Math.min(qty, 10))) return;
+    if (rec) rec.sick++;
+    s.stats.sick = (s.stats.sick || 0) + 1;
+    const nm = buyer ? who(buyer) : 'A customer';
+    if (Math.random() < PRESS.deathShare) {
+      s.rep = Math.max(0, s.rep - 25); s.heat = Math.min(100, s.heat + 35); s.stats.deaths = (s.stats.deaths || 0) + 1;
+      if (buyer) { const i = s.clients.indexOf(buyer); if (i >= 0) s.clients.splice(i, 1); }
+      say(s, `${nm} died after taking your ${PLUG[r] ? PLUG[r].name : r}. It made the news and the heat is on.`, 'heat');
+      return;
+    }
+    s.rep = Math.max(0, s.rep - PRESS.sickRep);
+    if (buyer) { buyer.wait = (buyer.wait || 0) * PRESS.sickBack + 24 * HOUR; buyer.sick = (buyer.sick || 0) + 1; msg(buyer, false, pick(['yo I got really sick off those. what was in them??', 'bro I was throwing up all night. those were bad', 'something was off with that batch. not ok', 'my friend ended up in the ER after those. wtf']), s.now); }
+    say(s, `${nm} got sick from your ${PLUG[r] ? PLUG[r].name : r}.${rec ? ` (${rec.name})` : ''}`, 'client');
+  }
+
   // Plug goods in words: "20 Adderall pills", "10 weed seeds".
-  function goods(r, n) { return SEEDS[r] ? `${n} ${SEEDS[r].name.toLowerCase()}` : amount(r, n); }
+  function goods(r, n) { return SEEDS[r] ? (SEEDS[r].filler ? `${n} scoop${n === 1 ? '' : 's'} of ${SEEDS[r].name.toLowerCase()}` : `${n} ${SEEDS[r].name.toLowerCase()}`) : amount(r, n); }
 
   // ---- Market: droughts and floods ----
   // Now and then a product dries up in town (street price up, the plug charges more and has less) or
@@ -428,7 +573,7 @@
   function canFront(s, cost) { return !s.plug.debt && !s.plug.cut && cost <= frontMax(s); }
   // Your plug is a contact you text. One plug at a time; if this one ever gets burned, you'd need a new
   // one (newPlug), with a new name and number.
-  const SLANG = { adderall: 'addy', xanax: 'bars', mdma: 'molly', lsd: 'tabs', seeds: 'seeds', pseeds: 'fem seeds' };
+  const SLANG = { adderall: 'addy', xanax: 'bars', mdma: 'molly', lsd: 'tabs', seeds: 'seeds', pseeds: 'fem seeds', booster: 'booster', pbase: 'pharma base' };
   function newPlug(s) {
     const id = clientName(s);
     Object.assign(s.plug, { name: id.name, nick: id.nick, sex: id.sex, phone: id.phone, msgs: [], unread: true, since: s.now || Date.now(), trust: PLUG_REL.start, idle: 0, debt: null, cut: false, front: null });
@@ -526,7 +671,7 @@
       o.eta -= ms;
       if (o.eta > 0) continue;
       s.plug.orders.splice(s.plug.orders.indexOf(o), 1);
-      if (SEEDS[o.item]) s.ing[o.item] = (s.ing[o.item] || 0) + o.qty; else s.prod[o.item] = (s.prod[o.item] || 0) + o.qty;
+      if (SEEDS[o.item]) s.ing[o.item] = (s.ing[o.item] || 0) + o.qty; else addStock(s, o.item, o.qty, 1, 0, PILL_LOOK);
       plugSays(s, pick(['outside', 'left it where we said', 'dropped. check the spot']) + ` (${o.qty} ${SLANG[o.item]})`);
       say(s, `${s.plug.name || 'Your plug'} dropped off ${goods(o.item, o.qty)}.`, 'sale');
     }
@@ -623,18 +768,19 @@
     const st = {
       v: VERSION, cash: 200, heat: 0, marketClock: 0, lastSeen: Date.now(), now: Date.now(),
       walkIn: 30 * MIN, // until the next client finds you on their own
-      ing: { crop: 0, supplies: 0, precursors: 0, seeds: 0, pseeds: 0, soil: 0 },
+      ing: { crop: 0, supplies: 0, precursors: 0, seeds: 0, pseeds: 0, soil: 0, bulk: 0, binder: 0, booster: 0, pbase: 0 },
+      look: {}, brand: {}, recipes: [], recipeId: 0, // pressed pills: pool look, current design per drug, saved recipes
       unlocked: { adderall: true, seeds: true }, market: {}, stash: {}, case: 0, low: false,
       prod: { weed: 5, cocaine: 0, meth: 0, adderall: 0, xanax: 0, mdma: 0, lsd: 0 }, // a little starter stash to sell while your first plants grow
       purity: { weed: 0.875, cocaine: 1, meth: 1, adderall: 1, xanax: 1, mdma: 1, lsd: 1 },
       taint: { weed: 0, cocaine: 0, meth: 0, adderall: 0, xanax: 0, mdma: 0, lsd: 0 },
       agents: { babypowder: 0, bakingsoda: 0, creatine: 0, sketchy: 0 },
       rep: 50,
-      prices: { crop: 8, supplies: 14, precursors: 25, seeds: 12, soil: 18 },
+      prices: { crop: 8, supplies: 14, precursors: 25, seeds: 12, soil: 18, bulk: INGREDIENTS.bulk.base, binder: INGREDIENTS.binder.base },
       demand: { weed: 1, cocaine: 1, meth: 1, adderall: 1, xanax: 1, mdma: 1, lsd: 1 },
       menu: { weed: true, adderall: false, xanax: false, mdma: false, lsd: false }, // what you're selling (clients only ask for these)
       buzz: 0, // recent sales: word of mouth (fades over a few days)
-      plug: { trust: PLUG_REL.start, idle: 0, debt: null, cut: false, front: null, orders: [], seen: {}, prices: { adderall: PLUG.adderall.cost, xanax: PLUG.xanax.cost, mdma: PLUG.mdma.cost, lsd: PLUG.lsd.cost, seeds: SEEDS.seeds.cost, pseeds: SEEDS.pseeds.cost } }, // orders: [{ item, qty, eta }]; seen = biggest order per item
+      plug: { trust: PLUG_REL.start, idle: 0, debt: null, cut: false, front: null, orders: [], seen: {}, prices: { adderall: PLUG.adderall.cost, xanax: PLUG.xanax.cost, mdma: PLUG.mdma.cost, lsd: PLUG.lsd.cost, seeds: SEEDS.seeds.cost, pseeds: SEEDS.pseeds.cost, booster: SEEDS.booster.cost, pbase: SEEDS.pbase.cost } }, // orders: [{ item, qty, eta }]; seen = biggest order per item
       job: null, // { recipe, remaining }
       up: { speed: 0, batch: 0, lawyer: 0, stash: 0, drip: 0 },
       pots: [], tools: Object.fromEntries(Object.keys(TOOLS).map((k) => [k, 0])),
@@ -777,6 +923,13 @@
       for (const c of [...(s.clients || []), ...(s.workers || []), s.plug]) if (c && c.name && !c.sex) c.sex = sexFor(c.name);
       s.v = 26;
     }
+    if (s.v === 26) { // pressing pills: fillers, recipes, the look of your pills
+      Object.assign(s.ing, { bulk: 0, binder: 0, booster: 0, pbase: 0 }, s.ing);
+      s.prices.bulk = INGREDIENTS.bulk.base; s.prices.binder = INGREDIENTS.binder.base;
+      s.look = s.look || {}; s.brand = s.brand || {}; s.recipes = s.recipes || []; s.recipeId = s.recipeId || 0;
+      for (const r of ['booster', 'pbase']) { if (s.rep >= SEEDS[r].rep) s.unlocked[r] = true; s.plug.prices[r] = SEEDS[r].cost; }
+      s.v = 27;
+    }
     return s;
   }
 
@@ -814,9 +967,9 @@
 
   function buy(s, id, qty) {
     if (!(id in s.ing) || !Number.isInteger(qty) || qty < 1 || (INGREDIENTS[id] || {}).plug || !INGREDIENTS[id]) return false; // seeds: from the plug
-    const cost = s.prices[id] * qty;
+    const cost = c2(s.prices[id] * qty);
     if (cost > s.cash) return false;
-    s.cash -= cost; s.ing[id] += qty; return true;
+    s.cash = c2(s.cash - cost); s.ing[id] += qty; return true;
   }
 
   function buyAgent(s, id, qty) {
@@ -948,6 +1101,7 @@
       case 'harvest': return plantStage(p) !== 'ready' ? 'Not ready' : !s.tools.scissors ? 'Need scissors' : '';
       case 'clear': return p.state !== 'dead' ? 'Nothing to clear' : '';
       case 'shift': case 'browse': return '';
+      case 'press': return has(s, 'press') ? '' : 'Need a pill press';
       case 'scout': return !districtOpen(s, i) ? 'Locked' : openItems(s, i).length ? '' : !Object.keys(s.menu || {}).some((r) => selling(s, r)) ? 'Sell something first' : 'Need more REP';
       case 'trim': return !s.tools.scissors ? 'Need scissors' : !s.drying.some((d) => d.remaining <= 0) ? 'Nothing dry' : '';
     }
@@ -971,6 +1125,7 @@
     if (!t) return false;
     s.task = null;
     if (t.kind === 'fill') s.ing.soil = Math.round((s.ing.soil + GROW.soilPerPot) * 100) / 100;
+    if (t.kind === 'press' && t.batch) cancelPress(s, t);
     if (t.kind === 'plant') s.ing[t.gen >= SEEDS.pseeds.gen ? 'pseeds' : 'seeds'] = (s.ing[t.gen >= SEEDS.pseeds.gen ? 'pseeds' : 'seeds'] || 0) + 1;
     if (t.kind === 'shift') { const pay = c2(shiftPaySoFar(t)); s.cash = c2(s.cash + pay); say(s, `Left your shift early${pay ? `: +${cash(pay)} for the hours you worked` : ''}.`, 'system'); }
     else say(s, `Stopped: ${ACTIONS[t.kind].name.toLowerCase()}.`, 'system');
@@ -980,6 +1135,7 @@
     const { kind, pot } = t, p = s.pots[pot];
     if (kind === 'scout') { addClient(s, pot); return; }
     if (kind === 'shift') { s.cash = c2(s.cash + ACTIONS.shift.pay); say(s, `Worked a shift: +${cash(ACTIONS.shift.pay)}.`, 'system'); return; }
+    if (kind === 'press') { if (t.batch) finishPress(s, t); return; }
     if (kind === 'browse') { s.listings = [makeListing(s), makeListing(s), makeListing(s)]; say(s, 'Found 3 property listings (up for 24 h). See Home.', 'base'); return; }
     if (!p) return; // the pot is gone (seized in a raid)
     if (kind === 'fill') p.state = 'soil';
@@ -1351,7 +1507,7 @@
 
   // Price per unit (per gram for weed), before bulk discount.
   function productPrice(s, r, d) {
-    const quality = r === 'weed' ? 0.3 + 0.8 * s.purity.weed : 0.4 + 0.6 * s.purity[r]; // weed: top shelf ~1.05x, mids ~0.85x
+    const quality = r === 'weed' ? 0.3 + 0.8 * s.purity.weed : (0.4 + 0.6 * s.purity[r]) * (PLUG[r] ? 1 + 0.25 * (((s.look || {})[r] == null ? PILL_LOOK : s.look[r]) - PILL_LOOK) : 1); // weed: top shelf ~1.05x, mids ~0.85x; pills: strength and looks
     const repMult = 0.7 + 0.6 * (s.rep / 100);
     const p = (RECIPES[r] ? RECIPES[r].base : PLUG[r].price) * s.demand[r] * DISTRICTS[d].demand * quality * repMult * (r === 'weed' ? 1 + 0.1 * coverage(s, 'jars') : 1) * streetMult(s, r);
     return c2(p);
@@ -1380,12 +1536,9 @@
     if (onSold) onSold(earn); // logged before anything the sale leads to
     // Saturating the market; reputation moves per sale. Pure product earns REP, cut product costs it.
     s.demand[r] = Math.max(0.5, s.demand[r] - (PLUG[r] ? 0.003 : RECIPES[r].grams ? 0.002 : 0.02) * qty);
-    const dRep = (s.purity[r] - (r === 'weed' ? 0.5 : 0.6)) * 2; // good product builds REP, slower the bigger your name already is
+    const dRep = (Math.min(1, s.purity[r]) - (r === 'weed' ? 0.5 : 0.6)) * 2; // good product builds REP, slower the bigger your name already is
     s.rep = Math.max(0, Math.min(100, s.rep + (dRep > 0 && s.rep > 50 ? dRep * Math.pow((100 - s.rep) / 50, 1.5) : dRep)));
-    if (Math.random() < s.taint[r] * Math.min(qty, 5) * 0.15) {
-      s.rep = Math.max(0, s.rep - 25); s.heat = Math.min(100, s.heat + 35); s.stats.deaths = (s.stats.deaths || 0) + 1;
-      say(s, 'A customer died from bad product. It made the news and the heat is on.', 'heat');
-    }
+    sickness(s, r, qty, buyer);
     return earn;
   }
 
@@ -1542,7 +1695,7 @@
     s.lastSeen = now; s.now = now;
   }
 
-  const api = { pro, sexFor, cancelTask, shiftPaySoFar, STASH_L, stashL, stashCap, stashUsed, stashRoom, canStash, stashPut, stashTake, stashFit, SEEDS, MARKET, plugHas, unlockAt, unlockClock, grade, goods, streetMult, plugMkt, plugMaxFor, marketEvent, marketClock, plugClock, PLUG_REL, plugTrust, plugMood, plugMult, plugUnit, canFront, frontMax, takeFront, payPlug, nextText, awaySummary, upcoming, shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, PLUG_MAX, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, bigMax, slotsUsed, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, bust, BUST, CASE, caseClock, caseLevel, lieLow, copChance, cutOff, clientName, makeListing, moveBlock, moveTo, clientMax, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
+  const api = { FILLERS, PRESS, PILL_LOOK, addStock, pressPlan, riskWord, pressBlock, startPress, recipeBatch, proven, sickness, fillerName, pro, sexFor, cancelTask, shiftPaySoFar, STASH_L, stashL, stashCap, stashUsed, stashRoom, canStash, stashPut, stashTake, stashFit, SEEDS, MARKET, plugHas, unlockAt, unlockClock, grade, goods, streetMult, plugMkt, plugMaxFor, marketEvent, marketClock, plugClock, PLUG_REL, plugTrust, plugMood, plugMult, plugUnit, canFront, frontMax, takeFront, payPlug, nextText, awaySummary, upcoming, shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, PLUG_MAX, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, bigMax, slotsUsed, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, bust, BUST, CASE, caseClock, caseLevel, lieLow, copChance, cutOff, clientName, makeListing, moveBlock, moveTo, clientMax, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
     sell, bustChance, productPrice, buyUpgrade, tick, catchUp, batchSize, jobTime, unlocked };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);
