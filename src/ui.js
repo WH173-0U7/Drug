@@ -119,8 +119,8 @@
     const facts = [['Prefers', prefs(c)], ['Known since', when(c.since || s.now)], ['Orders', c.bought || 0], ['Spent', money(c.spent || 0)], ['Bought', got],
       ['Last deal', c.last ? ago(c.last) : 'never'], ['Ignored', `${c.missed || 0} of the last ${G.CLIENTS.maxMisses}`], ['Told no', `${c.turned || 0} time${c.turned === 1 ? '' : 's'}`], ['Referred', `${c.refs || 0} friend${c.refs === 1 ? '' : 's'}`]];
     if (c.vouch) facts.push(['Vouched by', (s.clients.find((x) => x.name === c.vouch) || { name: c.vouch }).saved ? c.vouch : 'a friend']);
-    const flags = [...(c.flags || []).map((f) => `🚩 ${f}`), c.rumor ? '🚩 Street says they talk to cops' : ''].filter(Boolean);
-    h += `<div class="profile">${c.met ? `<p class="who">${c.saved ? '' : 'Says their name is '}<b>${c.name}</b>${c.nick ? `, goes by “${c.nick}”` : ''}</p>` : '<p class="who dim">You don\'t know who this is yet.</p>'}`
+    const flags = [...(c.flags || []).map((f) => `🚩 ${f}`), c.rumor ? `🚩 Street says ${G.pro(c).he} talks to cops` : ''].filter(Boolean);
+    h += `<div class="profile">${c.met ? `<p class="who">${c.saved ? '' : `Says ${G.pro(c).his} name is `}<b>${c.name}</b>${c.nick ? `, goes by “${c.nick}”` : ''}</p>` : '<p class="who dim">You don\'t know who this is yet.</p>'}`
       + (infoOpen ? `<div class="facts">${facts.map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('')}</div>` : `<span class="sub">${prefs(c)} · ${c.bought || 0} orders · ${money(c.spent || 0)} spent</span>`)
       + flags.map((f) => `<span class="flag">${f}</span>`).join('<br>') + '</div>';
     // The thread.
@@ -370,7 +370,7 @@
         }
         if (unknown.length) {
           h += '</div>' + fold('contacts:unknown', 'Unknown numbers', '', false, `<span>${unknown.length}</span>`) + '<div class="list">';
-          if (isOpen('contacts:unknown', false)) for (const c of unknown) h += `<div class="chat" data-chat="${c.name}">${avatar(c)}<div class="main"><b>${c.phone}</b><span class="sub">${c.met ? `Says they're ${c.name} · save to add` : 'Never dealt with'} · ${G.DISTRICTS[c.d].name}</span></div></div>`;
+          if (isOpen('contacts:unknown', false)) for (const c of unknown) h += `<div class="chat" data-chat="${c.name}">${avatar(c)}<div class="main"><b>${c.phone}</b><span class="sub">${c.met ? `Says ${G.pro(c).he}'s ${c.name} · save to add` : 'Never dealt with'} · ${G.DISTRICTS[c.d].name}</span></div></div>`;
         }
         if (s.clients.length) h += `<p class="empty">Save a number once you've dealt with them and trust they're legit. Only saved contacts with ${G.CREW.trustBuys}+ buys (★) can be hired.<br>New people find you by word of mouth: about every ${G.dur(G.walkInMs(s)).replace(/ \d+s$/, '')} right now, sooner the more you sell and the higher your REP, and happy clients send friends. Room for ${G.clientMax(s)} clients + ${G.bigMax(s)} big buyers (REP).<br>🚩 Some numbers are undercover cops: watch for red flags and block them.</p>`;
       } else if (sub.clients === 'crew') {

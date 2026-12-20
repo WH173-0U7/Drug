@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 60;
+self.BUILD = 61;
 self.NOTES = [
+  {"build": 61, "notes": ["Every contact is now a man or a woman, with a fitting name and street name, and texts say he or she."]},
   {"build": 60, "notes": ["Chats: the reply and order bar always sits above the dial.", "The dial hides while Settings or the away summary is open."]},
   {"build": 60, "notes": ["The dial steps aside when the menu or the away summary is open, and every screen leaves room for it at the bottom."]},
   {"build": 59, "notes": ["Adderall now sells for about $8 a pill and Xanax for about $7 a bar (the plug charges more too).", "Bills are paid from cash on hand only. Money in your stash stays put until you take it out."]},

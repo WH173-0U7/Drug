@@ -152,7 +152,7 @@ You can only sell to clients, and only when they ask. Each client runs on their 
 - **Referrals:** selling good product (80%+ purity) has a 30% chance the client sends you a friend in the same district.
 - **How many clients:** REP sets two caps: users and regulars (5 at 0 REP, 21 at 50, 38 at 100) and **big buyers** (dealers and wholesale) in their own slots (none under 40 REP, 2 at 50, 7 at 100), so small buyers never crowd out big ones. Clients you keep missing leave.
 - Client timers keep running while the app is closed.
-- **Names:** every client and worker has a full name (~290 first × ~260 last names) and about a third also go by a nickname (~150). A full name is never used twice in a save, even after that person dies, leaves or is blocked; nicknames are unique among the people you currently know.
+- **Names:** every client, worker and plug is a man or a woman (`sex: m/f`, half and half) with a matching first name (~150 male, ~115 female, plus ~25 unisex names used for either) and one of ~260 last names; about a third also go by a nickname (~120 for anyone, plus a few that only fit men or women). Game text uses he/she for them (`pro(c)`). Saves from before build 61 get a gender from the first name. A full name is never used twice in a save, even after that person dies, leaves or is blocked; nicknames are unique among the people you currently know.
 
 ### Undercover cops (the only way to get busted)
 Some new clients are **undercover cops**. A cop **builds a case**: 15% chance they move in on the first sale, 30% on the second, 45% on the third, and so on (max 90%); the cop is then gone. Dealers are 1.5× and wholesale buyers 2× as likely to be cops. Honest clients never bust you. You get some control:

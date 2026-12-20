@@ -387,7 +387,7 @@ console.log('ok bases');
   // take something off your menu: clients who only use it stop asking, and eventually leave
   G.setMenu(m, 'weed', false); c.items = ['weed']; c.want = 0; c.wait = 1; c.missed = 0;
   for (let i = 0; i < 40; i++) G.tick(m, 24 * G.HOUR);
-  assert(!m.clients.includes(c), 'drifted off'); assert(m.log.some((l) => /don't sell what they use/.test(l.msg)));
+  assert(!m.clients.includes(c), 'drifted off'); assert(m.log.some((l) => /don't sell what (he|she) uses/.test(l.msg)));
   // old v19 save: gets a menu from what you stock
   const o = G.newState(); o.v = 19; delete o.menu; delete o.buzz; o.prod.mdma = 5; G.migrate(o);
   assert(o.v === G.VERSION && o.menu.weed && o.menu.mdma && !o.menu.lsd && o.buzz === 0);
@@ -497,3 +497,21 @@ console.log('ok bases');
   const cash0 = st.cash; assert(G.startTask(st, 'shift', 0)); G.tick(st, 2.5 * G.HOUR); G.cancelTask(st); assert.strictEqual(st.cash, cash0 + 30, '2 full hours at $15');
   assert(!st.task && !G.cancelTask(st)); assert(G.startTask(st, 'fill', 0), 'free to do something else');
   console.log('ok cancel'); }
+// people are men or women, with first names (and street names) to match; old saves get one from the name
+{
+  const st = G.newState();
+  for (let i = 0; i < 300; i++) {
+    const id = G.clientName(st), f = id.name.split(' ')[0];
+    assert(['m', 'f'].includes(id.sex));
+    assert((id.sex === 'f' ? G.CLIENTS.female : G.CLIENTS.male).includes(f) || G.CLIENTS.unisex.includes(f), id.name + ' fits ' + id.sex);
+    if (id.nick) assert(!(id.sex === 'f' ? G.CLIENTS.nickM : G.CLIENTS.nickF).includes(id.nick), 'street name fits');
+  }
+  assert(['m', 'f'].includes(st.plug.sex));
+  assert.strictEqual(G.pro({ sex: 'f' }).he, 'she'); assert.strictEqual(G.pro({ sex: 'm' }).his, 'his');
+  const old = JSON.parse(JSON.stringify(G.newState())); old.v = 25; delete old.plug.sex; old.plug.name = 'Maria Lopez';
+  old.clients = [{ name: 'Marcus Reed' }]; old.workers = [{ name: 'Zoe Park' }];
+  const m = G.migrate(old); assert.strictEqual(m.v, G.VERSION);
+  assert(m.plug.sex === 'f' && m.clients[0].sex === 'm' && m.workers[0].sex === 'f', 'sex from first name');
+  console.log('ok people');
+}
+

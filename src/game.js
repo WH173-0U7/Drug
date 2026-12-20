@@ -1,6 +1,6 @@
 // Game logic (no DOM here, so it can be tested in Node).
 (function (root) {
-  const VERSION = 25; // older saves are migrated, not wiped (see migrate)
+  const VERSION = 26; // older saves are migrated, not wiped (see migrate)
   // Everything runs on the real clock (no in-game days).
   const MIN = 60000, HOUR = 60 * MIN;
   const MARKET_MS = 10 * MIN;            // prices, demand and story events refresh this often
@@ -251,29 +251,35 @@
     referral: 0.3,            // chance a happy client (good product) brings a friend: word of mouth is how you grow
     nickChance: 0.35,         // share of people who go by a street nickname
     // Real people: a first and last name (unique for good: once someone is gone, that name never comes
-    // back) plus the street nickname you know them by. 292 x 259 name combinations.
-    first: [
-      'Aaliyah', 'Aaron', 'Abby', 'Abdul', 'Abigail', 'Adrian', 'Aiden', 'Aisha', 'Alana', 'Alejandro', 'Alex', 'Alexis', 'Ali', 'Alicia',
-      'Alyssa', 'Amara', 'Amber', 'Amir', 'Ana', 'Andre', 'Andrea', 'Angel', 'Angela', 'Anita', 'Anthony', 'Antonio', 'Ari', 'Ariana',
-      'Arjun', 'Ashley', 'Austin', 'Ava', 'Bailey', 'Beatriz', 'Ben', 'Bianca', 'Blake', 'Bobby', 'Brandon', 'Brenda', 'Brianna', 'Brittany',
-      'Bruno', 'Caleb', 'Camila', 'Carla', 'Carlos', 'Carmen', 'Casey', 'Cedric', 'Chantal', 'Charlie', 'Chen', 'Chloe', 'Chris', 'Ciara',
-      'Cody', 'Colin', 'Connor', 'Crystal', 'Curtis', 'Dakota', 'Damian', 'Dana', 'Daniel', 'Danielle', 'Dante', 'Darius', 'Darnell', 'Dave',
-      'Dawn', 'Dean', 'Deandre', 'Deja', 'Derek', 'Desiree', 'Devon', 'Diana', 'Diego', 'Dmitri', 'Dominic', 'Donna', 'Dylan', 'Eddie',
-      'Elena', 'Eli', 'Elijah', 'Ellie', 'Emeka', 'Emily', 'Emma', 'Enrique', 'Eric', 'Erin', 'Ethan', 'Eva', 'Evan', 'Fatima',
-      'Felix', 'Fernando', 'Fiona', 'Frankie', 'Gabe', 'Gabriela', 'Gavin', 'Gina', 'Giovanni', 'Grace', 'Grant', 'Greg', 'Gus', 'Hailey',
-      'Hana', 'Hank', 'Hassan', 'Hector', 'Holly', 'Hugo', 'Ian', 'Imani', 'Iris', 'Isaac', 'Isabel', 'Ivan', 'Izzy', 'Jack',
-      'Jackie', 'Jada', 'Jake', 'Jalen', 'Jamal', 'James', 'Jasmine', 'Jason', 'Javier', 'Jay', 'Jenna', 'Jeremy', 'Jesse', 'Jessica',
-      'Jin', 'Joel', 'Johnny', 'Jordan', 'Jorge', 'Jose', 'Josh', 'Juan', 'Julia', 'Julian', 'Justin', 'Kai', 'Kara', 'Karen',
-      'Karim', 'Kat', 'Kayla', 'Keisha', 'Ken', 'Kendall', 'Kenji', 'Kevin', 'Kiara', 'Kim', 'Kyle', 'Lamar', 'Lana', 'Laura',
-      'Lauren', 'Leah', 'Leo', 'Leon', 'Lila', 'Lily', 'Logan', 'Lorenzo', 'Luca', 'Lucia', 'Luis', 'Luke', 'Lydia', 'Malik',
-      'Manny', 'Marco', 'Marcus', 'Maria', 'Mario', 'Marisol', 'Mark', 'Marley', 'Mason', 'Mateo', 'Maya', 'Megan', 'Mia', 'Miguel',
-      'Mikey', 'Mila', 'Miles', 'Mira', 'Mo', 'Monica', 'Nadia', 'Naomi', 'Nate', 'Nathan', 'Nia', 'Nick', 'Nico', 'Nina',
-      'Noah', 'Nora', 'Olivia', 'Omar', 'Oscar', 'Owen', 'Paige', 'Pam', 'Pablo', 'Patrick', 'Paul', 'Pedro', 'Priya', 'Quinn',
-      'Rachel', 'Rafael', 'Raj', 'Ramon', 'Rashid', 'Ray', 'Reggie', 'Rena', 'Ricky', 'Riley', 'Rita', 'Rob', 'Rocco', 'Rosa',
-      'Ruby', 'Ryan', 'Sabrina', 'Sal', 'Sam', 'Samir', 'Sara', 'Sasha', 'Sean', 'Selena', 'Seth', 'Shane', 'Shawn', 'Simone',
-      'Sofia', 'Sophie', 'Stefan', 'Steph', 'Sunny', 'Talia', 'Tamara', 'Tanya', 'Tara', 'Tariq', 'Tasha', 'Taylor', 'Terrence', 'Tessa',
-      'Theo', 'Tina', 'Tom', 'Tony', 'Travis', 'Trey', 'Troy', 'Tyler', 'Tyrone', 'Uma', 'Valeria', 'Vanessa', 'Vic', 'Victor',
-      'Vince', 'Wes', 'Will', 'Willa', 'Xavier', 'Yara', 'Yasmin', 'Yusuf', 'Zach', 'Zara', 'Zeke', 'Zoe',
+    // back) plus the street nickname you know them by. Each person is a man or a woman (sex: 'm' / 'f') with a
+    // first name to match; unisex names go to either.
+    male: [
+      'Aaron', 'Abdul', 'Adrian', 'Aiden', 'Alejandro', 'Ali', 'Amir', 'Andre', 'Anthony', 'Antonio', 'Arjun', 'Austin', 'Ben', 'Blake',
+      'Bobby', 'Brandon', 'Bruno', 'Caleb', 'Carlos', 'Cedric', 'Chen', 'Chris', 'Cody', 'Colin', 'Connor', 'Curtis', 'Damian', 'Daniel',
+      'Dante', 'Darius', 'Darnell', 'Dave', 'Dean', 'Deandre', 'Derek', 'Diego', 'Dmitri', 'Dominic', 'Dylan', 'Eddie', 'Eli', 'Elijah',
+      'Emeka', 'Enrique', 'Eric', 'Ethan', 'Evan', 'Felix', 'Fernando', 'Gabe', 'Gavin', 'Giovanni', 'Grant', 'Greg', 'Gus', 'Hank',
+      'Hassan', 'Hector', 'Hugo', 'Ian', 'Isaac', 'Ivan', 'Jack', 'Jake', 'Jalen', 'Jamal', 'James', 'Jason', 'Javier', 'Jay',
+      'Jeremy', 'Joel', 'Johnny', 'Jorge', 'Jose', 'Josh', 'Juan', 'Julian', 'Justin', 'Karim', 'Ken', 'Kenji', 'Kevin', 'Kyle',
+      'Lamar', 'Leo', 'Leon', 'Logan', 'Lorenzo', 'Luca', 'Luis', 'Luke', 'Malik', 'Manny', 'Marco', 'Marcus', 'Mario', 'Mark',
+      'Mason', 'Mateo', 'Miguel', 'Mikey', 'Miles', 'Mo', 'Nate', 'Nathan', 'Nick', 'Nico', 'Noah', 'Omar', 'Oscar', 'Owen',
+      'Pablo', 'Patrick', 'Paul', 'Pedro', 'Rafael', 'Raj', 'Ramon', 'Rashid', 'Ray', 'Reggie', 'Ricky', 'Rob', 'Rocco', 'Ryan',
+      'Sal', 'Samir', 'Sean', 'Seth', 'Shane', 'Shawn', 'Stefan', 'Tariq', 'Terrence', 'Theo', 'Tom', 'Tony', 'Travis', 'Trey',
+      'Troy', 'Tyler', 'Tyrone', 'Vic', 'Victor', 'Vince', 'Wes', 'Will', 'Xavier', 'Yusuf', 'Zach', 'Zeke',
+    ],
+    female: [
+      'Aaliyah', 'Abby', 'Abigail', 'Aisha', 'Alana', 'Alexis', 'Alicia', 'Alyssa', 'Amara', 'Amber', 'Ana', 'Andrea', 'Angela', 'Anita',
+      'Ariana', 'Ashley', 'Ava', 'Beatriz', 'Bianca', 'Brenda', 'Brianna', 'Brittany', 'Camila', 'Carla', 'Carmen', 'Chantal', 'Chloe', 'Ciara',
+      'Crystal', 'Danielle', 'Dawn', 'Deja', 'Desiree', 'Diana', 'Donna', 'Elena', 'Ellie', 'Emily', 'Emma', 'Erin', 'Eva', 'Fatima',
+      'Fiona', 'Gabriela', 'Gina', 'Grace', 'Hailey', 'Hana', 'Holly', 'Imani', 'Iris', 'Isabel', 'Izzy', 'Jada', 'Jasmine', 'Jenna',
+      'Jessica', 'Julia', 'Kara', 'Karen', 'Kat', 'Kayla', 'Keisha', 'Kiara', 'Lana', 'Laura', 'Lauren', 'Leah', 'Lila', 'Lily',
+      'Lucia', 'Lydia', 'Maria', 'Marisol', 'Maya', 'Megan', 'Mia', 'Mila', 'Mira', 'Monica', 'Nadia', 'Naomi', 'Nia', 'Nina',
+      'Nora', 'Olivia', 'Paige', 'Pam', 'Priya', 'Rachel', 'Rena', 'Rita', 'Rosa', 'Ruby', 'Sabrina', 'Sara', 'Selena', 'Simone',
+      'Sofia', 'Sophie', 'Steph', 'Talia', 'Tamara', 'Tanya', 'Tara', 'Tasha', 'Tessa', 'Tina', 'Uma', 'Valeria', 'Vanessa', 'Willa',
+      'Yara', 'Yasmin', 'Zara', 'Zoe',
+    ],
+    unisex: [ // either: used for men and women alike, a bit less often
+      'Alex', 'Angel', 'Ari', 'Bailey', 'Casey', 'Charlie', 'Dakota', 'Dana', 'Devon', 'Frankie', 'Jackie', 'Jesse', 'Jin', 'Jordan',
+      'Kai', 'Kendall', 'Kim', 'Marley', 'Quinn', 'Riley', 'Sam', 'Sasha', 'Sunny', 'Taylor',
     ],
     last: [
       'Abbott', 'Acosta', 'Adams', 'Aguilar', 'Ahmed', 'Alexander', 'Ali', 'Allen', 'Alvarez', 'Anderson', 'Andrews', 'Armstrong', 'Arnold', 'Bailey',
@@ -296,18 +302,23 @@
       'Vasquez', 'Wagner', 'Walker', 'Wallace', 'Walsh', 'Ward', 'Warren', 'Washington', 'Watson', 'Weaver', 'Webb', 'Wells', 'West', 'White',
       'Williams', 'Wilson', 'Wong', 'Woods', 'Wright', 'Young', 'Zhang',
     ],
-    nick: [
-      'Ace', 'Angel', 'Ash', 'Babyface', 'Bandit', 'Bear', 'Biscuit', 'Blaze', 'Blue', 'Boots', 'Boss', 'Bones', 'Breeze', 'Brick',
-      'Buddha', 'Bugsy', 'Bullet', 'Bunny', 'Buster', 'Butters', 'Buzz', 'Cash', 'Champ', 'Chip', 'Cinnamon', 'Coco', 'Cookie', 'Cuddles',
-      'Daddy-O', 'Dice', 'Diesel', 'Dimples', 'Doc', 'Dollar', 'Domino', 'Dreads', 'Duke', 'Dusty', 'Echo', 'Fingers', 'Flaco', 'Flash',
-      'Freckles', 'Frosty', 'Fuzz', 'Ghost', 'Ginger', 'Goose', 'Grizzly', 'Gumdrop', 'Gypsy', 'Half-Pint', 'Hammer', 'Hawk', 'Hollywood', 'Honey',
-      'Hoops', 'Ice', 'Itchy', 'Jazz', 'Jellybean', 'Jinx', 'Joker', 'Juice', 'Junebug', 'K-Dog', 'Kid', 'Kitty', 'Knuckles', 'Lefty',
-      'Legs', 'Lucky', 'Mac', 'Magic', 'Mamba', 'Mango', 'Maverick', 'Meatball', 'Midnight', 'Mojo', 'Monk', 'Moose', 'Mouse', 'Munchie',
-      'Nacho', 'Nitro', 'Noodle', 'Nugget', 'Ozzy', 'Pancake', 'Papi', 'Peaches', 'Peanut', 'Pepper', 'Pickles', 'Pistol', 'Pixie', 'Popcorn',
-      'Preacher', 'Professor', 'Puddin', 'Rabbit', 'Razor', 'Red', 'Rebel', 'Rerun', 'Rocket', 'Rooster', 'Rusty', 'Sarge', 'Scooter', 'Shadow',
-      'Shorty', 'Skinny', 'Skip', 'Slick', 'Slim', 'Smokey', 'Snake', 'Sneakers', 'Snoop', 'Socks', 'Sparky', 'Spider', 'Spike', 'Sprinkles',
-      'Squirrel', 'Stretch', 'Sugar', 'Sunshine', 'Tank', 'Taz', 'Tex', 'Thumbs', 'Tiger', 'Tiny', 'Toast', 'Tooth', 'Turbo', 'Tweety',
-      'Twitch', 'Vegas', 'Viper', 'Waffles', 'Whisper', 'Wiggles', 'Wolf', 'Wookie', 'Yoyo', 'Ziggy', 'Zippy',
+    nick: [ // street names anyone might go by
+      'Ace', 'Angel', 'Ash', 'Babyface', 'Bandit', 'Biscuit', 'Blaze', 'Blue', 'Boots', 'Bones', 'Breeze', 'Brick', 'Buddha', 'Bugsy',
+      'Bullet', 'Butters', 'Buzz', 'Cash', 'Chip', 'Cookie', 'Dice', 'Diesel', 'Doc', 'Dollar', 'Domino', 'Dreads', 'Dusty', 'Echo',
+      'Fingers', 'Flaco', 'Flash', 'Freckles', 'Frosty', 'Fuzz', 'Ghost', 'Ginger', 'Goose', 'Half-Pint', 'Hawk', 'Hollywood', 'Hoops', 'Ice',
+      'Itchy', 'Jazz', 'Jinx', 'Joker', 'Juice', 'Junebug', 'Kid', 'Lefty', 'Legs', 'Lucky', 'Mac', 'Magic', 'Mamba', 'Mango',
+      'Maverick', 'Meatball', 'Midnight', 'Mojo', 'Monk', 'Mouse', 'Munchie', 'Nacho', 'Nitro', 'Noodle', 'Nugget', 'Ozzy', 'Pancake', 'Peanut',
+      'Pepper', 'Pickles', 'Pistol', 'Popcorn', 'Professor', 'Puddin', 'Rabbit', 'Razor', 'Red', 'Rebel', 'Rerun', 'Rocket', 'Rusty', 'Scooter',
+      'Shadow', 'Shorty', 'Skinny', 'Skip', 'Slick', 'Slim', 'Smokey', 'Snake', 'Sneakers', 'Snoop', 'Socks', 'Sparky', 'Spider', 'Spike',
+      'Sprinkles', 'Squirrel', 'Stretch', 'Sunshine', 'Taz', 'Tex', 'Thumbs', 'Tiger', 'Tiny', 'Toast', 'Tooth', 'Turbo', 'Twitch', 'Vegas',
+      'Viper', 'Waffles', 'Whisper', 'Wiggles', 'Wolf', 'Wookie', 'Yoyo', 'Ziggy', 'Zippy',
+    ],
+    nickM: [
+      'Bear', 'Boss', 'Buster', 'Champ', 'Daddy-O', 'Duke', 'Grizzly', 'Hammer', 'K-Dog', 'Knuckles', 'Moose', 'Papi', 'Preacher', 'Rooster',
+      'Sarge', 'Tank',
+    ],
+    nickF: [
+      'Bunny', 'Cinnamon', 'Coco', 'Cuddles', 'Dimples', 'Gumdrop', 'Honey', 'Jellybean', 'Kitty', 'Peaches', 'Pixie', 'Sugar', 'Tweety',
     ],
     // Undercover cops pose as clients. Tells (things you notice) show up on most cops and on some honest clients too.
     tells: ['Asks a lot of questions', 'Nobody you know vouches for them', 'Pushes for a bigger deal', 'Too eager to meet', 'Never seems high',
@@ -420,7 +431,7 @@
   const SLANG = { adderall: 'addy', xanax: 'bars', mdma: 'molly', lsd: 'tabs', seeds: 'seeds', pseeds: 'fem seeds' };
   function newPlug(s) {
     const id = clientName(s);
-    Object.assign(s.plug, { name: id.name, nick: id.nick, phone: id.phone, msgs: [], unread: true, since: s.now || Date.now(), trust: PLUG_REL.start, idle: 0, debt: null, cut: false, front: null });
+    Object.assign(s.plug, { name: id.name, nick: id.nick, sex: id.sex, phone: id.phone, msgs: [], unread: true, since: s.now || Date.now(), trust: PLUG_REL.start, idle: 0, debt: null, cut: false, front: null });
     plugSays(s, `yo it's ${id.nick || id.name.split(' ')[0]}. heard you need a plug. ask what I got`);
   }
   function plugMsg(s, me, text) { msg(s.plug, me, text, s.now || Date.now()); if (!me) s.plug.unread = true; }
@@ -762,6 +773,10 @@
       s.case = 0; s.low = false;
       s.v = 25;
     }
+    if (s.v === 25) { // everyone is a man or a woman, worked out from their first name (unisex names: a coin flip)
+      for (const c of [...(s.clients || []), ...(s.workers || []), s.plug]) if (c && c.name && !c.sex) c.sex = sexFor(c.name);
+      s.v = 26;
+    }
     return s;
   }
 
@@ -991,23 +1006,34 @@
   }
 
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  // Man or woman from a first name (old saves). Unisex or unknown names: either.
+  function sexFor(name) {
+    const f = String(name).split(' ')[0];
+    return CLIENTS.female.includes(f) ? 'f' : CLIENTS.male.includes(f) ? 'm' : Math.random() < 0.5 ? 'm' : 'f';
+  }
+  // Pronouns for a person: he/him/his or she/her/her.
+  const pro = (c) => (c && c.sex === 'f' ? { he: 'she', him: 'her', his: 'her', He: 'She', His: 'Her', man: 'woman' } : { he: 'he', him: 'him', his: 'his', He: 'He', His: 'His', man: 'man' });
   // A brand-new person: full name never used before in this game (names are retired for good), a
   // street nickname nobody you deal with has right now, and a phone number of their own.
-  function clientName(s) {
+  function clientName(s, sex) {
+    sex = sex || (Math.random() < 0.5 ? 'm' : 'f');
+    const own = sex === 'f' ? CLIENTS.female : CLIENTS.male, pool = [...own, ...CLIENTS.unisex];
+    const first = () => (Math.random() < 0.88 ? pick(own) : pick(CLIENTS.unisex));
     const used = new Set(s.names || []);
     let name = '';
-    for (let tries = 0; tries < 200 && (!name || used.has(name)); tries++) name = pick(CLIENTS.first) + ' ' + pick(CLIENTS.last);
-    // Practically never (75,000+ combinations): walk the lists for one that's free.
-    for (let k = 0; used.has(name); k++) name = CLIENTS.first[k % CLIENTS.first.length] + ' ' + CLIENTS.last[Math.floor(k / CLIENTS.first.length) % CLIENTS.last.length] + (k >= CLIENTS.first.length * CLIENTS.last.length ? ' ' + (2 + Math.floor(k / (CLIENTS.first.length * CLIENTS.last.length))) : '');
+    for (let tries = 0; tries < 200 && (!name || used.has(name)); tries++) name = first() + ' ' + pick(CLIENTS.last);
+    // Practically never (35,000+ combinations each): walk the lists for one that's free.
+    for (let k = 0; used.has(name); k++) name = pool[k % pool.length] + ' ' + CLIENTS.last[Math.floor(k / pool.length) % CLIENTS.last.length] + (k >= pool.length * CLIENTS.last.length ? ' ' + (2 + Math.floor(k / (pool.length * CLIENTS.last.length))) : '');
     const nicks = new Set([...s.clients, ...s.workers].map((c) => c.nick));
+    const nickPool = [...CLIENTS.nick, ...(sex === 'f' ? CLIENTS.nickF : CLIENTS.nickM)];
     let nick = '';
     if (Math.random() < CLIENTS.nickChance) { // not everyone has a street name
-      nick = pick(CLIENTS.nick);
-      for (let tries = 0; tries < 50 && nicks.has(nick); tries++) nick = pick(CLIENTS.nick);
+      nick = pick(nickPool);
+      for (let tries = 0; tries < 50 && nicks.has(nick); tries++) nick = pick(nickPool);
       if (nicks.has(nick)) nick = '';
     }
     (s.names = s.names || []).push(name);
-    return { name, nick, phone: phoneNumber(s) };
+    return { name, nick, sex, phone: phoneNumber(s) };
   }
   // Fictional numbers only: the 555-0100 to 555-0199 block is reserved for fiction in North America.
   function phoneNumber(s) {
@@ -1083,7 +1109,7 @@
     const flags = [], n = cop ? (Math.random() < CLIENTS.copTell ? 1 : 0) : (Math.random() < CLIENTS.honestTell ? 1 : 0);
     const pool = CLIENTS.tells.filter((x) => !(by && x === CLIENTS.tells[1])); // a vouched client has someone vouching
     const at = Math.floor(Math.random() * pool.length); for (let j = 0; j < n; j++) flags.push(pool[(at + j * 3) % pool.length]); // distinct tells
-    const c = { name, nick: id.nick, phone: id.phone, saved: false, met: false, d, tier, items: its, usual, item, qty: usual[item], want: CLIENTS.tiers[tier].patienceMs, wait: 0, missed: 0, bought: 0, cop, flags, vouch: by ? by.name : '',
+    const c = { name, nick: id.nick, sex: id.sex, phone: id.phone, saved: false, met: false, d, tier, items: its, usual, item, qty: usual[item], want: CLIENTS.tiers[tier].patienceMs, wait: 0, missed: 0, bought: 0, cop, flags, vouch: by ? by.name : '',
       since: s.now, spent: 0, got: {}, last: 0, refs: 0, msgs: [] };
     if (by) by.refs = (by.refs || 0) + 1;
     s.clients.push(c); texts(s, c, true);
@@ -1114,7 +1140,7 @@
           const on = (c.items || [itemOf(c)]).filter((r) => selling(s, r));
           if (!on.length) {
             c.wait = rnd(...tierOf(c).returnMs);
-            if (++c.missed >= CLIENTS.maxMisses) { s.clients.splice(s.clients.indexOf(c), 1); say(s, `${who(c)} stopped hitting you up: you don't sell what they use.`, 'client'); break; }
+            if (++c.missed >= CLIENTS.maxMisses) { s.clients.splice(s.clients.indexOf(c), 1); say(s, `${who(c)} stopped hitting you up: you don't sell what ${pro(c).he} uses.`, 'client'); break; }
             continue;
           }
           c.want = tierOf(c).patienceMs; c.offered = false;
@@ -1255,9 +1281,9 @@
   function hire(s, k, role) {
     if (!canHire(s, k) || !CREW.roles[role]) return false;
     const c = s.clients.splice(k, 1)[0];
-    if (c.cop) { s.heat = Math.min(100, s.heat + BUST.heat); s.case = Math.max(s.case || 0, 60); s.stats.raids++; say(s, `${c.name} was an undercover cop, and you just showed them everything. They know where you work: expect a raid unless you cool off fast.`, 'heat'); return false; }
-    s.workers.push({ name: c.name, nick: c.nick, d: c.d, role, task: null, shift: 0 });
-    say(s, `${c.name} now works for you as a ${CREW.roles[role].name.toLowerCase()}. Book them for a shift when you need help.`, 'crew');
+    if (c.cop) { s.heat = Math.min(100, s.heat + BUST.heat); s.case = Math.max(s.case || 0, 60); s.stats.raids++; say(s, `${c.name} was an undercover cop, and you just showed ${pro(c).him} everything. They know where you work: expect a raid unless you cool off fast.`, 'heat'); return false; }
+    s.workers.push({ name: c.name, nick: c.nick, sex: c.sex, d: c.d, role, task: null, shift: 0 });
+    say(s, `${c.name} now works for you as a ${CREW.roles[role].name.toLowerCase()}. Book ${pro(c).him} for a shift when you need help.`, 'crew');
     return true;
   }
   // Book someone for h hours (paid up front). Adds to a shift already running, up to 12 h at a time.
@@ -1516,7 +1542,7 @@
     s.lastSeen = now; s.now = now;
   }
 
-  const api = { cancelTask, shiftPaySoFar, STASH_L, stashL, stashCap, stashUsed, stashRoom, canStash, stashPut, stashTake, stashFit, SEEDS, MARKET, plugHas, unlockAt, unlockClock, grade, goods, streetMult, plugMkt, plugMaxFor, marketEvent, marketClock, plugClock, PLUG_REL, plugTrust, plugMood, plugMult, plugUnit, canFront, frontMax, takeFront, payPlug, nextText, awaySummary, upcoming, shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, PLUG_MAX, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, bigMax, slotsUsed, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, bust, BUST, CASE, caseClock, caseLevel, lieLow, copChance, cutOff, clientName, makeListing, moveBlock, moveTo, clientMax, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
+  const api = { pro, sexFor, cancelTask, shiftPaySoFar, STASH_L, stashL, stashCap, stashUsed, stashRoom, canStash, stashPut, stashTake, stashFit, SEEDS, MARKET, plugHas, unlockAt, unlockClock, grade, goods, streetMult, plugMkt, plugMaxFor, marketEvent, marketClock, plugClock, PLUG_REL, plugTrust, plugMood, plugMult, plugUnit, canFront, frontMax, takeFront, payPlug, nextText, awaySummary, upcoming, shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, PLUG_MAX, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, bigMax, slotsUsed, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, bust, BUST, CASE, caseClock, caseLevel, lieLow, copChance, cutOff, clientName, makeListing, moveBlock, moveTo, clientMax, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
     sell, bustChance, productPrice, buyUpgrade, tick, catchUp, batchSize, jobTime, unlocked };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);
