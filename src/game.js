@@ -385,7 +385,7 @@
     seeds:  { name: 'Weed seeds',    slang: 'seeds',     cost: 8,  gen: 0.8,  rep: 0,  max: 50, desc: 'Regular bag seeds. Decent weed at best.' },
     pseeds: { name: 'Premium seeds', slang: 'fem seeds', cost: 22, gen: 0.95, rep: 58, max: 50, desc: 'Feminized, known genetics. Top-shelf potential.' },
     // Rare pressing fillers only the plug can get (see FILLERS). Not seeds, but bought and stored the same way.
-    booster: { name: 'Sorvane',      slang: 'sorv', cost: 6, rep: 45, max: 40, filler: true, desc: 'A little makes pills hit much harder. Nobody knows what is really in it.' },
+    booster: { name: 'Sorvane',      slang: 'sorv', cost: 6, rep: 57, max: 40, filler: true, desc: 'A little makes pills hit much harder. Nobody knows what is really in it.' },
     pbase:   { name: 'Velorin Base', slang: 'velorin', cost: 3, rep: 62, max: 60, filler: true, desc: 'Clean, hard to find and pricey. More pills, as strong as the real thing.' },
   };
   // What the plug will sell you: Adderall and seeds from the start; more as your REP (your name) grows.
@@ -739,6 +739,11 @@
     // Clients who'll text you (their next request), soonest first.
     s.clients.filter((c) => !(c.want > 0) && c.wait > 0 && nextText(s, c)).sort((a, b) => a.wait - b.wait).slice(0, 12)
       .forEach((c, i) => out.push({ kind: 'client', id: 6000 + i, ms: textIn(s, c), title: who(c), text: c.next.text }));
+    // Someone new reaching out (word of mouth): who it'll be isn't decided yet, so the alert is generic.
+    if (s.walkIn > 0 && Object.keys(DISTRICTS).some((d) => districtOpen(s, d) && openItems(s, d).length)) {
+      const t = (s.now || Date.now()) + s.walkIn, at = awake(t) ? t : morning(t) + HOUR;
+      out.push({ kind: 'client', id: 6100, ms: at - (s.now || Date.now()), title: 'New message', text: pick(['hey, got your number from a friend', 'is this the plug?', 'hey. heard you can help me out', 'yo is this still the number?']) });
+    }
     if (s.task && s.task.kind === 'shift') out.push({ kind: 'job', id: 5000, ms: s.task.remaining, title: 'Day job', text: `Shift's over. +${cash(ACTIONS.shift.pay)}.` });
     return out.filter((e) => e.ms > 0 && e.ms <= MAX_OFFLINE_MS);
   }

@@ -410,7 +410,8 @@ console.log('ok bases');
   console.log('ok plug chat');
 }
 // phone notifications: what's coming up while the app is closed
-{ const st = G.newState(); st.cash = 1e5; assert.strictEqual(G.upcoming(st).length, 0);
+{ const st = G.newState(); st.cash = 1e5; const u0 = G.upcoming(st); assert(u0.length === 1 && u0[0].id === 6100 && u0[0].kind === 'client', 'only: someone new will reach out');
+  st.menu.weed = false; assert(!G.upcoming(st).some((e) => e.id === 6100), 'selling nothing: nobody new'); st.menu.weed = true;
   G.plugOrder(st, 'adderall', 50); st.task = { kind: 'shift', remaining: 3 * G.HOUR, total: 4 * G.HOUR };
   st.pots = [{ state: 'growing', growth: 0.5, water: 1, health: 1 }]; st.drying = [{ wet: 100, remaining: G.HOUR, q: 1 }];
   const u = G.upcoming(st), k = (x) => u.filter((e) => e.kind === x);

@@ -719,9 +719,34 @@
     const now = Date.now();
     if (now - last > 5000) { s.lastSeen = s.now; G.catchUp(s, now); last = now; } // the phone paused us: catch up properly
     else if (now > last) { G.tick(s, now - last); last = now; }
-    if (now - lastRender >= 250) { render(); lastRender = now; } else updateLive();
+    if (now - lastRender >= 250) { render(); textPop(); lastRender = now; } else updateLive();
     requestAnimationFrame(frame);
   }
+  // A text comes in while you're playing: a banner at the top (tap to open the chat) and a buzz.
+  // Not for the chat you already have open, and not for what piled up while you were away (that's the away card).
+  let seenText = s.now, popTimer = 0;
+  function textPop() {
+    const fresh = [];
+    const scan = (c, id) => { const ms = c.msgs || []; for (let i = ms.length - 1; i >= 0 && ms[i].t > seenText; i--) if (!ms[i].me) fresh.push({ id, c, m: ms[i] }); };
+    s.clients.forEach((c) => scan(c, c.name)); if (s.plug) scan(s.plug, PLUG_CHAT);
+    if (!fresh.length) return;
+    seenText = Math.min(s.now, Math.max(seenText, ...fresh.map((f) => f.m.t))); // never ahead of the game clock
+    const show = fresh.filter((f) => !(tab === 'clients' && chatSel === f.id));
+    if (!show.length || document.hidden || s.away || !alertOn('client')) return;
+    show.sort((a, b) => b.m.t - a.m.t);
+    const f = show[0], name = f.id === PLUG_CHAT ? s.plug.name || 'Your plug' : (f.c.saved ? f.c.name : f.c.phone);
+    const el = $('textpop'); el.hidden = false; el.dataset.pop = f.id;
+    el.innerHTML = `<b>💬 ${name}</b><span>${f.m.text}</span>${show.length > 1 ? `<i>+${show.length - 1} more</i>` : ''}`;
+    el.classList.remove('in'); void el.offsetWidth; el.classList.add('in');
+    try { if (window.BurnerHaptics) window.BurnerHaptics.select(); else if (navigator.vibrate) navigator.vibrate(25); } catch (err) {}
+    clearTimeout(popTimer); popTimer = setTimeout(() => { el.hidden = true; }, 5000);
+  }
+  $('textpop').addEventListener('click', () => {
+    const el = $('textpop'), id = el.dataset.pop; el.hidden = true;
+    if (id === undefined) return;
+    if (tab !== 'clients') setTab('clients', 1);
+    sub.clients = 'chats'; chatSel = id; infoOpen = false; render(); save(); $('view').scrollTop = 1e6;
+  });
   requestAnimationFrame(frame);
   setInterval(save, 5000);
   // ---- Updates ----

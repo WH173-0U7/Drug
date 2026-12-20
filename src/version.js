@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 65;
+self.BUILD = 66;
 self.NOTES = [
+  {"build": 66, "notes": ["Texts that arrive while you play pop up at the top with a buzz: tap to open the chat.", "When the app is closed, you also get a notification when someone new is about to reach out.", "Sorvane now unlocks at REP 57."]},
   {"build": 65, "notes": ["Fixes: a client who gets sick from your pills now really stays away longer; once a drug sells out, new pills from your plug no longer count toward your last recipe; cancelling a press gives back the same pills you put in; pills and weed in your stash keep their quality.", "Help has a new Pressing pills topic."]},
   {"build": 64, "notes": ["Fillers have new names: Pressadine (bulk), Calvexa (binder), Velorin Base (from your plug) and Sorvane, street name \"sorv\" (from your plug). Your recipes keep working.", "New filler: Quellex Coat (Shop › Lab), a coating that makes pills shinier and better looking."]},
   {"build": 63, "notes": ["Clients text more often (users every 12 hours to 2 days) and keep normal hours: 10 am to midnight. Overnight texts come in the morning, and nobody gives up on you while you sleep.", "Early on, new people find you every couple of hours until you have a few regulars."]},

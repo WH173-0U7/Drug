@@ -19,7 +19,7 @@ The loop: **buy gear and supplies (Shop) → grow weed (Drugs) → sell to clien
 
 **While you were away:** after 15+ minutes away, `catchUp` builds `s.away` (sales, day job, bills, plug drop-offs and debts, new and lost clients, texts waiting, plants ready or dry, batches dried, crew and heat events) and the UI shows it as a card until you tap Got it. Saves record `s.lastSeen` as how far the game has actually run, so a paused app catches up instead of losing the time.
 
-**Android permissions:** internet, vibrate, and notifications. The game asks for notifications once, on the first launch of an app that has the bridge (`askedNotify` in localStorage). ☰ › Settings › Phone shows the bridge status, with Test vibration, Allow notifications and Test notification buttons. The page can call `BurnerNotify.allowed()`, `BurnerNotify.ask()` (shows Android 13+'s permission prompt) and `BurnerNotify.show(id, title, text)` when a feature first needs them. When you leave the app, `G.upcoming(s)` (clients' next texts, pre-written so the notification matches what lands in the chat; harvest ready / pot dry / drying done; plug drop-offs and debt due; day-job shift over) is handed to `BurnerNotify.schedule(id, ms, title, text)`; the phone fires them via `AlarmManager` (`Alarms.java`, inexact so no extra permission) and they're cleared with `BurnerNotify.clear()` when you come back. Each kind can be switched off in Settings › Phone (`alert:<kind>` in localStorage).
+**Android permissions:** internet, vibrate, and notifications. The game asks for notifications once, on the first launch of an app that has the bridge (`askedNotify` in localStorage). ☰ › Settings › Phone shows the bridge status, with Test vibration, Allow notifications and Test notification buttons. The page can call `BurnerNotify.allowed()`, `BurnerNotify.ask()` (shows Android 13+'s permission prompt) and `BurnerNotify.show(id, title, text)` when a feature first needs them. When you leave the app, `G.upcoming(s)` (clients' next texts, pre-written so the notification matches what lands in the chat, moved to the morning if due overnight; the next new person reaching out, id 6100, generic text since who it is isn't rolled yet; harvest ready / pot dry / drying done; plug drop-offs and debt due; day-job shift over) is handed to `BurnerNotify.schedule(id, ms, title, text)`; the phone fires them via `AlarmManager` (`Alarms.java`, inexact so no extra permission) and they're cleared with `BurnerNotify.clear()` when you come back. Each kind can be switched off in Settings › Phone (`alert:<kind>` in localStorage). **While you're playing**, a text that arrives (client or plug) shows a banner at the top (`#textpop`, 5 s, tap to open the chat) with a haptic tick; not for the chat that's open, nor for what came in while you were away (the away card covers that). It follows the Client texts switch.
 
 **Top bar:** cash, REP and heat (weed and pill stock are on Home › Overview and Drugs › Stock).
 
@@ -195,7 +195,7 @@ Crush pills from the plug (Adderall or Xanax) and press them again with fillers.
 | Calvexa (`binder`) | Shop | $1.50 | +1 | none (dilutes) | better | none |
 | Quellex Coat (`coat`) | Shop | $1 | +0.1 | none | much better (a coating) | none |
 | Velorin Base (`pbase`) | Plug, REP 62, max 60/order | $3 | +1 | 110% of a real pill | better | none |
-| Sorvane, street name "sorv" (`booster`) | Plug, REP 45, max 40/order | $6 | +0.2 | 4 pills' worth | — | toxic |
+| Sorvane, street name "sorv" (`booster`) | Plug, REP 57, max 40/order | $6 | +0.2 | 4 pills' worth | — | toxic |
 
 - **A batch:** strength = active content per pill vs. a real pill; look = finish (filler mix, stamp, color, mixer, plus a bonus for a convincing copy of the real pill: real imprint + right color and shape); risk per pill = toxicity (×1.3 without a mixer) + being over 130% strength. Pressed pills mix into that drug's stock (strength → purity, risk → taint, look → `s.look`), and plug deliveries mix back toward the real thing.
 - **Selling:** price × (0.4 + 0.6 × strength) × (1 + 0.25 × (look − 0.85)); REP from strength is capped at 100%. Each sale of risky stock can make the buyer sick: −3 REP, they text you about it and stay away much longer. 1 in 12 sicknesses is a death (the existing death rule: +35 heat, −25 REP, the client is gone).
@@ -290,7 +290,7 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 - Playtest on the phone and tune timings and prices.
 - Grow ideas: seed strains with different yield/quality, nutrients, a second grow room, making buying supplies take time too.
 - Crew ideas: worker loyalty/skill, a trimmer role, workers stealing or snitching.
-- Clients: preferences (strain, quality), bigger orders as trust grows, phone notifications when a client texts (needs an APK change).
+- Clients: preferences (strain, quality), bigger orders as trust grows.
 - Real-case "eras" (e.g. 1980s cartel era, marketplace era) at the level of public history and headlines.
 - More districts/products, achievements, balance pass (nothing has been playtested).
 - Optionally wrap with Capacitor for a bundled/offline-first build or a Play Store release.
