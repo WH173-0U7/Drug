@@ -142,14 +142,15 @@ You can only sell to clients, and only when they ask. Each client runs on their 
 
 | Kind | Order | Texts again after | Waits | Shows up |
 |---|---|---|---|---|
-| User | 1 g, 2 g, eighth | 1–3 days | 4 h | always |
-| Regular | eighth, quarter, half | 3–7 days | 6 h | more with REP |
+| User | 1 g, 2 g, eighth | 12 h–2 days | 4 h | always |
+| Regular | eighth, quarter, half | 2–5 days | 6 h | more with REP |
 | Dealer | ounce, 2 oz, QP (112 g) | 5–10 days | 12 h | from 40 REP |
 | Wholesale | half pound, pound (454 g) | 10–20 days | 24 h | from 70 REP |
 
   Districts tilt the odds (Docks: mostly users, no wholesale; Uptown: more regulars; Dark Web: mostly dealers and wholesale). **Dealers and wholesale buyers only take their full order.** 
+- **Daytime hours (`HOURS`):** people text from 10:00 to midnight on your phone's clock. A text due overnight comes the next morning (each person a little later than 10:00), new clients also only reach out in the daytime, and patience doesn't run down overnight. Phone alerts are planned for those morning times too.
 - **Ignore a request** and they give up until next time. **Ignore 3 in a row** and they find another dealer.
-- **New clients find you on their own:** the first after about 30 minutes, then based on REP and how much you've been selling (word of mouth: each sale adds buzz that fades by half every 3 days). Selling nothing at 50 REP: about every 12 hours; selling steadily: every 2–3 hours; faster with high REP. Stock doesn't matter: they come for what you say you sell.
+- **New clients find you on their own:** the first after about 30 minutes; while you have fewer than 8 (not counting dealers and wholesale) someone new comes at least every 2.5 h; then based on REP and how much you've been selling (word of mouth: each sale adds buzz that fades by half every 3 days). Selling nothing at 50 REP: about every 12 hours; selling steadily: every 2–3 hours; faster with high REP. Stock doesn't matter: they come for what you say you sell.
 - **No going out looking:** clients only come by word of mouth (walk-ins and referrals).
 - **Referrals:** selling good product (80%+ purity) has a 30% chance the client sends you a friend in the same district.
 - **How many clients:** REP sets two caps: users and regulars (5 at 0 REP, 21 at 50, 38 at 100) and **big buyers** (dealers and wholesale) in their own slots (none under 40 REP, 2 at 50, 7 at 100), so small buyers never crowd out big ones. Clients you keep missing leave.

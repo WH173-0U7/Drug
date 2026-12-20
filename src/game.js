@@ -246,17 +246,18 @@
     // What kind of buyer someone is never changes: a user stays a user. Bigger fish only show up as your
     // REP grows (and where they hang out). qty = grams per order (3.5 eighth, 28 ounce, 112 QP, 454 pound);
     // returnMs = how long until they text again; patienceMs = how long a request waits for you.
-    // Real-clock buying habits: a user re-ups every 1-3 days, a regular weekly-ish, dealers and
+    // Real-clock buying habits: a user re-ups every 12 h to 2 days, a regular every 2-5 days, dealers and
     // wholesale buyers every week or two. Patience = how long they wait for an answer to a text.
     tiers: {
-      user:      { name: 'User',      qty: [1, 2, 3.5],    returnMs: [1 * 24 * 3600000, 3 * 24 * 3600000],   patienceMs: 4 * 3600000, cop: 1 },
-      regular:   { name: 'Regular',   qty: [3.5, 7, 14],   returnMs: [3 * 24 * 3600000, 7 * 24 * 3600000],   patienceMs: 6 * 3600000, cop: 1 },
+      user:      { name: 'User',      qty: [1, 2, 3.5],    returnMs: [12 * 3600000, 2 * 24 * 3600000],      patienceMs: 4 * 3600000, cop: 1 },
+      regular:   { name: 'Regular',   qty: [3.5, 7, 14],   returnMs: [2 * 24 * 3600000, 5 * 24 * 3600000],   patienceMs: 6 * 3600000, cop: 1 },
       dealer:    { name: 'Dealer',    qty: [28, 56, 112],  returnMs: [5 * 24 * 3600000, 10 * 24 * 3600000],  patienceMs: 12 * 3600000, cop: 1.5 },
       wholesale: { name: 'Wholesale', qty: [227, 454],     returnMs: [10 * 24 * 3600000, 20 * 24 * 3600000], patienceMs: 24 * 3600000, cop: 2 },
     },
     // How likely each kind is, by district (multiplies the REP-based odds).
     tierBias: { docks: { user: 1.5, dealer: 0.5, wholesale: 0 }, downtown: {}, uptown: { regular: 1.5 }, darkweb: { user: 0.2, dealer: 2, wholesale: 2 } },
     maxMisses: 3,             // ignore this many requests in a row and they find another dealer
+    fewClients: 8, fewWalkInMs: 2.5 * 3600000, // until you have this many (not counting big buyers), someone new shows up at least this often
     walkInMs: 6 * 3600000,    // a new client finds you about this often (sooner with high REP)
     referral: 0.3,            // chance a happy client (good product) brings a friend: word of mouth is how you grow
     nickChance: 0.35,         // share of people who go by a street nickname
@@ -713,7 +714,7 @@
     if (P.debt && !P.cut && P.debt.nags === 0) out.push({ kind: 'delivery', id: 4100, ms: P.debt.due, title: P.name || 'Your plug', text: `it's been 3 days. where's my ${cash(P.debt.amount)}?` });
     // Clients who'll text you (their next request), soonest first.
     s.clients.filter((c) => !(c.want > 0) && c.wait > 0 && nextText(s, c)).sort((a, b) => a.wait - b.wait).slice(0, 12)
-      .forEach((c, i) => out.push({ kind: 'client', id: 6000 + i, ms: c.wait, title: who(c), text: c.next.text }));
+      .forEach((c, i) => out.push({ kind: 'client', id: 6000 + i, ms: textIn(s, c), title: who(c), text: c.next.text }));
     if (s.task && s.task.kind === 'shift') out.push({ kind: 'job', id: 5000, ms: s.task.remaining, title: 'Day job', text: `Shift's over. +${cash(ACTIONS.shift.pay)}.` });
     return out.filter((e) => e.ms > 0 && e.ms <= MAX_OFFLINE_MS);
   }
@@ -1053,7 +1054,18 @@
   // brings new clients faster: about every 12 h when you're not selling, every 2-3 h when you're busy.
   const BUZZ_HALF = 3 * 24 * HOUR;
   const buzzMult = (s) => 0.5 + Math.min(2.5, (s.buzz || 0) / 6);
-  function walkInMs(s) { return CLIENTS.walkInMs * (1.5 - s.rep / 100) / buzzMult(s); }
+  function walkInMs(s) {
+    const ms = CLIENTS.walkInMs * (1.5 - s.rep / 100) / buzzMult(s);
+    return s.clients.filter((c) => !isBig(c)).length < CLIENTS.fewClients ? Math.min(ms, CLIENTS.fewWalkInMs) : ms;
+  }
+  // People keep normal hours: they text from 10:00 to midnight (your phone's clock). A text that would come
+  // overnight waits until the morning, and nobody's patience runs out while they (and you) sleep.
+  const HOURS = { from: 10, to: 24 };
+  const awake = (t) => { const h = new Date(t).getHours(); return h >= HOURS.from && h < HOURS.to; };
+  function morning(t) { if (awake(t)) return t; const d = new Date(t); if (d.getHours() >= HOURS.from) d.setDate(d.getDate() + 1); d.setHours(HOURS.from, 0, 0, 0); return d.getTime(); }
+  const lateBy = (c) => ([...String(c.name)].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 9973, 7) % 120) * MIN; // everyone wakes up a bit differently
+  // When a client's next text would arrive (ms from now): their own clock, moved out of the night.
+  function textIn(s, c) { const t = (s.now || Date.now()) + c.wait; return awake(t) ? c.wait : morning(t) + lateBy(c) - (s.now || Date.now()); }
   function upgradeCap(s, id) { return Math.min(UPGRADES[id].max, base(s).caps[id] ?? UPGRADES[id].max); }
   function actionMs(s, kind) { return kind === 'trim' && has(s, 'trimmer') ? ACTIONS.trim.ms / 3 : kind === 'deliver' ? CREW.roles.runner.deliverMs : ACTIONS[kind].ms; }
 
@@ -1279,6 +1291,7 @@
       let left = ms;
       while (left > 0) {
         if (c.want > 0) {
+          if (!awake(s.now)) break; // asleep: their patience doesn't run out overnight
           if (c.want > left) { c.want -= left; break; }
           left -= c.want; c.want = 0; c.missed++;
           c.wait = rnd(...tierOf(c).returnMs);
@@ -1291,6 +1304,7 @@
         } else {
           if (c.wait > left) { c.wait -= left; break; }
           left -= c.wait; c.wait = 0;
+          if (!awake(s.now)) { c.wait = morning(s.now) + lateBy(c) - s.now; continue; } // they'll text in the morning
           // What they're after this time: only things you're selling. Nothing they use? They stay quiet,
           // and after a few rounds of that they find someone else.
           const on = (c.items || [itemOf(c)]).filter((r) => selling(s, r));
@@ -1311,6 +1325,7 @@
     s.buzz = (s.buzz || 0) * Math.pow(0.5, ms / BUZZ_HALF);
     s.walkIn -= ms;
     while (s.walkIn <= 0) {
+      if (!awake(s.now)) { s.walkIn = morning(s.now) - s.now + rnd(0, 2) * HOUR; break; } // word gets around in the daytime
       s.walkIn += walkInMs(s) * rnd(0.7, 1.3);
       const open = Object.keys(DISTRICTS).filter((d) => districtOpen(s, d));
       if (addClient(s, open[Math.floor(Math.random() * open.length)])) say(s, 'Word got around. Someone new reached out.', 'client');
@@ -1695,7 +1710,7 @@
     s.lastSeen = now; s.now = now;
   }
 
-  const api = { FILLERS, PRESS, PILL_LOOK, addStock, pressPlan, riskWord, pressBlock, startPress, recipeBatch, proven, sickness, fillerName, pro, sexFor, cancelTask, shiftPaySoFar, STASH_L, stashL, stashCap, stashUsed, stashRoom, canStash, stashPut, stashTake, stashFit, SEEDS, MARKET, plugHas, unlockAt, unlockClock, grade, goods, streetMult, plugMkt, plugMaxFor, marketEvent, marketClock, plugClock, PLUG_REL, plugTrust, plugMood, plugMult, plugUnit, canFront, frontMax, takeFront, payPlug, nextText, awaySummary, upcoming, shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, PLUG_MAX, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, bigMax, slotsUsed, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, bust, BUST, CASE, caseClock, caseLevel, lieLow, copChance, cutOff, clientName, makeListing, moveBlock, moveTo, clientMax, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
+  const api = { awake, morning, textIn, HOURS, FILLERS, PRESS, PILL_LOOK, addStock, pressPlan, riskWord, pressBlock, startPress, recipeBatch, proven, sickness, fillerName, pro, sexFor, cancelTask, shiftPaySoFar, STASH_L, stashL, stashCap, stashUsed, stashRoom, canStash, stashPut, stashTake, stashFit, SEEDS, MARKET, plugHas, unlockAt, unlockClock, grade, goods, streetMult, plugMkt, plugMaxFor, marketEvent, marketClock, plugClock, PLUG_REL, plugTrust, plugMood, plugMult, plugUnit, canFront, frontMax, takeFront, payPlug, nextText, awaySummary, upcoming, shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, PLUG_MAX, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, bigMax, slotsUsed, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, bust, BUST, CASE, caseClock, caseLevel, lieLow, copChance, cutOff, clientName, makeListing, moveBlock, moveTo, clientMax, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
     sell, bustChance, productPrice, buyUpgrade, tick, catchUp, batchSize, jobTime, unlocked };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);

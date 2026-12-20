@@ -1,6 +1,8 @@
 // Quick logic check: node test.js
 const G = require('./src/game.js');
 const assert = require('assert');
+// Clients keep daytime hours, so pin the clock to a fixed noon start: results don't depend on when you run this.
+{ const noon = new Date(2026, 5, 1, 12, 0, 0).getTime(); let t = noon; Date.now = () => t; }
 // the real start: $200, a closet, 5 g to sell, and room for a first client
 { const st = G.newState(); assert.strictEqual(st.prod.weed, 5); assert.strictEqual(st.cash, 200); assert(G.addClient(st, 'docks'), 'starter stash brings a first client'); }
 // the rest of the tests start from an empty stash
@@ -135,7 +137,7 @@ assert(hi.clients.length <= G.clientMax(hi) + G.bigMax(hi), 'slots: small + big 
 // new clients come for what you're selling, capped by REP; buzz from selling brings them faster
 const sd = G.newState(); sd.menu.weed = false; assert(!G.addClient(sd, 'docks'), 'selling nothing: nobody comes'); assert.strictEqual(G.taskBlock(sd, 'scout', 'docks'), 'Sell something first');
 sd.menu.weed = true; assert(G.addClient(sd, 'docks'), 'no stock needed: they come for what you sell');
-const bz = G.newState(), b0 = G.walkInMs(bz); bz.buzz = 12; assert(G.walkInMs(bz) < b0 / 2, 'selling a lot brings clients faster');
+const bz = G.newState(), few = G.CLIENTS.fewClients; G.CLIENTS.fewClients = 0; const b0 = G.walkInMs(bz); bz.buzz = 12; assert(G.walkInMs(bz) < b0 / 2, 'selling a lot brings clients faster'); G.CLIENTS.fewClients = few;
 G.tick(bz, 3 * 24 * G.HOUR); assert(Math.abs(bz.buzz - 6) < 0.5, 'buzz fades by half in 3 days');
 const r0 = supply(G.newState(), 40); r0.rep = 0; while (G.addClient(r0, 'docks')); assert.strictEqual(r0.clients.length, 5, 'low REP: few clients');
 // clients keep their clocks while the app is closed (beyond 8 hours)
@@ -555,4 +557,25 @@ console.log('ok bases');
   assert(m.v === G.VERSION && Array.isArray(m.recipes) && m.ing.bulk === 0 && m.prices.bulk === 0.5);
   Math.random = () => 0.5;
   console.log('ok press');
+}
+// clients keep daytime hours (10:00 to midnight): overnight texts wait for the morning, patience pauses at night
+{
+  const st = G.newState(); st.walkIn = 1e12; st.prod.weed = 100;
+  const night = new Date(st.now); night.setHours(23, 0, 0, 0); st.now = night.getTime(); // 23:00
+  assert(G.awake(st.now)); const h3 = new Date(st.now); h3.setHours(27, 0, 0, 0); assert(!G.awake(h3.getTime()), '3 am: asleep');
+  const c = G.addClient(st, 'docks'); c.want = 0; c.wait = 2 * G.HOUR; // would text at 1 am
+  const m = G.morning(h3.getTime()); assert.strictEqual(new Date(m).getHours(), 10);
+  assert(G.textIn(st, c) >= m - st.now, 'the alert is planned for the morning');
+  for (let x = 0; x < 4 * 60; x++) G.tick(st, G.MIN); // until 3 am
+  assert(!(c.want > 0) && c.wait > 6 * G.HOUR, 'no text overnight: waiting for the morning');
+  for (let x = 0; x < 9 * 60; x++) G.tick(st, G.MIN); // until noon
+  assert(c.want > 0, 'texted in the morning');
+  // a request made late at night keeps until the morning (patience paused while asleep)
+  const d = G.addClient(st, 'docks'); d.want = G.HOUR; const t = new Date(st.now); t.setHours(23, 30, 0, 0); if (t.getTime() < st.now) t.setDate(t.getDate() + 1);
+  st.now = t.getTime(); for (let x = 0; x < 645; x++) G.tick(st, G.MIN); // 23:30 -> 10:15 (30 min of patience used before midnight)
+  assert(st.clients.includes(d) && d.want > 0 && !d.missed, "still waiting: didn't give up overnight");
+  // new clients come every couple of hours while you have only a few, in the daytime
+  const w = G.newState(); assert(G.walkInMs(w) <= G.CLIENTS.fewWalkInMs);
+  for (let i = 0; i < 12; i++) G.addClient(w, 'docks'); assert(G.walkInMs(w) > G.CLIENTS.fewWalkInMs, 'normal pace once you have a few');
+  console.log('ok hours');
 }
