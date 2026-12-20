@@ -77,8 +77,8 @@
   // Small gear fits anywhere; bulky or power-hungry gear needs a bigger place.
   const SMALL = ['laptop', 'can', 'scissors', 'scale', 'timer', 'light', 'fan', 'hygro', 'ph', 'nutes', 'rack', 'jars', 'sealer', 'bags'];
   const BASES = [
-    { id: 'closet', name: 'Bedroom closet', desc: 'A rented room in a shared apartment. The closet fits a tiny grow.',
-      cost: 0, rentMonth: 900, pots: 2, stash: 2, crew: 0, lab: false, tools: SMALL, caps: { drip: 1, stash: 1, lawyer: 1 } },
+    { id: 'closet', name: 'Shack', desc: 'A run-down shack at the edge of town. Leaky roof, cheap rent, and nobody asks questions. Room for a tiny grow.',
+      cost: 0, rentMonth: 500, pots: 2, stash: 2, crew: 0, lab: false, tools: SMALL, caps: { drip: 1, stash: 1, lawyer: 1 } },
     { id: 'apartment', name: 'One-bed apartment', desc: 'Your own place. A corner of the bedroom fits a grow tent.',
       cost: 5000, rentMonth: 1400, pots: 4, stash: 5, crew: 1, tents: 1, lab: false, tools: SMALL.concat(['tent', 'filter', 'dehum']), caps: { drip: 1, stash: 2, lawyer: 2 } },
     { id: 'house', name: 'Rented house', desc: 'A whole house: a spare room, a basement and space to convert.',
@@ -196,7 +196,7 @@
     s.rent.owed = c2(s.rent.owed + bill - paid);
     say(s, `Couldn't cover this month's bills (${cash(bill)}): you owe ${cash(s.rent.owed)}. Pay it within 30 days or you're evicted.`, 'base');
   }
-  // Evicted: you're out with what you can carry. You land in a room with a closet again; extra pots
+  // Evicted: you're out with what you can carry. You land back in a shack; extra pots
   // (and their plants) are sold off, crew you have no room for walk, base fixtures stay behind.
   // Gear that doesn't fit goes into storage. What you owe still follows you.
   function evict(s) {
@@ -206,8 +206,8 @@
     if (extra) { s.pots.length = keep; s.cash = c2(s.cash + extra * GROW.potCost * RESALE); }
     if (s.task && POT_JOBS.includes(s.task.kind) && s.task.pot >= keep) s.task = null;
     s.up.drip = 0; s.up.stash = 0; s.up.lawyer = Math.min(s.up.lawyer, upgradeCap(s, 'lawyer'));
-    stashFit(s); // whatever doesn't fit the closet's hiding spot comes with you in a bag
-    say(s, `EVICTED from the ${from.toLowerCase()} for unpaid rent. You moved into a rented room with a closet.${extra ? ` Sold ${extra} pots you had no room for.` : ''} You still owe ${cash(s.rent.owed)}.`, 'base');
+    stashFit(s); // whatever doesn't fit the shack's hiding spot comes with you in a bag
+    say(s, `EVICTED from the ${from.toLowerCase()} for unpaid rent. You're back in a shack at the edge of town.${extra ? ` Sold ${extra} pots you had no room for.` : ''} You still owe ${cash(s.rent.owed)}.`, 'base');
   }
 
   // Crew: only trusted clients (bought from you a few times) can be hired. It's an illegal business.
@@ -631,13 +631,13 @@
       pots: [], tools: Object.fromEntries(Object.keys(TOOLS).map((k) => [k, 0])),
       workers: [], // [{ name, d, role, task }]
       base: 0,     // index into BASES (the type of place)
-      prop: null,  // the listing you moved into: { name, rentMonth, pots, crew } (null = the starting closet)
+      prop: null,  // the listing you moved into: { name, rentMonth, pots, crew } (null = the starting shack)
       listings: [], // property listings from browsing on your phone
       rent: { due: 30 * 24 * 3600000, owed: 0, late: 0, power: 0 }, // bills every 30 real days; first month's rent is paid (late = ms overdue)
       task: null,   // { kind, pot, remaining, total }: what you're doing with your hands
       drying: [],   // [{ wet, remaining }]: wet = fresh-cut grams
       clients: [],  // [{ name, d, qty, want, wait, missed }]: want = ms left on their request (0 = no request), wait = ms until they text again
-      log: [{ t: Date.now(), cat: 'base', msg: 'You moved into a rented room. $200, a closet and 5 g to sell: every empire starts somewhere.' }],
+      log: [{ t: Date.now(), cat: 'base', msg: 'You moved into a run-down shack. $200, room for 2 pots and 5 g to sell: every empire starts somewhere.' }],
       stats: { earned: 0, raids: 0 },
     };
     newPlug(st);

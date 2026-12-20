@@ -161,7 +161,7 @@
         ['Buy a pot', s.pots.length > 0], ['Buy a watering can and scissors', s.tools.can && s.tools.scissors], ['Buy a light timer (plants can\'t flower without one)', s.tools.timer > 0],
         ['Buy soil, and text your plug for seeds', (s.ing.soil > 0 && (s.ing.seeds > 0 || s.ing.pseeds > 0)) || grew], ['Fill a pot, plant and water it', s.pots.some((p) => p.state === 'growing' && (p.water > 0 || p.growth > 0)) || s.drying.length || s.stats.grown > 0],
         ['Harvest (~7 days of watered growth), dry (1 day) and trim', s.stats.grown > 0], ['Sell your starter 5 g to a client', s.stats.earned > 0]];
-      h += label('Getting started', btn('data-dismiss="intro"', '✕ Hide', true, 'ghost sm')) + `<div class="list"><p class="pad intro">You start with <b>${money(200)}</b>, a closet with room for <b>2 pots</b>, <b>5 g of weed</b> to sell while your first plants grow, and no gear. Plants take about a week. Your plug (pinned in Clients › Chats) sells you seeds, and Adderall to resell meanwhile; more as your REP grows.</p>`
+      h += label('Getting started', btn('data-dismiss="intro"', '✕ Hide', true, 'ghost sm')) + `<div class="list"><p class="pad intro">You start with <b>${money(200)}</b>, a run-down shack with room for <b>2 pots</b>, <b>5 g of weed</b> to sell while your first plants grow, and no gear. Plants take about a week. Your plug (pinned in Clients › Chats) sells you seeds, and Adderall to resell meanwhile; more as your REP grows.</p>`
         + steps.map(([t, done]) => `<div class="step ${done ? 'done' : ''}">${done ? '✓' : '○'} ${t}</div>`).join('') + '</div>';
     }
     const growing = s.pots.filter((p) => p.state === 'growing').length, ready = s.pots.filter((p) => G.plantStage(p) === 'ready').length;

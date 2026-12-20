@@ -244,9 +244,9 @@ bs.tools.timer = 1; G.addClient(bs, 'docks'); bs.clients[0].bought = 5;
   const r = G.newState(); r.cash = 2000; r.prod.weed = 0; const D = 24 * G.HOUR; const t = (days) => { for (let x = 0; x < days * 24; x++) { r.pots.forEach((p) => { p.water = 1; }); G.tick(r, G.HOUR); } };
   r.tools.light = 1; r.pots = [{ state: 'growing', growth: 0, water: 1, health: 1 }];
   t(29); assert.strictEqual(r.cash, 2000, 'first month paid, power only metered'); assert(Math.abs(r.rent.power - 29 * 0.36) < 0.01);
-  t(1); assert(Math.abs(r.cash - (2000 - 900 - 30 * 0.36)) < 0.05, 'month bill: $900 rent + real power'); assert.strictEqual(r.rent.power, 0);
-  r.pots = []; r.cash = 100; t(30); assert.strictEqual(r.cash, 0); assert.strictEqual(r.rent.owed, 800);
-  r.cash = 300; G.tick(r, G.MIN); assert.strictEqual(r.cash, 0); assert.strictEqual(r.rent.owed, 500, 'paid down as cash comes in');
+  t(1); assert(Math.abs(r.cash - (2000 - G.BASES[0].rentMonth - 30 * 0.36)) < 0.05, 'month bill: base rent + real power'); assert.strictEqual(r.rent.power, 0);
+  r.pots = []; r.cash = 100; t(30); assert.strictEqual(r.cash, 0); assert.strictEqual(r.rent.owed, 400);
+  r.cash = 300; G.tick(r, G.MIN); assert.strictEqual(r.cash, 0); assert.strictEqual(r.rent.owed, 100, 'paid down as cash comes in');
   // eviction from a house: back to a closet, extra pots sold, crew walks, fixtures stay, debt follows
   r.base = 2; r.prop = null; r.pots = Array(6).fill(0).map(() => ({ state: 'empty', growth: 0, water: 0, health: 1 })); r.up.drip = 2; r.up.lawyer = 3;
   r.workers = [{ name: 'A', role: 'grower', task: null }];
