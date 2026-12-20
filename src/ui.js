@@ -28,6 +28,11 @@
 
   // Small building blocks: section label, a row, a segmented control.
   const label = (t, extra = '<span></span>') => `<div class="lbl"><span>${t}</span>${extra}</div>`;
+  // A collapsible section: tap the header to open or fold it. Remembered per section (localStorage 'folds').
+  let folds = {}; try { folds = JSON.parse(localStorage.getItem('folds') || '{}'); } catch (e) {}
+  const isOpen = (key, def) => (key in folds ? folds[key] : def);
+  const fold = (key, title, body, def = false, extra = '') =>
+    `<div class="lbl fold ${isOpen(key, def) ? 'open' : ''}" data-fold="${key}" data-def="${def ? 1 : 0}"><span>${title}</span><span class="fx">${extra}<i class="chev"></i></span></div>` + (isOpen(key, def) ? body : '');
   const item = (main, subtxt, right = '', cls = '') => `<div class="item ${cls}"><div class="main"><b>${main}</b>${subtxt ? `<span class="sub">${subtxt}</span>` : ''}</div>${right}</div>`;
   // Shop and Clients sections live on the dial's outer ring instead of a tab strip.
   const SEGS = {}, ON_DIAL = ['home', 'grow', 'shop', 'clients'];
@@ -136,11 +141,11 @@
   const plugStock = () => Object.keys(G.PLUG).reduce((a, r) => a + (s.prod[r] || 0), 0);
   function homeView() {
     const B = G.base(s), next = G.BASES[(s.base || 0) + 1];
-    let h = label('Your base') + `<div class="list"><div class="pad"><b>🏠 ${B.name}</b><span class="sub">${B.desc}</span>
+    let h = fold('home:base', 'Your base', `<div class="list"><div class="pad"><b>🏠 ${B.name}</b><span class="sub">${B.desc}</span>
       <div class="stats"><div><b>${s.pots.length}/${G.maxPots(s)}</b><span>pots</span></div><div><b>${s.workers.length}</b><span>crew</span></div>
       <div><b>${money(G.powerPerDay(s) * 30)}</b><span>power / mo</span></div><div><b>${money(B.rentMonth)}</b><span>rent / mo</span></div></div>
       <div class="rentline ${s.rent.owed ? 'late' : ''}">${s.rent.owed ? `⚠️ You owe <b>${money(s.rent.owed)}</b> in bills. Paid from your cash as it comes in. Evicted in <span data-live="evict"></span> if it isn't.`
-        : `Bills are monthly (real clock). Next: <b>${money(B.rentMonth)}</b> rent + <b>${money(s.rent.power)}</b> power so far, due in <span data-live="rentdue"></span>`}</div></div></div>`;
+        : `Bills are monthly (real clock). Next: <b>${money(B.rentMonth)}</b> rent + <b>${money(s.rent.power)}</b> power so far, due in <span data-live="rentdue"></span>`}</div></div></div>`, !!s.rent.owed, `<span>${B.name}${s.rent.owed ? ' · ⚠️ bills owed' : ''}</span>`);
     // First-time checklist: what you start with and what to do.
     if ((!s.stats.earned || !s.stats.grown) && !s.introHidden) {
       const grew = s.pots.some((p) => p.state !== 'empty') || s.drying.length || s.stats.grown > 0;
@@ -158,7 +163,7 @@
     h += label('Overview') + '<div class="tiles">' + tile('grow:stock', `${G.grams(s.prod.weed)} <em>${G.grade(s.purity.weed)}</em>${plugStock() ? ` <em>+ ${plugStock()} pills/tabs</em>` : ''}`, 'in stock') + tile('grow:pots', `${growing}${ready ? ` <em>${ready} ready</em>` : ''}`, 'plants')
       + tile('grow:drying', s.drying.length, 'drying') + tile('clients:chats', waiting, 'clients waiting') + tile('clients:crew', `${s.workers.filter((w) => w.shift > 0).length}/${s.workers.length}`, 'crew on shift')
       + `<div class="tile"><b>${heatTxt}</b><span>heat${G.baseRaidChance(s) ? ` · raid ${Math.round(G.baseRaidChance(s) * 100)}% if busted` : ''}</span></div></div>`;
-    h += label('Recent', '<button class="act sm ghost" data-goto="home:activity">All</button>') + '<div class="list">' + s.log.slice(0, 5).map(logRow).join('') + '</div>';
+    h += fold('home:recent', 'Recent', '<div class="list">' + s.log.slice(0, 5).map(logRow).join('') + '</div>', true, '<button class="act sm ghost" data-goto="home:activity">All</button>');
     // A way out of zero: a legit shift for some cash.
     if (s.cash < 500) {
       const why = G.taskBlock(s, 'shift');
@@ -187,7 +192,7 @@
   const street = (r) => { const ds = Object.keys(G.DISTRICTS).filter((d) => G.districtOpen(s, d)); return ds.reduce((a, d) => a + G.productPrice(s, r, d), 0) / ds.length; };
   const sellBtn = (r) => `<button class="chip ${G.selling(s, r) ? 'on' : ''}" data-selling="${r}">${G.selling(s, r) ? '✓ Selling' : 'Not selling'}</button>`;
   function stockView() {
-    let h = label('Your stock', '<span>clients only ask for what you\'re selling</span>') + '<div class="list">';
+    let h = '<div class="list">';
     const q = s.purity.weed;
     h += item(`Weed <em>${G.grams(s.prod.weed)}</em> <em class="gr g-${gradeKey(q)}">${G.grade(q)}</em>${mtag('weed')}`, `Street ~${money(street('weed'))}/g · quality ${Math.round(q * 100)}%`, sellBtn('weed'));
     const locked = [];
@@ -197,15 +202,18 @@
       h += item(`${P.name} <em>${s.prod[r] || 0}</em>${mtag(r)}`, `Street ~${money(street(r))} a ${P.unit} · plug ${money(G.plugUnit(s, r))}`, sellBtn(r));
     }
     h += '</div>';
-    h += label('Seeds', btn('data-goto="clients:@plug"', 'Text plug', true, 'ghost sm')) + '<div class="list">';
+    const stock = h;
+    h = fold('stock:drugs', 'Drugs', stock, true, '<span>clients only ask for what you\'re selling</span>');
+    let sd = '<div class="list">';
     for (const r in G.SEEDS) {
       const S = G.SEEDS[r];
-      h += G.plugHas(s, r) || s.ing[r] ? item(`${S.name} <em>${s.ing[r] || 0}</em>`, `${S.desc} Plug ${money(G.plugUnit(s, r))} each.`, '')
+      sd += G.plugHas(s, r) || s.ing[r] ? item(`${S.name} <em>${s.ing[r] || 0}</em>`, `${S.desc} Plug ${money(G.plugUnit(s, r))} each.`, '')
         : item(`🔒 ${S.name}`, `${S.desc} Your plug gets them at REP ${S.rep} (you: ${Math.round(s.rep)}).`, '', 'locked');
     }
-    h += '</div>';
-    if (locked.length) h += label('Not yet', '<span>your plug trusts a bigger name</span>') + '<div class="list">'
-      + locked.sort((a, b) => G.PLUG[a].rep - G.PLUG[b].rep).map((r) => item(`🔒 ${G.PLUG[r].name}`, `${G.PLUG[r].desc} Unlocks at REP ${G.PLUG[r].rep} (you: ${Math.round(s.rep)}).`, '', 'locked')).join('') + '</div>';
+    h += fold('stock:seeds', 'Seeds', sd + '</div>', true, `<span>${(s.ing.seeds || 0) + (s.ing.pseeds || 0)} on hand</span> ` + btn('data-goto="clients:@plug"', 'Text plug', true, 'ghost sm'));
+    if (locked.length) h += fold('stock:locked', 'Not yet', '<div class="list">'
+      + locked.sort((a, b) => G.PLUG[a].rep - G.PLUG[b].rep).map((r) => item(`🔒 ${G.PLUG[r].name}`, `${G.PLUG[r].desc} Unlocks at REP ${G.PLUG[r].rep} (you: ${Math.round(s.rep)}).`, '', 'locked')).join('') + '</div>',
+      false, `<span>next: ${G.PLUG[locked.sort((a, b) => G.PLUG[a].rep - G.PLUG[b].rep)[0]].name} at REP ${G.PLUG[locked[0]].rep}</span>`);
     return h;
   }
 
@@ -244,7 +252,8 @@
       if (s.pots.length) h += `<div class="pad sub">${now.length} need you · ${fine.length} growing fine</div>`;
       [...now, ...fine].forEach((i, n) => {
         const p = s.pots[i];
-        if (n === now.length && now.length) h += '</div>' + label('Growing fine') + '<div class="list">';
+        if (n === now.length && now.length) h += '</div>' + fold('pots:fine', 'Growing fine', '', false, `<span>${fine.length}</span>`) + '<div class="list">';
+        if (now.length && n >= now.length && !isOpen('pots:fine', false)) return; // folded
         const st = G.plantStage(p), kind = NEXT[st], why = G.taskBlock(s, kind, i);
         const txt = why && why !== 'Busy' && why !== 'Not thirsty' ? why : `${ICON[kind]} ${VERB[kind]} ${secs(G.ACTIONS[kind].ms)}`;
         const bars = p.state === 'growing' ? `<div class="minis"><i class="mini"><i data-live="growth:${i}"></i></i><i class="mini water"><i data-live="water:${i}"></i></i><i class="mini health"><i data-live="health:${i}"></i></i></div>` : '';
@@ -287,12 +296,13 @@
         return tool(id);
       };
       const later = [];
-      for (const [name, ids] of SHOP[sub.shop]) {
+      SHOP[sub.shop].forEach(([name, ids], n) => {
         const fit = ids.filter((id) => !(id in G.TOOLS) || G.toolFits(s, id));
         later.push(...ids.filter((id) => !fit.includes(id)));
-        if (fit.length) h += label(name) + '<div class="list">' + fit.map(row).join('') + '</div>';
-      }
-      if (later.length) h += label('Needs a bigger place') + '<div class="list">' + later.map(tool).join('') + '</div>';
+        const gear = fit.filter((id) => id in G.TOOLS), owned = gear.filter((id) => +s.tools[id] > 0).length;
+        if (fit.length) h += fold(`shop:${name}`, name, '<div class="list">' + fit.map(row).join('') + '</div>', n === 0, `<span>${gear.length ? `${owned}/${gear.length} owned` : `${fit.length} items`}</span>`);
+      });
+      if (later.length) h += fold('shop:later', 'Needs a bigger place', '<div class="list">' + later.map(tool).join('') + '</div>', false, `<span>${later.length}</span>`);
       return h;
     },
     clients() {
@@ -328,8 +338,8 @@
           h += `<div class="chat" data-chat="${c.name}">${avatar(c)}<div class="main"><b>${c.name}${(c.bought || 0) >= G.CREW.trustBuys ? ' <em>★</em>' : ''}</b><span class="sub">${c.nick ? `“${c.nick}” · ` : ''}${prefs(c)}</span></div></div>`;
         }
         if (unknown.length) {
-          h += '</div>' + label(`Unknown numbers · ${unknown.length}`) + '<div class="list">';
-          for (const c of unknown) h += `<div class="chat" data-chat="${c.name}">${avatar(c)}<div class="main"><b>${c.phone}</b><span class="sub">${c.met ? `Says they're ${c.name} · save to add` : 'Never dealt with'} · ${G.DISTRICTS[c.d].name}</span></div></div>`;
+          h += '</div>' + fold('contacts:unknown', 'Unknown numbers', '', false, `<span>${unknown.length}</span>`) + '<div class="list">';
+          if (isOpen('contacts:unknown', false)) for (const c of unknown) h += `<div class="chat" data-chat="${c.name}">${avatar(c)}<div class="main"><b>${c.phone}</b><span class="sub">${c.met ? `Says they're ${c.name} · save to add` : 'Never dealt with'} · ${G.DISTRICTS[c.d].name}</span></div></div>`;
         }
         if (s.clients.length) h += `<p class="empty">Save a number once you've dealt with them and trust they're legit. Only saved contacts with ${G.CREW.trustBuys}+ buys (★) can be hired.<br>New people find you by word of mouth: about every ${G.dur(G.walkInMs(s)).replace(/ \d+s$/, '')} right now, sooner the more you sell and the higher your REP, and happy clients send friends. Room for ${G.clientMax(s)} clients + ${G.bigMax(s)} big buyers (REP).<br>🚩 Some numbers are undercover cops: watch for red flags and block them.</p>`;
       } else if (sub.clients === 'crew') {
@@ -496,6 +506,14 @@
   // Index of a client a button points at. In an open chat, always the chat's client by name: the list can
   // change under you (someone leaves) while the screen isn't redrawn, e.g. while you type an amount.
   const ck = (v) => (chatSel ? s.clients.findIndex((c) => c.name === chatSel) : +v);
+  // Folding sections open and shut.
+  document.addEventListener('click', (e) => {
+    const fd = e.target.closest('[data-fold]');
+    if (!fd || e.target.closest('button, a, select, input')) return;
+    const k = fd.dataset.fold; folds[k] = !isOpen(k, fd.dataset.def === '1');
+    try { localStorage.setItem('folds', JSON.stringify(folds)); } catch (err) {}
+    render(); renderUpdate();
+  });
   document.addEventListener('click', (e) => {
     const m = e.target.closest('[data-menu]');
     if (m) {
@@ -644,13 +662,13 @@
     else {
       h += appearanceHtml();
       h += phoneHtml();
-      h += label('Updates') + `<div class="list"><div class="pad"><b>Build ${self.BUILD}</b><span class="sub">${status}</span>
+      h += fold('menu:updates', 'Updates', `<div class="list"><div class="pad"><b>Build ${self.BUILD}</b><span class="sub">${status}</span>
         <div class="btns" style="margin-top:10px">${upd.state === 'ready' ? btn('data-menu="update"', 'Update now') : ''}${btn('data-menu="check"', 'Check', true, upd.state === 'ready' ? 'ghost' : '')}</div>
-        <label class="toggle"><input type="checkbox" data-menu="auto" ${autoOn() ? 'checked' : ''}> Update automatically when I open the app</label></div></div>`;
+        <label class="toggle"><input type="checkbox" data-menu="auto" ${autoOn() ? 'checked' : ''}> Update automatically when I open the app</label></div></div>`, true, `<span>${status}</span>`);
       if (upd.state === 'ready') h += label('Coming next') + `<div class="list"><div class="pad">${notesHtml(upd.notes, self.BUILD, upd.live) || 'No notes.'}</div></div>`;
-      h += label('Data') + `<div class="list"><div class="pad"><b>Erase all data</b><span class="sub">Deletes your save and color settings and starts a fresh game. This can't be undone.</span>
-        <div class="btns" style="margin-top:10px">${btn('data-menu="erase"', eraseSel ? 'Tap again to erase' : 'Erase all data', true, eraseSel ? 'danger' : 'ghost')}</div></div></div>`;
-      h += label("What's new") + `<div class="list"><div class="pad">${notesHtml(self.NOTES || [], 0, self.BUILD)}</div></div>`;
+      h += fold('menu:data', 'Data', `<div class="list"><div class="pad"><b>Erase all data</b><span class="sub">Deletes your save and color settings and starts a fresh game. This can't be undone.</span>
+        <div class="btns" style="margin-top:10px">${btn('data-menu="erase"', eraseSel ? 'Tap again to erase' : 'Erase all data', true, eraseSel ? 'danger' : 'ghost')}</div></div></div>`);
+      h += fold('menu:new', "What's new", `<div class="list"><div class="pad">${notesHtml(self.NOTES || [], 0, self.BUILD)}</div></div>`);
     }
     h += '</div>';
     $('menu').innerHTML = h;
@@ -673,15 +691,15 @@
     const H = window.BurnerHaptics, N = window.BurnerNotify;
     const v = H ? 1 : 0;
     const apk = 'https://github.com/WH173-0U7/Drug/releases/download/latest/Burner.apk';
-    if (!inApp) return label('Phone') + `<div class="list"><div class="pad"><span class="sub">Vibration and notifications come with the Android app (APK). In a browser, the dial vibrates where the browser allows it.</span>
-      <div class="btns" style="margin-top:10px">${btn('data-menu="buzz"', 'Test vibration', true, 'ghost')}</div></div></div>`;
-    if (!v) return label('Phone') + `<div class="list"><div class="pad"><b>Old app version</b><span class="sub">Vibration and notifications need a newer APK. Install it over this one (your save is kept):</span>
-      <div class="btns" style="margin-top:10px"><a class="act" href="${apk}">Download the latest APK</a></div></div></div>`;
+    if (!inApp) return fold('menu:phone', 'Phone', `<div class="list"><div class="pad"><span class="sub">Vibration and notifications come with the Android app (APK). In a browser, the dial vibrates where the browser allows it.</span>
+      <div class="btns" style="margin-top:10px">${btn('data-menu="buzz"', 'Test vibration', true, 'ghost')}</div></div></div>`);
+    if (!v) return fold('menu:phone', 'Phone', `<div class="list"><div class="pad"><b>Old app version</b><span class="sub">Vibration and notifications need a newer APK. Install it over this one (your save is kept):</span>
+      <div class="btns" style="margin-top:10px"><a class="act" href="${apk}">Download the latest APK</a></div></div></div>`);
     const canSchedule = !!(N && N.schedule);
     const alerts = !canSchedule ? `<span class="sub" style="margin-top:10px">Alerts for client texts, harvests, the plug and your day job need the newest APK: <a href="${apk}">download it</a> and install it over this one (your save is kept).</span>`
       : notifyOk() ? `<span class="sub" style="margin-top:10px">Notify me while the app is closed:</span><div class="chips">${Object.entries(ALERTS).map(([k, n]) => `<button class="chip ${alertOn(k) ? 'on' : ''}" data-alert="${k}">${alertOn(k) ? '✓ ' : ''}${n}</button>`).join('')}</div>` : '';
-    return label('Phone') + `<div class="list"><div class="pad"><b>App connected ✓</b><span class="sub">Vibration: on · Notifications: ${notifyOk() ? 'allowed ✓' : 'not allowed'}</span>
-      <div class="btns" style="margin-top:10px">${btn('data-menu="buzz"', 'Test vibration', true, 'ghost')}${N && !notifyOk() ? btn('data-menu="notify"', 'Allow notifications') : ''}${N && notifyOk() ? btn('data-menu="testnote"', 'Test notification', true, 'ghost') : ''}</div>${alerts}</div></div>`;
+    return fold('menu:phone', 'Phone', `<div class="list"><div class="pad"><b>App connected ✓</b><span class="sub">Vibration: on · Notifications: ${notifyOk() ? 'allowed ✓' : 'not allowed'}</span>
+      <div class="btns" style="margin-top:10px">${btn('data-menu="buzz"', 'Test vibration', true, 'ghost')}${N && !notifyOk() ? btn('data-menu="notify"', 'Allow notifications') : ''}${N && notifyOk() ? btn('data-menu="testnote"', 'Test notification', true, 'ghost') : ''}</div>${alerts}</div></div>`);
   }
   function appearanceHtml() {
     const T = window.Theme, cur = T.get(), P = T.PRESETS[cur.preset] || T.PRESETS.burner;
@@ -691,10 +709,10 @@
     const swatches = (kind, val, base) => { const list = [...new Set([P[kind].toLowerCase(), ...base])]; return list.map((c) => `<button class="sw ${val.toLowerCase() === c ? 'on' : ''}" style="background:${c}" data-theme="${kind}:${c}" aria-label="${c}"></button>`).join('')
       + `<label class="sw pick ${list.includes(val.toLowerCase()) ? '' : 'on'}" aria-label="Custom color"><input type="color" value="${val}" data-themepick="${kind}"></label>`
       + (cur[kind] ? `<button class="sw reset" data-theme="${kind}:" aria-label="Reset">↺</button>` : ''); };
-    return label('Appearance') + `<div class="list"><div class="setrow">Theme<span>Background and panels</span></div><div class="themes">${themes}</div>
+    return fold('menu:look', 'Appearance', `<div class="list"><div class="setrow">Theme<span>Background and panels</span></div><div class="themes">${themes}</div>
       <div class="setrow">Accent<span>Buttons, tabs and highlights</span></div><div class="swatches">${swatches('acc', acc, T.ACCENTS)}</div>
       <div class="setrow">Good color<span>Growth bars, profits, ready</span></div><div class="swatches">${swatches('ok', ok, ['#3ddc97', '#7cf0b8', '#9ad66b', '#2ec4d6', '#6c8cff', '#ffd166'])}</div>
-      <div class="pad" style="padding-top:2px"><button class="act ghost sm" data-theme="reset:">Reset colors</button></div></div>`;
+      <div class="pad" style="padding-top:2px"><button class="act ghost sm" data-theme="reset:">Reset colors</button></div></div>`);
   }
   // Theme taps and the custom color picker.
   document.addEventListener('click', (e) => {

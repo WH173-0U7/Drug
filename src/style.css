@@ -241,3 +241,11 @@ em.gr,em.mk{font-style:normal;font-size:11px;font-weight:600;padding:1px 6px;bor
 .gr.g-mids{background:var(--panel2);color:var(--dim)}.gr.g-bad{background:rgba(229,72,77,.15);color:#e5484d}
 .mk.drought{background:rgba(245,166,35,.16);color:#f5a623}.mk.flood{background:var(--panel2);color:var(--dim)}
 .pad.sub a,.selling a{color:var(--acc);text-decoration:underline;cursor:pointer}
+
+/* Collapsible section headers */
+.lbl.fold{cursor:pointer;padding:9px 12px;margin:10px 0 7px;background:var(--panel);border:1px solid var(--line);border-radius:12px;-webkit-tap-highlight-color:transparent}
+.lbl.fold:active{filter:brightness(1.15)}
+.lbl.fold .fx{display:flex;align-items:center;gap:8px}
+.lbl.fold .chev{width:8px;height:8px;border-right:2px solid var(--dim);border-bottom:2px solid var(--dim);transform:rotate(-45deg);transition:transform .2s;margin:0 2px 0 4px}
+.lbl.fold.open .chev{transform:rotate(45deg) translate(-2px,-2px)}
+.lbl.fold.open{margin-bottom:7px}
