@@ -342,14 +342,14 @@ console.log('ok bases');
   b.tools.timer = 1; b.tools.light = 1; b.pots = [{ state: 'growing', growth: 0.1, water: 1, health: 1 }];
   b.others[0].rent.due = 1e15; // ignore the shack's bills here
   for (let d = 0; d < 30; d++) { b.pots[0].water = 1; G.tick(b, D); }
-  assert(Math.abs(b.cash - (10000 - 30 * 0.36 - 30 * G.WATER_DAY)) < 0.05, 'owned: only power + water');
-  assert(b.log.some((l) => /Paid this month's bills.*power.*water/.test(l.msg) && !/rent \+/.test(l.msg)));
+  assert.strictEqual(G.propertyTax(b), 300); assert(Math.abs(b.cash - (10000 - 300 - 30 * 0.36 - 30 * G.WATER_DAY)) < 0.05, 'owned: property tax + power + water');
+  assert(b.log.some((l) => /Paid this month's bills.*property tax.*power.*water/.test(l.msg) && !/rent \+/.test(l.msg)));
   // unpaid: no eviction, utilities cut, plants stop growing; paying turns them back on
   b.cash = 0; for (let d = 0; d < 65; d++) { b.pots[0].water = 1; G.tick(b, D); }
   assert(b.rent.off && G.placeCount(b) === 2 && b.owned, 'shut off, not evicted'); const g = b.pots[0].growth; b.pots[0].water = 1; G.tick(b, D); assert.strictEqual(b.pots[0].growth, g, 'no growth without power');
   assert.strictEqual(G.powerPerDay(b), 0); b.cash = 1e4; G.tick(b, G.MIN); assert(!b.rent.off && b.rent.owed === 0, 'back on once paid');
-  // empty owned place: nothing running, no bill
-  b.pots = []; const c0 = b.cash; G.tick(b, 31 * D); assert.strictEqual(b.cash, c0);
+  // empty owned place: only the property tax
+  b.pots = []; const c0 = b.cash; G.tick(b, 31 * D); assert.strictEqual(b.cash, c0 - 300);
   // buy a place you rent (the shack, from away)
   const shack = b.others[0]; shack.rent.due = G.MONTH_MS; b.cash = G.placePrice(shack) - 1; assert(/^Need/.test(G.buyPlaceBlock(b, shack.placeId)));
   b.cash += 1; assert(G.buyPlace(b, shack.placeId)); assert(b.others[0].owned && b.cash === 0); assert.strictEqual(G.buyPlaceBlock(b, shack.placeId), 'Owned');

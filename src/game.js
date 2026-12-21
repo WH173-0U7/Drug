@@ -185,8 +185,11 @@
     say(s, `Rented the ${L.name}: ${L.pots} pot spaces, rent ${cash(L.rentMonth)}/month (first month paid). Your other place${placeCount(s) > 2 ? 's are' : ' is'} still yours.`, 'base');
     return true;
   }
-  // Buying outright: very expensive, no more rent, but power and water are still billed monthly.
+  // Buying outright: very expensive; no rent, but property tax, power and water are billed monthly.
   const placePrice = (P) => (P.prop && P.prop.price) || BASES[P.base || 0].price;
+  // A place you own pays property tax instead of rent: about 1.5% of its price a year, billed monthly.
+  const TAX_YEAR = 0.015;
+  const propertyTax = (P) => c2(placePrice(P) * TAX_YEAR / 12);
   function buyBlock(s, k) {
     const L = (s.listings || [])[k];
     if (!L) return 'Gone';
@@ -203,7 +206,7 @@
     P.owned = true;
     (s.others = s.others || []).push(packPlace(s)); unpackPlace(s, P);
     s.others.sort((a, b) => a.placeId - b.placeId);
-    say(s, `Bought the ${L.name} for ${cash(price)}: ${L.pots} pot spaces, no rent. You still pay its power and water.`, 'base');
+    say(s, `Bought the ${L.name} for ${cash(price)}: ${L.pots} pot spaces, no rent. You pay ${cash(propertyTax(P))}/month property tax plus its power and water.`, 'base');
     return true;
   }
   // Buy a place you rent now (any of yours, by placeId).
@@ -217,7 +220,7 @@
   }
   function buyPlace(s, id) {
     if (buyPlaceBlock(s, id)) return false;
-    const go = () => { const price = placePrice(s); s.cash = c2(s.cash - price); s.owned = true; say(s, `Bought the ${placeLow(s)} for ${cash(price)}. No more rent; you still pay its power and water.`, 'base'); };
+    const go = () => { const price = placePrice(s); s.cash = c2(s.cash - price); s.owned = true; say(s, `Bought the ${placeLow(s)} for ${cash(price)}. No more rent: you pay ${cash(propertyTax(s))}/month property tax plus its power and water.`, 'base'); };
     if (id === s.placeId) go(); else withPlace(s, s.others.find((x) => x.placeId === id), go);
     return true;
   }
@@ -304,12 +307,11 @@
     s.rent.due -= ms;
     if (s.rent.due > 0) return;
     s.rent.due += MONTH_MS;
-    const rent = s.owned ? 0 : base(s).rentMonth, power = c2(s.rent.power), water = c2(s.rent.water || 0), bill = c2(rent + power + water);
+    const rent = s.owned ? propertyTax(s) : base(s).rentMonth, power = c2(s.rent.power), water = c2(s.rent.water || 0), bill = c2(rent + power + water);
     s.rent.power = 0; s.rent.water = 0;
-    if (!bill) return; // an empty place you own: nothing running, nothing to pay
     const paid = Math.min(s.cash, bill);
     s.cash = c2(s.cash - paid); s.stats.bills = c2((s.stats.bills || 0) + paid);
-    const parts = `${rent ? `${cash(rent)} rent + ` : ''}${cash(power)} power + ${cash(water)} water`;
+    const parts = `${cash(rent)} ${s.owned ? 'property tax' : 'rent'} + ${cash(power)} power + ${cash(water)} water`;
     if (paid >= bill) { say(s, `Paid this month's bills${atPlace(s)}: ${parts}.`, 'base'); return; }
     if (!s.rent.owed) s.rent.late = 0;
     s.rent.owed = c2(s.rent.owed + bill - paid);
@@ -1934,7 +1936,7 @@
     s.lastSeen = now; s.now = now;
   }
 
-  const api = { WATER_DAY, waterPerDay, placePrice, buyBlock, buyListing, buyPlaceBlock, buyPlace, LAWYERS, lawyerBlock, hireLawyer, lawyerClock, packPlace, withPlace, allPlaces, placeCount, placeName, goBlock, goPlace, settleEvictions, PLACE_JOBS, awake, morning, textIn, HOURS, FILLERS, PRESS, PILL_LOOK, addStock, pressPlan, riskWord, pressBlock, startPress, recipeBatch, proven, sickness, fillerName, pro, sexFor, cancelTask, shiftPaySoFar, STASH_L, stashL, stashCap, stashUsed, stashRoom, canStash, stashPut, stashTake, stashFit, SEEDS, MARKET, plugHas, unlockAt, unlockClock, grade, goods, streetMult, plugMkt, plugMaxFor, marketEvent, marketClock, plugClock, PLUG_REL, plugTrust, plugMood, plugMult, plugUnit, canFront, frontMax, takeFront, payPlug, nextText, awaySummary, upcoming, shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, PLUG_MAX, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, bigMax, slotsUsed, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, bust, BUST, CASE, caseClock, caseLevel, lieLow, copChance, cutOff, clientName, makeListing, moveBlock, moveTo, clientMax, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
+  const api = { TAX_YEAR, propertyTax, WATER_DAY, waterPerDay, placePrice, buyBlock, buyListing, buyPlaceBlock, buyPlace, LAWYERS, lawyerBlock, hireLawyer, lawyerClock, packPlace, withPlace, allPlaces, placeCount, placeName, goBlock, goPlace, settleEvictions, PLACE_JOBS, awake, morning, textIn, HOURS, FILLERS, PRESS, PILL_LOOK, addStock, pressPlan, riskWord, pressBlock, startPress, recipeBatch, proven, sickness, fillerName, pro, sexFor, cancelTask, shiftPaySoFar, STASH_L, stashL, stashCap, stashUsed, stashRoom, canStash, stashPut, stashTake, stashFit, SEEDS, MARKET, plugHas, unlockAt, unlockClock, grade, goods, streetMult, plugMkt, plugMaxFor, marketEvent, marketClock, plugClock, PLUG_REL, plugTrust, plugMood, plugMult, plugUnit, canFront, frontMax, takeFront, payPlug, nextText, awaySummary, upcoming, shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, PLUG_MAX, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, bigMax, slotsUsed, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, bust, BUST, CASE, caseClock, caseLevel, lieLow, copChance, cutOff, clientName, makeListing, moveBlock, moveTo, clientMax, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
     sell, bustChance, productPrice, buyUpgrade, tick, catchUp, batchSize, jobTime, unlocked };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -152,9 +152,9 @@
     const B = G.base(s), next = G.BASES[(s.base || 0) + 1];
     let h = fold('home:base', 'Your base', `<div class="list"><div class="pad"><b>🏠 ${B.name}</b><span class="sub">${B.desc}</span>
       <div class="stats"><div><b>${s.pots.length}/${G.maxPots(s)}</b><span>pots</span></div><div><b>${s.workers.length}</b><span>crew</span></div>
-      <div><b>${money(G.powerPerDay(s) * 30 + G.waterPerDay(s) * 30)}</b><span>power + water / mo</span></div><div><b>${s.owned ? 'Owned' : money(B.rentMonth)}</b><span>${s.owned ? 'no rent' : 'rent / mo'}</span></div></div>
+      <div><b>${money(G.powerPerDay(s) * 30 + G.waterPerDay(s) * 30)}</b><span>power + water / mo</span></div><div><b>${money(s.owned ? G.propertyTax(s) : B.rentMonth)}</b><span>${s.owned ? 'property tax / mo' : 'rent / mo'}</span></div></div>
       <div class="rentline ${s.rent.owed ? 'late' : ''}">${s.rent.owed ? `⚠️ You owe <b>${money(s.rent.owed)}</b> in bills. Paid from your cash as it comes in. ${s.rent.off ? '<b>Power and water are shut off</b> until it is.' : `${s.owned ? 'Power and water cut' : 'Evicted'} in <span data-live="evict"></span> if it isn't.`}`
-        : `${(s.others || []).some((P) => P.rent.owed > 0) ? '⚠️ One of your other places owes bills (Home › Property).<br>' : ''}Bills are monthly (real clock). Next: ${s.owned ? '' : `<b>${money(B.rentMonth)}</b> rent + `}<b>${money(s.rent.power)}</b> power + <b>${money(s.rent.water || 0)}</b> water so far, due in <span data-live="rentdue"></span>`}</div></div></div>`, !!s.rent.owed || (s.others || []).some((P) => P.rent.owed > 0), `<span>${B.name}${(s.others || []).length ? ` · ${s.others.length + 1} places` : ''}${s.rent.owed || (s.others || []).some((P) => P.rent.owed > 0) ? ' · ⚠️ bills owed' : ''}</span>`);
+        : `${(s.others || []).some((P) => P.rent.owed > 0) ? '⚠️ One of your other places owes bills (Home › Property).<br>' : ''}Bills are monthly (real clock). Next: <b>${money(s.owned ? G.propertyTax(s) : B.rentMonth)}</b> ${s.owned ? 'property tax' : 'rent'} + <b>${money(s.rent.power)}</b> power + <b>${money(s.rent.water || 0)}</b> water so far, due in <span data-live="rentdue"></span>`}</div></div></div>`, !!s.rent.owed || (s.others || []).some((P) => P.rent.owed > 0), `<span>${B.name}${(s.others || []).length ? ` · ${s.others.length + 1} places` : ''}${s.rent.owed || (s.others || []).some((P) => P.rent.owed > 0) ? ' · ⚠️ bills owed' : ''}</span>`);
     h += stashHtml() + heatHtml();
     // First-time checklist: what you start with and what to do.
     if ((!s.stats.earned || !s.stats.grown) && !s.introHidden) {
@@ -212,7 +212,7 @@
       const here = P.placeId === s.placeId, info = here ? { max: G.maxPots(s), rent: G.base(s).rentMonth } : G.withPlace(s, others.find((o) => o.placeId === P.placeId), () => ({ max: G.maxPots(s), rent: G.base(s).rentMonth }));
       const ready = P.pots.filter((p) => G.plantStage(p) === 'ready').length, grow = P.pots.filter((p) => p.state === 'growing').length;
       const crew = s.workers.filter((w) => (w.at || s.placeId) === P.placeId).length, why = G.goBlock(s, P.placeId);
-      const bits = [`${P.pots.length}/${info.max} pots`, grow ? `${grow} growing${ready ? ` (${ready} ready)` : ''}` : '', P.drying.length ? `${P.drying.length} drying` : '', crew ? `${crew} crew` : '', P.owned ? '<b>Owned</b>' : `rent ${money(info.rent)}/mo`].filter(Boolean).join(' · ');
+      const bits = [`${P.pots.length}/${info.max} pots`, grow ? `${grow} growing${ready ? ` (${ready} ready)` : ''}` : '', P.drying.length ? `${P.drying.length} drying` : '', crew ? `${crew} crew` : '', P.owned ? `<b>Owned</b> · tax ${money(G.propertyTax(P))}/mo` : `rent ${money(info.rent)}/mo`].filter(Boolean).join(' · ');
       const warn = P.rent.off ? `<br><span class="warn">⚠️ Power and water shut off: owes ${money(P.rent.owed)}</span>` : P.rent.owed ? `<br><span class="warn">⚠️ owes ${money(P.rent.owed)} in bills</span>` : '';
       const bw = G.buyPlaceBlock(s, P.placeId), key = 'own' + P.placeId;
       const buy = P.owned || bw === 'Pay what you owe first' ? '' : btn(`data-buyplace="${P.placeId}"`, buySel === key ? `Sure? ${money(G.placePrice(P))}` : `Buy ${money(G.placePrice(P))}`, !bw, buySel === key ? 'danger sm' : 'ghost sm');
@@ -221,13 +221,13 @@
     });
     h += '</div>';
     h += label('Listings', btn('data-task="browse:0"', G.taskBlock(s, 'browse') ? 'Busy' : `📱 Browse ${secs(G.ACTIONS.browse.ms)}`, !G.taskBlock(s, 'browse'), 'sm ghost')) + '<div class="list">';
-    if (!(s.listings || []).length) h += empty('No listings. Browse to see what\'s for rent or sale (10 min, listings stay up 24 h). A new place is added to the ones you have. Buying costs a fortune but there\'s no rent; every place still pays its own power and water.');
+    if (!(s.listings || []).length) h += empty('No listings. Browse to see what\'s for rent or sale (10 min, listings stay up 24 h). A new place is added to the ones you have. Buying costs a fortune and swaps rent for property tax (1.5% of the price a year); every place also pays its own power and water.');
     else s.listings.forEach((L, k) => {
       const T = G.BASES[L.type], why = G.moveBlock(s, k), bw = G.buyBlock(s, k), price = L.price || T.price, key = 'L' + k;
       const extra = [T.lab ? 'lab space' : '', T.tools ? '' : 'fits all equipment'].filter(Boolean).join(' · ');
       const rent = btn(`data-move="${k}"`, why && why !== 'Need ' + money(L.cost) ? why : `Rent ${money(L.cost)}`, !why, 'sm');
       const buy = btn(`data-buylist="${k}"`, buySel === key ? `Sure? ${money(price)}` : `Buy ${money(price)}`, !bw, buySel === key ? 'danger sm' : 'ghost sm');
-      h += item(L.name, `${L.pots} pots · rent ${money(L.rentMonth)}/mo or buy ${money(price)}${extra ? ' · ' + extra : ''}<br>Up for <span data-live="listing:${k}"></span>`,
+      h += item(L.name, `${L.pots} pots · rent ${money(L.rentMonth)}/mo, or buy ${money(price)} (tax ${money(price * G.TAX_YEAR / 12)}/mo)${extra ? ' · ' + extra : ''}<br>Up for <span data-live="listing:${k}"></span>`,
         `<div class="btns col">${rent}${buy}</div>`);
     });
     h += '</div>';
@@ -528,7 +528,7 @@
         `<b>Buyers</b> are users, regulars, dealers or wholesale, and never change. Dealers come from 40 REP and wholesale from 70 REP (more on the dark web, which needs a laptop), and only if you can supply them. Big buyers get their own slots. Bigger orders, lower price per gram.`,
         `<b>Market:</b> sometimes a drug dries up in town (drought: street price up, your plug charges more and caps orders) or floods in (cheap everywhere). Lasts 2–5 days; shown in Drugs › Stock.`]),
       sec('help:ops', 'Your operation', [
-        `<b>Your base</b> (Home) sets the limits: pot space, crew, which equipment fits, upgrade caps and lab space. Each place bills rent, power and water together every 30 real days. Power and water only cost money while plants are growing: lights, fans, AC, dehumidifiers and carbon filters at real rates, plus about 4¢ of water per growing plant a day (shown on Home). If you can't pay, you owe it and it comes out of your cash as money comes in; still owing 30 days later gets you evicted from a rented place (from your only place: back to a shack), or gets the power and water cut at a place you own (plants there stop growing until you pay). To get more space, browse listings on your phone (Home › Property): rent one, or buy it outright for a fortune and never pay rent there again. You can also buy a place you already rent. You keep the places you have, each with its own pots, gear, stash and bills, and you go between them there.`,
+        `<b>Your base</b> (Home) sets the limits: pot space, crew, which equipment fits, upgrade caps and lab space. Each place bills rent (or property tax if you own it), power and water together every 30 real days. Power and water only cost money while plants are growing: lights, fans, AC, dehumidifiers and carbon filters at real rates, plus about 4¢ of water per growing plant a day (shown on Home). If you can't pay, you owe it and it comes out of your cash as money comes in; still owing 30 days later gets you evicted from a rented place (from your only place: back to a shack), or gets the power and water cut at a place you own (plants there stop growing until you pay). To get more space, browse listings on your phone (Home › Property): rent one, or buy it outright for a fortune: no rent there, just property tax (1.5% of the price a year). You can also buy a place you already rent. You keep the places you have, each with its own pots, gear, stash and bills, and you go between them there.`,
         `<b>Crew:</b> saved contacts who've bought ${G.CREW.trustBuys}+ times (★) can be hired. They don't need room at your place: book them for paid shifts (Clients › Crew, up to ${G.CREW.maxShiftH} h, paid up front). Growers do chores ($${G.CREW.roles.grower.wagePerHour}/h), runners deliver ($${G.CREW.roles.runner.wagePerHour}/h). They keep working while you're away.`,
         `<b>Broke?</b> Work a shift (Home) or sell gear back for half (Shop).`]),
       sec('help:heat', 'Heat & cops', [
