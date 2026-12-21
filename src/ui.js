@@ -4,7 +4,11 @@
   let s;
   try { s = JSON.parse(localStorage.getItem(KEY)); } catch (e) { s = null; }
   if (s) G.migrate(s);
-  if (!s || s.v !== G.VERSION) s = G.newState();
+  if (!s || s.v !== G.VERSION) {
+    // Can't read it (corrupt, or from a newer version): keep a copy before starting over, so nothing is lost for good.
+    try { const raw = localStorage.getItem(KEY); if (raw && raw !== 'null') localStorage.setItem(KEY + '-backup', raw); } catch (e) {}
+    s = G.newState();
+  }
   G.catchUp(s, Date.now());
 
   let tab = 'home', lastHtml = '';

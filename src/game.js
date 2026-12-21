@@ -1105,6 +1105,13 @@
       for (const P of [s, ...(s.others || [])]) { P.owned = false; P.rent.water = 0; }
       s.v = 31;
     }
+    // Repair: anything a save is missing (a crash mid-write, a field we forgot to migrate) comes from a fresh game.
+    if (s.v === VERSION) {
+      for (const k in n) {
+        if (s[k] === undefined || s[k] === null && n[k] !== null) s[k] = n[k];
+        else if (n[k] && typeof n[k] === 'object' && !Array.isArray(n[k]) && s[k] && typeof s[k] === 'object' && !Array.isArray(s[k])) for (const q in n[k]) if (s[k][q] === undefined) s[k][q] = n[k][q];
+      }
+    }
     return s;
   }
 

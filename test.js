@@ -399,6 +399,12 @@ const L = (type, name) => ({ type, name, cost: 100, price: 240000, rentMonth: 14
   s.pots = [{ state: 'growing', growth: 0.5, water: 1, health: 1 }]; const u = G.upcoming(s); assert(u.every((x) => x.ms >= 0 && x.text)); assert(u.some((x) => / at the one-bed apartment · 6 F St is dry/.test(x.text)) && !u.some((x) => /ready/.test(x.text)), 'g: power cut: no ready alert, place named'); }
   console.log('ok property edges');
 }
+{ // a save missing pieces (crash mid-write) is repaired from a fresh game, and keeps what it has
+  const r = G.migrate({ v: G.VERSION, cash: 123, prod: { weed: 7 }, up: { lawyer: 2 } });
+  assert(r.cash === 123 && r.prod.weed === 7 && r.prod.adderall === 0 && r.up.lawyer === 2 && Array.isArray(r.pots) && r.plug && r.rent);
+  for (let h = 0; h < 48; h++) G.tick(r, G.HOUR); G.upcoming(r);
+  console.log('ok repair');
+}
 // base raid: rare, only after a bust at high heat, seizes everything at the base
 {
   const r = G.newState(); r.base = 2; r.cash = 1000; r.heat = 0;
