@@ -452,7 +452,7 @@
         s.workers.forEach((w, k) => {
           const doing = w.task ? `${ICON[w.task.kind]} ${w.task.kind === 'deliver' ? 'Delivering to ' + (s.clients.find((c) => c.name === w.task.client) ? G.who(s.clients.find((c) => c.name === w.task.client)) : w.task.client) : G.ACTIONS[w.task.kind].name} · <span data-live="wtask:${k}"></span>` : w.shift > 0 ? 'Waiting for work' : 'Off';
           h += '</div>' + fold(`crew:${w.name}`, `${w.name} · ${R[w.role].name}`, `<div class="list">${`<div class="pad crewrow"><div class="row"><b>${money(R[w.role].wagePerHour)}/h <em>${R[w.role].desc}</em></b>${btn(`data-fire="${k}"`, fireSel === w.name ? 'Sure?' : 'Let go', true, fireSel === w.name ? 'danger' : 'ghost sm')}</div>
-            <span class="sub">${w.shift > 0 ? `On shift · <span data-live="shift:${k}"></span> left · ` : ''}${doing}</span>${qtyRow(`shift:${k}:${w.name}`, 4, 1, G.CREW.maxShiftH, 1)}</div>`}</div>`, false,
+            <span class="sub">${w.shift > 0 ? `On shift · <span data-live="shift:${k}"></span> left · ` : ''}${doing}${w.role === 'grower' && (s.others || []).length ? ` · ${G.placeName(G.allPlaces(s).find((P) => P.placeId === (w.at || s.placeId)) || s)}${w.shift > 0 ? '' : ' (books where you are)'}` : ''}</span>${qtyRow(`shift:${k}:${w.name}`, 4, 1, G.CREW.maxShiftH, 1)}</div>`}</div>`, false,
             w.shift > 0 ? `<span>On shift · <span data-live="shift:${k}"></span></span>` : '<span>Off</span>') + '<div class="list">';
         });
         if (s.workers.length) h += '<p class="empty">Type hours and book: paid up front. They finish the job in hand when the shift ends.</p>';
@@ -467,9 +467,21 @@
         const right = l >= u.max ? '<span class="ok">Max</span>' : l >= cap ? '<span class="dim">Bigger base</span>' : btn(`data-up="${id}"`, money(c), s.cash >= c);
         h += item(`${u.name} <em>${l}/${cap}${cap < u.max ? ' (base)' : ''}</em>`, u.desc, right);
       }
-      return h + '</div>';
+      return h + '</div>' + lawyerHtml();
     },
   };
+
+  // Home › Upgrades › Lawyer: a monthly retainer, pick a tier from the list.
+  function lawyerHtml() {
+    const L = G.LAWYERS, cur = s.up.lawyer || 0;
+    if (qin.lawyer == null || +qin.lawyer === cur) qin.lawyer = String(cur ? Math.min(cur + 1, L.length - 1) : 1);
+    const t = +qin.lawyer, why = G.lawyerBlock(s, t);
+    const opts = L.map((x, k) => `<option value="${k}" ${k === t ? 'selected' : ''}>${k ? `${x.name} · ${money(x.month)}/mo` : 'No lawyer'}${k === cur ? ' ✓' : ''}</option>`).join('');
+    const go = t === 0 ? 'Let go' : cur ? (t > cur ? 'Upgrade' : 'Switch') : 'Hire';
+    const b = `<div class="list">${cur ? item(`⚖️ ${L[cur].name}`, `${L[cur].desc} ${money(L[cur].month)}/mo · next bill in <span data-live="lawyerdue"></span>`, '') : ''}
+      <div class="pad"><span class="sub">Each tier cools heat 2/h faster and lowers a big name's heat floor by 5. Billed every 30 days from cash on hand; first month paid when you hire. Can't pay and they drop you.</span><div class="qtyrow offer"><select data-q="lawyer">${opts}</select>${btn('data-lawyer="1"', why && !/^Need/.test(why) ? why : t ? `${go} ${money(L[t].month)}` : go, !why, t ? '' : 'ghost')}</div></div></div>`;
+    return fold('home:lawyer', 'Lawyer', b, true, `<span>${cur ? `${L[cur].name} · ${money(L[cur].month)}/mo` : 'None'}</span>`);
+  }
 
   // Cocaine/meth cooking (only shown once unlocked again).
   function cookSection() {
@@ -518,7 +530,7 @@
         `<b>Broke?</b> Work a shift (Home) or sell gear back for half (Shop).`]),
       sec('help:heat', 'Heat & cops', [
         `<b>Undercover cops</b> pose as clients (big buyers more often). Each sale to one is riskier than the last, and you notice more 🚩 red flags the more you deal with them. Cut shady clients off. Referrals from good clients are safer.`,
-        `<b>Heat</b> only rises from busts, deaths and REP over 80; more heat means more undercover cops among new clients. A big name (REP over 80) keeps heat at a floor of up to 60 (a Lawyer lowers it). It cools over time; a Lawyer and lying low cool it faster. REP climbs slower the higher it gets.`,
+        `<b>Heat</b> only rises from busts, deaths and REP over 80; more heat means more undercover cops among new clients. A big name (REP over 80) keeps heat at a floor of up to 60 (a Lawyer lowers it). It cools over time; a Lawyer (a monthly retainer, Home › Upgrades, six tiers) and lying low cool it faster. REP climbs slower the higher it gets.`,
         `<b>Busts</b> only happen when you sell to an undercover cop: you lose that deal and pay a fine ($200 + the deal, from the cash on you). Nothing at home is touched. A runner who gets caught is arrested instead.`,
         `<b>Raids:</b> while heat is over 50, police build a case on your place (you'll see signs: a car outside, someone asking about you). If it completes, they raid and seize all product, plants, pots, supplies, gear and upgrades (not your secret stash or Lawyer). Under 50 the case goes cold. <b>Lie low</b> (Home › Heat & cops) to stop dealing and cool off 3× faster.`,
         `<b>Secret stash</b> (Home › Base): a hiding spot at your place, measured in liters (bigger places and the Hidden Stash upgrade give more). Drugs and cash in it are safe from busts, raids and robberies, but you can't sell or spend them until you take them out.`]),
@@ -567,6 +579,7 @@
       else if (k === 'wtask' && s.workers[+i] && s.workers[+i].task) el.textContent = secs(s.workers[+i].task.remaining);
       else if (k === 'client' && s.clients[+i]) el.textContent = secs(s.clients[+i].want);
       else if (k === 'dry' && s.drying[+i]) el.textContent = secs(s.drying[+i].remaining);
+      else if (k === 'lawyerdue') el.textContent = secs(s.lawyerDue || 0);
       else if (k === 'listing' && s.listings && s.listings[+i]) el.textContent = secs(s.listings[+i].expires);
       else if (k === 'rentdue') el.textContent = secs(s.rent.due);
       else if (k === 'plugdebt' && s.plug.debt) el.textContent = secs(s.plug.debt.due);
@@ -707,6 +720,7 @@
       else if (kind === 'offer') { G.offer(s, s.clients.findIndex((c) => c.name === b), qin[`ofr:${b}`], n); $('view').scrollTop = 1e6; }
       render(); save(); return;
     }
+    const lw = e.target.closest('[data-lawyer]'); if (lw) { G.hireLawyer(s, +qin.lawyer); render(); save(); return; }
     const gp = e.target.closest('[data-goplace]'); if (gp) { G.goPlace(s, +gp.dataset.goplace); render(); save(); return; }
     const mv = e.target.closest('[data-move]'); if (mv) { G.moveTo(s, +mv.dataset.move); render(); save(); return; }
     const t = e.target.closest('[data-tab],[data-brew],[data-buy],[data-sell],[data-up],[data-abuy],[data-cut],[data-pot],[data-tool],[data-task],[data-client]');
@@ -880,7 +894,7 @@
   document.addEventListener('input', (e) => {
     const q = e.target.dataset && e.target.dataset.q; if (!q) return;
     qin[q] = e.target.value;
-    if (q.startsWith('ofr:') || q === 'plugr') { render(); return; } // picked another product: its usual amount
+    if (q.startsWith('ofr:') || q === 'plugr' || q === 'lawyer') { render(); return; } // picked another product: its usual amount
     if (q.startsWith('pr:')) { const pv = $('prprev'); if (pv) pv.innerHTML = prPreview(); const pb = document.querySelector('[data-qgo="press"]'); if (pb) { const [t, ok] = prLabel(); pb.textContent = t; pb.disabled = !ok; } lastHtml = busy() + views[tab](); return; }
     const b = document.querySelector(`[data-qgo="${CSS.escape(q)}"]`);
     if (b) { const [t, ok] = qtyLabel(q, +qin[q]); b.textContent = t; b.disabled = !ok; }

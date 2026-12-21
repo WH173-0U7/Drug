@@ -250,11 +250,11 @@ bs.tools.timer = 1; G.addClient(bs, 'docks'); bs.clients[0].bought = 5;
   r.pots = []; r.cash = 100; t(30); assert.strictEqual(r.cash, 0); assert.strictEqual(r.rent.owed, 400);
   r.cash = 300; G.tick(r, G.MIN); assert.strictEqual(r.cash, 0); assert.strictEqual(r.rent.owed, 100, 'paid down as cash comes in');
   // eviction from a house: back to a closet, extra pots sold, crew walks, fixtures stay, debt follows
-  r.base = 2; r.prop = null; r.pots = Array(6).fill(0).map(() => ({ state: 'empty', growth: 0, water: 0, health: 1 })); r.up.drip = 2; r.up.lawyer = 3;
+  r.base = 2; r.prop = null; r.pots = Array(6).fill(0).map(() => ({ state: 'empty', growth: 0, water: 0, health: 1 })); r.up.drip = 2;
   r.workers = [{ name: 'A', role: 'grower', task: null }];
   t(25); assert(r.log.some((l) => /Eviction notice/.test(l.msg))); t(5);
   assert.strictEqual(G.base(r).id, 'closet'); assert.strictEqual(r.pots.length, 2);
-  assert(r.workers.length && r.up.drip === 0 && r.up.lawyer === 1); assert(r.rent.owed > 0 && r.rent.late === 0); assert(r.log.some((l) => /EVICTED/.test(l.msg)));
+  assert(r.workers.length && r.up.drip === 0); assert(r.rent.owed > 0 && r.rent.late === 0); assert(r.log.some((l) => /EVICTED/.test(l.msg)));
 }
 // moving: browse listings on your phone from the start, then pick one
 assert.strictEqual(G.taskBlock(bs, 'browse'), ''); bs.cash = 1e4; assert(!G.TOOLS.phone, 'no smartphone to buy');
@@ -307,6 +307,21 @@ console.log('ok bases');
   const o = G.newState(); o.v = 28; delete o.placeId; delete o.placeSeq; delete o.others; o.workers = [{ name: 'W', role: 'grower' }]; G.migrate(o);
   assert(o.placeId === 1 && o.others.length === 0 && o.workers[0].at === 1 && G.placeCount(o) === 1);
   console.log('ok places');
+}
+{ // lawyer: a tiered monthly retainer; can't pay and they drop you
+  const l = G.newState(); l.cash = 400; const D = 24 * G.HOUR;
+  assert(!G.UPGRADES.lawyer, 'not a one-time upgrade any more');
+  assert.strictEqual(G.lawyerBlock(l, 1), 'Need $500.00'); l.cash = 2500;
+  assert(G.hireLawyer(l, 1)); assert(l.up.lawyer === 1 && l.cash === 2000 && l.lawyerDue === G.MONTH_MS);
+  assert.strictEqual(G.lawyerBlock(l, 1), 'Your lawyer');
+  assert(G.hireLawyer(l, 2)); assert(l.up.lawyer === 2 && l.cash === 500, 'switching pays the new tier\'s month');
+  l.cash = 1e4; l.prod.weed = 0; for (let d = 0; d < 30; d++) G.lawyerClock(l, D);
+  assert(l.cash === 1e4 - 1500 && l.up.lawyer === 2, 'billed monthly');
+  l.cash = 100; for (let d = 0; d < 30; d++) G.lawyerClock(l, D);
+  assert(l.up.lawyer === 0 && l.cash === 100, 'dropped when you can\'t pay, no debt'); assert(l.log.some((x) => /dropped you/.test(x.msg)));
+  l.cash = 1e5; G.hireLawyer(l, 6); assert(G.hireLawyer(l, 0) && l.up.lawyer === 0, 'let go');
+  const o = G.newState(); o.v = 29; o.up.lawyer = 3; delete o.lawyerDue; G.migrate(o); assert(o.v === G.VERSION && o.up.lawyer === 3 && o.lawyerDue === G.MONTH_MS, 'old lawyer kept, next month on the house');
+  console.log('ok lawyer');
 }
 // base raid: rare, only after a bust at high heat, seizes everything at the base
 {

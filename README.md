@@ -86,9 +86,9 @@ Your base sets the limits and drives progression. **Bills run on the real clock:
 
 | Type (typical numbers) | Move-in | Rent / month | Pots | (old crew room, unused) | Equipment that fits | Lab space | Upgrade caps |
 |---|---|---|---|---|---|---|---|
-| Shack (start) | — | $500 | 2 | 0 | small gear (all Basics, timer, light, fan, meters, nutrients, rack, jars, sealer, bags) | no | Drip 1, Stash 1, Lawyer 1 |
-| One-bed apartment | $5,000 | $1,400 | 4 (+4 per tent, 1 tent) | 1 | + tent, carbon filter, dehumidifier | no | Drip 1, Stash 2, Lawyer 2 |
-| Rented house | $25,000 | $2,000 | 8 (+4 per tent, 2 tents) | 2 | + trimming machine, AC | no | Drip 3, Stash 3, Lawyer 4 |
+| Shack (start) | — | $500 | 2 | 0 | small gear (all Basics, timer, light, fan, meters, nutrients, rack, jars, sealer, bags) | no | Drip 1, Stash 1 |
+| One-bed apartment | $5,000 | $1,400 | 4 (+4 per tent, 1 tent) | 1 | + tent, carbon filter, dehumidifier | no | Drip 1, Stash 2 |
+| Rented house | $25,000 | $2,000 | 8 (+4 per tent, 2 tents) | 2 | + trimming machine, AC | no | Drip 3, Stash 3 |
 | Warehouse unit | $120,000 | $4,500 | 24 (+4 per tent, 4 tents) | 4 | all (+ CO2) | yes | Drip 4, Stash 5 |
 | Rural farmhouse | $500,000 | $3,000 | 50 (+4 per tent, 6 tents) | 6 | all | yes | none |
 
@@ -236,9 +236,10 @@ Selling volume adds no heat. Heat cools by 3 per real hour (+2 per Lawyer level)
 |---|---|---|---|
 | Faster Gear | Cooking 15% faster per level (hidden while cooking is locked) | 8 | $150 |
 | Bigger Batches | +2 units per cook (hidden while cooking is locked) | 8 | $200 |
-| Lawyer | Heat cools faster | 6 | $300 |
 | Hidden Stash | Adds your place's stash space again per level (cap set by the place) | 5 | $250 |
 | Drip Irrigation | Plants stay watered 50% longer | 4 | $180 |
+
+**Lawyer** (Home › Upgrades › Lawyer, `LAWYERS`): a monthly retainer, not a one-time buy. Six tiers: strip-mall lawyer $500/mo, defense attorney $1,500, criminal defense firm $3,500, ex-prosecutor $7,500, top-firm partner $15,000, connected fixer $30,000. Each tier cools heat 2/h faster and lowers the big-name floor by 5. Hiring or switching pays the new tier's first month; the bill comes every 30 real days from cash on hand (`lawyerClock`), and if you can't pay they drop you (no debt). Letting them go gives no refund. Not tied to a place, and raids don't touch them.
 
 Costs grow with each level.
 

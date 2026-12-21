@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 67;
+self.BUILD = 68;
 self.NOTES = [
+  {"build": 68, "notes": ["Lawyers are now a monthly retainer with six tiers, from a strip-mall lawyer ($500/mo) to a connected fixer ($30,000/mo). Pick one in Home › Upgrades › Lawyer. Miss a payment and they drop you. If you already had a lawyer, you keep that tier and next month is on the house.", "Bills and eviction warnings now say which place they're about.", "Fixes: a robbery no longer leaves fractions of a pill; the cop asking for a bribe no longer says you paid when you couldn't."]},
   {"build": 67, "notes": ["Renting a new place no longer means moving out: you keep the places you have. Each one has its own pots, gear, stash and rent; go between them in Home › Property.", "Plants at your other places keep growing, and notifications say where. Miss rent on one place and you lose only that one.", "The Property tab no longer shows a badge."]},
   {"build": 66, "notes": ["Texts that arrive while you play pop up at the top with a buzz: tap to open the chat.", "When the app is closed, you also get a notification when someone new is about to reach out.", "Sorvane now unlocks at REP 57."]},
   {"build": 65, "notes": ["Fixes: a client who gets sick from your pills now really stays away longer; once a drug sells out, new pills from your plug no longer count toward your last recipe; cancelling a press gives back the same pills you put in; pills and weed in your stash keep their quality.", "Help has a new Pressing pills topic."]},
