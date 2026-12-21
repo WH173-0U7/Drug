@@ -423,20 +423,22 @@ const L = (type, name) => ({ type, name, cost: 100, price: 240000, rentMonth: 14
 }
 { // cities: rent elsewhere, fly there (hours + ticket), each city keeps its own clients, plug and heat
 const D = 24 * G.HOUR;
-const s = G.newState(); s.cash = 1e6; s.rep = 80; s.prod.weed = 100;
+const s = G.newState(); s.cash = 1e6; s.rep = 80; s.prod.weed = 100; const R0 = Math.random;
 
 for (let k = 0; k < 3; k++) G.addClient(s, 'docks'); const plug0 = s.plug.name; s.heat = 60;
 assert(G.startTask(s, 'browse', 'nyc')); G.tick(s, G.ACTIONS.browse.ms); console.log(s.listings.map((L) => `${L.city} ${L.name} rent ${L.rentMonth} buy ${L.price}`));
 assert(G.moveTo(s, 0)); assert(s.cityId === 'columbus' && G.placeCount(s) === 2, 'rented in NYC, still in Columbus');
 const ny = s.others.find((P) => P.city === 'nyc'); assert.strictEqual(G.goBlock(s, ny.placeId), 'Fly there');
-assert(G.travel(s, ny.placeId)); const nClients = s.clients.length;
+Math.random = () => 0.99; assert(G.travel(s, ny.placeId, { cash: 5000 })); Math.random = R0; const nClients = s.clients.length;
 G.tick(s, s.task.remaining + 1000);
 assert(s.cityId === 'nyc' && s.placeId === ny.placeId && s.clients.length === 0 && s.plug.name && s.plug.name !== plug0 && s.heat === 0, 'landed: fresh city');
 const colLeft = s.cities.columbus.clients.length, colHeat = s.cities.columbus.heat;
+assert(s.cash === 5000 && s.prod.weed === 0 && s.cities.columbus.prod.weed === 100 && s.cities.columbus.cash > 9e5, 'cash and stock stayed in Columbus; only the bag came');
 
 G.tick(s, 5 * D); const nyClients = s.clients.length;
 const col = s.others.find((P) => P.city === 'columbus'); assert(G.travel(s, col.placeId)); G.tick(s, s.task.remaining + 1000);
 
+assert(s.prod.weed === 100, 'weed waiting at home');
 assert(s.cityId === 'columbus' && s.clients.length >= colLeft && s.plug.name === plug0 && s.heat < colHeat, 'back home: old clients, old plug, heat cooled');
 assert(s.cities.nyc && s.cities.nyc.clients.length > 0, 'NYC waits');
 
@@ -451,9 +453,30 @@ assert(s.cities.nyc && s.cities.nyc.clients.length > 0, 'NYC waits');
   G.travel(s, P.placeId); assert.strictEqual(G.goBlock(s, P.placeId), 'In the air');
   s.heat = 99; s.case = 99.95; G.tick(s, 60000); assert.strictEqual(s.task.kind, 'travel');
   const cash = s.cash; P.rent.owed = 1; P.rent.late = 40 * D; s.cash = 0; G.tick(s, 5 * G.HOUR);
-  assert.strictEqual(s.cityId, 'columbus'); assert.strictEqual(s.city, 'columbus'); assert.ok(s.cash > 0 && cash > 0);
+  assert.strictEqual(s.cityId, 'columbus'); assert.strictEqual(s.city, 'columbus'); assert.ok(s.bank > 0 && cash > 0, 'ticket refunded to the bank');
 }
 console.log('ok flights');
+{ // bank and flight bag: bills from the bank, cash over $10k can be seized, packed product can get you busted
+  const s = G.newState(); s.rep = 80; s.cash = 50000; s.prod.weed = 100; const R = Math.random;
+  assert(G.deposit(s, 30000) && s.bank === 30000 && s.cash === 20000 && !G.deposit(s, 1e6) && G.withdraw(s, 5000) && s.cash === 25000);
+  Math.random = () => 0.1; s.listings = [G.makeListing(s, 'nyc')]; Math.random = R; assert(G.moveTo(s, 0)); const ny = s.others.find((x) => x.city === 'nyc');
+  assert(s.bank < 25000 && s.cash === 25000, 'move-in paid from the bank');
+  assert.strictEqual(G.travelBlock(s, ny.placeId, { r: 'weed', n: 40 }), 'Too much to pack');
+  assert.strictEqual(G.travelBlock(s, ny.placeId, { cash: 1e6 }), 'Not that much cash');
+  assert(G.seizeChance(10000) === 0 && G.seizeChance(30000) > 0.19 && G.findChance('weed', 28) === 0.2);
+  Math.random = () => 0; const heat = s.heat; assert(G.travel(s, ny.placeId, { r: 'weed', n: 10 })); // found
+  assert(!s.task && s.prod.weed === 90 && s.heat > heat, 'busted at the airport');
+  Math.random = () => 0; G.travel(s, ny.placeId, { cash: 20000 }); assert(s.task && s.task.bag.cash === 0 && s.cash < 5001, 'seized');
+  G.cancelTask(s); Math.random = () => 0.99; assert(G.travel(s, ny.placeId, { cash: 4000, r: 'weed', n: 28 }));
+  G.cancelTask(s); assert(s.prod.weed === 90 && s.cityId === 'columbus', 'cancelled: the bag comes back out');
+  assert(G.travel(s, ny.placeId, { cash: 4000, r: 'weed', n: 28 })); G.tick(s, s.task.remaining + 1000);
+  assert(s.cityId === 'nyc' && s.prod.weed === 28 && s.cash === 4000 && s.cities.columbus.prod.weed === 62, 'landed with the bag');
+  // bills for a place in another city come out of the bank, then that city's cash
+  s.bank = 0; const col = s.others.find((x) => x.city === 'columbus'); col.rent.due = 1000; const cc = s.cities.columbus.cash; G.tick(s, 2000);
+  assert(s.cities.columbus.cash < cc && s.cash === 4000, 'Columbus bills from Columbus cash');
+  const o = G.newState(); o.v = 32; o.cities = { nyc: { clients: [] } }; delete o.bank; G.migrate(o); assert(o.v === G.VERSION && o.bank === 0 && o.cities.nyc.prod.weed === 0);
+  Math.random = R; console.log('ok bank');
+}
 }
 // base raid: rare, only after a bust at high heat, seizes everything at the base
 {

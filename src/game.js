@@ -1,6 +1,6 @@
 // Game logic (no DOM here, so it can be tested in Node).
 (function (root) {
-  const VERSION = 32; // older saves are migrated, not wiped (see migrate)
+  const VERSION = 33; // older saves are migrated, not wiped (see migrate)
   // Everything runs on the real clock (no in-game days).
   const MIN = 60000, HOUR = 60 * MIN;
   const MARKET_MS = 10 * MIN;            // prices, demand and story events refresh this often
@@ -123,9 +123,8 @@
   }
   // Run fn as if you were at place P (one of s.others), then come back.
   function withPlace(s, P, fn) {
-    const here = packPlace(s);
-    unpackPlace(s, P);
-    try { return fn(); } finally { Object.assign(P, packPlace(s)); unpackPlace(s, here); }
+    const go = () => { const here = packPlace(s); unpackPlace(s, P); try { return fn(); } finally { Object.assign(P, packPlace(s)); unpackPlace(s, here); } };
+    return (P.city || 'columbus') !== (s.cityId || 'columbus') ? withStock(s, P.city, go) : go(); // a place in another city uses that city's stock and cash
   }
   const allPlaces = (s) => [packPlace(s), ...(s.others || [])]; // a snapshot: read-only
   const placeCount = (s) => 1 + (s.others || []).length;
@@ -171,7 +170,9 @@
     la:       { name: 'Los Angeles, CA', lat: 34.05, lon: -118.24, rep: 70, rent: 2.0,  house: 3.0, weed: 0.75, pills: 1.2,  risk: 1.1,  hoods: { docks: 'The Harbor', downtown: 'Downtown LA', uptown: 'Hollywood' } },
     nyc:      { name: 'New York, NY',    lat: 40.71, lon: -74.0,   rep: 75, rent: 2.4,  house: 3.5, weed: 1.2,  pills: 1.35, risk: 1.35, hoods: { docks: 'The Waterfront', downtown: 'Midtown', uptown: 'Lower East Side' } },
   };
-  const CITY_KEYS = ['clients', 'plug', 'heat', 'case', 'market', 'demand', 'walkIn', 'buzz', 'surge', 'low'];
+  // Your cash on hand, product and supplies stay in the city where you left them (STOCK_KEYS); the bank is everywhere.
+  const STOCK_KEYS = ['cash', 'ing', 'prod', 'purity', 'taint', 'agents', 'look', 'brand'];
+  const CITY_KEYS = ['clients', 'plug', 'heat', 'case', 'market', 'demand', 'walkIn', 'buzz', 'surge', 'low', ...STOCK_KEYS];
   const city = (s) => CITIES[s.cityId || 'columbus'];
   const cityOpen = (s, id) => s.rep >= CITIES[id].rep || id === (s.cityId || 'columbus') || allPlaces(s).some((P) => (P.city || 'columbus') === id);
   const districtName = (s, d) => (d === 'darkweb' ? DISTRICTS.darkweb.name : city(s).hoods[d] || DISTRICTS[d].name);
@@ -188,7 +189,52 @@
     const C = {}; for (const k of CITY_KEYS) C[k] = n[k];
     C.clients = []; C.walkIn = 30 * MIN; C.leftAt = s.now; C.heat = 0; C.case = 0; C.low = false;
     C.plug.name = ''; C.plug.msgs = []; C.plug.orders = []; // a new plug, introduced on arrival (newPlug)
+    emptyStock(C);
     return C;
+  }
+  function emptyStock(C) { // nothing of yours there yet
+    const n = newState();
+    C.cash = 0; C.look = {}; C.brand = {}; C.purity = n.purity; C.taint = n.taint;
+    C.ing = Object.fromEntries(Object.keys(n.ing).map((k) => [k, 0])); C.prod = Object.fromEntries(Object.keys(n.prod).map((k) => [k, 0])); C.agents = Object.fromEntries(Object.keys(n.agents).map((k) => [k, 0]));
+    return C;
+  }
+  // Run fn with another city's cash and stock swapped in (a place there growing, billing, being evicted).
+  function withStock(s, cid, fn) {
+    cid = cid || 'columbus';
+    if (cid === (s.cityId || 'columbus')) return fn();
+    s.cities = s.cities || {};
+    const C = s.cities[cid] || (s.cities[cid] = freshCity(s)), here = {};
+    for (const k of STOCK_KEYS) { here[k] = s[k]; s[k] = C[k]; }
+    try { return fn(); } finally { for (const k of STOCK_KEYS) { C[k] = s[k]; s[k] = here[k]; } }
+  }
+  // What's in another city: { cash, weed, units } (for the Cities list).
+  function cityStock(s, cid) { return withStock(s, cid, () => ({ cash: s.cash, weed: s.prod.weed || 0, units: Object.keys(PLUG).reduce((a, r) => a + (s.prod[r] || 0), 0) })); }
+
+  // ---- Bank ----
+  // One account you can reach from any city: deposit or withdraw cash where you are. Bills, the lawyer,
+  // property and plane tickets are paid from the bank first, then from cash on hand.
+  const funds = (s) => c2(s.cash + (s.bank || 0));
+  function payFrom(s, amt) { // bank first, then cash on hand; returns what was paid (may be less)
+    const b = Math.min(s.bank || 0, amt); s.bank = c2((s.bank || 0) - b);
+    const c = Math.min(s.cash, amt - b); s.cash = c2(s.cash - c);
+    return c2(b + c);
+  }
+  function deposit(s, n) { n = c2(+n); if (!(n > 0) || n > s.cash + 1e-9) return false; s.cash = c2(s.cash - n); s.bank = c2((s.bank || 0) + n); return true; }
+  function withdraw(s, n) { n = c2(+n); if (!(n > 0) || n > (s.bank || 0) + 1e-9) return false; s.bank = c2(s.bank - n); s.cash = c2(s.cash + n); return true; }
+
+  // ---- Flight bag ----
+  // Domestic flights have no cash limit, but a big wad gets flagged at security and can be seized on the
+  // spot (civil forfeiture): up to $10k is safe, past that the risk climbs. You can also pack a little
+  // product (an ounce of weed or 60 pills at most); if security finds it you're arrested at the airport.
+  const CARRY = { safeCash: 10000, seizePer: 100000, seizeMax: 0.6, cap: { weed: 28, unit: 60 }, findBase: 0.03, findMax: 0.2 };
+  const carryCap = (r) => (r === 'weed' ? CARRY.cap.weed : PLUG[r] ? CARRY.cap.unit : 0);
+  const seizeChance = (c) => (c > CARRY.safeCash ? Math.min(CARRY.seizeMax, (c - CARRY.safeCash) / CARRY.seizePer) : 0);
+  const findChance = (r, n) => (n > 0 && carryCap(r) ? CARRY.findBase + (CARRY.findMax - CARRY.findBase) * Math.min(1, n / carryCap(r)) : 0);
+  // Your bag lands with you (or comes back out if the flight is off).
+  function unpackBag(s, bag) {
+    if (!bag) return;
+    if (bag.cash) s.cash = c2(s.cash + bag.cash);
+    if (bag.r && bag.n > 0) { const empty = !(s.prod[bag.r] > 0); addStock(s, bag.r, bag.n, bag.purity, bag.taint, bag.look); if (empty && bag.brand) (s.brand = s.brand || {})[bag.r] = bag.brand; }
   }
   function enterCity(s, id) {
     if (id === s.cityId) return;
@@ -203,21 +249,41 @@
     if (!s.plug.name) newPlug(s);
   }
   // Fly to a place you have in another city (a task: you're in the air).
-  function travelBlock(s, placeId) {
+  // bag = { cash, r, n }: cash and (a little) product to take along. Everything else stays in this city.
+  function travelBlock(s, placeId, bag) {
     const P = allPlaces(s).find((x) => x.placeId === placeId);
     if (!P) return 'Gone';
-    const to = P.city || 'columbus';
+    const to = P.city || 'columbus', fare = ticket(s.cityId, to), b = bag || {};
     if (to === s.cityId) return 'Same city';
     if (s.task) return 'Busy';
-    if (s.cash < ticket(s.cityId, to)) return 'Need ' + cash(ticket(s.cityId, to));
+    if (funds(s) < fare) return 'Need ' + cash(fare);
+    if (+b.cash > 0 && +b.cash > c2(s.cash - Math.max(0, fare - (s.bank || 0))) + 1e-9) return 'Not that much cash';
+    if (+b.n > 0 && (!carryCap(b.r) || +b.n > carryCap(b.r) + 1e-9 || +b.n > (s.prod[b.r] || 0) + 1e-9)) return carryCap(b.r) && +b.n <= carryCap(b.r) ? 'Not that much' : 'Too much to pack';
     return '';
   }
-  function travel(s, placeId) {
-    if (travelBlock(s, placeId)) return false;
-    const to = allPlaces(s).find((x) => x.placeId === placeId).city || 'columbus', ms = travelMs(s.cityId, to), fare = ticket(s.cityId, to);
-    s.cash = c2(s.cash - fare);
-    s.task = { kind: 'travel', pot: placeId, remaining: ms, total: ms, at: null, to, fare };
-    say(s, `Flying to ${CITIES[to].name} (${cash(fare)}). Clients here won't hear from you until you're back.`, 'base');
+  function travel(s, placeId, bag) {
+    if (travelBlock(s, placeId, bag)) return false;
+    const to = allPlaces(s).find((x) => x.placeId === placeId).city || 'columbus', ms = travelMs(s.cityId, to), fare = payFrom(s, ticket(s.cityId, to));
+    const b = bag || {}, carry = { cash: 0 };
+    if (+b.n > 0) { // security screening: a packed bag can get you arrested at the airport
+      const r = b.r, n = r === 'weed' ? g1(+b.n) : Math.floor(+b.n);
+      if (n > 0) {
+        Object.assign(carry, { r, n, purity: s.purity[r] == null ? 1 : s.purity[r], taint: s.taint[r] || 0, look: (s.look || {})[r] == null ? PILL_LOOK : s.look[r], brand: (s.brand || {})[r] || null });
+        s.prod[r] = r === 'weed' ? g1(s.prod[r] - n) : s.prod[r] - n; cleanPool(s, r);
+        if (Math.random() < findChance(r, n)) {
+          s.stats.raids++; const fine = c2(Math.min(s.cash, BUST.fineBase)); s.cash = c2(s.cash - fine); s.heat = Math.min(100, s.heat + BUST.heat);
+          say(s, `BUSTED at the airport! Security found ${amount(r, n)} in your bag. It's gone, you paid a ${cash(fine)} fine and missed your flight (ticket lost). The heat is on.`, 'heat');
+          return true;
+        }
+      }
+    }
+    if (+b.cash > 0) {
+      const c = c2(Math.min(+b.cash, s.cash)); s.cash = c2(s.cash - c);
+      if (Math.random() < seizeChance(c)) say(s, `Airport police flagged the ${cash(c)} in your bag and seized it: no charges, but the money's gone (civil forfeiture).`, 'heat');
+      else carry.cash = c;
+    }
+    s.task = { kind: 'travel', pot: placeId, remaining: ms, total: ms, at: null, to, fare, bag: carry };
+    say(s, `Flying to ${CITIES[to].name} (${cash(fare)}).${carry.cash || carry.n ? ` You packed ${[carry.cash ? cash(carry.cash) : '', carry.n ? amount(carry.r, carry.n) : ''].filter(Boolean).join(' and ')}.` : ''} Everything else stays here, and clients here won't hear from you until you're back.`, 'base');
     return true;
   }
 
@@ -239,14 +305,14 @@
     const L = (s.listings || [])[k];
     if (!L) return 'Gone';
     if (s.task && PLACE_JOBS.includes(s.task.kind)) return 'Finish your chore first';
-    if (s.cash < L.cost) return 'Need ' + cash(L.cost);
+    if (funds(s) < L.cost) return 'Need ' + cash(L.cost);
     return '';
   }
   // Rent a listing: it's added to your places (you keep the ones you have) and you go there.
   function moveTo(s, k) {
     if (moveBlock(s, k) || (s.task && PLACE_JOBS.includes(s.task.kind))) return false;
     const L = s.listings.splice(k, 1)[0];
-    s.cash = c2(s.cash - L.cost);
+    payFrom(s, L.cost);
     const P = freshPlace(s, L.type, { name: L.name, rentMonth: L.rentMonth, pots: L.pots, crew: L.crew, price: L.price || BASES[L.type].price, city: L.city || s.cityId }); // move-in cost covers the first month
     if (P.city !== s.cityId || (s.task && s.task.kind === 'travel')) { s.others.push(P); s.others.sort((a, b) => a.placeId - b.placeId); say(s, `Rented the ${L.name} in ${CITIES[P.city].name}: ${L.pots} pot spaces, rent ${cash(L.rentMonth)}/month (first month paid). ${P.city !== s.cityId ? 'Fly there' : 'Go there'} from Home › Property.`, 'base'); return true; }
     (s.others = s.others || []).push(packPlace(s)); unpackPlace(s, P);
@@ -264,13 +330,13 @@
     if (!L) return 'Gone';
     if (s.task && PLACE_JOBS.includes(s.task.kind)) return 'Finish your chore first';
     const price = L.price || BASES[L.type].price;
-    if (s.cash < price) return 'Need ' + cash(price);
+    if (funds(s) < price) return 'Need ' + cash(price);
     return '';
   }
   function buyListing(s, k) {
     if (buyBlock(s, k)) return false;
     const L = s.listings.splice(k, 1)[0], price = L.price || BASES[L.type].price;
-    s.cash = c2(s.cash - price);
+    payFrom(s, price);
     const P = freshPlace(s, L.type, { name: L.name, rentMonth: L.rentMonth, pots: L.pots, crew: L.crew, price, city: L.city || s.cityId });
     P.owned = true;
     if (P.city !== s.cityId || (s.task && s.task.kind === 'travel')) { s.others.push(P); s.others.sort((a, b) => a.placeId - b.placeId); say(s, `Bought the ${L.name} in ${CITIES[P.city].name} for ${cash(price)}. ${P.city !== s.cityId ? 'Fly there' : 'Go there'} from Home › Property.`, 'base'); return true; }
@@ -285,12 +351,13 @@
     if (!P) return 'Gone';
     if (P.owned) return 'Owned';
     if (P.rent.owed > 0) return 'Pay what you owe first';
-    if (s.cash < placePrice(P)) return 'Need ' + cash(placePrice(P));
+    if (funds(s) < placePrice(P)) return 'Need ' + cash(placePrice(P));
     return '';
   }
   function buyPlace(s, id) {
     if (buyPlaceBlock(s, id)) return false;
-    const go = () => { const price = placePrice(s); s.cash = c2(s.cash - price); s.owned = true; say(s, `Bought the ${placeLow(s)} for ${cash(price)}. No more rent: you pay ${cash(propertyTax(s))}/month property tax plus its power and water.`, 'base'); };
+    payFrom(s, placePrice(allPlaces(s).find((x) => x.placeId === id))); // paid from where you are, not where the place is
+    const go = () => { const price = placePrice(s); s.owned = true; say(s, `Bought the ${placeLow(s)} for ${cash(price)}. No more rent: you pay ${cash(propertyTax(s))}/month property tax plus its power and water.`, 'base'); };
     if (id === s.placeId) go(); else withPlace(s, s.others.find((x) => x.placeId === id), go);
     return true;
   }
@@ -344,7 +411,7 @@
       over = stashUsed(s) - stashCap(s);
     }
   }
-  // Bills are paid from cash on hand only: stashed money stays hidden until you take it out yourself.
+  // Bills come from the bank, then cash on hand: stashed money stays hidden until you take it out yourself.
   const stashHint = (s) => ((s.stash || {}).cash ? ` (${cash(s.stash.cash)} is in your stash: take it out to pay.)` : '');
 
   // ---- Bills (real clock) ----
@@ -357,8 +424,8 @@
     s.rent.power += powerPerDay(s) * ms / (24 * HOUR);
     s.rent.water = (s.rent.water || 0) + waterPerDay(s) * ms / (24 * HOUR);
     if (s.rent.owed > 0) { // pay down what you owe as soon as there's cash
-      const pay = Math.min(s.cash, s.rent.owed);
-      if (pay > 0) { s.cash = c2(s.cash - pay); s.rent.owed = c2(s.rent.owed - pay); s.stats.bills = c2((s.stats.bills || 0) + pay); }
+      const pay = payFrom(s, s.rent.owed);
+      if (pay > 0) { s.rent.owed = c2(s.rent.owed - pay); s.stats.bills = c2((s.stats.bills || 0) + pay); }
       if (s.rent.owed > 0) {
         const before = s.rent.late; s.rent.late += ms;
         if (s.owned) { // you own it: nobody can evict you, but the utility company shuts you off
@@ -379,8 +446,8 @@
     s.rent.due += MONTH_MS;
     const rent = s.owned ? propertyTax(s) : base(s).rentMonth, power = c2(s.rent.power), water = c2(s.rent.water || 0), bill = c2(rent + power + water);
     s.rent.power = 0; s.rent.water = 0;
-    const paid = Math.min(s.cash, bill);
-    s.cash = c2(s.cash - paid); s.stats.bills = c2((s.stats.bills || 0) + paid);
+    const paid = payFrom(s, bill);
+    s.stats.bills = c2((s.stats.bills || 0) + paid);
     const parts = `${cash(rent)} ${s.owned ? 'property tax' : 'rent'} + ${cash(power)} power + ${cash(water)} water`;
     if (paid >= bill) { say(s, `Paid this month's bills${atPlace(s)}: ${parts}.`, 'base'); return; }
     if (!s.rent.owed) s.rent.late = 0;
@@ -410,15 +477,18 @@
     if (s._evicted === s.placeId) { // the place you're at: go to another one first
       const k = Math.max(0, s.others.findIndex((x) => (x.city || 'columbus') === (s.cityId || 'columbus'))); // another place in this city if you have one
       const P = packPlace(s), next = s.others.splice(k, 1)[0];
-      if ((next.city || 'columbus') !== (s.cityId || 'columbus')) { enterCity(s, next.city); if (s.task && s.task.kind === 'travel' && s.task.to === next.city) s.task = null; say(s, `With nowhere left in town, you flew back to ${CITIES[next.city].name}.`, 'base'); }
+      if ((next.city || 'columbus') !== (s.cityId || 'columbus')) { enterCity(s, next.city); if (s.task && s.task.kind === 'travel' && s.task.to === next.city) { unpackBag(s, s.task.bag); s.task = null; } say(s, `With nowhere left in town, you flew back to ${CITIES[next.city].name}.`, 'base'); }
       unpackPlace(s, next); gone.push(P);
     }
     for (let k = s.others.length - 1; k >= 0; k--) if (s.others[k].placeId === s._evicted) gone.push(s.others.splice(k, 1)[0]);
     delete s._evicted;
     for (const P of gone) {
-      const pots = P.pots.length; s.cash = c2(s.cash + pots * GROW.potCost * RESALE);
+      const pots = P.pots.length;
       for (const id in P.tools) s.tools[id] = (+s.tools[id] || 0) + (+P.tools[id] || 0);
-      for (const r in P.stash) { if (r === 'cash') s.cash = c2(s.cash + P.stash.cash); else { const q = (P.stashQ || {})[r]; if (q) addStock(s, r, P.stash[r], q.purity, q.taint, q.look); else s.prod[r] = g1((s.prod[r] || 0) + P.stash[r]); } }
+      withStock(s, P.city, () => { // its pots' resale and its stash stay in that city
+        s.cash = c2(s.cash + pots * GROW.potCost * RESALE);
+        for (const r in P.stash) { if (r === 'cash') s.cash = c2(s.cash + P.stash.cash); else { const q = (P.stashQ || {})[r]; if (q) addStock(s, r, P.stash[r], q.purity, q.taint, q.look); else s.prod[r] = g1((s.prod[r] || 0) + P.stash[r]); } }
+      });
       for (const w of s.workers) if (w.at === P.placeId) { w.at = s.placeId; if (w.task && w.task.at === P.placeId) w.task = null; }
       if (s.task && s.task.at === P.placeId) s.task = null;
       s.rent.owed = c2(s.rent.owed + P.rent.owed); // the debt follows you
@@ -1001,7 +1071,7 @@
 
   function newState() {
     const st = {
-      v: VERSION, placeId: 1, placeSeq: 1, others: [], cityId: 'columbus', city: 'columbus', cities: {}, cash: 200, heat: 0, marketClock: 0, lastSeen: Date.now(), now: Date.now(),
+      v: VERSION, placeId: 1, placeSeq: 1, others: [], cityId: 'columbus', city: 'columbus', cities: {}, cash: 200, bank: 0, heat: 0, marketClock: 0, lastSeen: Date.now(), now: Date.now(),
       walkIn: 30 * MIN, // until the next client finds you on their own
       ing: { crop: 0, supplies: 0, precursors: 0, seeds: 0, pseeds: 0, soil: 0, bulk: 0, binder: 0, coat: 0, booster: 0, pbase: 0 },
       look: {}, brand: {}, recipes: [], recipeId: 0, // pressed pills: pool look, current design per drug, saved recipes
@@ -1185,6 +1255,12 @@
       for (const P of s.others || []) P.city = 'columbus';
       for (const L of s.listings || []) L.city = 'columbus';
       s.v = 32;
+    }
+    if (s.v === 32) { // cash and stock stay in each city; a bank account. What you had is where you are now.
+      s.bank = 0;
+      for (const id in s.cities || {}) if (!s.cities[id].prod) emptyStock(s.cities[id]);
+      if (s.task && s.task.kind === 'travel' && !s.task.bag) s.task.bag = { cash: 0 };
+      s.v = 33;
     }
     // Repair: anything a save is missing (a crash mid-write, a field we forgot to migrate) comes from a fresh game.
     if (s.v === VERSION) {
@@ -1403,6 +1479,7 @@
     s.task = null;
     if (t.kind === 'fill') s.ing.soil = Math.round((s.ing.soil + GROW.soilPerPot) * 100) / 100;
     if (t.kind === 'press' && t.batch) cancelPress(s, t);
+    if (t.kind === 'travel') unpackBag(s, t.bag);
     if (t.kind === 'plant') s.ing[t.gen >= SEEDS.pseeds.gen ? 'pseeds' : 'seeds'] = (s.ing[t.gen >= SEEDS.pseeds.gen ? 'pseeds' : 'seeds'] || 0) + 1;
     if (t.kind === 'shift') { const pay = c2(shiftPaySoFar(t)); s.cash = c2(s.cash + pay); say(s, `Left your shift early${pay ? `: +${cash(pay)} for the hours you worked` : ''}.`, 'system'); }
     else say(s, `Stopped: ${ACTIONS[t.kind].name.toLowerCase()}.`, 'system');
@@ -1422,8 +1499,8 @@
     if (kind === 'browse') { const c = CITIES[pot] ? pot : s.cityId; s.listings = [makeListing(s, c), makeListing(s, c), makeListing(s, c)]; say(s, `Found 3 property listings in ${CITIES[c].name} (up for 24 h). See Home › Property.`, 'base'); return; }
     if (kind === 'travel') {
       const P = allPlaces(s).find((x) => x.placeId === pot) || allPlaces(s).find((x) => (x.city || 'columbus') === t.to);
-      if (!P) { s.cash = c2(s.cash + (t.fare || 0)); say(s, `You lost your place in ${CITIES[t.to].name} before you got there, so you changed your ticket and stayed (refunded).`, 'base'); return; }
-      enterCity(s, t.to); if (P && P.placeId !== s.placeId) goPlace(s, P.placeId); say(s, `Landed in ${city(s).name}.`, 'base'); return; }
+      if (!P) { unpackBag(s, t.bag); s.bank = c2((s.bank || 0) + (t.fare || 0)); say(s, `You lost your place in ${CITIES[t.to].name} before you got there, so you changed your ticket and stayed (refunded).`, 'base'); return; }
+      enterCity(s, t.to); unpackBag(s, t.bag); if (P && P.placeId !== s.placeId) goPlace(s, P.placeId); say(s, `Landed in ${city(s).name}.`, 'base'); return; }
     if (!p) return; // the pot is gone (seized in a raid)
     if (kind === 'fill') p.state = 'soil';
     else if (kind === 'plant') Object.assign(p, { state: 'growing', growth: 0, water: 0, health: 1, gen: t.gen || SEEDS.seeds.gen });
@@ -1902,7 +1979,7 @@
   // With several places only the raided one loses its pots, gear and upgrades, and they find about half
   // of your product and supplies (the rest is at your other places).
   function baseRaid(s) {
-    const keep = placeCount(s) > 1 ? 0.5 : 0;
+    const keep = allPlaces(s).filter((P) => (P.city || 'columbus') === (s.city || 'columbus')).length > 1 ? 0.5 : 0; // the rest is at your other places in town
     s.prod = Object.fromEntries(Object.keys(s.prod).map((k) => [k, PLUG[k] ? Math.floor(s.prod[k] * keep) : g1(s.prod[k] * keep)]));
     for (const k in s.prod) cleanPool(s, k);
     s.drying = []; s.pots = []; s.job = null;
@@ -1955,7 +2032,7 @@
   function lawyerBlock(s, tier) {
     if (!(tier >= 0 && tier < LAWYERS.length)) return 'No such lawyer';
     if (tier === (s.up.lawyer || 0)) return tier ? 'Your lawyer' : 'No lawyer';
-    if (tier && s.cash < LAWYERS[tier].month) return 'Need ' + cash(LAWYERS[tier].month);
+    if (tier && funds(s) < LAWYERS[tier].month) return 'Need ' + cash(LAWYERS[tier].month);
     return '';
   }
   // Hire (or switch to) a tier: the first month is paid now. Tier 0 drops your lawyer (no refund).
@@ -1964,7 +2041,7 @@
     const was = s.up.lawyer || 0;
     s.up.lawyer = tier;
     if (!tier) { s.lawyerDue = 0; say(s, `You let your ${LAWYERS[was].name.toLowerCase()} go.`, 'heat'); return true; }
-    const L = LAWYERS[tier]; s.cash = c2(s.cash - L.month); s.stats.bills = c2((s.stats.bills || 0) + L.month); s.lawyerDue = MONTH_MS;
+    const L = LAWYERS[tier]; payFrom(s, L.month); s.stats.bills = c2((s.stats.bills || 0) + L.month); s.lawyerDue = MONTH_MS;
     say(s, `${was ? 'Switched to' : 'Hired'} a ${L.name.toLowerCase()}: ${cash(L.month)} a month, first month paid. Heat cools faster.`, 'heat');
     return true;
   }
@@ -1973,7 +2050,7 @@
     s.lawyerDue = (s.lawyerDue || MONTH_MS) - ms;
     if (s.lawyerDue > 0) return;
     const L = LAWYERS[s.up.lawyer];
-    if (s.cash >= L.month) { s.cash = c2(s.cash - L.month); s.stats.bills = c2((s.stats.bills || 0) + L.month); s.lawyerDue += MONTH_MS; say(s, `Paid your ${L.name.toLowerCase()}: ${cash(L.month)}.`, 'heat'); return; }
+    if (funds(s) >= L.month) { payFrom(s, L.month); s.stats.bills = c2((s.stats.bills || 0) + L.month); s.lawyerDue += MONTH_MS; say(s, `Paid your ${L.name.toLowerCase()}: ${cash(L.month)}.`, 'heat'); return; }
     s.up.lawyer = 0; s.lawyerDue = 0;
     say(s, `Your ${L.name.toLowerCase()} dropped you: you couldn't cover the ${cash(L.month)} retainer.${stashHint(s)}`, 'heat');
   }
@@ -2061,7 +2138,7 @@
     s.lastSeen = now; s.now = now;
   }
 
-  const api = { CITIES, CITY_KEYS, city, cityOpen, districtName, miles, travelMs, ticket, enterCity, travelBlock, travel, tripMs, enRoute, deliverBlock, deliver, TAX_YEAR, propertyTax, WATER_DAY, waterPerDay, placePrice, buyBlock, buyListing, buyPlaceBlock, buyPlace, LAWYERS, lawyerBlock, hireLawyer, lawyerClock, packPlace, withPlace, allPlaces, placeCount, placeName, goBlock, goPlace, settleEvictions, PLACE_JOBS, awake, morning, textIn, HOURS, FILLERS, PRESS, PILL_LOOK, addStock, pressPlan, riskWord, pressBlock, startPress, recipeBatch, proven, sickness, fillerName, pro, sexFor, cancelTask, shiftPaySoFar, STASH_L, stashL, stashCap, stashUsed, stashRoom, canStash, stashPut, stashTake, stashFit, SEEDS, MARKET, plugHas, unlockAt, unlockClock, grade, goods, streetMult, plugMkt, plugMaxFor, marketEvent, marketClock, plugClock, PLUG_REL, plugTrust, plugMood, plugMult, plugUnit, canFront, frontMax, takeFront, payPlug, nextText, awaySummary, upcoming, shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, PLUG_MAX, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, bigMax, slotsUsed, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, bust, BUST, CASE, caseClock, caseLevel, lieLow, copChance, cutOff, clientName, makeListing, moveBlock, moveTo, clientMax, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
+  const api = { STOCK_KEYS, withStock, cityStock, funds, payFrom, deposit, withdraw, CARRY, carryCap, seizeChance, findChance, CITIES, CITY_KEYS, city, cityOpen, districtName, miles, travelMs, ticket, enterCity, travelBlock, travel, tripMs, enRoute, deliverBlock, deliver, TAX_YEAR, propertyTax, WATER_DAY, waterPerDay, placePrice, buyBlock, buyListing, buyPlaceBlock, buyPlace, LAWYERS, lawyerBlock, hireLawyer, lawyerClock, packPlace, withPlace, allPlaces, placeCount, placeName, goBlock, goPlace, settleEvictions, PLACE_JOBS, awake, morning, textIn, HOURS, FILLERS, PRESS, PILL_LOOK, addStock, pressPlan, riskWord, pressBlock, startPress, recipeBatch, proven, sickness, fillerName, pro, sexFor, cancelTask, shiftPaySoFar, STASH_L, stashL, stashCap, stashUsed, stashRoom, canStash, stashPut, stashTake, stashFit, SEEDS, MARKET, plugHas, unlockAt, unlockClock, grade, goods, streetMult, plugMkt, plugMaxFor, marketEvent, marketClock, plugClock, PLUG_REL, plugTrust, plugMood, plugMult, plugUnit, canFront, frontMax, takeFront, payPlug, nextText, awaySummary, upcoming, shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, PLUG_MAX, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, bigMax, slotsUsed, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, bust, BUST, CASE, caseClock, caseLevel, lieLow, copChance, cutOff, clientName, makeListing, moveBlock, moveTo, clientMax, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
     sell, bustChance, productPrice, buyUpgrade, tick, catchUp, batchSize, jobTime, unlocked };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);
