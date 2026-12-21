@@ -1874,7 +1874,7 @@
   function fire(s, k) {
     const w = s.workers[k];
     if (!w) return false;
-    s.workers.splice(k, 1); say(s, `You let ${w.name} go.`, 'crew'); return true;
+    s.workers.splice(k, 1); dropKeys(s, w.name); say(s, `You let ${w.name} go.`, 'crew'); return true;
   }
 
   // A grower picks the most urgent chore nobody is doing yet.
@@ -1938,6 +1938,7 @@
     }
     return P.ms;
   }
+  function dropKeys(s, name) { for (const x of s.cars || []) if (x.driver === name) x.driver = ''; } // they're gone: the vehicle is parked
   function buyCarBlock(s, id) {
     const V = VEHICLES[id]; if (!V) return 'No such vehicle';
     if (funds(s) < V.price) return 'Need ' + cash(V.price);
@@ -2020,7 +2021,7 @@
     w.task = null;
     if (k < 0 || s.clients[k].want <= 0) return;
     const raids = s.stats.raids, earn = sellToClient(s, k, true);
-    if (s.stats.raids > raids) { s.workers.splice(s.workers.indexOf(w), 1); say(s, `${w.name} got arrested on a delivery.`, 'heat'); }
+    if (s.stats.raids > raids) { s.workers.splice(s.workers.indexOf(w), 1); dropKeys(s, w.name); say(s, `${w.name} got arrested on a delivery.`, 'heat'); }
     else if (earn) say(s, `${w.name} delivered to ${s.clients[k] ? who(s.clients[k]) : 'a client'}: ${cash(earn)}.`, 'sale');
   }
 
