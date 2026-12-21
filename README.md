@@ -244,7 +244,7 @@ Selling volume adds no heat. Heat cools by 3 per real hour (+2 per Lawyer level)
 Costs grow with each level.
 
 ### Random story events (25% chance every 10 real minutes, only while playing)
-Informant talking (names a client who talks to cops: usually right) · Celebrity scandal (demand up) · Marketplace shutdown (2–3 new clients reach out over the next hour or so, daytime only: no cash, you still have to sell). No event ever just hands you money, and there is no robbery event for now (no way yet to see or defend against the risk) · Bribed cop (pay $100, −20 heat).
+Informant talking (names a client who talks to cops: usually right) · Celebrity scandal (demand up) · Marketplace shutdown (2–3 new clients reach out over the next hour or so, daytime only: no cash, you still have to sell). No event ever just hands you money, and there is no robbery event for now (no way yet to see or defend against the risk) · Bribed cop (pay $100, −20 heat; only when your heat is 15 or more).
 
 ### Never stuck
 - **Work a shift** (Home, shows when you have under $500): 4 hours of your time for $60.
@@ -285,6 +285,8 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 - Tests pass (`node test.js`). Every feature is checked in headless Chromium at Nothing Phone 2 size (412×915) with touch: 4 tabs, swiping, grow room, clients, the ☰ menu and the update flow, no console errors.
 - The owner has the APK installed. It loads the GitHub Pages site and updates itself (menu / auto-update), so the APK only needs reinstalling for `android/` changes.
 - Not yet played start to finish in real time: the real-clock timings (7-day grow, clients every few days, monthly bills) need real playtesting.
+
+**Back button:** Android's back (and the browser's) goes back one step in the game: closes the menu, the away card or an open chat, then returns to the previous screen, then Home; on Home it says "Press back again to exit". It works through browser history (`goBack`/`trackNav` in src/ui.js), so the APK needed no change: it already goes back in the page while there is history.
 
 ## Next ideas
 - **Owned properties on a procedurally generated map:** buy places instead of only renting. Keeping several rentals at once is done (build 67); buying outright and a map are not.

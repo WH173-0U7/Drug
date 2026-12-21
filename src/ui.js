@@ -63,6 +63,7 @@
   const baseFor = (id) => G.BASES.find((b) => !b.tools || b.tools.includes(id));
 
   // ---- Messaging (Clients tab) ----
+  const navHist = []; let navAt = '', navBack = false, navArmed = false; // back-button history (see goBack)
   let chatSel = '', infoOpen = false; // which chat is open; whether its profile is expanded
   const hue = (t) => [...t].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 360, 7);
   const avatar = (c) => c.saved ? `<span class="av" style="--h:${hue(c.name)}">${c.name.split(' ').map((w) => w[0]).slice(0, 2).join('')}</span>` : '<span class="av unknown">#</span>';
@@ -554,6 +555,7 @@
     const f = document.activeElement, typing = f && f.dataset && f.dataset.q && f.tagName === 'INPUT' && $('view').contains(f);
     if (html !== lastHtml && !typing) { $('view').innerHTML = html; lastHtml = html; }
     syncDial();
+    trackNav();
     updateLive();
     awayView();
   }
@@ -911,6 +913,37 @@
     window.Theme.set({ [k]: e.target.value });
   });
   document.addEventListener('change', (e) => { if (e.target.dataset && e.target.dataset.themepick) renderUpdate(); });
+
+  // ---- Android back button ----
+  // The app's back button (and the browser's) goes back one step in the game instead of closing it:
+  // close the menu / away card / open chat, then the previous screen, then Home; on Home it asks for a second press.
+  // Works through browser history (the APK goes back in the page while it has history), so no app update is needed.
+  function trackNav() {
+    const loc = tab + ':' + (sub[tab] || '');
+    if (loc !== navAt) { if (navAt && !navBack) { navHist.push(navAt); if (navHist.length > 30) navHist.shift(); } navAt = loc; }
+    navBack = false;
+    if (!navArmed) { try { history.pushState({ burner: 1 }, '', location.href); navArmed = true; } catch (e) {} }
+  }
+  function goBack() {
+    if (!$('away').hidden) { s.away = null; save(); render(); return true; }
+    if (!$('menu').hidden) { $('menu').hidden = true; return true; }
+    if (!$('textpop').hidden) { $('textpop').hidden = true; }
+    if (chatSel) { chatSel = ''; infoOpen = false; render(); return true; }
+    while (navHist.length) {
+      const [t, v] = navHist.pop().split(':');
+      if (t + ':' + v === navAt || !views[t]) continue;
+      navBack = true; if (v) sub[t] = v;
+      if (t !== tab) setTab(t, TAB_IDS.indexOf(t) > TAB_IDS.indexOf(tab) ? 1 : -1); else $('view').scrollTop = 0;
+      render(); save(); return true;
+    }
+    if (tab !== 'home' || sub.home !== 'base') { navBack = true; sub.home = 'base'; setTab('home', -1); render(); save(); return true; }
+    return false;
+  }
+  window.addEventListener('popstate', () => {
+    navArmed = false;
+    if (goBack()) { try { history.pushState({ burner: 1 }, '', location.href); navArmed = true; } catch (e) {} }
+    else { toast('Press back again to exit'); setTimeout(() => { if (!navArmed) { try { history.pushState({ burner: 1 }, '', location.href); navArmed = true; } catch (e) {} } }, 2500); }
+  });
 
   function toast(msg) {
     const bar = $('updbar'); bar.dataset.toast = '1'; bar.hidden = false; bar.className = 'toast'; delete bar.dataset.menu; bar.textContent = msg;

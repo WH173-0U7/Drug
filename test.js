@@ -331,6 +331,8 @@ console.log('ok bases');
   assert(e.clients.length - n0 >= 2 && !e.surge, 'buyers reached out');
   // droughts/floods only for drugs you deal
   const d = G.newState(); for (let k = 0; k < 400; k++) { d.market = {}; G.marketEvent(d); for (const r in d.market) assert(r === 'weed' || G.plugHas(d, r), 'not a drug you deal: ' + r); }
+  const z = G.newState(); z.heat = 0;
+  assert(!G.EVENTS.find((x) => x.id === 'bribe').can(z), 'no bribe without heat');
   console.log('ok events');
 }
 { // buying outright: very expensive, no rent, still power + water; unpaid bills cut utilities instead of eviction

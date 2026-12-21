@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 74;
+self.BUILD = 75;
 self.NOTES = [
+  {"build": 75, "notes": ["The phone's back button now goes back in the game: it closes the menu or an open chat, then returns to the screen you were on before, then Home. On Home, press back twice to exit.", "Fix: the cop asking for a bribe only shows up when there's heat on you (it used to take $100 even when your heat was 0)."]},
   {"build": 74, "notes": ["A place you buy now pays property tax instead of rent: 1.5% of its price a year, billed monthly (about $300/mo on a $240,000 apartment), plus its power and water. Rented places still pay rent, power and water."]},
   {"build": 73, "notes": ["You can buy property outright now: every listing has a Buy price, and you can buy a place you already rent (Home › Property). It costs a fortune (an apartment is around $240,000) but there's no more rent.", "Every place now pays for water too, on top of power: about 4¢ a day per growing plant. Places with nothing growing don't run up power or water.", "Miss the bills on a place you own and nobody evicts you, but the power and water get cut and the plants there stop growing until you pay."]},
   {"build": 72, "notes": ["Removed the \"supplies seized at the border\" news event."]},

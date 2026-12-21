@@ -898,7 +898,7 @@
 
   // Story events loosely inspired by real cases. Each returns a log line.
   const EVENTS = [
-    { id: 'informant', text: 'Word is someone on the street is talking to the cops.',
+    { id: 'informant', can: (s) => s.clients.length > 0, text: 'Word is someone on the street is talking to the cops.',
       // Names a client: usually right if there's a cop among them, sometimes just a rumor.
       run: (s) => {
         const cops = s.clients.filter((c) => c.cop), pool = cops.length && Math.random() < 0.7 ? cops : s.clients;
@@ -912,7 +912,7 @@
     // No free money: a shutdown brings buyers (2-3 new clients over the next hour or so, daytime only); you still have to sell.
     { id: 'shutdown', text: 'The feds shut down a big dark-web market. Its buyers are looking for a new connect: expect a few new numbers soon.',
       run: (s) => { s.surge = (s.surge || 0) + 2 + Math.floor(Math.random() * 2); s.walkIn = Math.min(s.walkIn, rnd(5, 20) * MIN); } },
-    { id: 'bribe', text: 'A cop offers to look away, for a price. You pay $100 and heat cools.',
+    { id: 'bribe', can: (s) => s.heat >= 15, text: 'A cop offers to look away, for a price. You pay $100 and heat cools.',
       run: (s) => { if (s.cash >= 100) { s.cash -= 100; s.heat = Math.max(0, s.heat - 20); } else return 'A cop offers to look away for $100. You don\'t have it on you, so nothing changes.'; } },
   ];
 
@@ -1810,7 +1810,10 @@
     for (const k in s.demand) s.demand[k] = Math.min(1.8, Math.max(0.5, s.demand[k] + rnd(-0.1, 0.18)));
     if (s.plug && Math.random() < 1 / 36) for (const k in PLUG) s.plug.prices[k] = c2(PLUG[k].cost * rnd(0.85, 1.2)); // the plug's prices move every few hours
     marketEvent(s);
-    if (!quiet && Math.random() < 0.25) { const e = EVENTS[Math.floor(Math.random() * EVENTS.length)]; say(s, e.run(s) || e.text, 'news'); }
+    if (!quiet && Math.random() < 0.25) { // a story event that makes sense right now (a cop only bothers when there's heat on you)
+      const ok = EVENTS.filter((e) => !e.can || e.can(s));
+      if (ok.length) { const e = ok[Math.floor(Math.random() * ok.length)]; say(s, e.run(s) || e.text, 'news'); }
+    }
   }
 
   // Heat per real hour. Sources: busts, deaths, and a big name on the street (REP over 80).
