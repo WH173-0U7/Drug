@@ -47,7 +47,7 @@
   // What your hands are doing (shown on every screen while busy).
   function busy() {
     if (!s.task) return '';
-    const k = s.task.kind, where = k === 'scout' ? G.DISTRICTS[s.task.pot].name : k === 'browse' ? 'your phone' : k === 'shift' ? 'your day job' : k === 'trim' ? 'drying rack' : k === 'press' ? 'pill press' : 'pot ' + (s.task.pot + 1);
+    const k = s.task.kind, where = k === 'deliver' ? (s.clients.find((c) => c.name === s.task.client) ? G.who(s.clients.find((c) => c.name === s.task.client)) : 'a client') : k === 'scout' ? G.DISTRICTS[s.task.pot].name : k === 'browse' ? 'your phone' : k === 'shift' ? 'your day job' : k === 'trim' ? 'drying rack' : k === 'press' ? 'pill press' : 'pot ' + (s.task.pot + 1);
     const stop = k === 'shift' ? `Leave early${G.shiftPaySoFar(s.task) ? ' · +' + money(G.shiftPaySoFar(s.task)) : ''}` : 'Cancel';
     return `<div class="busy"><div class="row"><span>${ICON[k]} ${G.ACTIONS[k].name} · ${where}</span><span class="fx"><span data-live="tasktime"></span>${btn('data-canceltask="1"', stop, true, 'ghost sm')}</span></div>
       <div class="bar thin"><i data-live="taskbar"></i></div></div>`;
@@ -134,10 +134,16 @@
     h += '<div class="thread">' + (c.msgs || []).map((m) => `<div class="bub ${m.me ? 'me' : ''}">${m.text}<i>${ago(m.t)}</i></div>`).join('') + '</div>';
     // What you can do.
     const full = G.fullOnly(c), short = q < c.qty, acts = [];
+    const mine = s.task && s.task.kind === 'deliver' && s.task.client === c.name, trip = G.tripMs(c);
     if (rk >= 0) acts.push(`<span class="crew">🚗 ${s.workers[rk].name} is on the way · <span data-live="wtask:${rk}"></span></span>`);
+    else if (mine) acts.push(`<span class="crew">🚗 You're on the way · <span data-live="tasktime"></span></span>`);
     else if (c.want > 0 && q > 0 && s.low) acts.push(btn('data-goto="home:base"', 'Lying low · no deals', false));
-    else if (c.want > 0 && q > 0) acts.push(full && short ? btn(`data-client="${k}"`, `Need ${amt(c.qty)} (have ${amt(q)})`, false) : btn(`data-client="${k}"`, `Send ${short ? amt(q) : G.amount(r, c.qty)} · ${money(G.orderPrice(s, c.d, q, r))}`, true));
-    if (c.want > 0 && rk < 0) {
+    else if (c.want > 0 && q > 0) {
+      const why = G.deliverBlock(s, k), how = trip ? `🚗 ${Math.round(trip / 60000)} min` : '📦 ship';
+      acts.push(full && short ? btn(`data-client="${k}"`, `Need ${amt(c.qty)} (have ${amt(q)})`, false)
+        : btn(`data-client="${k}"`, why === 'Busy' ? `Busy · finish what you're doing` : `${trip ? 'Deliver' : 'Send'} ${short ? amt(q) : G.amount(r, c.qty)} · ${money(G.orderPrice(s, c.d, q, r))} · ${how}`, !why));
+    }
+    if (c.want > 0 && rk < 0 && !mine) {
       // Don't have it? Say so, or offer something else you've got (once per request).
       acts.push(btn(`data-decline="${k}"`, "I'm out", true, 'ghost'));
       const alt = ['weed', ...Object.keys(G.PLUG)].filter((x) => G.canOffer(s, k, x));
@@ -529,12 +535,13 @@
         `<b>Sick clients</b> lose you REP and stay away much longer; rarely someone dies (big heat). Recipes track it: 50 sold with nobody sick makes one Proven ✓.`]),
       sec('help:sell', 'Selling', [
         `<b>Plug</b> (pinned in Clients › Chats): your supplier, a contact you text. Ask what they've got and about deals, then text an order (Adderall and seeds at first; Xanax at REP 55, LSD at 60, MDMA at 65); you pay up front and it's dropped off in 2–4 h. Your first order of something adds it to what you're selling. Something to sell while your weed grows.`,
-        `<b>Clients:</b> they text when they want something, between 10 am and midnight (users every 12 h to 2 days, regulars every few days, big buyers every week or two) and wait a few hours for your answer. Most only want one product, and they only ask for what you're selling (switch it in Drugs › Stock). Out of it? Tell them, or offer something else: they'll check back later. New numbers are unknown until you deal with them; then you can save the contact (only saved contacts can be hired). Tap <b>i</b> in a chat for their profile. Ignore 3 times and they leave. New people reach out faster the more you sell and the higher your REP; REP caps how many you can have.`,
+        `<b>Clients:</b> they text when they want something, between 10 am and midnight (users every 6 h to a day, regulars every day or two, big buyers every few days) and wait a few hours for your answer. Most only want one product, and they only ask for what you're selling (switch it in Drugs › Stock). Out of it? Tell them, or offer something else: they'll check back later. New numbers are unknown until you deal with them; then you can save the contact (only saved contacts can be hired). Tap <b>i</b> in a chat for their profile. Ignore 3 times and they leave. New people reach out faster the more you sell and the higher your REP; REP caps how many you can have.`,
+        `<b>Delivering</b> takes your time: you drive there and back (Docks 20 min, Downtown 30, Uptown Club 40) and the sale happens when you arrive. One trip at a time and no chores meanwhile; they wait for you once you're on the way. Dark web orders ship instantly. Runners make trips for you.`,
         `<b>Buyers</b> are users, regulars, dealers or wholesale, and never change. Dealers come from 40 REP and wholesale from 70 REP (more on the dark web, which needs a laptop), and only if you can supply them. Big buyers get their own slots. Bigger orders, lower price per gram.`,
         `<b>Market:</b> sometimes a drug dries up in town (drought: street price up, your plug charges more and caps orders) or floods in (cheap everywhere). Lasts 2–5 days; shown in Drugs › Stock.`]),
       sec('help:ops', 'Your operation', [
         `<b>Your base</b> (Home) sets the limits: pot space, crew, which equipment fits, upgrade caps and lab space. Each place bills rent (or property tax if you own it), power and water together every 30 real days. Power and water only cost money while plants are growing: lights, fans, AC, dehumidifiers and carbon filters at real rates, plus about 4¢ of water per growing plant a day (shown on Home). If you can't pay, you owe it and it comes out of your cash as money comes in; still owing 30 days later gets you evicted from a rented place (from your only place: back to a shack), or gets the power and water cut at a place you own (plants there stop growing until you pay). To get more space, browse listings on your phone (Home › Property): rent one, or buy it outright for a fortune: no rent there, just property tax (1.5% of the price a year). You can also buy a place you already rent. You keep the places you have, each with its own pots, gear, stash and bills, and you go between them there.`,
-        `<b>Crew:</b> saved contacts who've bought ${G.CREW.trustBuys}+ times (★) can be hired. They don't need room at your place: book them for paid shifts (Clients › Crew, up to ${G.CREW.maxShiftH} h, paid up front). Growers do chores ($${G.CREW.roles.grower.wagePerHour}/h), runners deliver ($${G.CREW.roles.runner.wagePerHour}/h). They keep working while you're away.`,
+        `<b>Crew:</b> saved contacts who've bought ${G.CREW.trustBuys}+ times (★) can be hired. They don't need room at your place: book them for paid shifts (Clients › Crew, up to ${G.CREW.maxShiftH} h, paid up front). Growers do chores ($${G.CREW.roles.grower.wagePerHour}/h), runners deliver ($${G.CREW.roles.runner.wagePerHour}/h) so you don't have to make every trip. They keep working while you're away.`,
         `<b>Broke?</b> Work a shift (Home) or sell gear back for half (Shop).`]),
       sec('help:heat', 'Heat & cops', [
         `<b>Undercover cops</b> pose as clients (big buyers more often). Each sale to one is riskier than the last, and you notice more 🚩 red flags the more you deal with them. Cut shady clients off. Referrals from good clients are safer.`,
@@ -749,7 +756,7 @@
     else if (t.dataset.pot) G.buyPot(s);
     else if (t.dataset.tool) G.buyTool(s, t.dataset.tool);
     else if (t.dataset.task) { const [k, i] = t.dataset.task.split(':'); G.startTask(s, k, k === 'scout' ? i : +i); }
-    else if (t.dataset.client) G.sellToClient(s, ck(t.dataset.client));
+    else if (t.dataset.client) G.deliver(s, ck(t.dataset.client));
     render(); save();
   });
 

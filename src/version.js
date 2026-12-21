@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 78;
+self.BUILD = 79;
 self.NOTES = [
+  {"build": 79, "notes": ["Clients text about twice as often, and new people find you twice as fast.", "Selling now means a trip: tap Deliver and you drive over (Docks 20 min, Downtown 30, Uptown Club 40). The sale happens when you get there, and you can't do chores on the way. Clients wait for you once you're coming. Dark web orders still ship instantly.", "Runners make the same trips for you, so they're worth hiring once it gets busy."]},
   {"build": 78, "notes": ["Safer saves: a save with missing pieces is repaired when it loads instead of breaking the screen, and a save the game can't read is backed up before a new game starts."]},
   {"build": 77, "notes": ["Notifications for your other places read better: \"Pot 2 at the house is dry\".", "A place with its power cut no longer sends \"ready to harvest\" alerts.", "The \"feds shut down a market\" news no longer repeats while its buyers are still reaching out."]},
   {"build": 76, "notes": ["Fix: pressing back twice on Home now actually exits the app.", "\"Rented house\" is now just \"House\", so a house you bought no longer says rented."]},

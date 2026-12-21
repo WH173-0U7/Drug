@@ -123,7 +123,7 @@ assert(cl.d === 'docks' && G.CLIENTS.tiers[cl.tier].qty.includes(cl.qty) && cl.w
 Math.random = () => 0.99; // no bust, no referral
 const cash0 = k.cash; assert(G.sellToClient(k, 0) > 0); assert.strictEqual(k.prod.weed, 20 - cl.qty); assert(k.cash > cash0);
 assert.strictEqual(cl.want, 0); assert.strictEqual(G.sellToClient(k, 0), 0, 'only sell when they ask');
-assert(cl.wait >= 24 * G.HOUR && cl.wait <= 7 * 24 * G.HOUR, 'they text again days later');
+assert(cl.wait >= 6 * G.HOUR && cl.wait <= 10 * 24 * G.HOUR, 'they text again later');
 G.tick(k, cl.wait); assert(cl.want > 0, 'they texted'); assert(/texted/.test(k.log.map((l) => l.msg).join()));
 // ignored requests: they give up, and after 3 in a row they leave
 G.tick(k, G.CLIENTS.tiers[cl.tier].patienceMs); assert.strictEqual(cl.want, 0); assert.strictEqual(cl.missed, 1);
@@ -223,10 +223,10 @@ const cash1 = cr.cash; const steps = (st, ms) => { for (let t = 0; t < ms; t += 
 assert.strictEqual(cr.pots[1].state, 'growing', 'pot was filled and planted');
 G.hire(cr, 0, 'runner'); G.bookShift(cr, 1, 4); cr.prod.weed = 50; cr.clients = []; G.addClient(cr, 'docks'); Object.assign(cr.clients[0], { tier: 'user', qty: 3.5 });
 const stock0 = cr.prod.weed; G.tick(cr, 1000); assert.strictEqual(cr.workers[1].task.kind, 'deliver');
-steps(cr, G.CREW.roles.runner.deliverMs);
+steps(cr, G.tripMs(cr.clients[0]) + G.MIN);
 assert(cr.prod.weed < stock0, "runner delivered"); assert(/delivered to/.test(cr.log.map((l) => l.msg).join()));
 // runner bust: arrested
-cr.clients[0].want = 1e6; cr.clients[0].cop = true; cr.prod.weed = 50; Math.random = () => 0.001; cr.workers.forEach((w) => { w.task = null; }); G.tick(cr, 1000); steps(cr, G.CREW.roles.runner.deliverMs);
+cr.clients[0].want = 1e6; cr.clients[0].cop = true; cr.prod.weed = 50; Math.random = () => 0.001; cr.workers.forEach((w) => { w.task = null; }); G.tick(cr, 1000); steps(cr, G.tripMs(cr.clients[0]) + G.MIN);
 assert(!cr.workers.some((w) => w.role === 'runner'), 'busted runner is arrested'); assert(cr.stats.raids > 0);
 // shift ends: they go home
 Math.random = () => 0.99; steps(cr, 2 * G.HOUR); assert.strictEqual(cr.workers[0].shift, 0); assert(/shift is over/.test(cr.log.map((l) => l.msg).join()));
@@ -404,6 +404,22 @@ const L = (type, name) => ({ type, name, cost: 100, price: 240000, rentMonth: 14
   assert(r.cash === 123 && r.prod.weed === 7 && r.prod.adderall === 0 && r.up.lawyer === 2 && Array.isArray(r.pots) && r.plug && r.rent);
   for (let h = 0; h < 48; h++) G.tick(r, G.HOUR); G.upcoming(r);
   console.log('ok repair');
+}
+{ // hand delivery: takes your time (trip by district), patience holds while you're on the way, dark web ships
+  const h = G.newState(); h.prod.weed = 50; h.clients = []; const c = G.addClient(h, 'uptown'); Object.assign(c, { tier: 'user', qty: 3.5, items: ['weed'], item: 'weed', cop: false, want: 10 * G.MIN });
+  const R = Math.random; Math.random = () => 0.99;
+  assert.strictEqual(G.deliverBlock(h, 0), ''); assert(G.deliver(h, 0)); assert(h.task.kind === 'deliver' && h.task.total === 40 * G.MIN);
+  assert.strictEqual(G.deliverBlock(h, 0), 'On the way'); assert(!G.startTask(h, 'scout', 'docks'), 'busy delivering');
+  for (let m = 0; m < 39; m++) G.tick(h, G.MIN); assert(c.want > 0 && h.prod.weed === 50, 'still waiting for you past their patience');
+  for (let m = 0; m < 2; m++) G.tick(h, G.MIN); assert(h.prod.weed < 47 && c.want === 0 && !h.task, 'sold on arrival');
+  // nobody there
+  const c2 = G.addClient(h, 'docks'); Object.assign(c2, { tier: 'user', qty: 1, items: ['weed'], item: 'weed', cop: false }); const k2 = h.clients.indexOf(c2);
+  assert(G.deliver(h, k2)); c2.want = 0; c2.wait = 1e9; G.tick(h, 21 * G.MIN); assert(h.log.some((l) => /nobody was waiting/.test(l.msg)));
+  // dark web: ships at once
+  h.tools.laptop = 1; const c3 = G.addClient(h, 'darkweb'); if (c3) { Object.assign(c3, { tier: 'user', qty: 1, items: ['weed'], item: 'weed', cop: false }); const w0 = h.prod.weed; assert(G.deliver(h, h.clients.indexOf(c3)) && h.prod.weed < w0 && !h.task, 'shipped'); }
+  // texts come about twice as often as before
+  assert(G.CLIENTS.tiers.user.returnMs[1] === 24 * G.HOUR && G.CLIENTS.walkInMs === 3 * G.HOUR);
+  Math.random = R; console.log('ok delivery');
 }
 // base raid: rare, only after a bust at high heat, seizes everything at the base
 {
