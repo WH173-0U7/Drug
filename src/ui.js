@@ -199,7 +199,7 @@
     if (!list.includes(qin.stashr)) qin.stashr = list[0] || 'cash';
     const r = qin.stashr, inside = Object.keys(st).filter((k) => st[k] > 0);
     let b = `<div class="list"><div class="pad"><div class="bar thin"><i style="width:${Math.min(100, used / cap * 100)}%"></i></div>
-      <span class="sub">${used.toFixed(2)} of ${cap} L. Safe from busts, raids and robbers; can't be sold or spent until you take it out (bills only use cash on hand).<br>100 g weed ≈ 2 L · 1,000 pills ≈ 0.5 L · $10k ≈ 0.55 L</span></div>`;
+      <span class="sub">${used.toFixed(2)} of ${cap} L. Safe from busts and raids; can't be sold or spent until you take it out (bills only use cash on hand).<br>100 g weed ≈ 2 L · 1,000 pills ≈ 0.5 L · $10k ≈ 0.55 L</span></div>`;
     b += inside.map((k) => item(`${nm(k)} <em>${amt(k, st[k])}</em>`, `${G.stashL(k, st[k]).toFixed(2)} L`, '')).join('');
     if (list.length) b += `<div class="pad"><div class="qtyrow offer stashrow"><select data-q="stashr">${list.map((k) => `<option value="${k}" ${k === r ? 'selected' : ''}>${nm(k)}</option>`).join('')}</select>${qtyRow('stashin', r === 'cash' ? 100 : 10, r === 'weed' ? 0.1 : 1, 1e7, r === 'weed' ? 0.1 : 1)}${btn('data-stashtake="1"', 'Take', !!st[r], 'ghost')}</div></div>`;
     return fold('home:stash', 'Secret stash', b + '</div>', false, `<span>${used.toFixed(1)}/${cap} L${st.cash ? ' · ' + money(st.cash) : ''}</span>`);
@@ -534,7 +534,7 @@
         `<b>Heat</b> only rises from busts, deaths and REP over 80; more heat means more undercover cops among new clients. A big name (REP over 80) keeps heat at a floor of up to 60 (a Lawyer lowers it). It cools over time; a Lawyer (a monthly retainer, Home › Upgrades, six tiers) and lying low cool it faster. REP climbs slower the higher it gets.`,
         `<b>Busts</b> only happen when you sell to an undercover cop: you lose that deal and pay a fine ($200 + the deal, from the cash on you). Nothing at home is touched. A runner who gets caught is arrested instead.`,
         `<b>Raids:</b> while heat is over 50, police build a case on your biggest grow (you'll see signs: a car outside, someone asking about you). If it completes, they raid that place and seize its plants, pots, gear and upgrades, plus all your product and supplies (only half if you have other places). Your secret stash and your Lawyer are safe. Under 50 the case goes cold. <b>Lie low</b> (Home › Heat & cops) to stop dealing and cool off 3× faster.`,
-        `<b>Secret stash</b> (Home › Base): a hiding spot at your place, measured in liters (bigger places and the Hidden Stash upgrade give more). Drugs and cash in it are safe from busts, raids and robberies, but you can't sell or spend them until you take them out.`]),
+        `<b>Secret stash</b> (Home › Base): a hiding spot at your place, measured in liters (bigger places and the Hidden Stash upgrade give more). Drugs and cash in it are safe from busts and raids, but you can't sell or spend them until you take them out.`]),
     ].join('');
   }
 

@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 70;
+self.BUILD = 71;
 self.NOTES = [
+  {"build": 71, "notes": ["Removed the \"rival crew robs you\" news event: there's no way to see that risk or defend against it yet."]},
   {"build": 70, "notes": ["With more than one place, the Shop says which place your gear and pots go to.", "Home warns you when one of your other places owes rent.", "Help now explains how raids work when you have several places."]},
   {"build": 69, "notes": ["No more free money from news: when the feds shut down a big market, 2–3 new buyers reach out to you instead, and you still have to make the sale.", "Droughts and floods now only hit drugs you currently deal, and happen a bit more often (about once every 20 hours of play)."]},
   {"build": 68, "notes": ["Lawyers are now a monthly retainer with six tiers, from a strip-mall lawyer ($500/mo) to a connected fixer ($30,000/mo). Pick one in Home › Upgrades › Lawyer. Miss a payment and they drop you. If you already had a lawyer, you keep that tier and next month is on the house.", "Bills and eviction warnings now say which place they're about.", "Fixes: a robbery no longer leaves fractions of a pill; the cop asking for a bribe no longer says you paid when you couldn't."]},

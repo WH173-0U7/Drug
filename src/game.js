@@ -184,7 +184,7 @@
   }
   // ---- Secret stash ----
   // A hidden spot at your place, measured in liters: the place sets the size, each Hidden Stash upgrade
-  // adds that much again. What's in it is safe from busts, raids and robberies, but you can't sell it
+  // adds that much again. What's in it is safe from busts and raids, but you can't sell it
   // (or spend the cash) until you take it out. Bills are the exception: you'd grab rent money from it.
   // Space per unit, roughly real: loose weed ~0.02 L/g, a pill or tab ~0.5 ml, cash in twenties ~0.055 L per $1,000.
   const STASH_L = { weed: 0.02, unit: 0.0005, cash: 0.000055 };
@@ -853,8 +853,7 @@
         const c = pool[Math.floor(Math.random() * pool.length)]; c.rumor = true;
         return `Word on the street: ${who(c)} has been talking to the cops.`;
       } },
-    { id: 'rival', text: 'A rival crew robs you. You lose some of the product lying around (not what\'s in your secret stash).',
-      run: (s) => { for (const r in s.prod) { s.prod[r] = PLUG[r] ? Math.floor(s.prod[r] * 0.7) : g1(s.prod[r] * 0.7); cleanPool(s, r); } } },
+    // No robbery event for now: there's no way to see the risk or defend against it yet.
     { id: 'seizure', text: 'Supplies get seized at the border. You lose some ingredients.',
       run: (s) => { for (const k in s.ing) s.ing[k] = Math.floor(s.ing[k] * 0.6); } },
     { id: 'boom', text: 'A celebrity scandal puts your product in demand. Prices jump.',

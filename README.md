@@ -216,7 +216,7 @@ Dangerous filler can cause a **customer death** when you sell (see heat).
 Your current chore shows at the top with **Cancel** (**Leave early** for the day job): `cancelTask` returns unused soil or the seed, and a day job pays $15 for each full hour worked. Crew chores and plug orders can't be cancelled (the plug is already on the way).
 
 ### Secret stash (Home › Base)
-A hiding spot at your place, measured in liters: shack 2 L, apartment 5 L, house 15 L, warehouse 60 L, farmhouse 200 L (`BASES[].stash`), and each Hidden Stash upgrade level adds that again. Space per unit (`STASH_L`): weed 0.02 L/g, a pill or tab 0.5 ml, cash 0.055 L per $1,000. Drugs and cash in it (`s.stash`) are safe from busts, base raids (which also don't find the upgrade) and the rival-crew robbery, but can't be sold or spent until taken out. Bills are paid from cash on hand only: take stashed money out yourself to cover them (the bill text reminds you when there is some). Moving or getting evicted somewhere smaller brings what doesn't fit back out (`stashFit`).
+A hiding spot at your place, measured in liters: shack 2 L, apartment 5 L, house 15 L, warehouse 60 L, farmhouse 200 L (`BASES[].stash`), and each Hidden Stash upgrade level adds that again. Space per unit (`STASH_L`): weed 0.02 L/g, a pill or tab 0.5 ml, cash 0.055 L per $1,000. Drugs and cash in it (`s.stash`) are safe from busts and base raids (which also don't find the upgrade), but can't be sold or spent until taken out. Bills are paid from cash on hand only: take stashed money out yourself to cover them (the bill text reminds you when there is some). Moving or getting evicted somewhere smaller brings what doesn't fit back out (`stashFit`).
 
 ### Reputation (REP, 0 to 100)
 - Each sale of product above 60% purity raises REP (+0.8 for pure weed), below 60% lowers it.
@@ -244,7 +244,7 @@ Selling volume adds no heat. Heat cools by 3 per real hour (+2 per Lawyer level)
 Costs grow with each level.
 
 ### Random story events (25% chance every 10 real minutes, only while playing)
-Informant talking (names a client who talks to cops: usually right) · Rival crew robs you (−30% of product lying around; the secret stash is safe) · Border seizure (−40% ingredients) · Celebrity scandal (demand up) · Marketplace shutdown (2–3 new clients reach out over the next hour or so, daytime only: no cash, you still have to sell). No event ever just hands you money · Bribed cop (pay $100, −20 heat).
+Informant talking (names a client who talks to cops: usually right) · Border seizure (−40% ingredients) · Celebrity scandal (demand up) · Marketplace shutdown (2–3 new clients reach out over the next hour or so, daytime only: no cash, you still have to sell). No event ever just hands you money, and there is no robbery event for now (no way yet to see or defend against the risk) · Bribed cop (pay $100, −20 heat).
 
 ### Never stuck
 - **Work a shift** (Home, shows when you have under $500): 4 hours of your time for $60.
