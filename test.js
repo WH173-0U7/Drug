@@ -477,6 +477,17 @@ console.log('ok flights');
   const o = G.newState(); o.v = 32; o.cities = { nyc: { clients: [] } }; delete o.bank; G.migrate(o); assert(o.v === G.VERSION && o.bank === 0 && o.cities.nyc.prod.weed === 0);
   Math.random = R; console.log('ok bank');
 }
+{ // bank reports: over $10k cash in a day = CTR (heat); many smaller deposits or a big month = SAR (more heat, once a month)
+  const s = G.newState(); s.cash = 1e6; s.heat = 0;
+  G.deposit(s, 9000); assert(s.heat === 0, 'under the line');
+  G.deposit(s, 2000); assert(s.heat === 5, 'CTR on the day total');
+  G.deposit(s, 50000); assert(s.heat === 5 + G.BANK.sarHeat, 'no second CTR that day, but a big month is a SAR');
+  G.deposit(s, 50000); assert(s.heat === 5 + G.BANK.sarHeat, 'SAR at most once a month');
+  const t = G.newState(); t.cash = 1e5; t.heat = 0; for (let k = 0; k < 3; k++) { G.deposit(t, 4000); t.now += 2 * 24 * G.HOUR; }
+  assert(t.heat === G.BANK.sarHeat, 'structuring: 3 small deposits over $10k in a month');
+  const u = G.newState(); u.cash = 1e6; u.heat = 0; G.deposit(u, 100000); assert(u.heat === Math.min(25, 5 + 9) + G.BANK.sarHeat);
+  console.log('ok bank reports');
+}
 }
 // base raid: rare, only after a bust at high heat, seizes everything at the base
 {

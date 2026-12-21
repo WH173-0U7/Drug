@@ -199,15 +199,20 @@
     const lv = G.caseLevel(s), hot = s.heat > 50;
     const b = `<div class="list"><div class="pad"><div class="bar thin heat"><i style="width:${Math.round(s.heat)}%"></i></div>
       <span class="sub">Heat ${Math.round(s.heat)}/100 · Police: <b>${CASE_TXT[lv]}</b>${hot ? ' (a case builds while heat is over 50)' : lv ? ' (going cold)' : ''}.<br>
-      Busts only cost the deal and a fine. Raids hit your place when a case is complete; your secret stash is never found. Heat comes from busts, deaths and a big name (REP over 80); a Lawyer cools it faster.</span></div>
+      Busts only cost the deal and a fine. Raids hit your place when a case is complete; your secret stash is never found. Heat comes from busts, deaths, a big name (REP over 80) and big cash deposits; a Lawyer cools it faster.</span></div>
       ${item(s.low ? 'Lying low' : 'Lie low', s.low ? 'No deals at all (you or runners). Heat cools 3× faster. Clients still text; they\'ll wait or move on.' : 'Stop dealing for a while: heat cools 3× faster.', `<button class="chip ${s.low ? 'on' : ''}" data-low="1">${s.low ? '✓ On' : 'Off'}</button>`)}</div>`;
     return fold('home:heat', 'Heat & cops', b, lv >= 2, `<span>${Math.round(s.heat)} · ${CASE_TXT[lv]}${s.low ? ' · lying low' : ''}</span>`);
+  }
+  function bankRisk() {
+    const n = Math.min(+qin.bankn || 0, s.cash), R = G.depositRisk(s, n), left = Math.max(0, G.BANK.ctr - R.day);
+    const warn = [R.ctr ? 'files a cash report (heat)' : '', R.sar ? 'looks suspicious to the bank (heat)' : ''].filter(Boolean);
+    return `Cash deposited today: ${money(R.day)}${left ? ` (${money(left)} more before the bank reports it)` : ' (reported)'}.${n > 0 && warn.length ? ` <span class="warn">This deposit ${warn.join(' and ')}.</span>` : ''} Many small deposits or a lot of cash in a month get flagged too.`;
   }
   // Home › Bank: one account for every city. Bills, the lawyer, property and flights come out of it first.
   function bankHtml() {
     if (qin.bankn === undefined) qin.bankn = 100;
     const b = `<div class="list"><div class="pad"><span class="sub">Reach it from any city. Bills, your lawyer, property and flights are paid from the bank first, then cash on hand. Cash, product and supplies stay in the city you leave them in.</span>
-      <div class="qtyrow offer"><input class="qty" style="min-width:7.5em" type="number" inputmode="decimal" min="1" step="1" value="${qin.bankn}" data-q="bankn">${btn('data-bank="in"', 'Deposit', s.cash > 0, 'ghost')}${btn('data-bank="out"', 'Withdraw', (s.bank || 0) > 0, 'ghost')}</div></div></div>`;
+      <div class="qtyrow offer"><input class="qty" style="min-width:7.5em" type="number" inputmode="decimal" min="1" step="1" value="${qin.bankn}" data-q="bankn">${btn('data-bank="in"', 'Deposit', s.cash > 0, 'ghost')}${btn('data-bank="out"', 'Withdraw', (s.bank || 0) > 0, 'ghost')}</div><span class="sub" id="bankrisk">${bankRisk()}</span></div></div>`;
     return fold('home:bank', 'Bank', b, false, `<span>${money(s.bank || 0)}</span>`);
   }
   // Home › Base › Secret stash: a hiding spot measured in liters.
@@ -961,6 +966,7 @@
     const q = e.target.dataset && e.target.dataset.q; if (!q) return;
     qin[q] = e.target.value;
     if (q.startsWith('ofr:') || q === 'plugr' || q === 'lawyer' || q === 'bagr') { render(); return; }
+    if (q === 'bankn') { const el = $('bankrisk'); if (el) el.innerHTML = bankRisk(); }
     if (q === 'bagcash' || q === 'bagn') { const el = $('bagrisk'); if (el) el.innerHTML = bagRisk(); document.querySelectorAll('[data-travel]').forEach((b) => { const id = +b.dataset.travel, P = G.allPlaces(s).find((x) => x.placeId === id), tw = P && G.travelBlock(s, id, bag()); if (P) { b.disabled = !!tw; b.textContent = tw && tw !== 'Need ' + money(G.ticket(s.cityId, P.city)) ? tw : `✈️ ${hm(G.travelMs(s.cityId, P.city))} · ${money(G.ticket(s.cityId, P.city))}`; } }); } // picked another product: its usual amount
     if (q.startsWith('pr:')) { const pv = $('prprev'); if (pv) pv.innerHTML = prPreview(); const pb = document.querySelector('[data-qgo="press"]'); if (pb) { const [t, ok] = prLabel(); pb.textContent = t; pb.disabled = !ok; } lastHtml = busy() + views[tab](); return; }
     const b = document.querySelector(`[data-qgo="${CSS.escape(q)}"]`);

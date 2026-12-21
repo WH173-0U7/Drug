@@ -1,6 +1,6 @@
 // Game logic (no DOM here, so it can be tested in Node).
 (function (root) {
-  const VERSION = 33; // older saves are migrated, not wiped (see migrate)
+  const VERSION = 34; // older saves are migrated, not wiped (see migrate)
   // Everything runs on the real clock (no in-game days).
   const MIN = 60000, HOUR = 60 * MIN;
   const MARKET_MS = 10 * MIN;            // prices, demand and story events refresh this often
@@ -219,7 +219,28 @@
     const c = Math.min(s.cash, amt - b); s.cash = c2(s.cash - c);
     return c2(b + c);
   }
-  function deposit(s, n) { n = c2(+n); if (!(n > 0) || n > s.cash + 1e-9) return false; s.cash = c2(s.cash - n); s.bank = c2((s.bank || 0) + n); return true; }
+  // Like real US banks: cash deposits over $10k in a day get a Currency Transaction Report (heat); a pattern
+  // of many smaller cash deposits (structuring) or a lot of cash in a month gets a Suspicious Activity
+  // Report (more heat, at most once a month; the bank never tells you, you just notice the attention).
+  const BANK = { ctr: 10000, ctrHeat: 5, ctrPer: 10000, ctrMax: 25, sarHeat: 15, sarCount: 3, sarMonth: 50000, sarGap: 30 * 24 * HOUR };
+  const DAY = 24 * HOUR;
+  const deposited = (s, ms) => (s.bankLog || []).filter((d) => s.now - d.t < ms).reduce((a, d) => a + d.amt, 0);
+  function depositRisk(s, n) { // what this deposit would trigger: { ctr, sar }
+    const day = deposited(s, DAY), log = (s.bankLog || []).filter((d) => s.now - d.t < BANK.sarGap);
+    const ctr = day + n > BANK.ctr && day <= BANK.ctr;
+    const small = log.filter((d) => d.amt <= BANK.ctr).length + (n <= BANK.ctr ? 1 : 0), month = log.reduce((a, d) => a + d.amt, 0) + n;
+    const sar = !(s.now - (s.sarAt || -Infinity) < BANK.sarGap) && ((small >= BANK.sarCount && month > BANK.ctr && !ctr) || month > BANK.sarMonth);
+    return { ctr, sar, day: c2(day) };
+  }
+  function deposit(s, n) {
+    n = c2(+n); if (!(n > 0) || n > s.cash + 1e-9) return false;
+    const risk = depositRisk(s, n), day = risk.day + n;
+    s.cash = c2(s.cash - n); s.bank = c2((s.bank || 0) + n);
+    s.bankLog = (s.bankLog || []).filter((d) => s.now - d.t < BANK.sarGap); s.bankLog.push({ t: s.now, amt: n });
+    if (risk.ctr) { s.heat = Math.min(100, s.heat + Math.min(BANK.ctrMax, BANK.ctrHeat + Math.floor((day - BANK.ctr) / BANK.ctrPer))); say(s, `The bank filed a Currency Transaction Report on your ${cash(day)} in cash today. The government now has your name on it.`, 'heat'); }
+    if (risk.sar) { s.sarAt = s.now; s.heat = Math.min(100, s.heat + BANK.sarHeat); say(s, `The teller asked a lot of questions about where all this cash comes from. Your bank may have flagged the account.`, 'heat'); }
+    return true;
+  }
   function withdraw(s, n) { n = c2(+n); if (!(n > 0) || n > (s.bank || 0) + 1e-9) return false; s.bank = c2(s.bank - n); s.cash = c2(s.cash + n); return true; }
 
   // ---- Flight bag ----
@@ -1071,7 +1092,7 @@
 
   function newState() {
     const st = {
-      v: VERSION, placeId: 1, placeSeq: 1, others: [], cityId: 'columbus', city: 'columbus', cities: {}, cash: 200, bank: 0, heat: 0, marketClock: 0, lastSeen: Date.now(), now: Date.now(),
+      v: VERSION, placeId: 1, placeSeq: 1, others: [], cityId: 'columbus', city: 'columbus', cities: {}, cash: 200, bank: 0, bankLog: [], heat: 0, marketClock: 0, lastSeen: Date.now(), now: Date.now(),
       walkIn: 30 * MIN, // until the next client finds you on their own
       ing: { crop: 0, supplies: 0, precursors: 0, seeds: 0, pseeds: 0, soil: 0, bulk: 0, binder: 0, coat: 0, booster: 0, pbase: 0 },
       look: {}, brand: {}, recipes: [], recipeId: 0, // pressed pills: pool look, current design per drug, saved recipes
@@ -1262,6 +1283,7 @@
       if (s.task && s.task.kind === 'travel' && !s.task.bag) s.task.bag = { cash: 0 };
       s.v = 33;
     }
+    if (s.v === 33) { s.bankLog = []; s.v = 34; } // deposits are tracked for bank reports
     // Repair: anything a save is missing (a crash mid-write, a field we forgot to migrate) comes from a fresh game.
     if (s.v === VERSION) {
       for (const k in n) {
@@ -2138,7 +2160,7 @@
     s.lastSeen = now; s.now = now;
   }
 
-  const api = { STOCK_KEYS, withStock, cityStock, funds, payFrom, deposit, withdraw, CARRY, carryCap, seizeChance, findChance, CITIES, CITY_KEYS, city, cityOpen, districtName, miles, travelMs, ticket, enterCity, travelBlock, travel, tripMs, enRoute, deliverBlock, deliver, TAX_YEAR, propertyTax, WATER_DAY, waterPerDay, placePrice, buyBlock, buyListing, buyPlaceBlock, buyPlace, LAWYERS, lawyerBlock, hireLawyer, lawyerClock, packPlace, withPlace, allPlaces, placeCount, placeName, goBlock, goPlace, settleEvictions, PLACE_JOBS, awake, morning, textIn, HOURS, FILLERS, PRESS, PILL_LOOK, addStock, pressPlan, riskWord, pressBlock, startPress, recipeBatch, proven, sickness, fillerName, pro, sexFor, cancelTask, shiftPaySoFar, STASH_L, stashL, stashCap, stashUsed, stashRoom, canStash, stashPut, stashTake, stashFit, SEEDS, MARKET, plugHas, unlockAt, unlockClock, grade, goods, streetMult, plugMkt, plugMaxFor, marketEvent, marketClock, plugClock, PLUG_REL, plugTrust, plugMood, plugMult, plugUnit, canFront, frontMax, takeFront, payPlug, nextText, awaySummary, upcoming, shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, PLUG_MAX, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, bigMax, slotsUsed, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, bust, BUST, CASE, caseClock, caseLevel, lieLow, copChance, cutOff, clientName, makeListing, moveBlock, moveTo, clientMax, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
+  const api = { BANK, depositRisk, deposited, STOCK_KEYS, withStock, cityStock, funds, payFrom, deposit, withdraw, CARRY, carryCap, seizeChance, findChance, CITIES, CITY_KEYS, city, cityOpen, districtName, miles, travelMs, ticket, enterCity, travelBlock, travel, tripMs, enRoute, deliverBlock, deliver, TAX_YEAR, propertyTax, WATER_DAY, waterPerDay, placePrice, buyBlock, buyListing, buyPlaceBlock, buyPlace, LAWYERS, lawyerBlock, hireLawyer, lawyerClock, packPlace, withPlace, allPlaces, placeCount, placeName, goBlock, goPlace, settleEvictions, PLACE_JOBS, awake, morning, textIn, HOURS, FILLERS, PRESS, PILL_LOOK, addStock, pressPlan, riskWord, pressBlock, startPress, recipeBatch, proven, sickness, fillerName, pro, sexFor, cancelTask, shiftPaySoFar, STASH_L, stashL, stashCap, stashUsed, stashRoom, canStash, stashPut, stashTake, stashFit, SEEDS, MARKET, plugHas, unlockAt, unlockClock, grade, goods, streetMult, plugMkt, plugMaxFor, marketEvent, marketClock, plugClock, PLUG_REL, plugTrust, plugMood, plugMult, plugUnit, canFront, frontMax, takeFront, payPlug, nextText, awaySummary, upcoming, shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, PLUG_MAX, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, bigMax, slotsUsed, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, bust, BUST, CASE, caseClock, caseLevel, lieLow, copChance, cutOff, clientName, makeListing, moveBlock, moveTo, clientMax, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
     sell, bustChance, productPrice, buyUpgrade, tick, catchUp, batchSize, jobTime, unlocked };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);
