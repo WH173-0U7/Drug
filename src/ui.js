@@ -21,7 +21,7 @@
   const VERB = { press: 'Press', fill: 'Fill', plant: 'Plant', water: 'Water', harvest: 'Harvest', trim: 'Trim', clear: 'Clear', scout: 'Find', browse: 'Browse', shift: 'Work' };
   const cooking = () => Object.keys(G.RECIPES).some((r) => !G.RECIPES[r].grown && G.unlocked(s, r));
   const sub = { home: 'base', shop: 'grow', clients: 'chats', menu: 'updates', log: 'all', grow: 'stock' }; // sub-tab per screen
-  let hireSel = '', fireSel = '', cutSel = '', sellSel = '', delSel = 0; // open Hire options / pending 'Let go' confirm (no browser dialogs: the Android app can't show them)
+  let hireSel = '', fireSel = '', cutSel = '', sellSel = '', buySel = '', delSel = 0; // open Hire options / pending 'Let go' confirm (no browser dialogs: the Android app can't show them)
   // Which crew member (index) is working on pot i, if any.
   const crewOn = (i) => s.workers.findIndex((w) => w.task && w.task.pot === i && w.task.kind !== 'deliver' && w.task.kind !== 'trim');
   const crewTag = (k) => `<span class="crew">👷 ${s.workers[k].name} · ${G.ACTIONS[s.workers[k].task.kind].name.split(' ')[0]} <span data-live="wtask:${k}"></span></span>`;
@@ -152,9 +152,9 @@
     const B = G.base(s), next = G.BASES[(s.base || 0) + 1];
     let h = fold('home:base', 'Your base', `<div class="list"><div class="pad"><b>🏠 ${B.name}</b><span class="sub">${B.desc}</span>
       <div class="stats"><div><b>${s.pots.length}/${G.maxPots(s)}</b><span>pots</span></div><div><b>${s.workers.length}</b><span>crew</span></div>
-      <div><b>${money(G.powerPerDay(s) * 30)}</b><span>power / mo</span></div><div><b>${money(B.rentMonth)}</b><span>rent / mo</span></div></div>
-      <div class="rentline ${s.rent.owed ? 'late' : ''}">${s.rent.owed ? `⚠️ You owe <b>${money(s.rent.owed)}</b> in bills. Paid from your cash as it comes in. Evicted in <span data-live="evict"></span> if it isn't.`
-        : `${(s.others || []).some((P) => P.rent.owed > 0) ? '⚠️ One of your other places owes rent (Home › Property).<br>' : ''}Bills are monthly (real clock). Next: <b>${money(B.rentMonth)}</b> rent + <b>${money(s.rent.power)}</b> power so far, due in <span data-live="rentdue"></span>`}</div></div></div>`, !!s.rent.owed || (s.others || []).some((P) => P.rent.owed > 0), `<span>${B.name}${(s.others || []).length ? ` · ${s.others.length + 1} places` : ''}${s.rent.owed || (s.others || []).some((P) => P.rent.owed > 0) ? ' · ⚠️ bills owed' : ''}</span>`);
+      <div><b>${money(G.powerPerDay(s) * 30 + G.waterPerDay(s) * 30)}</b><span>power + water / mo</span></div><div><b>${s.owned ? 'Owned' : money(B.rentMonth)}</b><span>${s.owned ? 'no rent' : 'rent / mo'}</span></div></div>
+      <div class="rentline ${s.rent.owed ? 'late' : ''}">${s.rent.owed ? `⚠️ You owe <b>${money(s.rent.owed)}</b> in bills. Paid from your cash as it comes in. ${s.rent.off ? '<b>Power and water are shut off</b> until it is.' : `${s.owned ? 'Power and water cut' : 'Evicted'} in <span data-live="evict"></span> if it isn't.`}`
+        : `${(s.others || []).some((P) => P.rent.owed > 0) ? '⚠️ One of your other places owes bills (Home › Property).<br>' : ''}Bills are monthly (real clock). Next: ${s.owned ? '' : `<b>${money(B.rentMonth)}</b> rent + `}<b>${money(s.rent.power)}</b> power + <b>${money(s.rent.water || 0)}</b> water so far, due in <span data-live="rentdue"></span>`}</div></div></div>`, !!s.rent.owed || (s.others || []).some((P) => P.rent.owed > 0), `<span>${B.name}${(s.others || []).length ? ` · ${s.others.length + 1} places` : ''}${s.rent.owed || (s.others || []).some((P) => P.rent.owed > 0) ? ' · ⚠️ bills owed' : ''}</span>`);
     h += stashHtml() + heatHtml();
     // First-time checklist: what you start with and what to do.
     if ((!s.stats.earned || !s.stats.grown) && !s.introHidden) {
@@ -206,27 +206,29 @@
   }
   // Home › Property: the places you rent (each its own pots, gear and stash; go between them) and listings to rent more.
   function propertyView() {
-    let h = '';
     const others = s.others || [];
-    if (others.length) {
-      h += label('Your places', `<span>${others.length + 1}</span>`) + '<div class="list">';
-      G.allPlaces(s).sort((a, b) => a.placeId - b.placeId).forEach((P) => {
-        const here = P.placeId === s.placeId, info = here ? { max: G.maxPots(s), rent: G.base(s).rentMonth } : G.withPlace(s, others.find((o) => o.placeId === P.placeId), () => ({ max: G.maxPots(s), rent: G.base(s).rentMonth }));
-        const ready = P.pots.filter((p) => G.plantStage(p) === 'ready').length, grow = P.pots.filter((p) => p.state === 'growing').length;
-        const crew = s.workers.filter((w) => (w.at || s.placeId) === P.placeId).length, why = G.goBlock(s, P.placeId);
-        const bits = [`${P.pots.length}/${info.max} pots`, grow ? `${grow} growing${ready ? ` (${ready} ready)` : ''}` : '', P.drying.length ? `${P.drying.length} drying` : '', crew ? `${crew} crew` : '', `rent ${money(info.rent)}/mo`].filter(Boolean).join(' · ');
-        h += item(`${here ? '📍 ' : ''}${G.placeName(P)}`, bits + (P.rent.owed ? `<br><span class="warn">⚠️ owes ${money(P.rent.owed)} in bills</span>` : ''),
-          here ? '<span class="ok">Here</span>' : btn(`data-goplace="${P.placeId}"`, why || 'Go', !why, 'ghost'));
-      });
-      h += '</div>';
-    }
+    let h = label('Your places', `<span>${others.length + 1}</span>`) + '<div class="list">';
+    G.allPlaces(s).sort((a, b) => a.placeId - b.placeId).forEach((P) => {
+      const here = P.placeId === s.placeId, info = here ? { max: G.maxPots(s), rent: G.base(s).rentMonth } : G.withPlace(s, others.find((o) => o.placeId === P.placeId), () => ({ max: G.maxPots(s), rent: G.base(s).rentMonth }));
+      const ready = P.pots.filter((p) => G.plantStage(p) === 'ready').length, grow = P.pots.filter((p) => p.state === 'growing').length;
+      const crew = s.workers.filter((w) => (w.at || s.placeId) === P.placeId).length, why = G.goBlock(s, P.placeId);
+      const bits = [`${P.pots.length}/${info.max} pots`, grow ? `${grow} growing${ready ? ` (${ready} ready)` : ''}` : '', P.drying.length ? `${P.drying.length} drying` : '', crew ? `${crew} crew` : '', P.owned ? '<b>Owned</b>' : `rent ${money(info.rent)}/mo`].filter(Boolean).join(' · ');
+      const warn = P.rent.off ? `<br><span class="warn">⚠️ Power and water shut off: owes ${money(P.rent.owed)}</span>` : P.rent.owed ? `<br><span class="warn">⚠️ owes ${money(P.rent.owed)} in bills</span>` : '';
+      const bw = G.buyPlaceBlock(s, P.placeId), key = 'own' + P.placeId;
+      const buy = P.owned || bw === 'Pay what you owe first' ? '' : btn(`data-buyplace="${P.placeId}"`, buySel === key ? `Sure? ${money(G.placePrice(P))}` : `Buy ${money(G.placePrice(P))}`, !bw, buySel === key ? 'danger sm' : 'ghost sm');
+      const go = here ? '<span class="ok">Here</span>' : btn(`data-goplace="${P.placeId}"`, why || 'Go', !why, 'ghost');
+      h += item(`${here ? '📍 ' : ''}${G.placeName(P)}`, bits + warn, buy ? `<div class="btns col">${go}${buy}</div>` : go);
+    });
+    h += '</div>';
     h += label('Listings', btn('data-task="browse:0"', G.taskBlock(s, 'browse') ? 'Busy' : `📱 Browse ${secs(G.ACTIONS.browse.ms)}`, !G.taskBlock(s, 'browse'), 'sm ghost')) + '<div class="list">';
-    if (!(s.listings || []).length) h += empty('No listings. Browse to see what\'s for rent (10 min, listings stay up 24 h). Renting a place adds it: you keep the ones you have.');
+    if (!(s.listings || []).length) h += empty('No listings. Browse to see what\'s for rent or sale (10 min, listings stay up 24 h). A new place is added to the ones you have. Buying costs a fortune but there\'s no rent; every place still pays its own power and water.');
     else s.listings.forEach((L, k) => {
-      const T = G.BASES[L.type], why = G.moveBlock(s, k);
+      const T = G.BASES[L.type], why = G.moveBlock(s, k), bw = G.buyBlock(s, k), price = L.price || T.price, key = 'L' + k;
       const extra = [T.lab ? 'lab space' : '', T.tools ? '' : 'fits all equipment'].filter(Boolean).join(' · ');
-      h += item(L.name, `${L.pots} pots · rent ${money(L.rentMonth)}/mo${extra ? ' · ' + extra : ''}<br>Up for <span data-live="listing:${k}"></span>`,
-        btn(`data-move="${k}"`, why && why !== 'Need ' + money(L.cost) ? why : `Rent ${money(L.cost)}`, !why));
+      const rent = btn(`data-move="${k}"`, why && why !== 'Need ' + money(L.cost) ? why : `Rent ${money(L.cost)}`, !why, 'sm');
+      const buy = btn(`data-buylist="${k}"`, buySel === key ? `Sure? ${money(price)}` : `Buy ${money(price)}`, !bw, buySel === key ? 'danger sm' : 'ghost sm');
+      h += item(L.name, `${L.pots} pots · rent ${money(L.rentMonth)}/mo or buy ${money(price)}${extra ? ' · ' + extra : ''}<br>Up for <span data-live="listing:${k}"></span>`,
+        `<div class="btns col">${rent}${buy}</div>`);
     });
     h += '</div>';
     return h;
@@ -526,7 +528,7 @@
         `<b>Buyers</b> are users, regulars, dealers or wholesale, and never change. Dealers come from 40 REP and wholesale from 70 REP (more on the dark web, which needs a laptop), and only if you can supply them. Big buyers get their own slots. Bigger orders, lower price per gram.`,
         `<b>Market:</b> sometimes a drug dries up in town (drought: street price up, your plug charges more and caps orders) or floods in (cheap everywhere). Lasts 2–5 days; shown in Drugs › Stock.`]),
       sec('help:ops', 'Your operation', [
-        `<b>Your base</b> (Home) sets the limits: pot space, crew, which equipment fits, upgrade caps and lab space. Rent and power are billed together every 30 real days. If you can't pay, you owe it and it comes out of your cash as money comes in; still owing 30 days later gets you evicted from that place (from your only place: back to a shack). Lights, fans, AC, dehumidifiers and carbon filters also run up the power bill while plants are growing (real rates, shown on Home). To get more space, browse listings on your phone (Home › Property) and rent one: you keep the places you have, each with its own pots, gear, stash and rent, and you go between them there.`,
+        `<b>Your base</b> (Home) sets the limits: pot space, crew, which equipment fits, upgrade caps and lab space. Each place bills rent, power and water together every 30 real days. Power and water only cost money while plants are growing: lights, fans, AC, dehumidifiers and carbon filters at real rates, plus about 4¢ of water per growing plant a day (shown on Home). If you can't pay, you owe it and it comes out of your cash as money comes in; still owing 30 days later gets you evicted from a rented place (from your only place: back to a shack), or gets the power and water cut at a place you own (plants there stop growing until you pay). To get more space, browse listings on your phone (Home › Property): rent one, or buy it outright for a fortune and never pay rent there again. You can also buy a place you already rent. You keep the places you have, each with its own pots, gear, stash and bills, and you go between them there.`,
         `<b>Crew:</b> saved contacts who've bought ${G.CREW.trustBuys}+ times (★) can be hired. They don't need room at your place: book them for paid shifts (Clients › Crew, up to ${G.CREW.maxShiftH} h, paid up front). Growers do chores ($${G.CREW.roles.grower.wagePerHour}/h), runners deliver ($${G.CREW.roles.runner.wagePerHour}/h). They keep working while you're away.`,
         `<b>Broke?</b> Work a shift (Home) or sell gear back for half (Shop).`]),
       sec('help:heat', 'Heat & cops', [
@@ -722,6 +724,9 @@
       render(); save(); return;
     }
     const lw = e.target.closest('[data-lawyer]'); if (lw) { G.hireLawyer(s, +qin.lawyer); render(); save(); return; }
+    const bp = e.target.closest('[data-buyplace],[data-buylist]');
+    if (bp) { const pl = bp.dataset.buyplace, k = pl != null ? 'own' + pl : 'L' + bp.dataset.buylist;
+      if (buySel === k) { if (pl != null) G.buyPlace(s, +pl); else G.buyListing(s, +bp.dataset.buylist); buySel = ''; } else buySel = k; render(); save(); return; }
     const gp = e.target.closest('[data-goplace]'); if (gp) { G.goPlace(s, +gp.dataset.goplace); render(); save(); return; }
     const mv = e.target.closest('[data-move]'); if (mv) { G.moveTo(s, +mv.dataset.move); render(); save(); return; }
     const t = e.target.closest('[data-tab],[data-brew],[data-buy],[data-sell],[data-up],[data-abuy],[data-cut],[data-pot],[data-tool],[data-task],[data-client]');

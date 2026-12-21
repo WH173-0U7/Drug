@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 72;
+self.BUILD = 73;
 self.NOTES = [
+  {"build": 73, "notes": ["You can buy property outright now: every listing has a Buy price, and you can buy a place you already rent (Home › Property). It costs a fortune (an apartment is around $240,000) but there's no more rent.", "Every place now pays for water too, on top of power: about 4¢ a day per growing plant. Places with nothing growing don't run up power or water.", "Miss the bills on a place you own and nobody evicts you, but the power and water get cut and the plants there stop growing until you pay."]},
   {"build": 72, "notes": ["Removed the \"supplies seized at the border\" news event."]},
   {"build": 71, "notes": ["Removed the \"rival crew robs you\" news event: there's no way to see that risk or defend against it yet."]},
   {"build": 70, "notes": ["With more than one place, the Shop says which place your gear and pots go to.", "Home warns you when one of your other places owes rent.", "Help now explains how raids work when you have several places."]},
