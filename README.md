@@ -294,7 +294,9 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 **Back button:** Android's back (and the browser's) goes back one step in the game: closes the menu, the away card or an open chat, then returns to the previous screen, then Home; on Home it says "Press back again to exit". It works through browser history (`goBack`/`trackNav` in src/ui.js), so the APK needed no change: it already goes back in the page while there is history.
 
 ## Next ideas
-- **Vehicles** (owner's plan): buy rides to cut delivery times (`RIDES`, `s.ride`), with more content around them later.
+- **Vehicles** (owner's plan, not built yet): buy rides to cut delivery times (`RIDES`, `s.ride`; everyone is on foot for now), with more content around them later.
+  - **Runners can use them** only if you supply one: a vehicle assigned to a runner is theirs while they work, and their trips use its speed (until then runners walk).
+  - **Owning one costs money like a real car:** monthly insurance, gas per trip (by distance), and maintenance (regular service plus repairs as it ages or racks up miles). Probably registration too. All billed through the normal bills (bank first, then cash).
 - **Cities:** more cities, city-specific events, moving crew between cities.
 - Playtest on the phone and tune timings and prices.
 - Grow ideas: seed strains with different yield/quality, nutrients, a second grow room, making buying supplies take time too.

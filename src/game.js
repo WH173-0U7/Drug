@@ -1869,6 +1869,7 @@
   // Hand delivery: you go there yourself, like a chore (one at a time). Dark web orders ship instead: instant.
   // How you get around. DISTRICTS[].tripMs is the drive; on foot (walking plus the odd bus) takes twice as long.
   // Vehicles (s.ride) will make deliveries faster; for now everyone is on foot. Runners go on foot too.
+  // Planned (README › Next ideas): runners use a vehicle only if you supply one; owning one costs insurance, gas and maintenance.
   const RIDES = {
     foot: { name: 'On foot', icon: '🚶', mult: 2 },
   };
