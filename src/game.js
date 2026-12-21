@@ -143,6 +143,7 @@
     if (id === s.placeId) return 'Here';
     if (!(s.others || []).some((P) => P.placeId === id)) return 'Gone';
     if (s.task && PLACE_JOBS.includes(s.task.kind)) return 'Finish your chore first';
+    if (s.task && s.task.kind === 'travel') return 'In the air';
     if ((s.others.find((P) => P.placeId === id).city || 'columbus') !== (s.cityId || 'columbus')) return 'Fly there';
     return '';
   }
@@ -215,7 +216,7 @@
     if (travelBlock(s, placeId)) return false;
     const to = allPlaces(s).find((x) => x.placeId === placeId).city || 'columbus', ms = travelMs(s.cityId, to), fare = ticket(s.cityId, to);
     s.cash = c2(s.cash - fare);
-    s.task = { kind: 'travel', pot: placeId, remaining: ms, total: ms, at: null, to };
+    s.task = { kind: 'travel', pot: placeId, remaining: ms, total: ms, at: null, to, fare };
     say(s, `Flying to ${CITIES[to].name} (${cash(fare)}). Clients here won't hear from you until you're back.`, 'base');
     return true;
   }
@@ -247,7 +248,7 @@
     const L = s.listings.splice(k, 1)[0];
     s.cash = c2(s.cash - L.cost);
     const P = freshPlace(s, L.type, { name: L.name, rentMonth: L.rentMonth, pots: L.pots, crew: L.crew, price: L.price || BASES[L.type].price, city: L.city || s.cityId }); // move-in cost covers the first month
-    if (P.city !== s.cityId) { s.others.push(P); s.others.sort((a, b) => a.placeId - b.placeId); say(s, `Rented the ${L.name} in ${CITIES[P.city].name}: ${L.pots} pot spaces, rent ${cash(L.rentMonth)}/month (first month paid). Fly there from Home › Property.`, 'base'); return true; }
+    if (P.city !== s.cityId || (s.task && s.task.kind === 'travel')) { s.others.push(P); s.others.sort((a, b) => a.placeId - b.placeId); say(s, `Rented the ${L.name} in ${CITIES[P.city].name}: ${L.pots} pot spaces, rent ${cash(L.rentMonth)}/month (first month paid). ${P.city !== s.cityId ? 'Fly there' : 'Go there'} from Home › Property.`, 'base'); return true; }
     (s.others = s.others || []).push(packPlace(s)); unpackPlace(s, P);
     s.others.sort((a, b) => a.placeId - b.placeId);
     say(s, `Rented the ${L.name}: ${L.pots} pot spaces, rent ${cash(L.rentMonth)}/month (first month paid). Your other place${placeCount(s) > 2 ? 's are' : ' is'} still yours.`, 'base');
@@ -272,7 +273,7 @@
     s.cash = c2(s.cash - price);
     const P = freshPlace(s, L.type, { name: L.name, rentMonth: L.rentMonth, pots: L.pots, crew: L.crew, price, city: L.city || s.cityId });
     P.owned = true;
-    if (P.city !== s.cityId) { s.others.push(P); s.others.sort((a, b) => a.placeId - b.placeId); say(s, `Bought the ${L.name} in ${CITIES[P.city].name} for ${cash(price)}. Fly there from Home › Property.`, 'base'); return true; }
+    if (P.city !== s.cityId || (s.task && s.task.kind === 'travel')) { s.others.push(P); s.others.sort((a, b) => a.placeId - b.placeId); say(s, `Bought the ${L.name} in ${CITIES[P.city].name} for ${cash(price)}. ${P.city !== s.cityId ? 'Fly there' : 'Go there'} from Home › Property.`, 'base'); return true; }
     (s.others = s.others || []).push(packPlace(s)); unpackPlace(s, P);
     s.others.sort((a, b) => a.placeId - b.placeId);
     say(s, `Bought the ${L.name} for ${cash(price)}: ${L.pots} pot spaces, no rent. You pay ${cash(propertyTax(P))}/month property tax plus its power and water.`, 'base');
@@ -409,7 +410,7 @@
     if (s._evicted === s.placeId) { // the place you're at: go to another one first
       const k = Math.max(0, s.others.findIndex((x) => (x.city || 'columbus') === (s.cityId || 'columbus'))); // another place in this city if you have one
       const P = packPlace(s), next = s.others.splice(k, 1)[0];
-      if ((next.city || 'columbus') !== (s.cityId || 'columbus')) { enterCity(s, next.city); say(s, `With nowhere left in town, you flew back to ${CITIES[next.city].name}.`, 'base'); }
+      if ((next.city || 'columbus') !== (s.cityId || 'columbus')) { enterCity(s, next.city); if (s.task && s.task.kind === 'travel' && s.task.to === next.city) s.task = null; say(s, `With nowhere left in town, you flew back to ${CITIES[next.city].name}.`, 'base'); }
       unpackPlace(s, next); gone.push(P);
     }
     for (let k = s.others.length - 1; k >= 0; k--) if (s.others[k].placeId === s._evicted) gone.push(s.others.splice(k, 1)[0]);
@@ -1375,7 +1376,8 @@
       case 'water': return p.state !== 'growing' || p.growth >= 1 ? 'Nothing to water' : !s.tools.can ? 'Need can' : p.water > 0.9 ? 'Not thirsty' : '';
       case 'harvest': return plantStage(p) !== 'ready' ? 'Not ready' : !s.tools.scissors ? 'Need scissors' : '';
       case 'clear': return p.state !== 'dead' ? 'Nothing to clear' : '';
-      case 'shift': case 'browse': return '';
+      case 'shift': return '';
+      case 'browse': return CITIES[i] && !cityOpen(s, i) ? 'Locked' : '';
       case 'press': return has(s, 'press') ? '' : 'Need a pill press';
       case 'scout': return !districtOpen(s, i) ? 'Locked' : openItems(s, i).length ? '' : !Object.keys(s.menu || {}).some((r) => selling(s, r)) ? 'Sell something first' : 'Need more REP';
       case 'trim': return !s.tools.scissors ? 'Need scissors' : !s.drying.some((d) => d.remaining <= 0) ? 'Nothing dry' : '';
@@ -1418,7 +1420,10 @@
     if (kind === 'shift') { s.cash = c2(s.cash + ACTIONS.shift.pay); say(s, `Worked a shift: +${cash(ACTIONS.shift.pay)}.`, 'system'); return; }
     if (kind === 'press') { if (t.batch) finishPress(s, t); return; }
     if (kind === 'browse') { const c = CITIES[pot] ? pot : s.cityId; s.listings = [makeListing(s, c), makeListing(s, c), makeListing(s, c)]; say(s, `Found 3 property listings in ${CITIES[c].name} (up for 24 h). See Home › Property.`, 'base'); return; }
-    if (kind === 'travel') { const P = allPlaces(s).find((x) => x.placeId === pot); enterCity(s, t.to); if (P && P.placeId !== s.placeId) goPlace(s, P.placeId); say(s, `Landed in ${city(s).name}.`, 'base'); return; }
+    if (kind === 'travel') {
+      const P = allPlaces(s).find((x) => x.placeId === pot) || allPlaces(s).find((x) => (x.city || 'columbus') === t.to);
+      if (!P) { s.cash = c2(s.cash + (t.fare || 0)); say(s, `You lost your place in ${CITIES[t.to].name} before you got there, so you changed your ticket and stayed (refunded).`, 'base'); return; }
+      enterCity(s, t.to); if (P && P.placeId !== s.placeId) goPlace(s, P.placeId); say(s, `Landed in ${city(s).name}.`, 'base'); return; }
     if (!p) return; // the pot is gone (seized in a raid)
     if (kind === 'fill') p.state = 'soil';
     else if (kind === 'plant') Object.assign(p, { state: 'growing', growth: 0, water: 0, health: 1, gen: t.gen || SEEDS.seeds.gen });
@@ -1901,7 +1906,7 @@
     s.prod = Object.fromEntries(Object.keys(s.prod).map((k) => [k, PLUG[k] ? Math.floor(s.prod[k] * keep) : g1(s.prod[k] * keep)]));
     for (const k in s.prod) cleanPool(s, k);
     s.drying = []; s.pots = []; s.job = null;
-    if (s.task && !['scout', 'browse', 'shift'].includes(s.task.kind) && (s.task.at == null || s.task.at === s.placeId)) s.task = null;
+    if (s.task && !['scout', 'browse', 'shift', 'deliver', 'travel'].includes(s.task.kind) && (s.task.at == null || s.task.at === s.placeId)) s.task = null;
     for (const k in s.ing) s.ing[k] = Math.floor(s.ing[k] * keep);
     for (const k in s.tools) s.tools[k] = 0;
     for (const k in s.up) if (k !== 'lawyer' && k !== 'stash') s.up[k] = 0; // your lawyer isn't at the base; the hiding spot wasn't found

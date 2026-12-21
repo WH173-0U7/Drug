@@ -443,6 +443,17 @@ assert(s.cities.nyc && s.cities.nyc.clients.length > 0, 'NYC waits');
   assert(G.travelMs('columbus', 'la') > G.travelMs('columbus', 'chicago'), 'farther is longer');
   const o = G.newState(); o.v = 31; delete o.cityId; delete o.cities; delete o.city; G.migrate(o); assert(o.v === G.VERSION && o.cityId === 'columbus' && o.city === 'columbus');
   console.log('ok cities');
+{ // flights: a raid doesn't cancel them; losing the place you're flying to refunds the ticket; locked cities can't be browsed
+  const D = 24 * G.HOUR, s = G.newState(); s.rep = 80; s.cash = 5e6;
+  assert.strictEqual(G.taskBlock(G.newState(), 'browse', 'nyc'), 'Locked');
+  s.listings = [G.makeListing(s, 'nyc')]; G.moveTo(s, 0);
+  const P = s.others.find((x) => x.city === 'nyc');
+  G.travel(s, P.placeId); assert.strictEqual(G.goBlock(s, P.placeId), 'In the air');
+  s.heat = 99; s.case = 99.95; G.tick(s, 60000); assert.strictEqual(s.task.kind, 'travel');
+  const cash = s.cash; P.rent.owed = 1; P.rent.late = 40 * D; s.cash = 0; G.tick(s, 5 * G.HOUR);
+  assert.strictEqual(s.cityId, 'columbus'); assert.strictEqual(s.city, 'columbus'); assert.ok(s.cash > 0 && cash > 0);
+}
+console.log('ok flights');
 }
 // base raid: rare, only after a bust at high heat, seizes everything at the base
 {
