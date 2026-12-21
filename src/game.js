@@ -1,6 +1,6 @@
 // Game logic (no DOM here, so it can be tested in Node).
 (function (root) {
-  const VERSION = 28; // older saves are migrated, not wiped (see migrate)
+  const VERSION = 29; // older saves are migrated, not wiped (see migrate)
   // Everything runs on the real clock (no in-game days).
   const MIN = 60000, HOUR = 60 * MIN;
   const MARKET_MS = 10 * MIN;            // prices, demand and story events refresh this often
@@ -102,12 +102,59 @@
   // Your current place: the type's rules (equipment, caps, lab) with the listing's own numbers (rent, pots, crew).
   const base = (s) => (s.prop ? Object.assign({}, BASES[s.base || 0], s.prop) : BASES[s.base || 0]);
 
+  // ---- Your places ----
+  // You can rent several places at once; each is its own spot with its own pots, drying rack, gear, secret
+  // stash, place upgrades (drip, hidden stash) and rent. The place you're at lives in the usual fields (s.base,
+  // s.pots, s.tools...), so everything else works on "where you are"; the others wait in s.others and are
+  // swapped in for a moment (withPlace) to grow, dry, bill rent and let their crew work.
+  // Product, supplies and cash travel with you (one shared stock).
+  const PLACE_KEYS = ['placeId', 'base', 'prop', 'pots', 'drying', 'tools', 'stash', 'stashQ', 'rent'];
+  function packPlace(s) {
+    const P = {}; for (const k of PLACE_KEYS) P[k] = s[k];
+    P.up = { drip: s.up.drip || 0, stash: s.up.stash || 0 };
+    return P;
+  }
+  function unpackPlace(s, P) {
+    for (const k of PLACE_KEYS) s[k] = P[k];
+    s.up.drip = P.up.drip || 0; s.up.stash = P.up.stash || 0;
+  }
+  // Run fn as if you were at place P (one of s.others), then come back.
+  function withPlace(s, P, fn) {
+    const here = packPlace(s);
+    unpackPlace(s, P);
+    try { return fn(); } finally { Object.assign(P, packPlace(s)); unpackPlace(s, here); }
+  }
+  const allPlaces = (s) => [packPlace(s), ...(s.others || [])]; // a snapshot: read-only
+  const placeCount = (s) => 1 + (s.others || []).length;
+  const placeName = (P) => (P.prop ? P.prop.name : BASES[P.base || 0].name);
+  function emptyTools() { const t = {}; for (const id in TOOLS) t[id] = 0; return t; }
+  function freshPlace(s, type, prop) {
+    s.placeSeq = (s.placeSeq || 1) + 1;
+    return { placeId: s.placeSeq, base: type, prop, pots: [], drying: [], tools: emptyTools(), stash: {}, stashQ: {}, rent: { due: MONTH_MS, owed: 0, late: 0, power: 0 }, up: { drip: 0, stash: 0 } };
+  }
+  // Busy with a chore at this place (you have to be there): finish or cancel it before going somewhere else.
+  const PLACE_JOBS = ['fill', 'plant', 'water', 'harvest', 'clear', 'trim', 'press'];
+  function goBlock(s, id) {
+    if (id === s.placeId) return 'Here';
+    if (!(s.others || []).some((P) => P.placeId === id)) return 'Gone';
+    if (s.task && PLACE_JOBS.includes(s.task.kind)) return 'Finish your chore first';
+    return '';
+  }
+  function goPlace(s, id) {
+    if (goBlock(s, id)) return false;
+    const k = s.others.findIndex((P) => P.placeId === id), there = s.others[k];
+    s.others[k] = packPlace(s); unpackPlace(s, there);
+    s.others.sort((a, b) => a.placeId - b.placeId);
+    say(s, `You're at the ${placeName(there).toLowerCase()} now.`, 'base');
+    return true;
+  }
+
   // ---- Property listings (browsed on your phone: the one you're playing on) ----
   // Browsing takes 10 minutes and turns up 3 listings, each up for 24 hours. Numbers vary around the type.
   const LISTING_MS = 24 * 3600000;
   const STREETS = ['Elm St', 'Harbor Rd', 'Maple Ave', '5th St', 'Mill Ln', 'Canal St', 'Oak Dr', 'Ridge Rd', 'Station Rd', 'Pine Ct', 'Union Ave', 'Quarry Rd'];
   function makeListing(s) {
-    const cur = s.base || 0, top = Math.min(BASES.length - 1, cur + 2);
+    const cur = Math.max(...allPlaces(s).map((P) => P.base || 0)), top = Math.min(BASES.length - 1, cur + 2);
     // Mostly one step up, sometimes two, sometimes a sideways option.
     const r = Math.random(), type = Math.max(1, Math.min(top, r < 0.2 ? cur : r < 0.75 ? cur + 1 : cur + 2));
     const B = BASES[type], v = () => 0.8 + Math.random() * 0.45;
@@ -118,19 +165,19 @@
   function moveBlock(s, k) {
     const L = (s.listings || [])[k];
     if (!L) return 'Gone';
+    if (s.task && PLACE_JOBS.includes(s.task.kind)) return 'Finish your chore first';
     if (s.cash < L.cost) return 'Need ' + cash(L.cost);
-    const tent = (!BASES[L.type].tools || BASES[L.type].tools.includes('tent')) ? 4 * Math.min(+s.tools.tent || 0, BASES[L.type].tents || 0) : 0;
-    if (s.pots.length > L.pots + tent) return 'Too many pots';
     return '';
   }
+  // Rent a listing: it's added to your places (you keep the ones you have) and you go there.
   function moveTo(s, k) {
-    if (moveBlock(s, k)) return false;
+    if (moveBlock(s, k) || (s.task && PLACE_JOBS.includes(s.task.kind))) return false;
     const L = s.listings.splice(k, 1)[0];
-    s.cash = c2(s.cash - L.cost); s.base = L.type;
-    s.prop = { name: L.name, rentMonth: L.rentMonth, pots: L.pots, crew: L.crew };
-    s.rent.due = MONTH_MS; s.rent.late = 0; // move-in cost covers the first month
-    stashFit(s);
-    say(s, `Moved into the ${L.name}. ${L.pots} pot spaces, rent ${cash(L.rentMonth)}/month (first month paid).`, 'base');
+    s.cash = c2(s.cash - L.cost);
+    const P = freshPlace(s, L.type, { name: L.name, rentMonth: L.rentMonth, pots: L.pots, crew: L.crew }); // move-in cost covers the first month
+    (s.others = s.others || []).push(packPlace(s)); unpackPlace(s, P);
+    s.others.sort((a, b) => a.placeId - b.placeId);
+    say(s, `Rented the ${L.name}: ${L.pots} pot spaces, rent ${cash(L.rentMonth)}/month (first month paid). Your other place${placeCount(s) > 2 ? 's are' : ' is'} still yours.`, 'base');
     return true;
   }
   // ---- Secret stash ----
@@ -219,6 +266,7 @@
   // (and their plants) are sold off, crew you have no room for walk, base fixtures stay behind.
   // Gear that doesn't fit goes into storage. What you owe still follows you.
   function evict(s) {
+    if (placeCount(s) > 1) { s._evicted = s.placeId; return; } // you have other places: you lose only this one (settleEvictions)
     const from = base(s).name;
     s.base = 0; s.prop = null; s.rent.late = 0; s.rent.due = MONTH_MS; s.listings = [];
     const keep = maxPots(s), extra = Math.max(0, s.pots.length - keep);
@@ -227,6 +275,27 @@
     s.up.drip = 0; s.up.stash = 0; s.up.lawyer = Math.min(s.up.lawyer, upgradeCap(s, 'lawyer'));
     stashFit(s); // whatever doesn't fit the shack's hiding spot comes with you in a bag
     say(s, `EVICTED from the ${from.toLowerCase()} for unpaid rent. You're back in a shack at the edge of town.${extra ? ` Sold ${extra} pots you had no room for.` : ''} You still owe ${cash(s.rent.owed)}.`, 'base');
+  }
+
+  // Lose a place for unpaid rent while you have others: its pots and plants are gone (sold for half),
+  // you grab what's in its stash, its gear goes into storage at the place you're at, and its crew comes with you.
+  function settleEvictions(s) {
+    if (s._evicted == null) return;
+    const gone = [];
+    if (s._evicted === s.placeId) { // the place you're at: go to another one first
+      const P = packPlace(s), next = s.others.shift(); unpackPlace(s, next); gone.push(P);
+    }
+    for (let k = s.others.length - 1; k >= 0; k--) if (s.others[k].placeId === s._evicted) gone.push(s.others.splice(k, 1)[0]);
+    delete s._evicted;
+    for (const P of gone) {
+      const pots = P.pots.length; s.cash = c2(s.cash + pots * GROW.potCost * RESALE);
+      for (const id in P.tools) s.tools[id] = (+s.tools[id] || 0) + (+P.tools[id] || 0);
+      for (const r in P.stash) { if (r === 'cash') s.cash = c2(s.cash + P.stash.cash); else { const q = (P.stashQ || {})[r]; if (q) addStock(s, r, P.stash[r], q.purity, q.taint, q.look); else s.prod[r] = g1((s.prod[r] || 0) + P.stash[r]); } }
+      for (const w of s.workers) if (w.at === P.placeId) { w.at = s.placeId; if (w.task && w.task.at === P.placeId) w.task = null; }
+      if (s.task && s.task.at === P.placeId) s.task = null;
+      s.rent.owed = c2(s.rent.owed + P.rent.owed); // the debt follows you
+      say(s, `EVICTED from the ${placeName(P).toLowerCase()} for unpaid rent.${pots ? ` Its ${pots} pots were sold off.` : ''} You grabbed your stash and gear on the way out. You still owe ${cash(P.rent.owed)}.`, 'base');
+    }
   }
 
   // Crew: only trusted clients (bought from you a few times) can be hired. It's an illegal business.
@@ -705,10 +774,11 @@
   // ---- Phone notifications ----
   // What will happen while the app is closed, and when: the app schedules these with the phone when
   // you leave and cancels them when you come back. kind: grow | delivery | job. ms = time from now.
-  function upcoming(s) {
-    const out = [], waterMs = GROW.waterMs * Math.pow(1.5, s.up.drip || 0);
+  // Pots and drying at the place you're at (or swapped in): ids 1000/2000/3000 + off, text ends with where.
+  function growAlerts(s, out, off, where) {
+    const waterMs = GROW.waterMs * Math.pow(1.5, s.up.drip || 0);
     // A grower on shift harvests, waters and trims for you: no need to ping you about those.
-    const growerUntil = Math.max(0, ...s.workers.filter((w) => w.role === 'grower').map((w) => w.shift || 0));
+    const growerUntil = Math.max(0, ...s.workers.filter((w) => w.role === 'grower' && (w.at || s.placeId) === s.placeId).map((w) => w.shift || 0));
     const ready = [], dry = [], dried = [];
     s.pots.forEach((p, i) => {
       if (p.state !== 'growing' || p.growth >= 1) return;
@@ -722,16 +792,21 @@
     // Things due within half an hour of each other go in one notification (no 40 buzzes for 40 pots).
     const group = (list, id, text) => {
       list.sort((a, b) => a.ms - b.ms);
-      for (let k = 0; k < list.length && id < 1e9;) {
+      for (let k = 0, top = id + 100; k < list.length && id < top;) {
         const first = list[k], g = [];
         while (k < list.length && list[k].ms - first.ms <= 30 * MIN) g.push(list[k++]);
-        out.push({ kind: 'grow', id: id++, ms: g[g.length - 1].ms, title: 'Grow', text: text(g) });
+        out.push({ kind: 'grow', id: id++, ms: g[g.length - 1].ms, title: 'Grow', text: text(g).replace(/\.$/, '') + where + '.' });
       }
     };
     const pots = (g) => g.length === 1 ? `Pot ${g[0].n} is` : g.length <= 4 ? `Pots ${g.map((x) => x.n).join(', ')} are` : `${g.length} pots are`;
-    group(ready, 1000, (g) => `${pots(g)} ready to harvest.`);
-    group(dry, 2000, (g) => `${pots(g)} dry. Water ${g.length === 1 ? 'it' : 'them'} to keep growing.`);
-    group(dried, 3000, (g) => g.length === 1 ? 'A batch is done drying. Trim and bag it.' : `${g.length} batches are done drying. Trim and bag them.`);
+    group(ready, 1000 + off, (g) => `${pots(g)} ready to harvest.`);
+    group(dry, 2000 + off, (g) => `${pots(g)} dry. Water ${g.length === 1 ? 'it' : 'them'} to keep growing.`);
+    group(dried, 3000 + off, (g) => g.length === 1 ? 'A batch is done drying. Trim and bag it.' : `${g.length} batches are done drying. Trim and bag them.`);
+  }
+  function upcoming(s) {
+    const out = [], many = placeCount(s) > 1;
+    growAlerts(s, out, 0, many ? ` at the ${placeName(s).toLowerCase()}` : '');
+    (s.others || []).forEach((P, k) => withPlace(s, P, () => growAlerts(s, out, 100 * (k + 1), ` at the ${placeName(s).toLowerCase()}`)));
     s.plug.orders.forEach((o, i) => out.push({ kind: 'delivery', id: 4000 + i, ms: o.eta, title: s.plug.name || 'Your plug',
       text: `${pick(['outside', 'dropped. check the spot', 'left it where we said'])} (${o.qty} ${SLANG[o.item]})` }));
     const P = s.plug;
@@ -797,7 +872,7 @@
 
   function newState() {
     const st = {
-      v: VERSION, cash: 200, heat: 0, marketClock: 0, lastSeen: Date.now(), now: Date.now(),
+      v: VERSION, placeId: 1, placeSeq: 1, others: [], cash: 200, heat: 0, marketClock: 0, lastSeen: Date.now(), now: Date.now(),
       walkIn: 30 * MIN, // until the next client finds you on their own
       ing: { crop: 0, supplies: 0, precursors: 0, seeds: 0, pseeds: 0, soil: 0, bulk: 0, binder: 0, coat: 0, booster: 0, pbase: 0 },
       look: {}, brand: {}, recipes: [], recipeId: 0, // pressed pills: pool look, current design per drug, saved recipes
@@ -965,6 +1040,12 @@
       s.ing.coat = s.ing.coat || 0; s.prices.coat = INGREDIENTS.coat.base;
       s.v = 28;
     }
+    if (s.v === 28) { // several places at once: the one you have becomes place 1
+      s.placeId = 1; s.placeSeq = 1; s.others = []; s.stashQ = s.stashQ || {};
+      for (const w of s.workers) w.at = 1;
+      if (s.task) s.task.at = 1;
+      s.v = 29;
+    }
     return s;
   }
 
@@ -1100,7 +1181,10 @@
   const lateBy = (c) => ([...String(c.name)].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 9973, 7) % 120) * MIN; // everyone wakes up a bit differently
   // When a client's next text would arrive (ms from now): their own clock, moved out of the night.
   function textIn(s, c) { const t = (s.now || Date.now()) + c.wait; return awake(t) ? c.wait : morning(t) + lateBy(c) - (s.now || Date.now()); }
-  function upgradeCap(s, id) { return Math.min(UPGRADES[id].max, base(s).caps[id] ?? UPGRADES[id].max); }
+  function upgradeCap(s, id) {
+    if (id === 'lawyer') return Math.min(UPGRADES.lawyer.max, Math.max(...allPlaces(s).map((P) => BASES[P.base || 0].caps.lawyer ?? UPGRADES.lawyer.max))); // a person, not a fixture: your best place sets it
+    return Math.min(UPGRADES[id].max, base(s).caps[id] ?? UPGRADES[id].max);
+  }
   function actionMs(s, kind) { return kind === 'trim' && has(s, 'trimmer') ? ACTIONS.trim.ms / 3 : kind === 'deliver' ? CREW.roles.runner.deliverMs : ACTIONS[kind].ms; }
 
   function buyPot(s) {
@@ -1131,7 +1215,7 @@
 
   // Why an action can't be done right now ('' means it can).
   // Every chore in progress: yours and your crew's.
-  function allTasks(s) { return [s.task, ...s.workers.map((w) => w.task)].filter(Boolean); }
+  function allTasks(s) { return [s.task, ...s.workers.map((w) => w.task)].filter((t) => t && (t.at == null || t.at === s.placeId)); } // chores at this place
   const POT_JOBS = ['fill', 'plant', 'water', 'harvest', 'clear'];
 
   // Why a chore can't be done right now ('' means it can). worker = a crew member doing it instead of you.
@@ -1157,7 +1241,7 @@
   function startTask(s, kind, i, worker) {
     if (taskBlock(s, kind, i, worker)) return false;
     if (kind === 'fill') s.ing.soil = Math.max(0, Math.round((s.ing.soil - GROW.soilPerPot) * 100) / 100);
-    const ms = actionMs(s, kind), t = { kind, pot: i, remaining: ms, total: ms };
+    const ms = actionMs(s, kind), t = { kind, pot: i, remaining: ms, total: ms, at: s.placeId };
     if (kind === 'plant') { const pr = s.ing.pseeds >= 1; s.ing[pr ? 'pseeds' : 'seeds']--; t.gen = SEEDS[pr ? 'pseeds' : 'seeds'].gen; } // best seeds first
     if (worker) worker.task = t; else s.task = t;
     return true;
@@ -1451,7 +1535,7 @@
   }
 
   // Plants grow only while watered. Dry plants lose health and can die (not while you're away).
-  function growPots(s, ms, offline) {
+  function growPots(s, ms, offline, elsewhere) {
     const waterMs = GROW.waterMs * Math.pow(1.5, s.up.drip || 0);
     s.pots.forEach((p, i) => {
       if (p.state !== 'growing' || p.growth >= 1) return;
@@ -1460,16 +1544,16 @@
       p.water = Math.max(0, p.water - ms / waterMs);
       const cap = covered(s, 'timer', i) ? 1 : FLOWER_AT - 0.001; // stuck in veg without a 12/12 timer
       p.growth = Math.max(p.growth, Math.min(cap, p.growth + wet * growAt(s, i) / GROW.growMs));
-      if (!offline && has(s, 'hygro') && p.water > 0 && p.water < 0.15 && !p.warned) { p.warned = true; say(s, `Pot ${i + 1} is getting dry.`, 'grow'); }
+      if (!offline && has(s, 'hygro') && p.water > 0 && p.water < 0.15 && !p.warned) { p.warned = true; say(s, `Pot ${i + 1}${elsewhere ? ` at the ${placeName(s).toLowerCase()}` : ''} is getting dry.`, 'grow'); }
       const beingWatered = allTasks(s).some((t) => t.kind === 'water' && t.pot === i);
       if (!offline && sprouted && !beingWatered && ms > wet) {
         p.health -= (ms - wet) / GROW.witherMs;
-        if (p.health <= 0) { p.state = 'dead'; p.health = 0; say(s, 'A plant dried out and died. Keep them watered.', 'grow'); }
+        if (p.health <= 0) { p.state = 'dead'; p.health = 0; say(s, `A plant${elsewhere ? ` at the ${placeName(s).toLowerCase()}` : ''} dried out and died. Keep them watered.`, 'grow'); }
       }
     });
     for (const d of s.drying) d.remaining = Math.max(0, d.remaining - ms);
     // Stored weed slowly goes stale (dries out, loses smell and potency) unless vacuum sealed.
-    if (s.prod.weed > 0 && !has(s, 'sealer') && s.purity.weed > 0.7) s.purity.weed = Math.max(0.7, s.purity.weed - 0.03 * ms / (24 * HOUR));
+    if (!elsewhere && s.prod.weed > 0 && !has(s, 'sealer') && s.purity.weed > 0.7) s.purity.weed = Math.max(0.7, s.purity.weed - 0.03 * ms / (24 * HOUR));
   }
 
   // ---- Bases ----
@@ -1501,6 +1585,7 @@
   function bookShift(s, k, h) {
     if (!canBook(s, k, h)) return false;
     const w = s.workers[k], cost = shiftCost(s, k, h);
+    if (!(w.shift > 0) || !w.task) w.at = s.placeId; // they come to work where you are
     s.cash = c2(s.cash - cost); w.shift = (w.shift || 0) + h * HOUR;
     say(s, `Booked ${w.name} for ${h} h (${cash(cost)}).`, 'crew');
     return true;
@@ -1542,9 +1627,12 @@
     else if (earn) say(s, `${w.name} delivered to ${s.clients[k] ? who(s.clients[k]) : 'a client'}: ${cash(earn)}.`, 'sale');
   }
 
-  function crewClock(s, ms) {
+  // here = this pass is for the place you're at (runners work from wherever you are); growers work at
+  // their own place (w.at), which advance() visits.
+  function crewClock(s, ms, here) {
     for (const w of s.workers.slice()) {
       if (!s.workers.includes(w)) continue; // arrested earlier in this loop (a runner's bust can raid the base)
+      if (w.role === 'grower' ? (w.at || s.placeId) !== s.placeId : !here) continue;
       // Shift clock: they finish the job in hand, then head home.
       if (w.shift > 0) { w.shift -= ms; if (w.shift <= 0) { w.shift = 0; say(s, `${w.name}'s shift is over.`, 'crew'); } }
       if (w.task) {
@@ -1617,29 +1705,35 @@
     [75, 'Same faces, same cars. They\'re building a case. Cool it down or expect a raid.']] };
   function caseClock(s, ms, offline) {
     const h = ms / HOUR, before = s.case || 0;
-    if (s.heat > 50) s.case = before + (s.heat - 50) * CASE.grow * h * (1 - 0.3 * coverage(s, 'filter'));
+    // Police watch your biggest grow: its carbon filters slow them down, and that's the place they raid.
+    const target = (s.others || []).reduce((best, P) => (P.pots.length > best.pots.length ? P : best), { pots: s.pots, here: true });
+    const filter = target.here ? coverage(s, 'filter') : withPlace(s, target, () => coverage(s, 'filter'));
+    if (s.heat > 50) s.case = before + (s.heat - 50) * CASE.grow * h * (1 - 0.3 * filter);
     else s.case = Math.max(0, before - CASE.decay * h);
     for (const [at, text] of CASE.signs) if (before < at && s.case >= at) say(s, text, 'heat');
     if (before >= 25 && s.case < 25 && s.heat <= 50) say(s, 'The cars outside are gone. Things have cooled off.', 'heat');
-    if (s.case >= 100) { if (offline) s.case = 99.9; else { s.case = 0; baseRaid(s); } }
+    if (s.case >= 100) { if (offline) s.case = 99.9; else { s.case = 0; if (target.here) baseRaid(s); else withPlace(s, target, () => baseRaid(s)); } }
   }
   function caseLevel(s) { const c = s.case || 0; return c < 25 ? 0 : c < 50 ? 1 : c < 75 ? 2 : 3; }
   // Lie low: no deals at all (you, or runners) while it's on, and heat cools three times as fast.
   function lieLow(s, on) { s.low = !!on; say(s, on ? 'Lying low: no deals until you say so. Heat cools off faster.' : 'Back in business.', 'heat'); return true; }
 
   // Base raid: everything at the base is seized. You keep your cash, your clients, your runners and the lease.
+  // With several places only the raided one loses its pots, gear and upgrades, and they find about half
+  // of your product and supplies (the rest is at your other places).
   function baseRaid(s) {
-    const B = base(s);
-    s.prod = Object.fromEntries(Object.keys(s.prod).map((k) => [k, 0]));
+    const B = base(s), keep = placeCount(s) > 1 ? 0.5 : 0;
+    s.prod = Object.fromEntries(Object.keys(s.prod).map((k) => [k, PLUG[k] ? Math.floor(s.prod[k] * keep) : g1(s.prod[k] * keep)]));
     s.drying = []; s.pots = []; s.job = null;
-    if (s.task && !['scout', 'browse', 'shift'].includes(s.task.kind)) s.task = null;
-    for (const k in s.ing) s.ing[k] = 0;
+    if (s.task && !['scout', 'browse', 'shift'].includes(s.task.kind) && (s.task.at == null || s.task.at === s.placeId)) s.task = null;
+    for (const k in s.ing) s.ing[k] = Math.floor(s.ing[k] * keep);
     for (const k in s.tools) s.tools[k] = 0;
     for (const k in s.up) if (k !== 'lawyer' && k !== 'stash') s.up[k] = 0; // your lawyer isn't at the base; the hiding spot wasn't found
-    const caught = s.workers.filter((w) => w.role === 'grower');
-    s.workers = s.workers.filter((w) => w.role !== 'grower');
+    const here = (w) => w.role === 'grower' && (w.at || s.placeId) === s.placeId;
+    const caught = s.workers.filter(here);
+    s.workers = s.workers.filter((w) => !here(w));
     s.heat = Math.max(s.heat, 80); s.case = 0; s.stats.baseRaids = (s.stats.baseRaids || 0) + 1;
-    say(s, `RAID! Police searched your ${B.name.toLowerCase()} and seized everything: all product, plants, pots, supplies, equipment and base upgrades.${Object.keys(s.stash || {}).length ? ' They never found your secret stash.' : ''}${caught.length ? ' ' + caught.map((w) => w.name).join(', ') + ' got arrested.' : ''}`, 'heat');
+    say(s, `RAID! Police searched your ${B.name.toLowerCase()} and seized ${keep ? 'half your product and supplies, and every plant, pot, piece of equipment and upgrade there' : 'everything: all product, plants, pots, supplies, equipment and base upgrades'}.${Object.keys(s.stash || {}).length ? ' They never found your secret stash.' : ''}${caught.length ? ' ' + caught.map((w) => w.name).join(', ') + ' got arrested.' : ''}`, 'heat');
   }
 
   function buyUpgrade(s, id) {
@@ -1678,6 +1772,8 @@
     s.now = (s.now || Date.now()) + ms;
     for (const r in PLUG) if (!(s.prod[r] > 0) && s.brand && s.brand[r]) cleanPool(s, r); // sold out: next stock starts fresh
     rentClock(s, ms);
+    for (const P of (s.others || []).slice()) withPlace(s, P, () => { rentClock(s, ms); crewClock(s, ms, false); growPots(s, ms, offline, true); });
+    settleEvictions(s);
     plugClock(s, ms);
     marketClock(s, ms);
     unlockClock(s);
@@ -1686,7 +1782,7 @@
     caseClock(s, ms, offline);
     clientClock(s, ms);
     if (s.task) { s.task.remaining -= ms; if (s.task.remaining <= 0) { const t = s.task; s.task = null; finishTask(s, t); } }
-    crewClock(s, ms);
+    crewClock(s, ms, true);
     growPots(s, ms, offline);
     if (s.job) {
       s.job.remaining -= ms;
@@ -1746,7 +1842,7 @@
     s.lastSeen = now; s.now = now;
   }
 
-  const api = { awake, morning, textIn, HOURS, FILLERS, PRESS, PILL_LOOK, addStock, pressPlan, riskWord, pressBlock, startPress, recipeBatch, proven, sickness, fillerName, pro, sexFor, cancelTask, shiftPaySoFar, STASH_L, stashL, stashCap, stashUsed, stashRoom, canStash, stashPut, stashTake, stashFit, SEEDS, MARKET, plugHas, unlockAt, unlockClock, grade, goods, streetMult, plugMkt, plugMaxFor, marketEvent, marketClock, plugClock, PLUG_REL, plugTrust, plugMood, plugMult, plugUnit, canFront, frontMax, takeFront, payPlug, nextText, awaySummary, upcoming, shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, PLUG_MAX, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, bigMax, slotsUsed, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, bust, BUST, CASE, caseClock, caseLevel, lieLow, copChance, cutOff, clientName, makeListing, moveBlock, moveTo, clientMax, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
+  const api = { packPlace, withPlace, allPlaces, placeCount, placeName, goBlock, goPlace, settleEvictions, PLACE_JOBS, awake, morning, textIn, HOURS, FILLERS, PRESS, PILL_LOOK, addStock, pressPlan, riskWord, pressBlock, startPress, recipeBatch, proven, sickness, fillerName, pro, sexFor, cancelTask, shiftPaySoFar, STASH_L, stashL, stashCap, stashUsed, stashRoom, canStash, stashPut, stashTake, stashFit, SEEDS, MARKET, plugHas, unlockAt, unlockClock, grade, goods, streetMult, plugMkt, plugMaxFor, marketEvent, marketClock, plugClock, PLUG_REL, plugTrust, plugMood, plugMult, plugUnit, canFront, frontMax, takeFront, payPlug, nextText, awaySummary, upcoming, shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, PLUG_MAX, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, bigMax, slotsUsed, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, bust, BUST, CASE, caseClock, caseLevel, lieLow, copChance, cutOff, clientName, makeListing, moveBlock, moveTo, clientMax, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
     sell, bustChance, productPrice, buyUpgrade, tick, catchUp, batchSize, jobTime, unlocked };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);

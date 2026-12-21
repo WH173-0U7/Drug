@@ -154,7 +154,7 @@
       <div class="stats"><div><b>${s.pots.length}/${G.maxPots(s)}</b><span>pots</span></div><div><b>${s.workers.length}</b><span>crew</span></div>
       <div><b>${money(G.powerPerDay(s) * 30)}</b><span>power / mo</span></div><div><b>${money(B.rentMonth)}</b><span>rent / mo</span></div></div>
       <div class="rentline ${s.rent.owed ? 'late' : ''}">${s.rent.owed ? `⚠️ You owe <b>${money(s.rent.owed)}</b> in bills. Paid from your cash as it comes in. Evicted in <span data-live="evict"></span> if it isn't.`
-        : `Bills are monthly (real clock). Next: <b>${money(B.rentMonth)}</b> rent + <b>${money(s.rent.power)}</b> power so far, due in <span data-live="rentdue"></span>`}</div></div></div>`, !!s.rent.owed, `<span>${B.name}${s.rent.owed ? ' · ⚠️ bills owed' : ''}</span>`);
+        : `Bills are monthly (real clock). Next: <b>${money(B.rentMonth)}</b> rent + <b>${money(s.rent.power)}</b> power so far, due in <span data-live="rentdue"></span>`}</div></div></div>`, !!s.rent.owed, `<span>${B.name}${(s.others || []).length ? ` · ${s.others.length + 1} places` : ''}${s.rent.owed ? ' · ⚠️ bills owed' : ''}</span>`);
     h += stashHtml() + heatHtml();
     // First-time checklist: what you start with and what to do.
     if ((!s.stats.earned || !s.stats.grown) && !s.introHidden) {
@@ -204,15 +204,29 @@
     if (list.length) b += `<div class="pad"><div class="qtyrow offer stashrow"><select data-q="stashr">${list.map((k) => `<option value="${k}" ${k === r ? 'selected' : ''}>${nm(k)}</option>`).join('')}</select>${qtyRow('stashin', r === 'cash' ? 100 : 10, r === 'weed' ? 0.1 : 1, 1e7, r === 'weed' ? 0.1 : 1)}${btn('data-stashtake="1"', 'Take', !!st[r], 'ghost')}</div></div>`;
     return fold('home:stash', 'Secret stash', b + '</div>', false, `<span>${used.toFixed(1)}/${cap} L${st.cash ? ' · ' + money(st.cash) : ''}</span>`);
   }
-  // Home › Property: browse listings on your phone and pick a place (no straight upgrade).
+  // Home › Property: the places you rent (each its own pots, gear and stash; go between them) and listings to rent more.
   function propertyView() {
-    let h = label('Property', btn('data-task="browse:0"', G.taskBlock(s, 'browse') ? 'Busy' : `📱 Browse ${secs(G.ACTIONS.browse.ms)}`, !G.taskBlock(s, 'browse'), 'sm ghost')) + '<div class="list">';
-    if (!(s.listings || []).length) h += empty('No listings. Browse to see what\'s for rent (10 min, listings stay up 24 h).');
+    let h = '';
+    const others = s.others || [];
+    if (others.length) {
+      h += label('Your places', `<span>${others.length + 1}</span>`) + '<div class="list">';
+      G.allPlaces(s).sort((a, b) => a.placeId - b.placeId).forEach((P) => {
+        const here = P.placeId === s.placeId, info = here ? { max: G.maxPots(s), rent: G.base(s).rentMonth } : G.withPlace(s, others.find((o) => o.placeId === P.placeId), () => ({ max: G.maxPots(s), rent: G.base(s).rentMonth }));
+        const ready = P.pots.filter((p) => G.plantStage(p) === 'ready').length, grow = P.pots.filter((p) => p.state === 'growing').length;
+        const crew = s.workers.filter((w) => (w.at || s.placeId) === P.placeId).length, why = G.goBlock(s, P.placeId);
+        const bits = [`${P.pots.length}/${info.max} pots`, grow ? `${grow} growing${ready ? ` (${ready} ready)` : ''}` : '', P.drying.length ? `${P.drying.length} drying` : '', crew ? `${crew} crew` : '', `rent ${money(info.rent)}/mo`].filter(Boolean).join(' · ');
+        h += item(`${here ? '📍 ' : ''}${G.placeName(P)}`, bits + (P.rent.owed ? `<br><span class="warn">⚠️ owes ${money(P.rent.owed)} in bills</span>` : ''),
+          here ? '<span class="ok">Here</span>' : btn(`data-goplace="${P.placeId}"`, why || 'Go', !why, 'ghost'));
+      });
+      h += '</div>';
+    }
+    h += label('Listings', btn('data-task="browse:0"', G.taskBlock(s, 'browse') ? 'Busy' : `📱 Browse ${secs(G.ACTIONS.browse.ms)}`, !G.taskBlock(s, 'browse'), 'sm ghost')) + '<div class="list">';
+    if (!(s.listings || []).length) h += empty('No listings. Browse to see what\'s for rent (10 min, listings stay up 24 h). Renting a place adds it: you keep the ones you have.');
     else s.listings.forEach((L, k) => {
       const T = G.BASES[L.type], why = G.moveBlock(s, k);
       const extra = [T.lab ? 'lab space' : '', T.tools ? '' : 'fits all equipment'].filter(Boolean).join(' · ');
       h += item(L.name, `${L.pots} pots · rent ${money(L.rentMonth)}/mo${extra ? ' · ' + extra : ''}<br>Up for <span data-live="listing:${k}"></span>`,
-        btn(`data-move="${k}"`, why && why !== 'Need ' + money(L.cost) ? why : `Move ${money(L.cost)}`, !why));
+        btn(`data-move="${k}"`, why && why !== 'Need ' + money(L.cost) ? why : `Rent ${money(L.cost)}`, !why));
     });
     h += '</div>';
     return h;
@@ -316,7 +330,7 @@
   const views = {
     // Home has two sections on the dial: your base, and upgrades.
     home() {
-      const h = seg('home', [['base', 'Base'], ['property', 'Property' + ((s.listings || []).length ? ` <i class="badge">${s.listings.length}</i>` : '')], ['upgrades', 'Upgrades'], ['activity', 'Activity']]);
+      const h = seg('home', [['base', 'Base'], ['property', 'Property'], ['upgrades', 'Upgrades'], ['activity', 'Activity']]);
       return h + ({ property: propertyView, upgrades: views.upgrades, activity: activityHtml }[sub.home] || homeView)();
     },
     grow() {
@@ -499,7 +513,7 @@
         `<b>Buyers</b> are users, regulars, dealers or wholesale, and never change. Dealers come from 40 REP and wholesale from 70 REP (more on the dark web, which needs a laptop), and only if you can supply them. Big buyers get their own slots. Bigger orders, lower price per gram.`,
         `<b>Market:</b> sometimes a drug dries up in town (drought: street price up, your plug charges more and caps orders) or floods in (cheap everywhere). Lasts 2–5 days; shown in Drugs › Stock.`]),
       sec('help:ops', 'Your operation', [
-        `<b>Your base</b> (Home) sets the limits: pot space, crew, which equipment fits, upgrade caps and lab space. Rent and power are billed together every 30 real days. If you can't pay, you owe it and it comes out of your cash as money comes in; still owing 30 days later gets you evicted back to a rented room. Lights, fans, AC, dehumidifiers and carbon filters also run up the power bill while plants are growing (real rates, shown on Home). To move, browse listings on your phone (Home › Property): each place has its own price, rent and space.`,
+        `<b>Your base</b> (Home) sets the limits: pot space, crew, which equipment fits, upgrade caps and lab space. Rent and power are billed together every 30 real days. If you can't pay, you owe it and it comes out of your cash as money comes in; still owing 30 days later gets you evicted from that place (from your only place: back to a shack). Lights, fans, AC, dehumidifiers and carbon filters also run up the power bill while plants are growing (real rates, shown on Home). To get more space, browse listings on your phone (Home › Property) and rent one: you keep the places you have, each with its own pots, gear, stash and rent, and you go between them there.`,
         `<b>Crew:</b> saved contacts who've bought ${G.CREW.trustBuys}+ times (★) can be hired. They don't need room at your place: book them for paid shifts (Clients › Crew, up to ${G.CREW.maxShiftH} h, paid up front). Growers do chores ($${G.CREW.roles.grower.wagePerHour}/h), runners deliver ($${G.CREW.roles.runner.wagePerHour}/h). They keep working while you're away.`,
         `<b>Broke?</b> Work a shift (Home) or sell gear back for half (Shop).`]),
       sec('help:heat', 'Heat & cops', [
@@ -693,6 +707,7 @@
       else if (kind === 'offer') { G.offer(s, s.clients.findIndex((c) => c.name === b), qin[`ofr:${b}`], n); $('view').scrollTop = 1e6; }
       render(); save(); return;
     }
+    const gp = e.target.closest('[data-goplace]'); if (gp) { G.goPlace(s, +gp.dataset.goplace); render(); save(); return; }
     const mv = e.target.closest('[data-move]'); if (mv) { G.moveTo(s, +mv.dataset.move); render(); save(); return; }
     const t = e.target.closest('[data-tab],[data-brew],[data-buy],[data-sell],[data-up],[data-abuy],[data-cut],[data-pot],[data-tool],[data-task],[data-client]');
     if (!t) return;

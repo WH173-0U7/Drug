@@ -264,14 +264,50 @@ bs.listings[0] = { type: 1, name: 'One-bed apartment · 12 Elm St', cost: 1600, 
 bs.cash = 1599; assert.strictEqual(G.moveBlock(bs, 0), 'Need $1,600.00'); bs.cash = 1600; assert(G.moveTo(bs, 0));
 assert.strictEqual(G.base(bs).id, 'apartment'); assert.strictEqual(bs.cash, 0); assert.strictEqual(G.maxPots(bs), 5); assert.strictEqual(G.base(bs).rentMonth, 1300);
 G.tick(bs, 25 * G.HOUR); assert.strictEqual(bs.listings.length, 0, 'listings expire');
-const tiny = { type: 1, name: 'x', cost: 0, rentMonth: 1, pots: 1, crew: 0, expires: G.HOUR }; bs.listings = [tiny]; bs.pots = Array(3).fill({ state: 'empty' });
-assert.strictEqual(G.moveBlock(bs, 0), 'Too many pots'); bs.pots = [];
+assert.strictEqual(G.placeCount(bs), 2, 'renting adds a place: the shack is still yours');
 assert(G.buyUpgrade(Object.assign(bs, { cash: 1e4 }), 'stash'), 'apartment raises the cap');
-assert(bs.log.some((l) => l.cat === 'base' && /Moved into/.test(l.msg))); assert(bs.log.every((l) => l.t && l.cat && l.msg), 'log entries are timestamped and tagged');
+assert(bs.log.some((l) => l.cat === 'base' && /Rented the/.test(l.msg))); assert(bs.log.every((l) => l.t && l.cat && l.msg), 'log entries are timestamped and tagged');
 // v9 save: placed in the smallest base that fits, log converted
 const v9 = G.newState(); v9.v = 9; delete v9.base; v9.pots = Array(5).fill({ state: 'empty' }); v9.log = ['old line'];
 G.migrate(v9); assert.strictEqual(G.base(v9).id, 'house'); assert.strictEqual(v9.log[0].msg, 'old line');
 console.log('ok bases');
+{ // several places: renting adds one, each keeps its own pots, gear and stash; you go between them
+  const m = G.newState(), D = 24 * G.HOUR; m.cash = 1e5; m.prod.weed = 0;
+  m.tools.timer = 1; m.pots = [{ state: 'growing', growth: 0, water: 1, health: 1 }]; m.stash = { cash: 50 };
+  m.listings = [{ type: 1, name: 'One-bed apartment · 12 Elm St', cost: 1600, rentMonth: 1300, pots: 5, crew: 1, expires: G.HOUR }];
+  m.task = { kind: 'water', pot: 0, remaining: 1000, at: 1 }; assert.strictEqual(G.moveBlock(m, 0), 'Finish your chore first'); m.task = null;
+  assert(G.moveTo(m, 0)); assert.strictEqual(G.placeCount(m), 2); const home = m.others[0];
+  assert(m.pots.length === 0 && !m.tools.timer && !m.stash.cash, 'new place starts empty');
+  assert(home.pots.length === 1 && home.tools.timer === 1 && home.stash.cash === 50, 'shack kept as it was');
+  m.pots = [{ state: 'empty', growth: 0, water: 0, health: 1 }];
+  m.workers = [{ name: 'G', role: 'grower', task: null, at: 1, shift: 0 }];
+  // away: the shack's plant still grows (and dries out), its rent still gets billed
+  G.tick(m, 3 * D); assert(home.pots[0].growth > 0, 'other place keeps growing');
+  assert.strictEqual(G.goBlock(m, m.placeId), 'Here'); assert.strictEqual(G.goBlock(m, 99), 'Gone');
+  m.task = { kind: 'fill', pot: 0, remaining: 1000, at: m.placeId }; assert.strictEqual(G.goBlock(m, 1), 'Finish your chore first'); m.task = null;
+  const apt = m.placeId; assert(G.goPlace(m, 1)); assert(m.placeId === 1 && m.pots[0].state === 'growing' && m.tools.timer === 1 && m.stash.cash === 50, 'back at the shack');
+  assert(m.others.length === 1 && m.others[0].placeId === apt && m.others[0].pots.length === 1);
+  const cash0 = m.cash; G.tick(m, 28 * D); assert(m.cash < cash0 - 1300 - G.BASES[0].rentMonth + 1, 'both rents billed');
+  // missing rent on one place loses only that one: pots sold, gear and crew come to where you are, debt follows
+  G.goPlace(m, apt); m.others[0].rent.owed = 500; m.others[0].rent.late = 31 * D; m.cash = 0; m.others[0].tools.light = 2;
+  G.tick(m, G.HOUR); assert.strictEqual(G.placeCount(m), 1, 'shack lost'); assert.strictEqual(m.placeId, apt, 'still at the apartment');
+  assert(m.tools.light >= 2 && m.workers[0].at === apt && m.rent.owed >= 500, 'gear, crew and debt carried over'); assert(m.log.some((l) => /EVICTED/.test(l.msg)));
+  // evicted from the place you're at: you land at another one
+  m.listings = [{ type: 1, name: 'One-bed apartment · 3 Oak Dr', cost: 100, rentMonth: 1300, pots: 5, crew: 1, expires: G.HOUR }]; m.cash = 100; m.rent.owed = 0;
+  assert(G.moveTo(m, 0)); const oak = m.placeId; m.rent.owed = 900; m.rent.late = 31 * D; m.cash = 0;
+  G.tick(m, G.HOUR); assert(G.placeCount(m) === 1 && m.placeId === apt && m.rent.owed >= 900);
+  // raid: police hit the biggest grow; with other places you keep half your product
+  const z = G.newState(); z.cash = 1e5; z.prod.weed = 100; z.listings = [{ type: 2, name: 'House · 1 Mill Ln', cost: 100, rentMonth: 2000, pots: 10, crew: 2, expires: G.HOUR }];
+  assert(G.moveTo(z, 0)); z.pots = Array(4).fill(0).map(() => ({ state: 'empty', growth: 0, water: 0, health: 1 }));
+  z.workers = [{ name: 'A', role: 'grower', at: z.placeId, shift: 0 }, { name: 'B', role: 'grower', at: 1, shift: 0 }];
+  G.goPlace(z, 1); z.heat = 90; z.case = 99.99; G.tick(z, G.HOUR);
+  assert.strictEqual(z.stats.baseRaids, 1); assert(z.others[0].pots.length === 0, 'house raided'); assert(z.prod.weed >= 49 && z.prod.weed <= 51, 'half kept');
+  assert(z.workers.length === 1 && z.workers[0].name === 'B', 'only that place\'s grower arrested');
+  // v28 save gets one place
+  const o = G.newState(); o.v = 28; delete o.placeId; delete o.placeSeq; delete o.others; o.workers = [{ name: 'W', role: 'grower' }]; G.migrate(o);
+  assert(o.placeId === 1 && o.others.length === 0 && o.workers[0].at === 1 && G.placeCount(o) === 1);
+  console.log('ok places');
+}
 // base raid: rare, only after a bust at high heat, seizes everything at the base
 {
   const r = G.newState(); r.base = 2; r.cash = 1000; r.heat = 0;
