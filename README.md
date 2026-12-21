@@ -153,14 +153,14 @@ You can only sell to clients, and only when they ask. Each client runs on their 
 | Dealer | ounce, 2 oz, QP (112 g) | 2.5–5 days | 12 h | from 40 REP |
 | Wholesale | half pound, pound (454 g) | 5–10 days | 24 h | from 70 REP |
 
-  Districts tilt the odds (Docks: mostly users, no wholesale; Uptown: more regulars; Dark Web: mostly dealers and wholesale). **Dealers and wholesale buyers only take their full order.** 
+  Districts tilt the odds (Docks: mostly light users, no wholesale; Uptown: more heavy users; Dark Web: mostly dealers and wholesale). **Dealers and wholesale buyers only take their full order.** 
 - **Daytime hours (`HOURS`):** people text from 10:00 to midnight on your phone's clock. A text due overnight comes the next morning (each person a little later than 10:00), new clients also only reach out in the daytime, and patience doesn't run down overnight. Phone alerts are planned for those morning times too.
 - **Hand delivery (build 79):** selling takes your time like a chore: a trip there and back (`DISTRICTS[].tripMs` is the drive: Docks 20 min, Downtown 30, Uptown Club 40; times `RIDES[s.ride].mult`: on foot ×2 = 40 / 60 / 80 min, the only ride for now; vehicles are planned and will add entries to `RIDES`); the sale and its bust roll happen when you arrive. One at a time, so you can't do chores meanwhile; the client's patience doesn't run out while someone is on the way. Dark Web orders ship (instant). Runners go on foot. Cancel to turn back (the client keeps waiting).
 - **Ignore a request** and they give up until next time. **Ignore 3 in a row** and they find another dealer.
 - **New clients find you on their own:** the first after about 30 minutes; while you have fewer than 8 (not counting dealers and wholesale) someone new comes at least every 1.25 h (`fewWalkInMs`); otherwise about every 3 h at base (`walkInMs`), adjusted then based on REP and how much you've been selling (word of mouth: each sale adds buzz that fades by half every 3 days). Selling nothing at 50 REP: about every 12 hours; selling steadily: every 2–3 hours; faster with high REP. Stock doesn't matter: they come for what you say you sell.
 - **No going out looking:** clients only come by word of mouth (walk-ins and referrals).
 - **Referrals:** selling good product (80%+ purity) has a 30% chance the client sends you a friend in the same district.
-- **How many clients:** REP sets two caps: users and regulars (5 at 0 REP, 21 at 50, 38 at 100) and **big buyers** (dealers and wholesale) in their own slots (none under 40 REP, 2 at 50, 7 at 100), so small buyers never crowd out big ones. Clients you keep missing leave.
+- **How many clients:** REP sets two caps: light and heavy users (5 at 0 REP, 21 at 50, 38 at 100) and **big buyers** (dealers and wholesale) in their own slots (none under 40 REP, 2 at 50, 7 at 100), so small buyers never crowd out big ones. Clients you keep missing leave.
 - Client timers keep running while the app is closed.
 - **Names:** every client, worker and plug is a man or a woman (`sex: m/f`, half and half) with a matching first name (~150 male, ~115 female, plus ~25 unisex names used for either) and one of ~260 last names; about a third also go by a nickname (~120 for anyone, plus a few that only fit men or women). Game text uses he/she for them (`pro(c)`). Saves from before build 61 get a gender from the first name. A full name is never used twice in a save, even after that person dies, leaves or is blocked; nicknames are unique among the people you currently know.
 
@@ -181,7 +181,7 @@ Deliveries are on foot by default (`FOOT`, ×2 the drive: 40 / 60 / 80 min). Veh
 |---|---|---|---|---|
 | The Docks | 1.0× (~$10/g) | 6% | mostly users | start |
 | Downtown | 1.4× | 12% | mixed | start |
-| Uptown Club | 2.0× | 20% | more regulars | start |
+| Uptown Club | 2.0× | 20% | more heavy users | start |
 | Dark Web Market | 1.7× | 10% | mostly dealers and wholesale | $5,000 earned + a laptop |
 
 At 50 heat the undercover share doubles.
@@ -295,7 +295,7 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 - The game was renamed from "Back Room" to Burner in build 31. Internal ids keep the old name on purpose: the app id `com.backroom.game` and signing key (so the new APK installs over the old one) and the save key `backroom-save` (so saves carry over).
 
 ## Status / where we left off
-- Current build: **94** (see `NOTES` in `src/version.js` for per-build changes).
+- Current build: **95** (see `NOTES` in `src/version.js` for per-build changes).
 - Tests pass (`node test.js`). Every feature is checked in headless Chromium at Nothing Phone 2 size (412×915) with touch: every app, grow room, clients, the ☰ menu and the update flow, no console errors.
 - The owner has the APK installed. It loads the GitHub Pages site and updates itself (menu / auto-update), so the APK only needs reinstalling for `android/` changes.
 - Not yet played start to finish in real time: the real-clock timings (7-day grow, clients every few days, monthly bills) need real playtesting.

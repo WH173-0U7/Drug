@@ -550,8 +550,8 @@
     // Real-clock buying habits: a user re-ups every 12 h to 2 days, a regular every 2-5 days, dealers and
     // wholesale buyers every week or two. Patience = how long they wait for an answer to a text.
     tiers: {
-      user:      { name: 'User',      qty: [1, 2, 3.5],    returnMs: [6 * 3600000, 24 * 3600000],      patienceMs: 4 * 3600000, cop: 1 },
-      regular:   { name: 'Regular',   qty: [3.5, 7, 14],   returnMs: [24 * 3600000, 2.5 * 24 * 3600000],   patienceMs: 6 * 3600000, cop: 1 },
+      user:      { name: 'Light user',      qty: [1, 2, 3.5],    returnMs: [6 * 3600000, 24 * 3600000],      patienceMs: 4 * 3600000, cop: 1 },
+      regular:   { name: 'Heavy user',   qty: [3.5, 7, 14],   returnMs: [24 * 3600000, 2.5 * 24 * 3600000],   patienceMs: 6 * 3600000, cop: 1 },
       dealer:    { name: 'Dealer',    qty: [28, 56, 112],  returnMs: [2.5 * 24 * 3600000, 5 * 24 * 3600000],  patienceMs: 12 * 3600000, cop: 1.5 },
       wholesale: { name: 'Wholesale', qty: [227, 454],     returnMs: [5 * 24 * 3600000, 10 * 24 * 3600000], patienceMs: 24 * 3600000, cop: 2 },
     },
