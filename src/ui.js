@@ -666,8 +666,6 @@
   function render() {
     $('cash').textContent = money(s.cash);
     $('bank').textContent = money(s.bank || 0);
-    const clk = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M/i, '');
-    if ($('clock').textContent !== clk) $('clock').textContent = clk;
     $('heat').textContent = Math.round(s.heat);
     $('heat').className = s.heat >= 80 ? 'hot' : s.heat >= 50 ? 'warm' : '';
     $('rep').textContent = Math.round(s.rep);
@@ -1158,9 +1156,8 @@
     if (document.hidden) { save(); scheduleAlerts(); } else { clearAlerts(); G.catchUp(s, Date.now()); last = Date.now(); render(); checkForUpdate('resume'); }
   });
 
-  // Full screen (the Android app, or an installed web app): the game shows its own status strip.
+  // Full screen (the Android app, or an installed web app): no phone status bar above the game.
   try { if (/; wv\)/.test(navigator.userAgent) || window.BurnerHaptics || matchMedia('(display-mode: fullscreen)').matches) document.body.classList.add('immersive'); } catch (e) {}
-  try { if (navigator.getBattery) navigator.getBattery().then((B) => { const f = () => { $('batlvl').style.width = Math.max(8, Math.round(B.level * 100)) + '%'; }; f(); B.addEventListener('levelchange', f); }); } catch (e) {}
   clearAlerts();
   render();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });

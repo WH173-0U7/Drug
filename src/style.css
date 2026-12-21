@@ -308,14 +308,7 @@ main{overflow-x:hidden;padding-bottom:16px}
 
 /* The phone's own status strip (only full screen, where the real one is hidden) and nav bar */
 :root{--navh:calc(48px + env(safe-area-inset-bottom))}
-#sbar{display:none}
-body.immersive #sbar{display:flex;justify-content:space-between;align-items:center;padding:calc(5px + env(safe-area-inset-top)) 16px 1px;background:var(--panel);font:600 12px system-ui,sans-serif;color:var(--txt);font-variant-numeric:tabular-nums}
-body.immersive header{padding-top:4px}
-#sbar .r{display:flex;align-items:center;gap:6px;font-size:11px}
-#sbar svg{width:15px;height:11px;fill:currentColor}
-#sbar .bat{position:relative;width:22px;height:11px;border:1.5px solid currentColor;border-radius:3px;opacity:.9}
-#sbar .bat::after{content:"";position:absolute;right:-4px;top:2.5px;width:2px;height:3px;background:currentColor;border-radius:0 1px 1px 0}
-#sbar .bat i{position:absolute;left:1px;top:1px;bottom:1px;width:70%;background:currentColor;border-radius:1px}
+body.immersive header{padding-top:6px}
 #navbar{flex:none;position:relative;z-index:12;display:flex;justify-content:space-around;align-items:center;height:var(--navh);padding-bottom:env(safe-area-inset-bottom);background:var(--panel);border-top:1px solid var(--line)}
 #navbar button{background:none;border:0;width:72px;height:40px;border-radius:20px;display:grid;place-items:center;color:var(--dim);padding:0}
 #navbar button:active{background:var(--panel2);color:var(--txt)}
@@ -324,7 +317,6 @@ body.immersive header{padding-top:4px}
 
 /* Heads-up text notification, like the phone's own */
 #textpop{flex-direction:column;align-items:stretch;gap:1px;padding:10px 14px 11px;border-radius:20px}
-body.immersive #textpop{top:calc(26px + env(safe-area-inset-top))}
 #textpop .hu{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--dim);margin-bottom:3px}
 #textpop .hu .ai{width:18px;height:18px;border-radius:6px;display:grid;place-items:center;font-size:10px;background:linear-gradient(145deg,#3ddc97,#1c8f5d)}
 #textpop b{font-size:14px}
