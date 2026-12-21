@@ -113,10 +113,26 @@
   const PLUG_CHAT = '@plug';
   const plugAvatar = () => `<span class="av plug" style="--h:${hue(s.plug.name)}">${s.plug.name.split(' ').map((w) => w[0]).slice(0, 2).join('')}</span>`;
   // Your plug: a text thread. Ask what they've got, ask about deals, or text an order (product + how many).
+  // A text thread like a phone's: a day line when the day changes, the time on each bubble,
+  // and back-to-back texts from the same side grouped (tighter corners).
+  const tod = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).toLowerCase();
+  function dayName(t) {
+    const d = new Date(t), now = new Date(s.now || Date.now()), day = (x) => Math.floor((x.getTime() - x.getTimezoneOffset() * 60000) / 864e5), n = day(now) - day(d);
+    return n <= 0 ? 'Today' : n === 1 ? 'Yesterday' : n < 7 ? d.toLocaleDateString([], { weekday: 'long' }) : d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+  }
+  function threadHtml(msgs) {
+    let h = '<div class="thread">', lastDay = '';
+    (msgs || []).forEach((m, i, a) => {
+      const dn = dayName(m.t); if (dn !== lastDay) { lastDay = dn; h += `<div class="day">${dn}</div>`; }
+      const prev = a[i - 1], next = a[i + 1], same = (x) => x && !!x.me === !!m.me && dayName(x.t) === dn;
+      h += `<div class="bub ${m.me ? 'me' : ''} ${same(prev) ? 'cont' : ''} ${same(next) ? 'more' : ''}">${m.text}<i>${tod(m.t)}</i></div>`;
+    });
+    return h + '</div>';
+  }
   function plugView() {
     const P = s.plug; P.unread = false;
     let h = `<div class="chathead"><button class="back" data-chat="">‹</button>${plugAvatar()}<div class="main"><b>${P.name}${P.nick ? ` <em>“${P.nick}”</em>` : ''}</b><span class="sub">${P.phone} · <span class="tier">Plug</span> · <span class="mood m-${G.plugMood(s).toLowerCase()}">${G.plugMood(s)}</span></span></div></div>`;
-    h += '<div class="thread">' + (P.msgs || []).map((m) => `<div class="bub ${m.me ? 'me' : ''}">${m.text}<i>${ago(m.t)}</i></div>`).join('') + '</div>';
+    h += threadHtml(P.msgs);
     const acts = [];
     P.orders.forEach((o, k) => acts.push(`<span class="due">📦 ${G.goods(o.item, o.qty)} · <span data-live="plug:${k}"></span></span>`));
     if (P.front) acts.push(`<div class="btns">${btn('data-front="1"', `Take the front · owe ${money(P.front.cost)}`)}${btn('data-front="0"', 'Nah', true, 'ghost')}</div>`);
@@ -145,7 +161,7 @@
       + (infoOpen ? `<div class="facts">${facts.map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('')}</div>` : `<span class="sub">${prefs(c)} · ${c.bought || 0} orders · ${money(c.spent || 0)} spent</span>`)
       + flags.map((f) => `<span class="flag">${f}</span>`).join('<br>') + '</div>';
     // The thread.
-    h += '<div class="thread">' + (c.msgs || []).map((m) => `<div class="bub ${m.me ? 'me' : ''}">${m.text}<i>${ago(m.t)}</i></div>`).join('') + '</div>';
+    h += threadHtml(c.msgs);
     // What you can do.
     const full = G.fullOnly(c), short = q < c.qty, acts = [];
     const mine = s.task && s.task.kind === 'deliver' && s.task.client === c.name, trip = G.tripMs(c, s), rideIcon = G.ride(s).icon;
@@ -155,7 +171,7 @@
     else if (c.want > 0 && q > 0) {
       const why = G.deliverBlock(s, k), how = trip ? `${rideIcon} ${Math.round(trip / 60000)} min` : '📦 ship';
       acts.push(full && short ? btn(`data-client="${k}"`, `Need ${amt(c.qty)} (have ${amt(q)})`, false)
-        : btn(`data-client="${k}"`, why === 'Busy' ? `Busy · finish what you're doing` : `${trip ? 'Deliver' : 'Send'} ${short ? amt(q) : G.amount(r, c.qty)} · ${money(G.orderPrice(s, c.d, q, r))} · ${how}`, !why));
+        : btn(`data-client="${k}"`, why === 'Busy' ? `Busy · finish what you're doing` : `${trip ? 'Deliver' : 'Send'} ${short ? amt(q) : G.amount(r, c.qty)}<small>${money(G.orderPrice(s, c.d, q, r))} · ${how}</small>`, !why, 'big'));
     }
     if (c.want > 0 && rk < 0 && !mine) {
       // Don't have it? Say so, or offer something else you've got (once per request).
@@ -659,6 +675,7 @@
     // Only rebuild the view when it changed: replacing buttons mid-press drops clicks.
     const html = (tab === 'phone' ? '' : appTop()) + busy() + views[tab]();
     document.body.classList.toggle('onhome', tab === 'phone');
+    document.body.classList.toggle('inchat', tab === 'msgs' && !!chatSel);
     const f = document.activeElement, typing = f && f.dataset && f.dataset.q && f.tagName === 'INPUT' && $('view').contains(f);
     if (html !== lastHtml && !typing) { $('view').innerHTML = html; lastHtml = html; }
     trackNav();
@@ -690,6 +707,7 @@
       else if (k === 'wtask' && s.workers[+i] && s.workers[+i].task) el.textContent = secs(s.workers[+i].task.remaining);
       else if (k === 'client' && s.clients[+i]) el.textContent = secs(s.clients[+i].want);
       else if (k === 'dry' && s.drying[+i]) el.textContent = secs(s.drying[+i].remaining);
+      else if (k === 'hhmm') { const v = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M/i, ''); if (el.textContent !== v) el.textContent = v; }
       else if (k === 'lawyerdue') el.textContent = secs(s.lawyerDue || 0);
       else if (k === 'listing' && s.listings && s.listings[+i]) el.textContent = secs(s.listings[+i].expires);
       else if (k === 'rentdue') el.textContent = secs(s.rent.due);
@@ -738,7 +756,9 @@
     if (s.low) rows.push(row('🤫', 'Lying low', 'no deals; heat cools 3× faster', go('scanner', 'Scanner', true)));
     const onShift = s.workers.filter((w) => w.shift > 0).length;
     if (onShift) rows.push(row('👷', `${pl(onShift, 'crew member')} on shift`, s.workers.filter((w) => w.shift > 0).map((w) => w.name).join(', '), go('crew', 'Crew', true)));
-    let h = `<div class="widget"><div class="wh"><span>Today</span><span>${G.city(s).name}</span></div>${rows.join('') || '<div class="trow quiet">All quiet. Nothing needs you right now.</div>'}</div>`;
+    const now = new Date();
+    let h = `<div class="lockclock"><b data-live="hhmm">${now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M/i, '')}</b><span>${now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })} · ${G.city(s).name}</span></div>`;
+    h += `<div class="widget"><div class="wh"><span>Today</span><span>${rows.length ? rows.length : ''}</span></div>${rows.join('') || '<div class="trow quiet">All quiet. Nothing needs you right now.</div>'}</div>`;
     h += `<div class="appgrid">${GRID.map(appIcon).join('')}</div>`;
     h += introHtml();
     return h + `<div class="dock">${DOCK.map(appIcon).join('')}</div>`;
@@ -771,7 +791,8 @@
     if (next !== tab) { chatSel = ''; infoOpen = false; }
     tab = next;
     const v = $('view');
-    v.classList.remove('opening'); void v.offsetWidth; v.classList.add('opening'); // restart the animation
+    v.classList.remove('opening', 'homing'); void v.offsetWidth; v.classList.add(tab === 'phone' ? 'homing' : 'opening'); // restart the animation
+    if (tab === 'phone') v.style.transformOrigin = '';
     v.scrollTop = 0;
   }
 
@@ -819,7 +840,7 @@
       return;
     }
     const ap = e.target.closest('[data-app],[data-home]');
-    if (ap) { setTab(ap.dataset.home ? 'phone' : ap.dataset.app); try { if (window.BurnerHaptics) window.BurnerHaptics.select(); } catch (err) {} render(); save(); return; }
+    if (ap) { if (ap.dataset.app) { const r = ap.getBoundingClientRect(), v = $('view').getBoundingClientRect(); $('view').style.transformOrigin = `${Math.round(r.left + r.width / 2 - v.left)}px ${Math.round(r.top + r.height / 2 - v.top)}px`; } setTab(ap.dataset.home ? 'phone' : ap.dataset.app); try { if (window.BurnerHaptics) window.BurnerHaptics.select(); } catch (err) {} render(); save(); return; }
     const sb = e.target.closest('[data-sub],[data-goto]');
     if (sb) {
       const [key, v] = (sb.dataset.sub || sb.dataset.goto).split(':');
@@ -928,7 +949,7 @@
     show.sort((a, b) => b.m.t - a.m.t);
     const f = show[0], name = f.id === PLUG_CHAT ? s.plug.name || 'Your plug' : (f.c.saved ? f.c.name : f.c.phone);
     const el = $('textpop'); el.hidden = false; el.dataset.pop = f.id;
-    el.innerHTML = `<b>💬 ${name}</b><span>${f.m.text}</span>${show.length > 1 ? `<i>+${show.length - 1} more</i>` : ''}`;
+    el.innerHTML = `<div class="hu"><span class="ai">💬</span>Messages · now${show.length > 1 ? ` · +${show.length - 1} more` : ''}</div><b>${name}</b><span>${f.m.text}</span>`;
     el.classList.remove('in'); void el.offsetWidth; el.classList.add('in');
     try { if (window.BurnerHaptics) window.BurnerHaptics.select(); else if (navigator.vibrate) navigator.vibrate(25); } catch (err) {}
     clearTimeout(popTimer); popTimer = setTimeout(() => { el.hidden = true; }, 5000);
