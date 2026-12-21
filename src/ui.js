@@ -136,7 +136,7 @@
     // What you can do.
     const full = G.fullOnly(c), short = q < c.qty, acts = [];
     const mine = s.task && s.task.kind === 'deliver' && s.task.client === c.name, trip = G.tripMs(c, s), rideIcon = G.ride(s).icon;
-    if (rk >= 0) acts.push(`<span class="crew">🚶 ${s.workers[rk].name} is on the way · <span data-live="wtask:${rk}"></span></span>`);
+    if (rk >= 0) acts.push(`<span class="crew">${G.ride(s, s.workers[rk].name).icon} ${s.workers[rk].name} is on the way · <span data-live="wtask:${rk}"></span></span>`);
     else if (mine) acts.push(`<span class="crew">${rideIcon} You're on the way · <span data-live="tasktime"></span></span>`);
     else if (c.want > 0 && q > 0 && s.low) acts.push(btn('data-goto="home:base"', 'Lying low · no deals', false));
     else if (c.want > 0 && q > 0) {
@@ -381,6 +381,28 @@
   }
 
   // ---- Shop, by what the gear is for ----
+  // Shop › Dealing › Vehicles: what you own (who drives it, its bills) and the lot. Real models, roughly real prices.
+  function vehiclesHtml() {
+    const mins = (m) => ['docks', 'downtown', 'uptown'].map((d) => Math.round(G.DISTRICTS[d].tripMs * m / 60000)).join(' / ');
+    const runners = s.workers.filter((w) => w.role === 'runner'), cars = s.cars || [];
+    let b = '<div class="list">';
+    for (const car of cars) {
+      const V = G.VEHICLES[car.model], here = car.city === s.cityId, key = 'car' + car.id;
+      const state = car.owed > 0 ? `<span class="warn">Off the road: owes ${money(car.owed)}</span>` : car.shop > 0 ? `<span class="warn">In the shop · ${hm(car.shop)}</span>` : '';
+      const who = here ? `<select class="pick" data-cardrv="${car.id}"><option value="">Parked</option><option value="me" ${car.driver === 'me' ? 'selected' : ''}>You drive</option>${runners.map((w) => `<option value="${w.name}" ${car.driver === w.name ? 'selected' : ''}>${w.name} drives</option>`).join('')}</select>` : `<span class="dim">In ${G.CITIES[car.city].name}</span>`;
+      const sell = here ? btn(`data-sellcar="${car.id}"`, sellSel === key ? `Sure? ${money(G.carResale(car))}` : `Sell ${money(G.carResale(car))}`, true, sellSel === key ? 'danger sm' : 'ghost sm') : '';
+      b += item(`${V.icon} ${V.name}`, `${G.carMonth(V) ? `${money(G.carMonth(V))}/mo insurance, registration & upkeep` : 'no monthly costs'}${V.mpg ? ` · ${V.mpg} mpg` : ''} · ${Math.round((V.miles + (car.driven || 0))).toLocaleString()} mi${state ? '<br>' + state : ''}`, `<div class="btns col">${who}${sell}</div>`);
+    }
+    if (!cars.length) b += `<p class="empty">You deliver on foot: ${mins(G.FOOT.mult)} min there and back. A ride cuts that. Bills come from the bank, then cash; gas is paid each trip. Give a runner a vehicle and their trips speed up too.</p>`;
+    b += '</div>' + label('For sale') + '<div class="list">';
+    for (const id in G.VEHICLES) {
+      const V = G.VEHICLES[id], why = G.buyCarBlock(s, id), key = 'buycar' + id;
+      b += item(`${V.icon} ${V.name}`, `${money(V.price)} · trips ${mins(V.mult)} min · ${G.carMonth(V) ? `${money(G.carMonth(V))}/mo (insurance ${money(V.ins)}, registration ${money(V.reg)}, upkeep ${money(V.maint)})` : `upkeep ${money(V.maint)}/mo`}${V.mpg ? ` · ${V.mpg} mpg, ~${money(G.gasCost(V, G.tripMiles({ d: 'downtown' })))} gas a Downtown trip` : ''}<br>${V.desc}`,
+        btn(`data-buycar="${id}"`, buySel === key ? `Sure? ${money(V.price)}` : why || `Buy ${money(V.price)}`, !why, buySel === key ? 'danger sm' : 'ghost sm'));
+    }
+    const me = G.carFor(s, 'me');
+    return fold('shop:Vehicles', 'Vehicles', b + '</div>', false, `<span>${cars.length ? `${cars.length} owned · ` : ''}${me ? G.VEHICLES[me.model].icon + ' driving' : '🚶 on foot'}</span>`);
+  }
   const SHOP = {
     grow: [['Essentials', ['pot', 'soil', 'seedsnote', 'can', 'timer']], ['Lights & climate', ['light', 'fan', 'tent', 'ac', 'co2']], ['Plant care', ['hygro', 'ph', 'nutes']]],
     harvest: [['Cutting', ['scissors', 'trimmer']], ['Drying & curing', ['rack', 'dehum', 'jars', 'sealer']]],
@@ -468,6 +490,7 @@
         const gear = fit.filter((id) => id in G.TOOLS), owned = gear.filter((id) => +s.tools[id] > 0).length;
         if (fit.length) h += fold(`shop:${name}`, name, '<div class="list">' + fit.map(row).join('') + '</div>', n === 0, `<span>${gear.length ? `${owned}/${gear.length} owned` : `${fit.length} items`}</span>`);
       });
+      if (sub.shop === 'dealing') h += vehiclesHtml();
       if (later.length) h += fold('shop:later', 'Needs a bigger place', '<div class="list">' + later.map(tool).join('') + '</div>', false, `<span>${later.length}</span>`);
       return h;
     },
@@ -584,7 +607,7 @@
       sec('help:sell', 'Selling', [
         `<b>Plug</b> (pinned in Clients › Chats): your supplier, a contact you text. Ask what they've got and about deals, then text an order (Adderall and seeds at first; Xanax at REP 55, LSD at 60, MDMA at 65); you pay up front and it's dropped off in 2–4 h. Your first order of something adds it to what you're selling. Something to sell while your weed grows.`,
         `<b>Clients:</b> they text when they want something, between 10 am and midnight (users every 6 h to a day, regulars every day or two, big buyers every few days) and wait a few hours for your answer. Most only want one product, and they only ask for what you're selling (switch it in Drugs › Stock). Out of it? Tell them, or offer something else: they'll check back later. New numbers are unknown until you deal with them; then you can save the contact (only saved contacts can be hired). Tap <b>i</b> in a chat for their profile. Ignore 3 times and they leave. New people reach out faster the more you sell and the higher your REP; REP caps how many you can have.`,
-        `<b>Delivering</b> takes your time: you go there and back on foot (40, 60 or 80 min depending on the neighborhood: walking and the odd bus; vehicles will speed this up later) and the sale happens when you arrive. One trip at a time and no chores meanwhile; they wait for you once you're on the way. Dark web orders ship instantly. Runners make trips for you.`,
+        `<b>Delivering</b> takes your time: you go there and back on foot (40, 60 or 80 min depending on the neighborhood: walking and the odd bus). A vehicle (Shop › Dealing › Vehicles) cuts that; it costs gas each trip plus monthly insurance, registration and upkeep, and older ones break down. The sale happens when you arrive. One trip at a time and no chores meanwhile; they wait for you once you're on the way. Dark web orders ship instantly. Runners make trips for you (on foot, unless you hand them a vehicle).`,
         `<b>Cities</b>: you start in Columbus. More real cities open with REP (Home › Property › Cities). Each has its own neighborhoods, clients, plug, police heat, street prices and rent. You can rent or buy places in any open city from anywhere, then fly there (a few hours and a ticket). Your cash, product and supplies stay in the city you leave them in: pack a little in the Flight bag (cash over $10k can get seized at the airport, and packed product can get you busted), or move money through the <b>Bank</b> (Home), which works in every city and pays your bills. Crew and REP come with you; clients and heat in other cities wait until you're back.`,
         `<b>Buyers</b> are users, regulars, dealers or wholesale, and never change. Dealers come from 40 REP and wholesale from 70 REP (more on the dark web, which needs a laptop), and only if you can supply them. Big buyers get their own slots. Bigger orders, lower price per gram.`,
         `<b>Market:</b> sometimes a drug dries up in town (drought: street price up, your plug charges more and caps orders) or floods in (cheap everywhere). Lasts 2–5 days; shown in Drugs › Stock.`]),
@@ -789,6 +812,8 @@
     const bk = e.target.closest('[data-bank]'); if (bk) { const n = +qin.bankn; if (bk.dataset.bank === 'in') G.deposit(s, Math.min(n, s.cash)); else G.withdraw(s, Math.min(n, s.bank || 0)); render(); save(); return; }
     const bw = e.target.closest('[data-browse]'); if (bw) { G.startTask(s, 'browse', qin.bcity || s.cityId); render(); save(); return; }
     const lw = e.target.closest('[data-lawyer]'); if (lw) { G.hireLawyer(s, +qin.lawyer); render(); save(); return; }
+    const bc = e.target.closest('[data-buycar]'); if (bc) { const k = 'buycar' + bc.dataset.buycar; if (buySel === k) { G.buyCar(s, bc.dataset.buycar); buySel = ''; } else buySel = k; render(); save(); return; }
+    const sc = e.target.closest('[data-sellcar]'); if (sc) { const k = 'car' + sc.dataset.sellcar; if (sellSel === k) { G.sellCar(s, +sc.dataset.sellcar); sellSel = ''; } else sellSel = k; render(); save(); return; }
     const bp = e.target.closest('[data-buyplace],[data-buylist]');
     if (bp) { const pl = bp.dataset.buyplace, k = pl != null ? 'own' + pl : 'L' + bp.dataset.buylist;
       if (buySel === k) { if (pl != null) G.buyPlace(s, +pl); else G.buyListing(s, +bp.dataset.buylist); buySel = ''; } else buySel = k; render(); save(); return; }
@@ -978,6 +1003,7 @@
     window.Theme.set({ [k]: e.target.value });
   });
   document.addEventListener('change', (e) => { if (e.target.dataset && e.target.dataset.themepick) renderUpdate(); });
+  document.addEventListener('change', (e) => { const id = e.target.dataset && e.target.dataset.cardrv; if (id) { G.assignCar(s, +id, e.target.value); render(); save(); } });
 
   // ---- Android back button ----
   // The app's back button (and the browser's) goes back one step in the game instead of closing it:

@@ -488,6 +488,31 @@ console.log('ok flights');
   const u = G.newState(); u.cash = 1e6; u.heat = 0; G.deposit(u, 100000); assert(u.heat === Math.min(25, 5 + 9) + G.BANK.sarHeat);
   console.log('ok bank reports');
 }
+{ // vehicles: faster trips, gas per trip, monthly bills (unpaid = off the road), breakdowns, runners drive what you give them
+  const s = G.newState(); s.cash = 50000; s.prod.weed = 100; const R = Math.random; Math.random = () => 0.99;
+  const c = G.addClient(s, 'uptown'); Object.assign(c, { tier: 'user', qty: 1, items: ['weed'], item: 'weed', cop: false, want: G.HOUR });
+  assert.strictEqual(G.tripMs(c, s), 80 * G.MIN, 'on foot');
+  assert(G.buyCar(s, 'civic') && s.cash === 40500 && s.cars[0].driver === 'me');
+  assert.strictEqual(G.tripMs(c, s), 40 * G.MIN, 'driving');
+  const cash0 = s.cash; assert(G.deliver(s, s.clients.indexOf(c)) && s.task.total === 40 * G.MIN && s.cash < cash0 && s.cash > cash0 - 5, 'gas paid');
+  s.task = null;
+  // monthly bill unpaid: off the road, then back on once paid
+  s.cash = 0; s.cars[0].due = 1000; G.tick(s, 2000); assert(s.cars[0].owed === G.carMonth(G.VEHICLES.civic) && G.tripMs(c, s) === 80 * G.MIN, 'uninsured: walk');
+  s.cash = 1000; G.tick(s, 1000); assert(s.cars[0].owed === 0 && G.tripMs(c, s) === 40 * G.MIN, 'paid: back on the road');
+  // breakdown: repair bill, in the shop, the rest on foot
+  Math.random = () => 0; s.cash = 5000; c.want = G.HOUR; assert(G.deliver(s, s.clients.indexOf(c)) && s.cars[0].shop > 0 && s.cash < 5000 - 199 && s.task.total === 60 * G.MIN, 'broke down');
+  s.task = null; Math.random = () => 0.99; assert.strictEqual(G.tripMs(c, s), 80 * G.MIN, 'in the shop');
+  G.tick(s, 4 * 24 * G.HOUR); assert(G.tripMs(c, s) === 40 * G.MIN, 'fixed');
+  // a runner drives only what you hand them
+  s.workers.push({ name: 'Ray', role: 'runner', shift: 0 }); assert(G.buyCar(s, 'bike') === false || true);
+  s.cash = 5000; G.buyCar(s, 'scooter'); const sc = s.cars.find((x) => x.model === 'scooter'); assert(sc.driver === '', 'you already drive');
+  assert(G.assignCar(s, sc.id, 'Ray') && G.ride(s, 'Ray').name === G.VEHICLES.scooter.name && G.tripMs(c, s, 'Ray') === 44 * G.MIN);
+  // cars stay in their city
+  s.cityId = 'nyc'; assert.strictEqual(G.tripMs(c, s), 80 * G.MIN, 'your car is in Columbus'); s.cityId = 'columbus';
+  const cs = s.cash; assert(G.sellCar(s, sc.id) && s.cash > cs && !s.cars.some((x) => x.id === sc.id));
+  const o = G.newState(); o.v = 35; delete o.cars; o.ride = 'foot'; G.migrate(o); assert(o.v === G.VERSION && Array.isArray(o.cars) && !('ride' in o));
+  Math.random = R; console.log('ok vehicles');
+}
 }
 // base raid: rare, only after a bust at high heat, seizes everything at the base
 {

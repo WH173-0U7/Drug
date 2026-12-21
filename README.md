@@ -167,6 +167,9 @@ Some new clients are **undercover cops**. A cop **builds a case**: 15% chance th
 - Hiring a cop as crew = instant bust.
 - Share of new clients who are cops = district base × (1 + heat ÷ 50), max 60%.
 
+### Vehicles (Shop › Dealing › Vehicles)
+Deliveries are on foot by default (`FOOT`, ×2 the drive: 40 / 60 / 80 min). Vehicles are real models at roughly real 2026 US prices (`VEHICLES`): used Schwinn bike $250 (×1.4), Rad Power RadCity 5 e-bike $1,700 (×1.2), Honda Metropolitan 50cc $2,900 (×1.1), Honda Rebel 500 $6,800 (×0.95), 2012 Honda Civic $9,500, 2015 Ford F-150 $21,000, 2026 Toyota Camry Hybrid $30,000, 2026 Toyota RAV4 Hybrid $34,000, 2026 BMW 5 Series $60,000 (cars ×1: in city traffic they're all about as fast; better ones break down less and cost less to fix). Each vehicle is parked in the city you bought it in (`s.cars`: model, city, driver, miles driven, monthly due, owed, shop time) and has a driver: you, a runner you hand the keys to, or nobody (runners walk otherwise). Costs: gas paid each trip from the bank, then cash (trip miles = drive time × 20 mph, $3.20/gal, premium ×1.2); a monthly bill of insurance + registration + upkeep (bikes: upkeep only); unpaid bills keep it off the road (uninsured) until paid. Breakdowns: per trip `fail` × (1 + total miles / 100k) (used cars start with miles): a repair bill in the model's range, 1–3 days in the shop, and the rest of that trip on foot. Selling back: 75% (new) or 80% (used) of the price, less for miles driven. Real brand names are used with the owner's OK; rename before any store release.
+
 ### Districts
 | District | Price multiplier | Undercover share of new clients | Buyers | Unlocks at |
 |---|---|---|---|---|
@@ -223,15 +226,15 @@ Your current chore shows at the top with **Cancel** (**Leave early** for the day
 A hiding spot at your place, measured in liters: shack 2 L, apartment 5 L, house 15 L, warehouse 60 L, farmhouse 200 L (`BASES[].stash`), and each Hidden Stash upgrade level adds that again. Space per unit (`STASH_L`): weed 0.02 L/g, a pill or tab 0.5 ml, cash 0.055 L per $1,000. Drugs and cash in it (`s.stash`) are safe from busts and base raids (which also don't find the upgrade), but can't be sold or spent until taken out. Bills are paid from cash on hand only: take stashed money out yourself to cover them (the bill text reminds you when there is some). Moving or getting evicted somewhere smaller brings what doesn't fit back out (`stashFit`).
 
 ### Reputation (REP, 0 to 100)
-- Each sale of product above 60% purity raises REP (+0.8 for pure weed), below 60% lowers it.
+- Each sale of product above 60% purity raises REP, below 60% lowers it: ((purity − 0.5 for weed, 0.6 for pills) × 2 × `REP_K` 0.008), so pure weed gives +0.008 a sale.
 - Higher REP means higher prices (up to 1.3×), but above 80 REP it also raises heat over time.
-- REP gains slow down the higher it gets (above 50, each sale's gain × ((100 − REP) ÷ 50)^1.5): a steady weed seller reaches about 60–75 in a month; 90+ takes a long time.
+- **The game is meant to take many months of real time (owner's request).** REP gains slow down the higher it gets (above 50, each sale's gain × ((100 − REP) ÷ 50)^1.5). A busy seller (~25 good sales a day) reaches about 55 in a month (Xanax, Atlanta), 60 in two, 70 in ~5 months, 75 in ~8, 80 in ~a year, 90 in ~2 years. Sickness costs 1 REP, a death 10.
 
 ### Heat (0 to 100): only a few sources, on purpose
 1. **Busts:** only when you sell to an undercover cop (never from time or heat alone). You lose that deal's product and get no payment, pay a fine of $200 + the deal's value (from cash on hand, never more than you have), and heat +20. **Nothing at home is touched.** Smell-Proof Bags make each risky sale 20% less likely to end in a bust. A runner who gets caught is arrested instead (you lose the deal, heat +10, no fine). Hiring an undercover cop: heat +20 and the police case jumps to 60.
    - **Raids come from a police case** (`CASE`), not from busts: while heat is over 50 the case grows by (heat − 50) × 0.085 per real hour (up to 30% slower with Carbon Filters), and cools 1.5/hour under 50. Signs at 25 / 50 / 75 (Home › Heat & cops shows Quiet / Being watched / Under investigation / Raid coming). At 100 they raid your **biggest grow** (most pots): that place's plants, pots, drying buds, equipment and upgrades (except the Hidden Stash) are seized, plus your product and supplies (all of them with one place, half with several); that place's growers are arrested; heat ≥ 80, case resets. The secret stash, cash, clients and runners are kept. A case never completes while you're away (it waits at 99.9). At heat 90 a raid takes about a day.
 2. **High reputation:** above 80 REP, a big name keeps heat at a floor of (REP − 80) × 3, max 60, minus 5 per Lawyer level. Heat creeps up to that floor at (REP − 80) × 0.6 per real hour and cools back down to it, never below. REP alone can't push heat past 60, so base raids need busts on top of a big name.
-3. **Deaths** from bad filler: +35 heat and −25 REP. (Can't happen right now, since weed can't be cut.)
+3. **Deaths** from bad filler: +35 heat and −10 REP. (Can't happen right now, since weed can't be cut.)
 4. **Bank reports** (Home › Bank): cash deposits over $10k in a day (CTR) or suspicious patterns (SAR). See Cities › Bank.
 
 Selling volume adds no heat. Heat cools by 3 per real hour (+2 per Lawyer level) down to the REP floor, three times as fast while **lying low** (Home › Heat & cops: no deals by you or runners until you switch it off). The bribe event also cools it.
@@ -286,7 +289,7 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 - The game was renamed from "Back Room" to Burner in build 31. Internal ids keep the old name on purpose: the app id `com.backroom.game` and signing key (so the new APK installs over the old one) and the save key `backroom-save` (so saves carry over).
 
 ## Status / where we left off
-- Current build: **84** (see `NOTES` in `src/version.js` for per-build changes).
+- Current build: **85** (see `NOTES` in `src/version.js` for per-build changes).
 - Tests pass (`node test.js`). Every feature is checked in headless Chromium at Nothing Phone 2 size (412×915) with touch: 4 tabs, swiping, grow room, clients, the ☰ menu and the update flow, no console errors.
 - The owner has the APK installed. It loads the GitHub Pages site and updates itself (menu / auto-update), so the APK only needs reinstalling for `android/` changes.
 - Not yet played start to finish in real time: the real-clock timings (7-day grow, clients every few days, monthly bills) need real playtesting.
@@ -294,9 +297,7 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 **Back button:** Android's back (and the browser's) goes back one step in the game: closes the menu, the away card or an open chat, then returns to the previous screen, then Home; on Home it says "Press back again to exit". It works through browser history (`goBack`/`trackNav` in src/ui.js), so the APK needed no change: it already goes back in the page while there is history.
 
 ## Next ideas
-- **Vehicles** (owner's plan, not built yet): buy rides to cut delivery times (`RIDES`, `s.ride`; everyone is on foot for now), with more content around them later.
-  - **Runners can use them** only if you supply one: a vehicle assigned to a runner is theirs while they work, and their trips use its speed (until then runners walk).
-  - **Owning one costs money like a real car:** monthly insurance, gas per trip (by distance), and maintenance (regular service plus repairs as it ages or racks up miles). Probably registration too. All billed through the normal bills (bank first, then cash).
+- **Vehicles, more:** theft, parking, impounds, cargo space, a dealer's lot that changes.
 - **Cities:** more cities, city-specific events, moving crew between cities.
 - Playtest on the phone and tune timings and prices.
 - Grow ideas: seed strains with different yield/quality, nutrients, a second grow room, making buying supplies take time too.

@@ -1,6 +1,6 @@
 // Game logic (no DOM here, so it can be tested in Node).
 (function (root) {
-  const VERSION = 35; // older saves are migrated, not wiped (see migrate)
+  const VERSION = 36; // older saves are migrated, not wiped (see migrate)
   // Everything runs on the real clock (no in-game days).
   const MIN = 60000, HOUR = 60 * MIN;
   const MARKET_MS = 10 * MIN;            // prices, demand and story events refresh this often
@@ -714,8 +714,8 @@
     real: { adderall: { color: 'orange', shape: 'round' }, xanax: { color: 'white', shape: 'bar' } }, // what the genuine pill looks like
     drugs: ['adderall', 'xanax'],
     sickBack: 3,     // a client who got sick waits this many times longer before texting again
-    sickRep: 3,      // REP lost when someone gets sick
-    deathShare: 1 / 12, // of the people who get sick, this many die (heat +35, REP -25)
+    sickRep: 1,      // REP lost when someone gets sick
+    deathShare: 1 / 12, // of the people who get sick, this many die (heat +35, REP -10)
     provenSold: 50,  // pills sold from a recipe with nobody getting sick: it's proven
   };
   // Mix new units into a product's pool: strength (purity), risk per unit (taint) and look are averaged.
@@ -826,7 +826,7 @@
     s.stats.sick = (s.stats.sick || 0) + 1;
     const nm = buyer ? who(buyer) : 'A customer';
     if (Math.random() < PRESS.deathShare) {
-      s.rep = Math.max(0, s.rep - 25); s.heat = Math.min(100, s.heat + 35); s.stats.deaths = (s.stats.deaths || 0) + 1;
+      s.rep = Math.max(0, s.rep - 10); s.heat = Math.min(100, s.heat + 35); s.stats.deaths = (s.stats.deaths || 0) + 1;
       if (buyer) { const i = s.clients.indexOf(buyer); if (i >= 0) s.clients.splice(i, 1); }
       say(s, `${nm} died after taking your ${PLUG[r] ? PLUG[r].name : r}. It made the news and the heat is on.`, 'heat');
       return;
@@ -1092,7 +1092,7 @@
 
   function newState() {
     const st = {
-      v: VERSION, placeId: 1, placeSeq: 1, others: [], cityId: 'columbus', city: 'columbus', cities: {}, cash: 200, bank: 0, bankLog: [], ride: 'foot', heat: 0, marketClock: 0, lastSeen: Date.now(), now: Date.now(),
+      v: VERSION, placeId: 1, placeSeq: 1, others: [], cityId: 'columbus', city: 'columbus', cities: {}, cash: 200, bank: 0, bankLog: [], cars: [], carSeq: 0, heat: 0, marketClock: 0, lastSeen: Date.now(), now: Date.now(),
       walkIn: 30 * MIN, // until the next client finds you on their own
       ing: { crop: 0, supplies: 0, precursors: 0, seeds: 0, pseeds: 0, soil: 0, bulk: 0, binder: 0, coat: 0, booster: 0, pbase: 0 },
       look: {}, brand: {}, recipes: [], recipeId: 0, // pressed pills: pool look, current design per drug, saved recipes
@@ -1285,6 +1285,7 @@
     }
     if (s.v === 33) { s.bankLog = []; s.v = 34; } // deposits are tracked for bank reports
     if (s.v === 34) { s.ride = 'foot'; s.v = 35; } // how you get around (vehicles later)
+    if (s.v === 35) { s.cars = []; s.carSeq = 0; delete s.ride; s.v = 36; } // vehicles
     // Repair: anything a save is missing (a crash mid-write, a field we forgot to migrate) comes from a fresh game.
     if (s.v === VERSION) {
       for (const k in n) {
@@ -1867,14 +1868,101 @@
   }
 
   // Hand delivery: you go there yourself, like a chore (one at a time). Dark web orders ship instead: instant.
-  // How you get around. DISTRICTS[].tripMs is the drive; on foot (walking plus the odd bus) takes twice as long.
-  // Vehicles (s.ride) will make deliveries faster; for now everyone is on foot. Runners go on foot too.
-  // Planned (README › Next ideas): runners use a vehicle only if you supply one; owning one costs insurance, gas and maintenance.
-  const RIDES = {
-    foot: { name: 'On foot', icon: '🚶', mult: 2 },
+  // ---- Getting around ----
+  // DISTRICTS[].tripMs is the drive there and back; on foot (walking plus the odd bus) takes twice as long.
+  // Vehicles (real models, roughly real 2026 US prices) cut that. Each one is parked in the city you bought it
+  // in and has a driver: you, a runner you hand the keys to, or nobody. Owning one costs like a real one:
+  // gas per trip (by distance), and a monthly bill for insurance, registration and maintenance. Unpaid bills
+  // keep it off the road (uninsured) until paid. Older, high-mileage vehicles break down more: a repair bill,
+  // a few days in the shop, and you walk the rest of that trip. In city traffic every car is about as fast.
+  const FOOT = { name: 'On foot', icon: '🚶', mult: 2 };
+  const RIDES = { foot: FOOT }; // kept for old callers
+  const GAS = 3.2, CITY_MPH = 20; // $ a gallon; average city driving speed (trip miles = drive time × this)
+  const VEHICLES = {
+    bike:    { name: 'Used Schwinn mountain bike', icon: '🚲', price: 250,   mult: 1.4,  mpg: 0,  ins: 0,   reg: 0,  maint: 10,  fix: [15, 60],    fail: 0.01,  miles: 0,      desc: 'Flat tires and a loose chain. No gas, no insurance.' },
+    ebike:   { name: 'Rad Power Bikes RadCity 5', icon: '🚲', price: 1700,  mult: 1.2,  mpg: 0,  ins: 0,   reg: 0,  maint: 15,  fix: [40, 250],   fail: 0.005, miles: 0,      desc: 'Pedal-assist e-bike. Charging costs pennies.' },
+    scooter: { name: 'Honda Metropolitan (50cc)', icon: '🛵', price: 2900,  mult: 1.1,  mpg: 100, ins: 20, reg: 5,  maint: 20,  fix: [80, 400],   fail: 0.005, miles: 0,      desc: 'A new 50cc scooter. Cheap to run, slow on big roads.' },
+    rebel:   { name: 'Honda Rebel 500',           icon: '🏍️', price: 6800,  mult: 0.95, mpg: 60, ins: 45,  reg: 10, maint: 40,  fix: [150, 900],  fail: 0.004, miles: 0,      desc: 'A new motorcycle. Slips through traffic.' },
+    civic:   { name: '2012 Honda Civic',          icon: '🚗', price: 9500,  mult: 1,    mpg: 32, ins: 150, reg: 15, maint: 80,  fix: [200, 1500], fail: 0.008, miles: 110000, desc: 'Used, 110k miles. Runs fine, until it doesn\'t.' },
+    f150:    { name: '2015 Ford F-150',           icon: '🛻', price: 21000, mult: 1,    mpg: 20, ins: 170, reg: 20, maint: 95,  fix: [250, 2500], fail: 0.006, miles: 90000,  desc: 'Used pickup, 90k miles. Thirsty.' },
+    camry:   { name: '2026 Toyota Camry Hybrid',  icon: '🚗', price: 30000, mult: 1,    mpg: 50, ins: 200, reg: 20, maint: 35,  fix: [150, 800],  fail: 0.002, miles: 0,      desc: 'New, under warranty. Barely sips gas.' },
+    rav4:    { name: '2026 Toyota RAV4 Hybrid',   icon: '🚙', price: 34000, mult: 1,    mpg: 40, ins: 205, reg: 25, maint: 40,  fix: [150, 900],  fail: 0.002, miles: 0,      desc: 'New compact SUV, under warranty.' },
+    bmw:     { name: '2026 BMW 5 Series',         icon: '🚘', price: 60000, mult: 1,    mpg: 28, ins: 300, reg: 40, maint: 130, fix: [400, 3000], fail: 0.003, miles: 0,      desc: 'New luxury sedan. Premium gas, pricey parts.', premium: true },
   };
-  const ride = (s) => RIDES[(s && s.ride) || 'foot'] || RIDES.foot;
-  const tripMs = (c, s) => Math.round((DISTRICTS[c.d].tripMs || 0) * ride(s).mult);
+  const carMonth = (V) => V.ins + V.reg + V.maint;
+  const carResale = (car) => Math.round(VEHICLES[car.model].price * (VEHICLES[car.model].miles ? 0.8 : 0.75) * Math.max(0.3, 1 - (car.driven || 0) / 150000) / 50) * 50;
+  const carOk = (s, car) => car && !(car.owed > 0) && !(car.shop > 0) && car.city === (s.cityId || 'columbus');
+  const carFor = (s, who) => (s && s.cars || []).find((x) => x.driver === who && carOk(s, x)); // who = 'me' or a runner's name
+  const tripMiles = (c) => (DISTRICTS[c.d].tripMs || 0) / HOUR * CITY_MPH;
+  const gasCost = (V, mi) => (V.mpg ? c2(mi / V.mpg * GAS * (V.premium ? 1.2 : 1)) : 0);
+  // How a trip would go: on foot, or in the driver's vehicle if they have one and gas money.
+  function tripPlan(s, c, who) {
+    const base = DISTRICTS[c.d].tripMs || 0, car = base && s ? carFor(s, who || 'me') : null, V = car && VEHICLES[car.model], gas = V ? gasCost(V, tripMiles(c)) : 0;
+    if (!V || funds(s) < gas) return { ms: Math.round(base * FOOT.mult), ride: FOOT, car: null, gas: 0 };
+    return { ms: Math.round(base * V.mult), ride: V, car, gas };
+  }
+  const ride = (s, who) => { const car = s && carFor(s, who || 'me'); return car ? VEHICLES[car.model] : FOOT; };
+  const tripMs = (c, s, who) => tripPlan(s, c, who).ms;
+  // Set off: pay for gas, put the miles on, and maybe break down (then you walk the rest).
+  function setOff(s, c, who) {
+    const P = tripPlan(s, c, who);
+    if (!P.car) return P.ms;
+    const V = P.ride, car = P.car, mi = tripMiles(c);
+    payFrom(s, P.gas); car.driven = (car.driven || 0) + mi; s.stats.gas = c2((s.stats.gas || 0) + P.gas);
+    if (Math.random() < V.fail * (1 + (V.miles + (car.driven || 0)) / 100000)) {
+      const fix = Math.round(V.fix[0] + Math.random() * (V.fix[1] - V.fix[0])), days = 1 + Math.floor(Math.random() * 3);
+      car.shop = days * 24 * HOUR; car.owed = c2((car.owed || 0) + fix); const paid = payFrom(s, car.owed); car.owed = c2(car.owed - paid);
+      say(s, `${who === 'me' || !who ? 'Your' : who + '\'s'} ${V.name} broke down on the way: ${cash(fix)} repair${car.owed > 0 ? ` (${cash(car.owed)} still owed)` : ''}, ${days} day${days > 1 ? 's' : ''} in the shop. ${who === 'me' || !who ? 'You walk' : 'They walk'} the rest.`, 'system');
+      return Math.round((DISTRICTS[c.d].tripMs || 0) * (V.mult + FOOT.mult) / 2);
+    }
+    return P.ms;
+  }
+  function buyCarBlock(s, id) {
+    const V = VEHICLES[id]; if (!V) return 'No such vehicle';
+    if (funds(s) < V.price) return 'Need ' + cash(V.price);
+    return '';
+  }
+  // Buy one: paid from the bank, then cash. It's parked in this city; you drive it unless you already have a ride here.
+  function buyCar(s, id) {
+    if (buyCarBlock(s, id)) return false;
+    const V = VEHICLES[id]; payFrom(s, V.price);
+    s.carSeq = (s.carSeq || 0) + 1;
+    const mine = !(s.cars || []).some((x) => x.driver === 'me' && x.city === s.cityId);
+    (s.cars = s.cars || []).push({ id: s.carSeq, model: id, city: s.cityId || 'columbus', driver: mine ? 'me' : '', driven: 0, due: MONTH_MS, owed: 0, shop: 0 });
+    say(s, `Bought a ${V.name} for ${cash(V.price)}.${carMonth(V) ? ` Insurance, registration and upkeep: ${cash(carMonth(V))}/month${V.mpg ? ', plus gas' : ''}.` : ''}${mine ? ' You\'re driving it.' : ''}`, 'system');
+    return true;
+  }
+  // Hand the keys to someone: 'me', a runner's name, or '' (parked). One vehicle per driver.
+  function assignCar(s, carId, who) {
+    const car = (s.cars || []).find((x) => x.id === carId); if (!car) return false;
+    if (who && who !== 'me' && !s.workers.some((w) => w.name === who && w.role === 'runner')) return false;
+    for (const x of s.cars) if (x !== car && who && x.driver === who && x.city === car.city) x.driver = '';
+    car.driver = who || ''; return true;
+  }
+  function sellCar(s, carId) {
+    const k = (s.cars || []).findIndex((x) => x.id === carId); if (k < 0) return false;
+    const car = s.cars[k], V = VEHICLES[car.model], got = c2(carResale(car) - (car.owed || 0));
+    if (car.city !== s.cityId || [s.task, ...s.workers.map((w) => w.task)].some((t) => t && t.car === car.id)) return false; // be there, and not while it's out
+    s.cars.splice(k, 1); s.cash = c2(s.cash + Math.max(0, got));
+    say(s, `Sold the ${V.name} for ${cash(carResale(car))}${car.owed > 0 ? ` (${cash(car.owed)} went to what it owed)` : ''}.`, 'system');
+    return true;
+  }
+  // Monthly insurance + registration + maintenance, from the bank and that city's cash. Unpaid: off the road.
+  function carClock(s, ms) {
+    for (const car of s.cars || []) {
+      if (car.shop > 0) car.shop = Math.max(0, car.shop - ms);
+      if (car.driver && car.driver !== 'me' && !s.workers.some((w) => w.name === car.driver && w.role === 'runner')) car.driver = '';
+      const V = VEHICLES[car.model];
+      withStock(s, car.city, () => {
+        if (car.owed > 0) { const p = payFrom(s, car.owed); if (p > 0) { car.owed = c2(car.owed - p); s.stats.bills = c2((s.stats.bills || 0) + p); if (!car.owed) say(s, `Paid off what the ${V.name} owed. It's back on the road.`, 'system'); } }
+        car.due -= ms;
+        if (car.due > 0 || !carMonth(V)) { if (car.due <= 0) car.due += MONTH_MS; return; }
+        car.due += MONTH_MS;
+        const bill = carMonth(V), paid = payFrom(s, bill); s.stats.bills = c2((s.stats.bills || 0) + paid);
+        if (paid < bill) { car.owed = c2((car.owed || 0) + bill - paid); say(s, `Couldn't cover the ${V.name}'s ${cash(bill)} insurance, registration and upkeep: it's off the road until you pay ${cash(car.owed)}.`, 'system'); }
+      });
+    }
+  }
   const enRoute = (s, c) => [s.task, ...s.workers.map((w) => w.task)].some((t) => t && t.kind === 'deliver' && t.client === c.name);
   function deliverBlock(s, k) {
     const c = s.clients[k], r = c ? itemOf(c) : 'weed';
@@ -1888,9 +1976,10 @@
   }
   function deliver(s, k) {
     if (deliverBlock(s, k)) return false;
-    const c = s.clients[k], ms = tripMs(c, s);
-    if (!ms) return sellToClient(s, k) > 0; // ships
-    s.task = { kind: 'deliver', client: c.name, remaining: ms, total: ms, at: null };
+    const c = s.clients[k];
+    if (!tripMs(c, s)) return sellToClient(s, k) > 0; // ships
+    const car = tripPlan(s, c, 'me').car, ms = setOff(s, c, 'me');
+    s.task = { kind: 'deliver', client: c.name, remaining: ms, total: ms, at: null, car: car && !(car.shop > 0) ? car.id : null };
     msg(c, true, pick(OMW), s.now);
     return true;
   }
@@ -1900,8 +1989,8 @@
     const stock = (c) => s.prod[itemOf(c)] || 0, need = (c) => (fullOnly(c) ? c.qty * (isWeed(itemOf(c)) && !has(s, 'scale') ? 1.1 : 1) : isWeed(itemOf(c)) ? 0.1 : 1);
     const c = s.clients.filter((c) => c.want > 0 && !busy.has(c.name) && !c.rumor && !(c.d === 'darkweb' && !has(s, 'laptop')) && stock(c) >= need(c)) /* runners won't go near a rumored cop */.sort((a, b) => a.want - b.want)[0];
     if (!c) return false;
-    const ms = Math.max(5 * MIN, tripMs(c, null)); // runners walk; dark web: a quick run to the post office
-    w.task = { kind: 'deliver', client: c.name, remaining: ms, total: ms };
+    const car = tripPlan(s, c, w.name).car, ms = Math.max(5 * MIN, DISTRICTS[c.d].tripMs ? setOff(s, c, w.name) : 0); // runners walk unless you gave them a ride; dark web: a quick run to the post office
+    w.task = { kind: 'deliver', client: c.name, remaining: ms, total: ms, car: car && !(car.shop > 0) ? car.id : null };
     return true;
   }
 
@@ -1951,6 +2040,7 @@
   }
 
   // qty is grams for weed, units for cooked drugs. mult = bulk discount.
+  const REP_K = 0.008; // REP per sale scale (the game is meant to take many months)
   function sell(s, r, d, qty, mult = 1, buyer, onSold) {
     qty = Math.min(qty, s.prod[r]);
     if (qty <= 0) return 0;
@@ -1961,7 +2051,9 @@
     if (onSold) onSold(earn); // logged before anything the sale leads to
     // Saturating the market; reputation moves per sale. Pure product earns REP, cut product costs it.
     s.demand[r] = Math.max(0.5, s.demand[r] - (PLUG[r] ? 0.003 : RECIPES[r].grams ? 0.002 : 0.02) * qty);
-    const dRep = (Math.min(1, s.purity[r]) - (r === 'weed' ? 0.5 : 0.6)) * 2; // good product builds REP, slower the bigger your name already is
+    // Good product builds REP, slowly, and slower the bigger your name already is: a busy seller (~25 sales a
+    // day) is about 55 after a month, 60 after two, 70 in ~5 months, 80 in ~a year, 90 in ~2 years.
+    const dRep = (Math.min(1, s.purity[r]) - (r === 'weed' ? 0.5 : 0.6)) * 2 * REP_K;
     s.rep = Math.max(0, Math.min(100, s.rep + (dRep > 0 && s.rep > 50 ? dRep * Math.pow((100 - s.rep) / 50, 1.5) : dRep)));
     sickness(s, r, qty, buyer);
     return earn;
@@ -2097,7 +2189,7 @@
     if (s.listings && s.listings.length) s.listings = s.listings.filter((L) => (L.expires -= ms) > 0);
     s.now = (s.now || Date.now()) + ms;
     for (const r in PLUG) if (!(s.prod[r] > 0) && s.brand && s.brand[r]) cleanPool(s, r); // sold out: next stock starts fresh
-    rentClock(s, ms); lawyerClock(s, ms);
+    rentClock(s, ms); lawyerClock(s, ms); carClock(s, ms);
     for (const P of (s.others || []).slice()) withPlace(s, P, () => { rentClock(s, ms); crewClock(s, ms, false); growPots(s, ms, offline, true); });
     settleEvictions(s);
     plugClock(s, ms);
@@ -2168,7 +2260,7 @@
     s.lastSeen = now; s.now = now;
   }
 
-  const api = { RIDES, ride, BANK, depositRisk, deposited, STOCK_KEYS, withStock, cityStock, funds, payFrom, deposit, withdraw, CARRY, carryCap, seizeChance, findChance, CITIES, CITY_KEYS, city, cityOpen, districtName, miles, travelMs, ticket, enterCity, travelBlock, travel, tripMs, enRoute, deliverBlock, deliver, TAX_YEAR, propertyTax, WATER_DAY, waterPerDay, placePrice, buyBlock, buyListing, buyPlaceBlock, buyPlace, LAWYERS, lawyerBlock, hireLawyer, lawyerClock, packPlace, withPlace, allPlaces, placeCount, placeName, goBlock, goPlace, settleEvictions, PLACE_JOBS, awake, morning, textIn, HOURS, FILLERS, PRESS, PILL_LOOK, addStock, pressPlan, riskWord, pressBlock, startPress, recipeBatch, proven, sickness, fillerName, pro, sexFor, cancelTask, shiftPaySoFar, STASH_L, stashL, stashCap, stashUsed, stashRoom, canStash, stashPut, stashTake, stashFit, SEEDS, MARKET, plugHas, unlockAt, unlockClock, grade, goods, streetMult, plugMkt, plugMaxFor, marketEvent, marketClock, plugClock, PLUG_REL, plugTrust, plugMood, plugMult, plugUnit, canFront, frontMax, takeFront, payPlug, nextText, awaySummary, upcoming, shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, PLUG_MAX, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, bigMax, slotsUsed, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, bust, BUST, CASE, caseClock, caseLevel, lieLow, copChance, cutOff, clientName, makeListing, moveBlock, moveTo, clientMax, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
+  const api = { RIDES, FOOT, VEHICLES, GAS, CITY_MPH, carMonth, carResale, carOk, carFor, tripMiles, gasCost, tripPlan, setOff, buyCarBlock, buyCar, assignCar, sellCar, carClock, ride, BANK, depositRisk, deposited, STOCK_KEYS, withStock, cityStock, funds, payFrom, deposit, withdraw, CARRY, carryCap, seizeChance, findChance, CITIES, CITY_KEYS, city, cityOpen, districtName, miles, travelMs, ticket, enterCity, travelBlock, travel, tripMs, enRoute, deliverBlock, deliver, TAX_YEAR, propertyTax, WATER_DAY, waterPerDay, placePrice, buyBlock, buyListing, buyPlaceBlock, buyPlace, LAWYERS, lawyerBlock, hireLawyer, lawyerClock, packPlace, withPlace, allPlaces, placeCount, placeName, goBlock, goPlace, settleEvictions, PLACE_JOBS, awake, morning, textIn, HOURS, FILLERS, PRESS, PILL_LOOK, addStock, pressPlan, riskWord, pressBlock, startPress, recipeBatch, proven, sickness, fillerName, pro, sexFor, cancelTask, shiftPaySoFar, STASH_L, stashL, stashCap, stashUsed, stashRoom, canStash, stashPut, stashTake, stashFit, SEEDS, MARKET, plugHas, unlockAt, unlockClock, grade, goods, streetMult, plugMkt, plugMaxFor, marketEvent, marketClock, plugClock, PLUG_REL, plugTrust, plugMood, plugMult, plugUnit, canFront, frontMax, takeFront, payPlug, nextText, awaySummary, upcoming, shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, PLUG_MAX, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, bigMax, slotsUsed, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, bust, BUST, CASE, caseClock, caseLevel, lieLow, copChance, cutOff, clientName, makeListing, moveBlock, moveTo, clientMax, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
     sell, bustChance, productPrice, buyUpgrade, tick, catchUp, batchSize, jobTime, unlocked };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);
