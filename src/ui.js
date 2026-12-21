@@ -184,7 +184,7 @@
       acts.push(`<span class="due">Waiting · <span data-live="client:${k}"></span> left</span>`);
     }
     if (c.met && !c.saved) acts.push(btn(`data-save="${k}"`, 'Save contact', true, 'ghost'));
-    if (trusted && c.saved) acts.push(G.canHire(s, k) ? (hireSel === c.name ? `<div class="btns">${btn(`data-hire="${k}:grower"`, 'Grower')}${btn(`data-hire="${k}:runner"`, 'Runner')}</div>` : btn(`data-hiresel="${c.name}"`, 'Hire', true, 'ghost')) : '<span class="dim">★ Trusted</span>');
+    if (trusted && c.saved) acts.push(G.canHire(s, k) ? (hireSel === c.name ? `<div class="btns">${btn(`data-hire="${k}:grower"`, `Grower · ${money(G.CREW.roles.grower.wagePerHour)}/h`)}${btn(`data-hire="${k}:runner"`, `Runner · ${Math.round(G.CREW.roles.runner.cut * 100)}% cut`)}</div>` : btn(`data-hiresel="${c.name}"`, 'Hire', true, 'ghost')) : '<span class="dim">★ Trusted</span>');
     acts.push(btn(`data-cutoff="${k}"`, cutSel === c.name ? 'Sure? Block' : 'Block', true, cutSel === c.name ? 'danger' : 'ghost'));
     return h + `<div class="actions">${acts.join('')}</div>`;
   }
@@ -570,17 +570,22 @@
   }
   // Crew app: who works for you, their shifts.
   function crewView() {
-      let h = '<div class="list">';
-        const R = G.CREW.roles;
-        if (!s.workers.length) h += empty(`No crew yet. Saved contacts you trust (★, ${G.CREW.trustBuys}+ buys) can be hired from their chat. They don't live with you: book them for paid shifts when you need help.<br>Grower: ${money(R.grower.wagePerHour)}/h, does grow chores. Runner: ${money(R.runner.wagePerHour)}/h, delivers to waiting clients.`);
-        s.workers.forEach((w, k) => {
-          const doing = w.task ? `${ICON[w.task.kind]} ${w.task.kind === 'deliver' ? 'Delivering to ' + (s.clients.find((c) => c.name === w.task.client) ? G.who(s.clients.find((c) => c.name === w.task.client)) : w.task.client) : G.ACTIONS[w.task.kind].name} · <span data-live="wtask:${k}"></span>` : w.shift > 0 ? 'Waiting for work' : 'Off';
-          h += '</div>' + fold(`crew:${w.name}`, `${w.name} · ${R[w.role].name}`, `<div class="list">${`<div class="pad crewrow"><div class="row"><b>${money(R[w.role].wagePerHour)}/h <em>${R[w.role].desc}</em></b>${btn(`data-fire="${k}"`, fireSel === w.name ? 'Sure?' : 'Let go', true, fireSel === w.name ? 'danger' : 'ghost sm')}</div>
-            <span class="sub">${w.shift > 0 ? `On shift · <span data-live="shift:${k}"></span> left · ` : ''}${doing}${w.role === 'grower' && (s.others || []).length ? ` · ${G.placeName(G.allPlaces(s).find((P) => P.placeId === (w.at || s.placeId)) || s)}${w.shift > 0 ? '' : ' (books where you are)'}` : ''}</span>${qtyRow(`shift:${k}:${w.name}`, 4, 1, G.CREW.maxShiftH, 1)}</div>`}</div>`, false,
-            w.shift > 0 ? `<span>On shift · <span data-live="shift:${k}"></span></span>` : '<span>Off</span>') + '<div class="list">';
-        });
-        if (s.workers.length) h += '<p class="empty">Type hours and book: paid up front. They finish the job in hand when the shift ends.</p>';
-      return h + '</div>';
+    const R = G.CREW.roles, pc = Math.round(R.runner.cut * 100);
+    let h = '<div class="list">';
+    if (!s.workers.length) h += empty(`No crew yet. Saved contacts you trust (★, ${G.CREW.trustBuys}+ buys) can be hired from their chat.<br>Grower: ${money(R.grower.wagePerHour)}/h, does grow chores; book them for paid shifts. Runner: always on call, delivers to waiting clients for ${pc}% of each sale.`);
+    s.workers.forEach((w, k) => {
+      const runner = w.role === 'runner', cl = w.task && s.clients.find((c) => c.name === w.task.client);
+      const doing = w.task ? `${ICON[w.task.kind]} ${w.task.kind === 'deliver' ? 'Delivering to ' + (cl ? G.who(cl) : w.task.client) : G.ACTIONS[w.task.kind].name} · <span data-live="wtask:${k}"></span>` : runner ? (s.low ? 'Lying low with you' : 'Waiting for a client') : w.shift > 0 ? 'Waiting for work' : 'Off';
+      const pay = runner ? `${Math.round(G.runnerCut(s, w) * 100)}% cut <em>${w.runs || 0} deliveries · earned ${money(w.earned || 0)}</em>` : `${money(R.grower.wagePerHour)}/h <em>${R.grower.desc}</em>`;
+      const where = !runner && (s.others || []).length ? ` · ${G.placeName(G.allPlaces(s).find((P) => P.placeId === (w.at || s.placeId)) || s)}${w.shift > 0 ? '' : ' (books where you are)'}` : '';
+      const body = `<div class="list"><div class="pad crewrow"><div class="row"><b>${pay}</b>${btn(`data-fire="${k}"`, fireSel === w.name ? 'Sure?' : 'Let go', true, fireSel === w.name ? 'danger' : 'ghost sm')}</div>
+        <span class="sub">${!runner && w.shift > 0 ? `On shift · <span data-live="shift:${k}"></span> left · ` : ''}${doing}${where}</span>${runner ? '' : qtyRow(`shift:${k}:${w.name}`, 4, 1, G.CREW.maxShiftH, 1)}</div></div>`;
+      const sum = runner ? (w.task ? '<span>Out on a run</span>' : '<span>On call</span>') : w.shift > 0 ? `<span>On shift · <span data-live="shift:${k}"></span></span>` : '<span>Off</span>';
+      h += '</div>' + fold(`crew:${w.name}`, `${w.name} · ${R[w.role].name}`, body, false, sum) + '<div class="list">';
+    });
+    if (s.workers.some((w) => w.role === 'grower')) h += '<p class="empty">Growers: type hours and book, paid up front. They finish the job in hand when the shift ends.</p>';
+    if (s.workers.some((w) => w.role === 'runner')) h += `<p class="empty">Runners take the client who's waiting longest and keep ${pc}% of each sale; you get the rest. They stop while you lie low.</p>`;
+    return h + '</div>';
   }
   views.upgrades = function () {
       let h = '<div class="list">';
@@ -651,7 +656,7 @@
         `<b>Market:</b> sometimes a drug dries up in town (drought: street price up, your plug charges more and caps orders) or floods in (cheap everywhere). Lasts 2–5 days; shown in Stash.`]),
       sec('help:ops', 'Your operation', [
         `<b>Your base</b> (Maps) sets the limits: pot space, crew, which equipment fits, upgrade caps and lab space. Each place bills rent (or property tax if you own it), power and water together every 30 real days. Power and water only cost money while plants are growing: lights, fans, AC, dehumidifiers and carbon filters at real rates, plus about 4¢ of water per growing plant a day (shown on Home). If you can't pay, you owe it and it comes out of your cash as money comes in; still owing 30 days later gets you evicted from a rented place (from your only place: back to a shack), or gets the power and water cut at a place you own (plants there stop growing until you pay). To get more space, browse listings on your phone (Maps): rent one, or buy it outright for a fortune: no rent there, just property tax (1.5% of the price a year). You can also buy a place you already rent. You keep the places you have, each with its own pots, gear, stash and bills, and you go between them there.`,
-        `<b>Crew:</b> saved contacts who've bought ${G.CREW.trustBuys}+ times (★) can be hired. They don't need room at your place: book them for paid shifts (Crew, up to ${G.CREW.maxShiftH} h, paid up front). Growers do chores ($${G.CREW.roles.grower.wagePerHour}/h), runners deliver ($${G.CREW.roles.runner.wagePerHour}/h) so you don't have to make every trip. They keep working while you're away.`,
+        `<b>Crew:</b> saved contacts who've bought ${G.CREW.trustBuys}+ times (★) can be hired. They don't need room at your place. <b>Growers</b> do chores ($${G.CREW.roles.grower.wagePerHour}/h): book them for paid shifts (Crew, up to ${G.CREW.maxShiftH} h, paid up front). <b>Runners</b> are always on call and deliver so you don't have to make every trip: they keep ${Math.round(G.CREW.roles.runner.cut * 100)}% of each sale they make, you get the rest. Crew keep working while you're away.`,
         `<b>Broke?</b> Work a shift (Bank, while you're nearly broke) or sell gear back for half (Shop).`]),
       sec('help:heat', 'Heat & cops', [
         `<b>Undercover cops</b> pose as clients (big buyers more often). Each sale to one is riskier than the last, and you notice more 🚩 red flags the more you deal with them. Cut shady clients off. Referrals from good clients are safer.`,
@@ -752,8 +757,8 @@
     const lv = G.caseLevel(s);
     if (lv >= 2) rows.push(row('🚨', CASE_TXT[lv], `heat ${Math.round(s.heat)}`, go('scanner', 'Scanner', true)));
     if (s.low) rows.push(row('🤫', 'Lying low', 'no deals; heat cools 3× faster', go('scanner', 'Scanner', true)));
-    const onShift = s.workers.filter((w) => w.shift > 0).length;
-    if (onShift) rows.push(row('👷', `${pl(onShift, 'crew member')} on shift`, s.workers.filter((w) => w.shift > 0).map((w) => w.name).join(', '), go('crew', 'Crew', true)));
+    const working = s.workers.filter((w) => w.shift > 0 || (w.role === 'runner' && w.task));
+    if (working.length) rows.push(row('👷', `${pl(working.length, 'crew member')} working`, working.map((w) => w.name).join(', '), go('crew', 'Crew', true)));
     const now = new Date();
     let h = `<div class="lockclock"><b data-live="hhmm">${now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M/i, '')}</b><span>${now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })} · ${G.city(s).name}</span></div>`;
     h += `<div class="widget"><div class="wh"><span>Today</span><span>${rows.length ? rows.length : ''}</span></div>${rows.join('') || '<div class="trow quiet">All quiet. Nothing needs you right now.</div>'}</div>`;

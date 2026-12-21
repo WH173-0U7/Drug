@@ -130,9 +130,9 @@ Bulky gear **covers a set number of pots per unit**, so a bigger grow needs more
 - Yield effects stack (multiply). Small gear fits anywhere; tents, carbon filter and dehumidifier need an apartment; trimming machine and AC a house; CO2 a warehouse.
 
 ### Crew (Crew)
-It's an illegal business, so you can't hire strangers: **only trusted clients** (★, 3+ purchases from you, saved contact) can be hired, from their chat. Hiring takes them off your client list. Crew **don't live at your place**, so your base doesn't limit them (up to 8 people). Instead you **book paid shifts** when you need help: type the hours (1–12 at a time, more can be added while on shift) and pay up front. Off shift they do nothing and cost nothing; when a shift ends they finish the job in hand and go home.
+It's an illegal business, so you can't hire strangers: **only trusted clients** (★, 3+ purchases from you, saved contact) can be hired, from their chat. Hiring takes them off your client list. Crew **don't live at your place**, so your base doesn't limit them (up to 8 people). Instead you **book paid shifts** for growers when you need help: type the hours (1–12 at a time, more can be added while on shift) and pay up front. Off shift they do nothing and cost nothing; when a shift ends they finish the job in hand and go home.
 - **Grower** ($15/h): does grow chores on their own, most urgent first: harvest, water thirsty plants, trim dry buds, clear dead plants, plant, fill pots. Uses your supplies and tools, works alongside you, and never on the same pot as someone else.
-- **Runner** ($12/h): delivers to the client who's been waiting longest. A delivery takes 15 minutes. Runners don't screen clients (except rumored ones): if they deliver to a cop and it's a bust, the runner is arrested.
+- **Runner** (a cut, not a wage: `CREW.roles.runner.cut` = 15% of each sale they deliver, taken from the cash when they hand it over; `w.runs` and `w.earned` are tracked so the cut can later grow with experience via `runnerCut(s, w)`): always on call, no shifts to book. Delivers to the client who's been waiting longest (same trip times as you, faster with a vehicle you give them). Stops while you lie low. Save v38 refunds runners' unused paid hours ($12/h) to the bank. Runners don't screen clients (except rumored ones): if they deliver to a cop and it's a bust, the runner is arrested.
 - Let someone go with **Let go** (tap twice).
 - Your crew keeps working while the app is closed.
 
@@ -295,7 +295,7 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 - The game was renamed from "Back Room" to Burner in build 31. Internal ids keep the old name on purpose: the app id `com.backroom.game` and signing key (so the new APK installs over the old one) and the save key `backroom-save` (so saves carry over).
 
 ## Status / where we left off
-- Current build: **91** (see `NOTES` in `src/version.js` for per-build changes).
+- Current build: **92** (see `NOTES` in `src/version.js` for per-build changes).
 - Tests pass (`node test.js`). Every feature is checked in headless Chromium at Nothing Phone 2 size (412×915) with touch: every app, grow room, clients, the ☰ menu and the update flow, no console errors.
 - The owner has the APK installed. It loads the GitHub Pages site and updates itself (menu / auto-update), so the APK only needs reinstalling for `android/` changes.
 - Not yet played start to finish in real time: the real-clock timings (7-day grow, clients every few days, monthly bills) need real playtesting.

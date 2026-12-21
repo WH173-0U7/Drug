@@ -221,10 +221,15 @@ assert(G.startTask(cr, 'fill', 1), 'you can work another pot at the same time');
 assert.strictEqual(G.taskBlock(cr, 'water', 0, {}), 'Taken', 'two people never work the same pot');
 const cash1 = cr.cash; const steps = (st, ms) => { for (let t = 0; t < ms; t += G.MIN) G.tick(st, G.MIN); }; steps(cr, G.HOUR); assert(Math.abs(cash1 - cr.cash - G.powerPerDay(cr) / 24) < 0.5, 'no pay during the shift (prepaid)');
 assert.strictEqual(cr.pots[1].state, 'growing', 'pot was filled and planted');
-G.hire(cr, 0, 'runner'); G.bookShift(cr, 1, 4); cr.prod.weed = 50; cr.clients = []; G.addClient(cr, 'docks'); Object.assign(cr.clients[0], { tier: 'user', qty: 3.5 });
+G.hire(cr, 0, 'runner'); assert(!G.bookShift(cr, 1, 4), 'runners are not booked: always on call'); cr.prod.weed = 50; cr.clients = []; G.addClient(cr, 'docks'); Object.assign(cr.clients[0], { tier: 'user', qty: 3.5 });
 const stock0 = cr.prod.weed; G.tick(cr, 1000); assert.strictEqual(cr.workers[1].task.kind, 'deliver');
 steps(cr, G.tripMs(cr.clients[0]) + G.MIN);
 assert(cr.prod.weed < stock0, "runner delivered"); assert(/delivered to/.test(cr.log.map((l) => l.msg).join()));
+{ const line = cr.log.find((l) => /delivered to/.test(l.msg)).msg, earn = +line.match(/: \$([\d,.]+) \(/)[1].replace(/,/g, ''), cut = +line.match(/cut \$([\d,.]+)/)[1].replace(/,/g, '');
+  assert(Math.abs(cut - earn * 0.15) < 0.011, 'runner takes 15% of the sale'); assert.strictEqual(cr.workers[1].runs, 1); assert(Math.abs(cr.workers[1].earned - cut) < 1e-9);
+  const old = JSON.parse(JSON.stringify(cr)); old.v = 37; old.bank = 0; old.workers[1].shift = 2 * G.HOUR; G.migrate(old);
+  assert.strictEqual(old.v, G.VERSION); assert.strictEqual(old.workers[1].shift, 0); assert.strictEqual(old.bank, 24, 'unused runner hours refunded to the bank');
+  console.log('ok runner cut'); }
 // runner bust: arrested
 cr.clients[0].want = 1e6; cr.clients[0].cop = true; cr.prod.weed = 50; Math.random = () => 0.001; cr.workers.forEach((w) => { w.task = null; }); G.tick(cr, 1000); steps(cr, G.tripMs(cr.clients[0]) + G.MIN);
 assert(!cr.workers.some((w) => w.role === 'runner'), 'busted runner is arrested'); assert(cr.stats.raids > 0);

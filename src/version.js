@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 91;
+self.BUILD = 92;
 self.NOTES = [
+  {"build": 92, "notes": ["Runners now work for a cut instead of an hourly wage: they keep 15% of each sale they deliver and you get the rest. They're always on call, so there are no runner shifts to book.", "Any paid runner hours you had left were refunded to your bank.", "Crew shows each runner's deliveries and what they've earned. Growers still work paid hourly shifts."]},
   {"build": 91, "notes": ["Removed the clock, signal and battery strip at the very top: that space goes to the game."]},
   {"build": 90, "notes": ["Chats look like a real messaging app: day lines, the time on each text, grouped bubbles, and the reply bar pinned to the bottom with a big Deliver button.", "Texts arrive as a phone-style notification.", "The home screen has a clock and date, apps zoom open from their icon, and app title bars stay at the top while you scroll."]},
   {"build": 89, "notes": ["Full screen: the Android app hides the phone's own status and navigation bars (install the new APK for this). Swipe from an edge to see them for a moment.", "The game has its own nav bar at the bottom: back, home and ☰ (settings), and its own clock and battery at the top.", "The side job moved off the home screen: it's in Bank while you're nearly broke.", "Big amounts no longer stretch buttons off the screen: the price sits small under the button's name."]},

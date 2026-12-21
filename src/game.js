@@ -1,6 +1,6 @@
 // Game logic (no DOM here, so it can be tested in Node).
 (function (root) {
-  const VERSION = 37; // older saves are migrated, not wiped (see migrate)
+  const VERSION = 38; // older saves are migrated, not wiped (see migrate)
   // Everything runs on the real clock (no in-game days).
   const MIN = 60000, HOUR = 60 * MIN;
   const MARKET_MS = 10 * MIN;            // prices, demand and story events refresh this often
@@ -523,7 +523,7 @@
     max: 8, trustBuys: 3, maxShiftH: 12,
     roles: {
       grower: { name: 'Grower', wagePerHour: 15, desc: 'Does grow chores on their own' },
-      runner: { name: 'Runner', wagePerHour: 12, desc: 'Delivers to waiting clients (same trip times as you)' },
+      runner: { name: 'Runner', cut: 0.15, desc: 'Always on call: delivers to waiting clients (same trip times as you) for a cut of each sale' },
     },
   };
   const ACTIONS = {
@@ -1291,6 +1291,13 @@
       for (const c of [...(s.clients || []), ...Object.values(s.cities || {}).flatMap((C) => C.clients || [])]) c.readAt = now;
       s.v = 37;
     }
+    if (s.v === 37) { // runners work for a cut of each sale now, not paid shifts: unused paid hours come back to the bank
+      for (const w of s.workers || []) if (w.role === 'runner') {
+        if (w.shift > 0) s.bank = Math.round(((s.bank || 0) + (w.shift / 3600000) * 12) * 100) / 100;
+        w.shift = 0; w.runs = w.runs || 0; w.earned = w.earned || 0;
+      }
+      s.v = 38;
+    }
     // Repair: anything a save is missing (a crash mid-write, a field we forgot to migrate) comes from a fresh game.
     if (s.v === VERSION) {
       for (const k in n) {
@@ -1853,15 +1860,17 @@
     if (!canHire(s, k) || !CREW.roles[role]) return false;
     const c = s.clients.splice(k, 1)[0];
     if (c.cop) { s.heat = Math.min(100, s.heat + BUST.heat); s.case = Math.max(s.case || 0, 60); s.stats.raids++; say(s, `${c.name} was an undercover cop, and you just showed ${pro(c).him} everything. They know where you work: expect a raid unless you cool off fast.`, 'heat'); return false; }
-    s.workers.push({ name: c.name, nick: c.nick, sex: c.sex, d: c.d, role, task: null, shift: 0, at: s.placeId });
-    say(s, `${c.name} now works for you as a ${CREW.roles[role].name.toLowerCase()}. Book ${pro(c).him} for a shift when you need help.`, 'crew');
+    s.workers.push({ name: c.name, nick: c.nick, sex: c.sex, d: c.d, role, task: null, shift: 0, at: s.placeId, ...(role === 'runner' ? { runs: 0, earned: 0 } : {}) });
+    say(s, role === 'runner' ? `${c.name} now runs for you, for ${Math.round(CREW.roles.runner.cut * 100)}% of each sale ${pro(c).he} delivers.` : `${c.name} now works for you as a ${CREW.roles[role].name.toLowerCase()}. Book ${pro(c).him} for a shift when you need help.`, 'crew');
     return true;
   }
   // Book someone for h hours (paid up front). Adds to a shift already running, up to 12 h at a time.
-  function shiftCost(s, k, h) { const w = s.workers[k]; return w ? c2(CREW.roles[w.role].wagePerHour * h) : 0; }
+  function shiftCost(s, k, h) { const w = s.workers[k]; return w && CREW.roles[w.role].wagePerHour ? c2(CREW.roles[w.role].wagePerHour * h) : 0; }
+  // A runner's share of each sale they deliver. Flat for now; later it can grow with their runs and what they bring.
+  function runnerCut(s, w) { return CREW.roles.runner.cut; }
   function canBook(s, k, h) {
     const w = s.workers[k];
-    return !!w && Number.isInteger(h) && h >= 1 && (w.shift || 0) + h * HOUR <= CREW.maxShiftH * HOUR + 1 && s.cash >= shiftCost(s, k, h);
+    return !!w && w.role !== 'runner' && Number.isInteger(h) && h >= 1 && (w.shift || 0) + h * HOUR <= CREW.maxShiftH * HOUR + 1 && s.cash >= shiftCost(s, k, h);
   }
   function bookShift(s, k, h) {
     if (!canBook(s, k, h)) return false;
@@ -2007,6 +2016,7 @@
   }
   // A runner takes the client who's been waiting longest (least time left), if you have weed.
   function runnerPick(s, w) {
+    if (s.low) return false; // lying low: no deals, runners included
     const busy = new Set([...s.workers.map((x) => x.task), s.task].filter((t) => t && t.kind === 'deliver').map((t) => t.client));
     const stock = (c) => s.prod[itemOf(c)] || 0, need = (c) => (fullOnly(c) ? c.qty * (isWeed(itemOf(c)) && !has(s, 'scale') ? 1.1 : 1) : isWeed(itemOf(c)) ? 0.1 : 1);
     const c = s.clients.filter((c) => c.want > 0 && !busy.has(c.name) && !c.rumor && !(c.d === 'darkweb' && !has(s, 'laptop')) && stock(c) >= need(c)) /* runners won't go near a rumored cop */.sort((a, b) => a.want - b.want)[0];
@@ -2022,7 +2032,10 @@
     if (k < 0 || s.clients[k].want <= 0) return;
     const raids = s.stats.raids, earn = sellToClient(s, k, true);
     if (s.stats.raids > raids) { s.workers.splice(s.workers.indexOf(w), 1); dropKeys(s, w.name); say(s, `${w.name} got arrested on a delivery.`, 'heat'); }
-    else if (earn) say(s, `${w.name} delivered to ${s.clients[k] ? who(s.clients[k]) : 'a client'}: ${cash(earn)}.`, 'sale');
+    else if (earn) {
+      const cut = c2(earn * runnerCut(s, w)); s.cash = c2(s.cash - cut); w.runs = (w.runs || 0) + 1; w.earned = c2((w.earned || 0) + cut);
+      say(s, `${w.name} delivered to ${s.clients[k] ? who(s.clients[k]) : 'a client'}: ${cash(earn)} (${pro(w).his} cut ${cash(cut)}, you keep ${cash(earn - cut)}).`, 'sale');
+    }
   }
 
   // here = this pass is for the place you're at (runners work from wherever you are); growers work at
@@ -2032,12 +2045,13 @@
       if (!s.workers.includes(w)) continue; // arrested earlier in this loop (a runner's bust can raid the base)
       if (w.role === 'grower' ? (w.at || s.placeId) !== s.placeId : !here) continue;
       // Shift clock: they finish the job in hand, then head home.
-      if (w.shift > 0) { w.shift -= ms; if (w.shift <= 0) { w.shift = 0; say(s, `${w.name}'s shift is over.`, 'crew'); } }
+      if (w.role === 'runner') w.shift = 0; // runners are always on call (paid by the sale)
+      else if (w.shift > 0) { w.shift -= ms; if (w.shift <= 0) { w.shift = 0; say(s, `${w.name}'s shift is over.`, 'crew'); } }
       if (w.task) {
         w.task.remaining -= ms;
         if (w.task.remaining <= 0) { if (w.task.kind === 'deliver') finishDelivery(s, w); else { const t = w.task; w.task = null; finishTask(s, t); } }
       }
-      if (!w.task && w.shift > 0 && s.workers.includes(w)) (w.role === 'grower' ? growerPick : runnerPick)(s, w);
+      if (!w.task && (w.role === 'runner' || w.shift > 0) && s.workers.includes(w)) (w.role === 'grower' ? growerPick : runnerPick)(s, w);
     }
   }
 
@@ -2282,7 +2296,7 @@
     s.lastSeen = now; s.now = now;
   }
 
-  const api = { unread, markRead, markAllRead, unreadCount, THANKS, RIDES, FOOT, VEHICLES, GAS, CITY_MPH, carMonth, carResale, carOk, carFor, tripMiles, gasCost, tripPlan, setOff, buyCarBlock, buyCar, assignCar, sellCar, carClock, ride, BANK, depositRisk, deposited, STOCK_KEYS, withStock, cityStock, funds, payFrom, deposit, withdraw, CARRY, carryCap, seizeChance, findChance, CITIES, CITY_KEYS, city, cityOpen, districtName, miles, travelMs, ticket, enterCity, travelBlock, travel, tripMs, enRoute, deliverBlock, deliver, TAX_YEAR, propertyTax, WATER_DAY, waterPerDay, placePrice, buyBlock, buyListing, buyPlaceBlock, buyPlace, LAWYERS, lawyerBlock, hireLawyer, lawyerClock, packPlace, withPlace, allPlaces, placeCount, placeName, goBlock, goPlace, settleEvictions, PLACE_JOBS, awake, morning, textIn, HOURS, FILLERS, PRESS, PILL_LOOK, addStock, pressPlan, riskWord, pressBlock, startPress, recipeBatch, proven, sickness, fillerName, pro, sexFor, cancelTask, shiftPaySoFar, STASH_L, stashL, stashCap, stashUsed, stashRoom, canStash, stashPut, stashTake, stashFit, SEEDS, MARKET, plugHas, unlockAt, unlockClock, grade, goods, streetMult, plugMkt, plugMaxFor, marketEvent, marketClock, plugClock, PLUG_REL, plugTrust, plugMood, plugMult, plugUnit, canFront, frontMax, takeFront, payPlug, nextText, awaySummary, upcoming, shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, PLUG_MAX, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, bigMax, slotsUsed, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, bust, BUST, CASE, caseClock, caseLevel, lieLow, copChance, cutOff, clientName, makeListing, moveBlock, moveTo, clientMax, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
+  const api = { runnerCut, unread, markRead, markAllRead, unreadCount, THANKS, RIDES, FOOT, VEHICLES, GAS, CITY_MPH, carMonth, carResale, carOk, carFor, tripMiles, gasCost, tripPlan, setOff, buyCarBlock, buyCar, assignCar, sellCar, carClock, ride, BANK, depositRisk, deposited, STOCK_KEYS, withStock, cityStock, funds, payFrom, deposit, withdraw, CARRY, carryCap, seizeChance, findChance, CITIES, CITY_KEYS, city, cityOpen, districtName, miles, travelMs, ticket, enterCity, travelBlock, travel, tripMs, enRoute, deliverBlock, deliver, TAX_YEAR, propertyTax, WATER_DAY, waterPerDay, placePrice, buyBlock, buyListing, buyPlaceBlock, buyPlace, LAWYERS, lawyerBlock, hireLawyer, lawyerClock, packPlace, withPlace, allPlaces, placeCount, placeName, goBlock, goPlace, settleEvictions, PLACE_JOBS, awake, morning, textIn, HOURS, FILLERS, PRESS, PILL_LOOK, addStock, pressPlan, riskWord, pressBlock, startPress, recipeBatch, proven, sickness, fillerName, pro, sexFor, cancelTask, shiftPaySoFar, STASH_L, stashL, stashCap, stashUsed, stashRoom, canStash, stashPut, stashTake, stashFit, SEEDS, MARKET, plugHas, unlockAt, unlockClock, grade, goods, streetMult, plugMkt, plugMaxFor, marketEvent, marketClock, plugClock, PLUG_REL, plugTrust, plugMood, plugMult, plugUnit, canFront, frontMax, takeFront, payPlug, nextText, awaySummary, upcoming, shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, PLUG_MAX, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, bigMax, slotsUsed, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, bust, BUST, CASE, caseClock, caseLevel, lieLow, copChance, cutOff, clientName, makeListing, moveBlock, moveTo, clientMax, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
     sell, bustChance, productPrice, buyUpgrade, tick, catchUp, batchSize, jobTime, unlocked };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);
