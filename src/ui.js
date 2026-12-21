@@ -751,7 +751,7 @@
     if (thirsty) rows.push(row('💧', `${pl(thirsty, 'pot')} thirsty`, 'water within a day or they die', go('grow:pots', 'Water', true)));
     if (dead) rows.push(row('🥀', `${pl(dead, 'plant')} died`, 'clear the pot to use it again', go('grow:pots', 'Clear', true)));
     if (trim) rows.push(row('✂️', `${pl(trim, 'batch')} dried`, 'ready to trim and bag', go('grow:drying', 'Trim')));
-    if (s.plug.orders.length) rows.push(row('📦', 'Plug drop-off', `${s.plug.orders.map((o) => G.amount(o.item, o.qty)).join(', ')} · in <span data-live="plug:0"></span>`));
+    if (s.plug.orders.length) rows.push(row('📦', 'Plug drop-off', `${s.plug.orders.map((o) => G.goods(o.item, o.qty)).join(', ')} · in <span data-live="plug:0"></span>`));
     if (s.rent.owed) rows.push(row('⚠️', `You owe ${money(s.rent.owed)} in bills`, s.rent.off ? 'power and water are shut off' : 'paid from the bank, then cash', go('bank', 'Bank', true)));
     else if (s.rent.due < 3 * 24 * 3600000) rows.push(row('🏠', 'Bills due in <span data-live="rentdue"></span>', `${money(s.owned ? G.propertyTax(s) : G.base(s).rentMonth)} + power & water, from the bank`));
     const lv = G.caseLevel(s);

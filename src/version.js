@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 92;
+self.BUILD = 93;
 self.NOTES = [
+  {"build": 93, "notes": ["Fix: the home screen could crash while seeds from your plug were on the way."]},
   {"build": 92, "notes": ["Runners now work for a cut instead of an hourly wage: they keep 15% of each sale they deliver and you get the rest. They're always on call, so there are no runner shifts to book.", "Any paid runner hours you had left were refunded to your bank.", "Crew shows each runner's deliveries and what they've earned. Growers still work paid hourly shifts."]},
   {"build": 91, "notes": ["Removed the clock, signal and battery strip at the very top: that space goes to the game."]},
   {"build": 90, "notes": ["Chats look like a real messaging app: day lines, the time on each text, grouped bubbles, and the reply bar pinned to the bottom with a big Deliver button.", "Texts arrive as a phone-style notification.", "The home screen has a clock and date, apps zoom open from their icon, and app title bars stay at the top while you scroll."]},
