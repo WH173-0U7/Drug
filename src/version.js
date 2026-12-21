@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 76;
+self.BUILD = 77;
 self.NOTES = [
+  {"build": 77, "notes": ["Notifications for your other places read better: \"Pot 2 at the house is dry\".", "A place with its power cut no longer sends \"ready to harvest\" alerts.", "The \"feds shut down a market\" news no longer repeats while its buyers are still reaching out."]},
   {"build": 76, "notes": ["Fix: pressing back twice on Home now actually exits the app.", "\"Rented house\" is now just \"House\", so a house you bought no longer says rented."]},
   {"build": 75, "notes": ["The phone's back button now goes back in the game: it closes the menu or an open chat, then returns to the screen you were on before, then Home. On Home, press back twice to exit.", "Fix: the cop asking for a bribe only shows up when there's heat on you (it used to take $100 even when your heat was 0)."]},
   {"build": 74, "notes": ["A place you buy now pays property tax instead of rent: 1.5% of its price a year, billed monthly (about $300/mo on a $240,000 apartment), plus its power and water. Rented places still pay rent, power and water."]},

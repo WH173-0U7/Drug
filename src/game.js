@@ -841,6 +841,7 @@
       const wet = p.water * waterMs, rate = growAt(s, i) / GROW.growMs;
       if (!(rate > 0)) return;
       const toReady = (1 - p.growth) / rate;
+      if (s.rent.off) { if (wet > growerUntil) dry.push({ ms: wet, n: i + 1 }); return; } // power cut: nothing ripens
       if (covered(s, 'timer', i) && toReady <= wet) { if (toReady > growerUntil) ready.push({ ms: toReady, n: i + 1 }); }
       else if (wet > growerUntil) dry.push({ ms: wet, n: i + 1 });
     });
@@ -851,13 +852,13 @@
       for (let k = 0, top = id + 10; k < list.length && id < top;) {
         const first = list[k], g = [];
         while (k < list.length && list[k].ms - first.ms <= 30 * MIN) g.push(list[k++]);
-        out.push({ kind: 'grow', id: id++, ms: g[g.length - 1].ms, title: 'Grow', text: text(g).replace(/\.$/, '') + where + '.' });
+        out.push({ kind: 'grow', id: id++, ms: g[g.length - 1].ms, title: 'Grow', text: text(g) });
       }
     };
-    const pots = (g) => g.length === 1 ? `Pot ${g[0].n} is` : g.length <= 4 ? `Pots ${g.map((x) => x.n).join(', ')} are` : `${g.length} pots are`;
+    const pots = (g) => (g.length === 1 ? `Pot ${g[0].n}${where} is` : g.length <= 4 ? `Pots ${g.map((x) => x.n).join(', ')}${where} are` : `${g.length} pots${where} are`);
     group(ready, 1000 + off, (g) => `${pots(g)} ready to harvest.`);
     group(dry, 2000 + off, (g) => `${pots(g)} dry. Water ${g.length === 1 ? 'it' : 'them'} to keep growing.`);
-    group(dried, 3000 + off, (g) => g.length === 1 ? 'A batch is done drying. Trim and bag it.' : `${g.length} batches are done drying. Trim and bag them.`);
+    group(dried, 3000 + off, (g) => g.length === 1 ? `A batch${where} is done drying. Trim and bag it.` : `${g.length} batches${where} are done drying. Trim and bag them.`);
   }
   function upcoming(s) {
     const out = [], many = placeCount(s) > 1;
@@ -910,7 +911,7 @@
     { id: 'boom', text: 'A celebrity scandal puts your product in demand. Prices jump.',
       run: (s) => { for (const k in s.demand) s.demand[k] = Math.min(1.8, s.demand[k] + 0.3); } },
     // No free money: a shutdown brings buyers (2-3 new clients over the next hour or so, daytime only); you still have to sell.
-    { id: 'shutdown', text: 'The feds shut down a big dark-web market. Its buyers are looking for a new connect: expect a few new numbers soon.',
+    { id: 'shutdown', can: (s) => !(s.surge > 0) && s.clients.length < clientMax(s), text: 'The feds shut down a big dark-web market. Its buyers are looking for a new connect: expect a few new numbers soon.',
       run: (s) => { s.surge = (s.surge || 0) + 2 + Math.floor(Math.random() * 2); s.walkIn = Math.min(s.walkIn, rnd(5, 20) * MIN); } },
     { id: 'bribe', can: (s) => s.heat >= 15, text: 'A cop offers to look away, for a price. You pay $100 and heat cools.',
       run: (s) => { if (s.cash >= 100) { s.cash -= 100; s.heat = Math.max(0, s.heat - 20); } else return 'A cop offers to look away for $100. You don\'t have it on you, so nothing changes.'; } },

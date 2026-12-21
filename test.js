@@ -359,6 +359,46 @@ console.log('ok bases');
   const o = G.newState(); o.v = 30; delete o.owned; delete o.rent.water; G.migrate(o); assert(o.v === G.VERSION && o.owned === false && o.rent.water === 0);
   console.log('ok buying');
 }
+{ // property edge cases: shut-offs at home and away, raids and evictions with owned places, offline lawyer bills
+  const D = 24 * G.HOUR;
+const L = (type, name) => ({ type, name, cost: 100, price: 240000, rentMonth: 1400, pots: 4, crew: 1, expires: G.HOUR });
+// a) owned place, shut off while away (offline catch-up), growth frozen; then paid off
+{ const s = G.newState(); s.cash = 3e5; s.listings = [L(1, 'One-bed apartment · 1 A St')]; G.buyListing(s, 0);
+  s.tools.timer = 1; s.tools.light = 1; s.pots = [{ state: 'growing', growth: 0.2, water: 1, health: 1 }]; s.cash = 0; s.prod.weed = 0;
+  s.others[0].rent.due = 1e15; s.rent.due = 1000; s.rent.power = 5;
+  for (let d = 0; d < 62; d++) { s.pots[0].water = 1; G.tick(s, D); }
+  assert(s.rent.off, 'a: off'); const g = s.pots[0].growth;
+  s.lastSeen = s.now; s.pots[0].water = 1; G.catchUp(s, s.now + 2 * D); assert(Math.abs(s.pots[0].growth - g) < 1e-9, 'a: frozen offline');
+  s.cash = 1e5; G.tick(s, G.MIN); assert(!s.rent.off, 'a: back on');  }
+// b) shut-off at another place you're not at
+{ const s = G.newState(); s.cash = 3e5; s.listings = [L(1, 'One-bed apartment · 2 B St')]; G.buyListing(s, 0); const own = s.placeId;
+  s.pots = [{ state: 'growing', growth: 0.2, water: 1, health: 1 }]; s.tools.light = 1; s.rent.due = 1000; s.rent.power = 50;
+  G.goPlace(s, 1); s.rent.due = 1e15; s.cash = 0; s.prod.weed = 0;
+  for (let h = 0; h < 62 * 24; h++) { s.others[0].pots[0].water = 1; G.tick(s, G.HOUR); if (s.others[0].rent.off) break; }
+  assert(s.others[0].rent.off && s.others[0].owned && G.placeCount(s) === 2, 'b: other place off, still owned');
+  assert(s.log.some((l) => /shut off at the one-bed apartment · 2 B St/.test(l.msg)), 'b: message names place');
+  s.cash = 1e5; G.tick(s, G.MIN); assert(!s.others[0].rent.off, 'b: back on');  }
+// c) raid on an owned place: it stays yours
+{ const s = G.newState(); s.cash = 3e5; s.listings = [L(1, 'One-bed apartment · 3 C St')]; G.buyListing(s, 0);
+  s.pots = Array(4).fill(0).map(() => ({ state: 'empty', growth: 0, water: 0, health: 1 })); s.heat = 90; s.case = 99.99; G.tick(s, G.HOUR);
+  assert(s.stats.baseRaids === 1 && s.owned && s.pots.length === 0, 'c: raided, still owned');  }
+// d) evicted from the rented place you're at, land at the one you own
+{ const s = G.newState(); s.cash = 3e5; s.listings = [L(1, 'One-bed apartment · 4 D St')]; G.buyListing(s, 0); const own = s.placeId;
+  s.listings = [L(2, 'House · 5 E St')]; G.moveTo(s, 0); s.rent.owed = 900; s.rent.late = 31 * D; s.cash = 0;
+  G.tick(s, G.HOUR); assert(s.placeId === own || s.others.some((P) => P.placeId === own), 'd: owned kept');
+  const P = G.allPlaces(s).find((x) => x.placeId === own); assert(P.owned, 'd: still owned'); assert(G.placeCount(s) === 2, 'd: lost only the house');  }
+// e) lawyer billed during offline catch-up, dropped if broke
+{ const s = G.newState(); s.cash = 2000; G.hireLawyer(s, 1); s.lawyerDue = G.HOUR; s.cash = 600; s.lastSeen = s.now; G.catchUp(s, s.now + 2 * G.HOUR);
+  assert(s.up.lawyer === 1 && Math.abs(s.cash - 100) < 300, 'e: paid offline ' + s.cash);
+  s.lawyerDue = G.HOUR; s.cash = 0; s.lastSeen = s.now; G.catchUp(s, s.now + 2 * G.HOUR); assert(s.up.lawyer === 0, 'e: dropped');  }
+// f) buying the place you're at mid-month, then the next bill is tax not rent
+{ const s = G.newState(); s.cash = 1e5; s.prod.weed = 0; assert(G.buyPlace(s, s.placeId)); s.rent.due = 1000; const c = s.cash; G.tick(s, G.MIN);
+  assert(Math.abs(c - s.cash - G.propertyTax(s)) < 0.01, 'f: tax ' + (c - s.cash)); assert(G.propertyTax(s) === 56.25);  }
+// g) upcoming() with a shut-off place and an owned place
+{ const s = G.newState(); s.cash = 3e5; s.listings = [L(1, 'One-bed apartment · 6 F St')]; G.buyListing(s, 0); s.rent.off = true; s.rent.owed = 10;
+  s.pots = [{ state: 'growing', growth: 0.5, water: 1, health: 1 }]; const u = G.upcoming(s); assert(u.every((x) => x.ms >= 0 && x.text)); assert(u.some((x) => / at the one-bed apartment · 6 F St is dry/.test(x.text)) && !u.some((x) => /ready/.test(x.text)), 'g: power cut: no ready alert, place named'); }
+  console.log('ok property edges');
+}
 // base raid: rare, only after a bust at high heat, seizes everything at the base
 {
   const r = G.newState(); r.base = 2; r.cash = 1000; r.heat = 0;
