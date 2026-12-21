@@ -154,7 +154,7 @@
       <div class="stats"><div><b>${s.pots.length}/${G.maxPots(s)}</b><span>pots</span></div><div><b>${s.workers.length}</b><span>crew</span></div>
       <div><b>${money(G.powerPerDay(s) * 30)}</b><span>power / mo</span></div><div><b>${money(B.rentMonth)}</b><span>rent / mo</span></div></div>
       <div class="rentline ${s.rent.owed ? 'late' : ''}">${s.rent.owed ? `⚠️ You owe <b>${money(s.rent.owed)}</b> in bills. Paid from your cash as it comes in. Evicted in <span data-live="evict"></span> if it isn't.`
-        : `Bills are monthly (real clock). Next: <b>${money(B.rentMonth)}</b> rent + <b>${money(s.rent.power)}</b> power so far, due in <span data-live="rentdue"></span>`}</div></div></div>`, !!s.rent.owed, `<span>${B.name}${(s.others || []).length ? ` · ${s.others.length + 1} places` : ''}${s.rent.owed ? ' · ⚠️ bills owed' : ''}</span>`);
+        : `${(s.others || []).some((P) => P.rent.owed > 0) ? '⚠️ One of your other places owes rent (Home › Property).<br>' : ''}Bills are monthly (real clock). Next: <b>${money(B.rentMonth)}</b> rent + <b>${money(s.rent.power)}</b> power so far, due in <span data-live="rentdue"></span>`}</div></div></div>`, !!s.rent.owed || (s.others || []).some((P) => P.rent.owed > 0), `<span>${B.name}${(s.others || []).length ? ` · ${s.others.length + 1} places` : ''}${s.rent.owed || (s.others || []).some((P) => P.rent.owed > 0) ? ' · ⚠️ bills owed' : ''}</span>`);
     h += stashHtml() + heatHtml();
     // First-time checklist: what you start with and what to do.
     if ((!s.stats.earned || !s.stats.grown) && !s.introHidden) {
@@ -374,6 +374,7 @@
       const secs = [['grow', 'Grow'], ['harvest', 'Harvest'], ['dealing', 'Dealing'], ['lab', 'Lab']];
       if (!secs.some(([k]) => k === sub.shop)) sub.shop = 'grow';
       let h = seg('shop', secs);
+      if ((s.others || []).length && sub.shop !== 'dealing') h += `<p class="empty">Gear and pots go to the place you're at: <b>${G.placeName(s)}</b> (Home › Property to switch).</p>`;
       const tool = (id) => {
         const T = G.TOOLS[id], n = +s.tools[id] || 0, max = G.toolMax(s, id);
         if (!G.toolFits(s, id)) return item(T.name, `${money(T.cost)} · ${T.desc}${n ? `<br>${n} in storage` : ''}`, `<span class="dim">Needs ${baseFor(id).name.toLowerCase()}</span>`, 'locked');
@@ -532,7 +533,7 @@
         `<b>Undercover cops</b> pose as clients (big buyers more often). Each sale to one is riskier than the last, and you notice more 🚩 red flags the more you deal with them. Cut shady clients off. Referrals from good clients are safer.`,
         `<b>Heat</b> only rises from busts, deaths and REP over 80; more heat means more undercover cops among new clients. A big name (REP over 80) keeps heat at a floor of up to 60 (a Lawyer lowers it). It cools over time; a Lawyer (a monthly retainer, Home › Upgrades, six tiers) and lying low cool it faster. REP climbs slower the higher it gets.`,
         `<b>Busts</b> only happen when you sell to an undercover cop: you lose that deal and pay a fine ($200 + the deal, from the cash on you). Nothing at home is touched. A runner who gets caught is arrested instead.`,
-        `<b>Raids:</b> while heat is over 50, police build a case on your place (you'll see signs: a car outside, someone asking about you). If it completes, they raid and seize all product, plants, pots, supplies, gear and upgrades (not your secret stash or Lawyer). Under 50 the case goes cold. <b>Lie low</b> (Home › Heat & cops) to stop dealing and cool off 3× faster.`,
+        `<b>Raids:</b> while heat is over 50, police build a case on your biggest grow (you'll see signs: a car outside, someone asking about you). If it completes, they raid that place and seize its plants, pots, gear and upgrades, plus all your product and supplies (only half if you have other places). Your secret stash and your Lawyer are safe. Under 50 the case goes cold. <b>Lie low</b> (Home › Heat & cops) to stop dealing and cool off 3× faster.`,
         `<b>Secret stash</b> (Home › Base): a hiding spot at your place, measured in liters (bigger places and the Hidden Stash upgrade give more). Drugs and cash in it are safe from busts, raids and robberies, but you can't sell or spend them until you take them out.`]),
     ].join('');
   }
