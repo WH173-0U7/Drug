@@ -95,7 +95,7 @@
       cost: 0, price: 45000, rentMonth: 500, pots: 2, stash: 2, crew: 0, lab: false, tools: SMALL, caps: { drip: 1, stash: 1 } },
     { id: 'apartment', name: 'One-bed apartment', desc: 'Your own place. A corner of the bedroom fits a grow tent.',
       cost: 5000, price: 240000, rentMonth: 1400, pots: 4, stash: 5, crew: 1, tents: 1, lab: false, tools: SMALL.concat(['tent', 'filter', 'dehum']), caps: { drip: 1, stash: 2 } },
-    { id: 'house', name: 'Rented house', desc: 'A whole house: a spare room, a basement and space to convert.',
+    { id: 'house', name: 'House', desc: 'A whole house: a spare room, a basement and space to convert.',
       cost: 25000, price: 420000, rentMonth: 2000, pots: 8, stash: 15, crew: 2, tents: 2, lab: false, tools: SMALL.concat(['tent', 'filter', 'dehum', 'trimmer', 'ac']), caps: { drip: 3, stash: 3 } },
     { id: 'warehouse', name: 'Warehouse unit', desc: 'An industrial unit with power, space and roll-up doors.',
       cost: 120000, price: 1500000, rentMonth: 4500, pots: 24, stash: 60, crew: 4, tents: 4, lab: true, tools: null, caps: { drip: 4, stash: 5 } },
@@ -103,7 +103,7 @@
       cost: 500000, price: 2000000, rentMonth: 3000, pots: 50, stash: 200, crew: 6, tents: 6, lab: true, tools: null, caps: {} },
   ];
   // Your current place: the type's rules (equipment, caps, lab) with the listing's own numbers (rent, pots, crew).
-  const base = (s) => (s.prop ? Object.assign({}, BASES[s.base || 0], s.prop) : BASES[s.base || 0]);
+  const base = (s) => (s.prop ? Object.assign({}, BASES[s.base || 0], s.prop, { name: s.prop.name.replace(/^Rented house\b/, 'House') }) : BASES[s.base || 0]);
 
   // ---- Your places ----
   // You can rent several places at once; each is its own spot with its own pots, drying rack, gear, secret
@@ -129,7 +129,7 @@
   }
   const allPlaces = (s) => [packPlace(s), ...(s.others || [])]; // a snapshot: read-only
   const placeCount = (s) => 1 + (s.others || []).length;
-  const placeName = (P) => (P.prop ? P.prop.name : BASES[P.base || 0].name);
+  const placeName = (P) => (P.prop ? P.prop.name.replace(/^Rented house\b/, 'House') : BASES[P.base || 0].name); // old saves said "Rented house"
   const placeLow = (P) => { const n = placeName(P); return n.charAt(0).toLowerCase() + n.slice(1); }; // "the one-bed apartment · 12 Elm St"
   const atPlace = (s) => (placeCount(s) > 1 ? ` at the ${placeLow(s)}` : ''); // only says where once you have more than one place
   function emptyTools() { const t = {}; for (const id in TOOLS) t[id] = 0; return t; }

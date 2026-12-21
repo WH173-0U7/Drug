@@ -63,7 +63,7 @@
   const baseFor = (id) => G.BASES.find((b) => !b.tools || b.tools.includes(id));
 
   // ---- Messaging (Clients tab) ----
-  const navHist = []; let navAt = '', navBack = false, navArmed = false; // back-button history (see goBack)
+  const navHist = []; let navAt = '', navBack = false, navArmed = false, navExit = 0; // back-button history (see goBack)
   let chatSel = '', infoOpen = false; // which chat is open; whether its profile is expanded
   const hue = (t) => [...t].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 360, 7);
   const avatar = (c) => c.saved ? `<span class="av" style="--h:${hue(c.name)}">${c.name.split(' ').map((w) => w[0]).slice(0, 2).join('')}</span>` : '<span class="av unknown">#</span>';
@@ -920,9 +920,10 @@
   // Works through browser history (the APK goes back in the page while it has history), so no app update is needed.
   function trackNav() {
     const loc = tab + ':' + (sub[tab] || '');
-    if (loc !== navAt) { if (navAt && !navBack) { navHist.push(navAt); if (navHist.length > 30) navHist.shift(); } navAt = loc; }
+    if (loc !== navAt) { if (navAt && !navBack) { navHist.push(navAt); if (navHist.length > 30) navHist.shift(); } navAt = loc; navExit = 0; }
     navBack = false;
-    if (!navArmed) { try { history.pushState({ burner: 1 }, '', location.href); navArmed = true; } catch (e) {} }
+    // after "press back again", leave the next press to the app for a moment
+    if (!navArmed && Date.now() > navExit) { try { history.pushState({ burner: 1 }, '', location.href); navArmed = true; } catch (e) {} }
   }
   function goBack() {
     if (!$('away').hidden) { s.away = null; save(); render(); return true; }
@@ -942,7 +943,7 @@
   window.addEventListener('popstate', () => {
     navArmed = false;
     if (goBack()) { try { history.pushState({ burner: 1 }, '', location.href); navArmed = true; } catch (e) {} }
-    else { toast('Press back again to exit'); setTimeout(() => { if (!navArmed) { try { history.pushState({ burner: 1 }, '', location.href); navArmed = true; } catch (e) {} } }, 2500); }
+    else { toast('Press back again to exit'); navExit = Date.now() + 2500; } // after that, trackNav re-arms it
   });
 
   function toast(msg) {

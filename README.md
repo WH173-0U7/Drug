@@ -88,7 +88,7 @@ Your base sets the limits and drives progression. **Bills run on the real clock:
 |---|---|---|---|---|---|---|---|
 | Shack (start) | — | $500 | 2 | 0 | small gear (all Basics, timer, light, fan, meters, nutrients, rack, jars, sealer, bags) | no | Drip 1, Stash 1 |
 | One-bed apartment | $5,000 | $1,400 | 4 (+4 per tent, 1 tent) | 1 | + tent, carbon filter, dehumidifier | no | Drip 1, Stash 2 |
-| Rented house | $25,000 | $2,000 | 8 (+4 per tent, 2 tents) | 2 | + trimming machine, AC | no | Drip 3, Stash 3 |
+| House | $25,000 | $2,000 | 8 (+4 per tent, 2 tents) | 2 | + trimming machine, AC | no | Drip 3, Stash 3 |
 | Warehouse unit | $120,000 | $4,500 | 24 (+4 per tent, 4 tents) | 4 | all (+ CO2) | yes | Drip 4, Stash 5 |
 | Rural farmhouse | $500,000 | $3,000 | 50 (+4 per tent, 6 tents) | 6 | all | yes | none |
 
