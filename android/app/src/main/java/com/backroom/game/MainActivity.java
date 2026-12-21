@@ -7,6 +7,9 @@ import android.os.Bundle;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.view.HapticFeedbackConstants;
+import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -29,12 +32,31 @@ public class MainActivity extends Activity {
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         web.setBackgroundColor(0xFF0D0F14);
         web.setWebViewClient(new WebViewClient());
-        web.addJavascriptInterface(new Haptics(), "BurnerHaptics"); // the dial's clicks
+        web.addJavascriptInterface(new Haptics(), "BurnerHaptics"); // taps on apps
         web.addJavascriptInterface(new Notify(), "BurnerNotify");   // game notifications
         if (b == null) web.loadUrl(URL); else web.restoreState(b);
+        immersive();
     }
 
-    // Phone haptics for the menu dial: a light tick per notch, a firmer click when it locks in.
+    // Full screen: hide the phone's own status and navigation bars (the game draws its own).
+    // A swipe from the edge shows them for a moment; they hide again by themselves.
+    private void immersive() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController c = getWindow().getInsetsController();
+            if (c != null) {
+                c.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
+                c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            }
+        } else {
+            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
+        }
+    }
+
+    @Override public void onWindowFocusChanged(boolean focus) { super.onWindowFocusChanged(focus); if (focus) immersive(); }
+
+    // Phone haptics: a light tick, or a firmer click (opening an app, a text arriving).
     // Uses the vibration motor's built-in click effects where the phone has them (Android 10+),
     // otherwise the system's haptic feedback.
     private class Haptics {

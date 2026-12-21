@@ -91,16 +91,16 @@
   const qin = {};
   function qtyLabel(key, n) {
     const [kind, a, b] = key.split(':'), ok = Number.isFinite(n) && n > 0;
-    if (kind === 'plug') { const c = ok && Number.isInteger(n) && n <= G.PLUG_MAX ? G.plugCost(s, a, n) : 0; return [c ? `Order · ${money(c)}` : 'Order', !!c && s.cash >= c]; }
-    if (kind === 'buy') { const c = ok && Number.isInteger(n) ? s.prices[a] * n : 0; return [c ? `Buy · ${money(c)}` : 'Buy', !!c && s.cash >= c]; }
-    if (kind === 'shift') { const k = s.workers.findIndex((w) => w.name === b), h = n; const c = ok && Number.isInteger(h) ? G.shiftCost(s, k, h) : 0; return [c ? `${s.workers[k] && s.workers[k].shift > 0 ? 'Add' : 'Book'} ${h} h · ${money(c)}` : 'Book', !!c && G.canBook(s, k, h)]; }
+    if (kind === 'plug') { const c = ok && Number.isInteger(n) && n <= G.PLUG_MAX ? G.plugCost(s, a, n) : 0; return [c ? `Order<small>${money(c)}</small>` : 'Order', !!c && s.cash >= c]; }
+    if (kind === 'buy') { const c = ok && Number.isInteger(n) ? s.prices[a] * n : 0; return [c ? `Buy<small>${money(c)}</small>` : 'Buy', !!c && s.cash >= c]; }
+    if (kind === 'shift') { const k = s.workers.findIndex((w) => w.name === b), h = n; const c = ok && Number.isInteger(h) ? G.shiftCost(s, k, h) : 0; return [c ? `${s.workers[k] && s.workers[k].shift > 0 ? 'Add' : 'Book'} ${h} h<small>${money(c)}</small>` : 'Book', !!c && G.canBook(s, k, h)]; }
     if (kind === 'stashin') return ['Stash', G.canStash(s, qin.stashr, n)];
     if (kind === 'rec') { const rec = (s.recipes || []).find((x) => x.id === +a); if (!rec) return ['Press', false]; const b = G.recipeBatch(rec, Math.floor(n) || 0), why = G.pressBlock(s, b);
       return [why && why !== 'Busy' ? why : `Press → ${G.pressPlan(s, b).out}`, !why]; }
     if (kind === 'plugo') { // live price check before you text the order
       const r = qin.plugr, valid = ok && Number.isInteger(n) && n <= G.plugMaxFor(s, r), c = valid ? G.plugCost(s, r, n) : 0;
       const off = valid ? Math.round((1 - c / (G.plugUnit(s, r) * n)) * 100) : 0;
-      return [valid ? `Send · ${money(c)}${off > 0 ? ` (${off}% off)` : ''}${c > s.cash ? ' · short' : ''}` : n > G.plugMaxFor(s, r) ? `Max ${G.plugMaxFor(s, r)}` : 'Send', valid];
+      return [valid ? `Send<small>${money(c)}${off > 0 ? ` · ${off}% off` : ''}${c > s.cash ? ' · short' : ''}</small>` : n > G.plugMaxFor(s, r) ? `Max ${G.plugMaxFor(s, r)}` : 'Send', valid];
     }
     if (kind === 'offer') { const r = qin[`ofr:${b}`]; return ['Offer', ok && G.canOffer(s, s.clients.findIndex((c) => c.name === b), r, n)]; }
     return ['OK', ok];
@@ -420,7 +420,7 @@
     phone: () => phoneView(),
     stash: () => stockView() + stashHtml(),
     maps: () => baseHtml() + propertyView(),
-    bank: () => bankHtml(true) + billsHtml(),
+    bank: () => bankHtml(true) + billsHtml() + sideJobHtml(),
     garage: () => vehiclesHtml(true),
     scanner: () => heatHtml(true) + lawyerHtml(),
     log: () => activityHtml(),
@@ -612,7 +612,7 @@
     const sec = (k, t, items) => fold(k, t, `<div class="list help"><ul>${items.map((x) => `<li>${x}</li>`).join('')}</ul></div>`, false, `<span>${items.length}</span>`);
     return [
       sec('help:around', 'Getting around', [
-        `Your burner phone's home screen has a <b>Today</b> card (who's waiting, plants ready, bills due) and your apps. Tap an app to open it; ‹ or the back button goes home.`,
+        `Your burner phone's home screen has a <b>Today</b> card (who's waiting, plants ready, bills due) and your apps. Tap an app to open it. The bar at the bottom has back (◀), home (●) and ☰ (settings and help).`,
         `<b>Messages</b>: clients and your plug. <b>Grow</b>: pots, drying, the pill press and grow supplies. <b>Stash</b>: what you've got, street prices, what you're selling, and the secret stash. <b>Maps</b>: your places, cities, flights and listings.`,
         `<b>Bank</b>: deposits and monthly bills. <b>Garage</b>: vehicles. <b>Crew</b>: shifts. <b>Scanner</b>: heat, police and your lawyer. <b>Shop</b>: dealing gear and upgrades. <b>Activity</b>: everything that happened. <b>Settings</b>: updates, alerts and the look.`,
         `Tap a section header to fold it open or shut.`]),
@@ -636,7 +636,7 @@
       sec('help:ops', 'Your operation', [
         `<b>Your base</b> (Maps) sets the limits: pot space, crew, which equipment fits, upgrade caps and lab space. Each place bills rent (or property tax if you own it), power and water together every 30 real days. Power and water only cost money while plants are growing: lights, fans, AC, dehumidifiers and carbon filters at real rates, plus about 4¢ of water per growing plant a day (shown on Home). If you can't pay, you owe it and it comes out of your cash as money comes in; still owing 30 days later gets you evicted from a rented place (from your only place: back to a shack), or gets the power and water cut at a place you own (plants there stop growing until you pay). To get more space, browse listings on your phone (Maps): rent one, or buy it outright for a fortune: no rent there, just property tax (1.5% of the price a year). You can also buy a place you already rent. You keep the places you have, each with its own pots, gear, stash and bills, and you go between them there.`,
         `<b>Crew:</b> saved contacts who've bought ${G.CREW.trustBuys}+ times (★) can be hired. They don't need room at your place: book them for paid shifts (Crew, up to ${G.CREW.maxShiftH} h, paid up front). Growers do chores ($${G.CREW.roles.grower.wagePerHour}/h), runners deliver ($${G.CREW.roles.runner.wagePerHour}/h) so you don't have to make every trip. They keep working while you're away.`,
-        `<b>Broke?</b> Work a shift (Today card on the home screen) or sell gear back for half (Shop).`]),
+        `<b>Broke?</b> Work a shift (Bank, while you're nearly broke) or sell gear back for half (Shop).`]),
       sec('help:heat', 'Heat & cops', [
         `<b>Undercover cops</b> pose as clients (big buyers more often). Each sale to one is riskier than the last, and you notice more 🚩 red flags the more you deal with them. Cut shady clients off. Referrals from good clients are safer.`,
         `<b>Heat</b> only rises from busts, deaths and REP over 80; more heat means more undercover cops among new clients. A big name (REP over 80) keeps heat at a floor of up to 60 (a Lawyer lowers it). It cools over time; a Lawyer (a monthly retainer, Shop › Upgrades, six tiers) and lying low cool it faster. REP climbs slower the higher it gets.`,
@@ -650,6 +650,8 @@
   function render() {
     $('cash').textContent = money(s.cash);
     $('bank').textContent = money(s.bank || 0);
+    const clk = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M/i, '');
+    if ($('clock').textContent !== clk) $('clock').textContent = clk;
     $('heat').textContent = Math.round(s.heat);
     $('heat').className = s.heat >= 80 ? 'hot' : s.heat >= 50 ? 'warm' : '';
     $('rep').textContent = Math.round(s.rep);
@@ -736,11 +738,16 @@
     if (s.low) rows.push(row('🤫', 'Lying low', 'no deals; heat cools 3× faster', go('scanner', 'Scanner', true)));
     const onShift = s.workers.filter((w) => w.shift > 0).length;
     if (onShift) rows.push(row('👷', `${pl(onShift, 'crew member')} on shift`, s.workers.filter((w) => w.shift > 0).map((w) => w.name).join(', '), go('crew', 'Crew', true)));
-    if (s.cash < 500) { const why = G.taskBlock(s, 'shift'); rows.push(row('💼', 'Side job', `4 h of your time · +${money(G.ACTIONS.shift.pay)}`, btn('data-task="shift:0"', why ? 'Busy' : `Work ${hm(G.ACTIONS.shift.ms)}`, !why, 'sm'))); }
     let h = `<div class="widget"><div class="wh"><span>Today</span><span>${G.city(s).name}</span></div>${rows.join('') || '<div class="trow quiet">All quiet. Nothing needs you right now.</div>'}</div>`;
     h += `<div class="appgrid">${GRID.map(appIcon).join('')}</div>`;
     h += introHtml();
     return h + `<div class="dock">${DOCK.map(appIcon).join('')}</div>`;
+  }
+  // Bank › Side job: a legit shift for some cash, only while you're nearly broke.
+  function sideJobHtml() {
+    if (s.cash + (s.bank || 0) >= 500 && !(s.task && s.task.kind === 'shift')) return '';
+    const why = G.taskBlock(s, 'shift');
+    return label('Side job') + '<div class="list">' + item('Work a shift', `4 h of your time · +${money(G.ACTIONS.shift.pay)}. For when you're broke.`, btn('data-task="shift:0"', why ? 'Busy' : `💼 ${hm(G.ACTIONS.shift.ms)}`, !why)) + '</div>';
   }
   // Bank › Bills: what comes out of the account each month.
   function billsHtml() {
@@ -786,7 +793,8 @@
     const m = e.target.closest('[data-menu]');
     if (m) {
       const a = m.dataset.menu;
-      if (a === 'open') { $('menu').hidden = false; renderUpdate(); if (upd.state === 'idle' || upd.state === 'offline') checkForUpdate('manual'); }
+      if (a === 'open' && !$('menu').hidden) $('menu').hidden = true; // ☰ again closes it
+      else if (a === 'open') { $('menu').hidden = false; renderUpdate(); if (upd.state === 'idle' || upd.state === 'offline') checkForUpdate('manual'); }
       else if (a === 'close') $('menu').hidden = true;
       else if (a === 'check') checkForUpdate('manual');
       else if (a === 'update') applyUpdate();
@@ -803,6 +811,13 @@
       return;
     }
     if (e.target.id === 'menu') { $('menu').hidden = true; return; } // tap outside the sheet
+    const nv = e.target.closest('[data-nav]');
+    if (nv) {
+      try { if (window.BurnerHaptics) window.BurnerHaptics.tick(); } catch (err) {}
+      if (nv.dataset.nav === 'back') goBack();
+      else { $('menu').hidden = true; if (s.away) { s.away = null; } chatSel = ''; setTab('phone'); render(); save(); }
+      return;
+    }
     const ap = e.target.closest('[data-app],[data-home]');
     if (ap) { setTab(ap.dataset.home ? 'phone' : ap.dataset.app); try { if (window.BurnerHaptics) window.BurnerHaptics.select(); } catch (err) {} render(); save(); return; }
     const sb = e.target.closest('[data-sub],[data-goto]');
@@ -1049,7 +1064,7 @@
     if (q === 'bagcash' || q === 'bagn') { const el = $('bagrisk'); if (el) el.innerHTML = bagRisk(); document.querySelectorAll('[data-travel]').forEach((b) => { const id = +b.dataset.travel, P = G.allPlaces(s).find((x) => x.placeId === id), tw = P && G.travelBlock(s, id, bag()); if (P) { b.disabled = !!tw; b.textContent = tw && tw !== 'Need ' + money(G.ticket(s.cityId, P.city)) ? tw : `✈️ ${hm(G.travelMs(s.cityId, P.city))} · ${money(G.ticket(s.cityId, P.city))}`; } }); } // picked another product: its usual amount
     if (q.startsWith('pr:')) { const pv = $('prprev'); if (pv) pv.innerHTML = prPreview(); const pb = document.querySelector('[data-qgo="press"]'); if (pb) { const [t, ok] = prLabel(); pb.textContent = t; pb.disabled = !ok; } lastHtml = busy() + views[tab](); return; }
     const b = document.querySelector(`[data-qgo="${CSS.escape(q)}"]`);
-    if (b) { const [t, ok] = qtyLabel(q, +qin[q]); b.textContent = t; b.disabled = !ok; }
+    if (b) { const [t, ok] = qtyLabel(q, +qin[q]); if (b.innerHTML !== t) b.innerHTML = t; b.disabled = !ok; }
     lastHtml = busy() + views[tab]();
   });
   document.addEventListener('input', (e) => {
@@ -1122,6 +1137,9 @@
     if (document.hidden) { save(); scheduleAlerts(); } else { clearAlerts(); G.catchUp(s, Date.now()); last = Date.now(); render(); checkForUpdate('resume'); }
   });
 
+  // Full screen (the Android app, or an installed web app): the game shows its own status strip.
+  try { if (/; wv\)/.test(navigator.userAgent) || window.BurnerHaptics || matchMedia('(display-mode: fullscreen)').matches) document.body.classList.add('immersive'); } catch (e) {}
+  try { if (navigator.getBattery) navigator.getBattery().then((B) => { const f = () => { $('batlvl').style.width = Math.max(8, Math.round(B.level * 100)) + '%'; }; f(); B.addEventListener('levelchange', f); }); } catch (e) {}
   clearAlerts();
   render();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });

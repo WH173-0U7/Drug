@@ -16,13 +16,13 @@
 <script src="src/theme.js"></script>
 </head>
 <body>
+<div id="sbar"><span id="clock"></span><span class="r"><svg viewBox="0 0 16 12" aria-hidden="true"><path d="M1 11h2V8H1zM5 11h2V6H5zM9 11h2V3.5H9zM13 11h2V1h-2z"/></svg>LTE<span class="bat"><i id="batlvl"></i></span></span></div>
 <header>
   <img class="hlogo" src="logo.svg" alt="">
   <div><small>CASH</small><b id="cash">$0</b></div>
   <div><small>BANK</small><b id="bank">$0</b></div>
   <div><small>REP</small><b id="rep">50</b></div>
   <div><small>HEAT</small><b id="heat">0</b></div>
-  <button id="menubtn" data-menu="open" aria-label="Menu">☰</button>
 </header>
 <div id="heatbar"><i id="heatfill"></i></div>
 <div id="updbar" hidden></div>
@@ -30,6 +30,11 @@
 <div id="menu" hidden></div>
 <div id="away" hidden></div>
 <main id="view"></main>
+<nav id="navbar">
+  <button data-nav="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M16 5L7 12l9 7z"/></svg></button>
+  <button data-nav="home" aria-label="Home"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/></svg></button>
+  <button id="menubtn" data-menu="open" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
+</nav>
 <script src="src/version.js"></script>
 <script src="src/game.js"></script>
 <script src="src/ui.js"></script>

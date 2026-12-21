@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 88;
+self.BUILD = 89;
 self.NOTES = [
+  {"build": 89, "notes": ["Full screen: the Android app hides the phone's own status and navigation bars (install the new APK for this). Swipe from an edge to see them for a moment.", "The game has its own nav bar at the bottom: back, home and ☰ (settings), and its own clock and battery at the top.", "The side job moved off the home screen: it's in Bank while you're nearly broke.", "Big amounts no longer stretch buttons off the screen: the price sits small under the button's name."]},
   {"build": 88, "notes": ["New layout: the game is now your burner phone. The home screen has a Today card (who's waiting, plants ready, bills due) and apps instead of the dial.", "Messages, Grow, Stash and Maps sit in the dock; Bank, Garage, Crew, Scanner, Shop, Activity and Settings in the grid. Badges show what needs you.", "Grow has Pots (now cards, two across), Drying, Press and Supplies (all the grow gear). Shop keeps dealing gear and upgrades; the lawyer is in Scanner.", "Chats are split into Waiting on you and Earlier, with each client's tier.", "Back goes to the app you came from, then home."]},
   {"build": 87, "notes": ["Fix: a runner who is fired or arrested hands their vehicle back right away."]},
   {"build": 86, "notes": ["Buying now asks you to confirm: tap once, then tap Confirm. You can turn this off in Settings › Gameplay.", "Amount boxes start empty and clear again after you buy or leave the screen.", "Texts can be marked as read: open a chat, or tap Mark all read in Chats. The badges now count unread chats.", "Lots more variety in what clients and your plug text you."]},

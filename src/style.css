@@ -15,8 +15,6 @@ header div:nth-of-type(-n+2){flex:1.4}
 header small{display:block;color:var(--dim);font-size:9.5px;font-weight:600;letter-spacing:.14em}
 header b{display:block;font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 header b.warm{color:var(--warn)}header b.hot{color:var(--bad)}
-#menubtn{background:var(--panel2);border:0;color:var(--txt);width:38px;height:38px;border-radius:12px;font-size:18px;flex:none;margin-left:4px}
-#menubtn:active{transform:scale(.94)}
 #heatbar{height:3px;background:var(--line)}
 #heatfill{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--ok),var(--warn),var(--bad));transition:width .4s ease-out;border-radius:0 2px 2px 0}
 
@@ -84,7 +82,7 @@ button.act.sm{padding:5px 11px;font-size:12px;border-radius:8px}
 #updbar.toast{background:color-mix(in srgb,var(--ok) 22%,var(--panel));color:var(--txt)}
 
 /* menu: bottom sheet */
-#menu{position:fixed;inset:0;background:rgba(3,5,10,.6);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);z-index:10;display:flex;align-items:flex-end;animation:fade .2s ease-out}
+#menu{position:fixed;inset:0 0 var(--navh) 0;background:rgba(3,5,10,.6);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);z-index:10;display:flex;align-items:flex-end;animation:fade .2s ease-out}
 #menu[hidden]{display:none}
 #menu .sheet{position:relative;background:var(--bg);width:100%;height:86%;overflow-y:auto;border-radius:22px 22px 0 0;border-top:1px solid var(--line);padding:22px 14px calc(16px + env(safe-area-inset-bottom));box-shadow:0 -10px 40px rgba(0,0,0,.35);animation:up .25s cubic-bezier(.2,.8,.2,1)}
 #menu .sheet:before{content:'';position:absolute;top:8px;left:50%;width:40px;height:4px;margin-left:-20px;border-radius:2px;background:var(--line)}
@@ -203,7 +201,7 @@ button.tile:active{transform:scale(.96)}
 @keyframes tick{40%{transform:scaleX(1.06)}}
 
 /* "While you were away" */
-#away{position:fixed;inset:0;z-index:11;background:rgba(3,5,10,.6);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:20px;animation:fade .2s ease-out}
+#away{position:fixed;inset:0 0 var(--navh) 0;z-index:11;background:rgba(3,5,10,.6);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:20px;animation:fade .2s ease-out}
 #away[hidden]{display:none}
 #away .card{background:var(--bg);border:1px solid var(--line);border-radius:20px;padding:18px 16px;width:100%;max-width:380px;max-height:80vh;overflow-y:auto;box-shadow:0 10px 40px rgba(0,0,0,.4);animation:up .25s cubic-bezier(.2,.8,.2,1)}
 #away .card>b{font-size:18px;display:block}
@@ -305,3 +303,24 @@ i.tt{font-style:normal;font-size:10px;font-weight:600;color:var(--dim);border:1p
 .potgrid .item.need{border-color:color-mix(in srgb,var(--warn) 45%,var(--line))}
 .potgrid .plant.dim{opacity:.4;filter:grayscale(1)}
 .list+.list.potgrid{margin-top:8px}
+/* Amount buttons: the verb on top, the price small underneath, never wider than the row */
+.qtyrow .act{flex:0 1 auto;min-width:0;max-width:62%;line-height:1.15;padding:6px 11px;overflow:hidden;text-overflow:ellipsis}
+.qtyrow.offer .act{flex:1 1 0;max-width:none}
+.act small{display:block;font-size:11px;font-weight:500;opacity:.85;overflow:hidden;text-overflow:ellipsis}
+main{overflow-x:hidden;padding-bottom:16px}
+
+/* The phone's own status strip (only full screen, where the real one is hidden) and nav bar */
+:root{--navh:calc(48px + env(safe-area-inset-bottom))}
+#sbar{display:none}
+body.immersive #sbar{display:flex;justify-content:space-between;align-items:center;padding:calc(5px + env(safe-area-inset-top)) 16px 1px;background:var(--panel);font:600 12px system-ui,sans-serif;color:var(--txt);font-variant-numeric:tabular-nums}
+body.immersive header{padding-top:4px}
+#sbar .r{display:flex;align-items:center;gap:6px;font-size:11px}
+#sbar svg{width:15px;height:11px;fill:currentColor}
+#sbar .bat{position:relative;width:22px;height:11px;border:1.5px solid currentColor;border-radius:3px;opacity:.9}
+#sbar .bat::after{content:"";position:absolute;right:-4px;top:2.5px;width:2px;height:3px;background:currentColor;border-radius:0 1px 1px 0}
+#sbar .bat i{position:absolute;left:1px;top:1px;bottom:1px;width:70%;background:currentColor;border-radius:1px}
+#navbar{flex:none;position:relative;z-index:12;display:flex;justify-content:space-around;align-items:center;height:var(--navh);padding-bottom:env(safe-area-inset-bottom);background:var(--panel);border-top:1px solid var(--line)}
+#navbar button{background:none;border:0;width:72px;height:40px;border-radius:20px;display:grid;place-items:center;color:var(--dim);padding:0}
+#navbar button:active{background:var(--panel2);color:var(--txt)}
+#navbar svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+#navbar [data-nav="back"] svg{fill:currentColor;stroke-width:1.5}
