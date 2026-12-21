@@ -624,7 +624,7 @@
   // ---- Market: droughts and floods ----
   // Now and then a product dries up in town (street price up, the plug charges more and has less) or
   // floods in (cheap everywhere). Each lasts 2-5 real days.
-  const MARKET = { chance: 1 / 220, minMs: 2 * 24 * HOUR, maxMs: 5 * 24 * HOUR,
+  const MARKET = { chance: 1 / 120, minMs: 2 * 24 * HOUR, maxMs: 5 * 24 * HOUR,
     street: { drought: 1.35, flood: 0.75 }, plug: { drought: 1.6, flood: 0.8 }, droughtMax: 100 };
   const mkt = (s, r) => (s.market || {})[r];
   const streetMult = (s, r) => mkt(s, r) ? MARKET.street[mkt(s, r).kind] : 1;
@@ -640,8 +640,9 @@
     }
   }
   function marketEvent(s) {
-    const free = ['weed', ...Object.keys(PLUG)].filter((r) => !mkt(s, r));
-    if (!free.length || Math.random() >= MARKET.chance * free.length / 5) return;
+    // Only drugs you deal right now (weed, and what your plug sells you): about one every 20 hours of play.
+    const free = ['weed', ...Object.keys(PLUG).filter((r) => plugHas(s, r))].filter((r) => !mkt(s, r));
+    if (!free.length || Math.random() >= MARKET.chance) return;
     const r = pick(free), kind = Math.random() < 0.5 ? 'drought' : 'flood';
     s.market[r] = { kind, left: rnd(MARKET.minMs, MARKET.maxMs) };
     if (r === 'weed') say(s, kind === 'drought' ? 'Weed is dry all over town. Street prices are up.' : 'Town is flooded with cheap weed. Street prices are down.', 'news');
@@ -858,8 +859,9 @@
       run: (s) => { for (const k in s.ing) s.ing[k] = Math.floor(s.ing[k] * 0.6); } },
     { id: 'boom', text: 'A celebrity scandal puts your product in demand. Prices jump.',
       run: (s) => { for (const k in s.demand) s.demand[k] = Math.min(1.8, s.demand[k] + 0.3); } },
-    { id: 'shutdown', text: 'A major marketplace gets shut down by the feds. Buyers flood to you.',
-      run: (s) => { s.cash += 150; } },
+    // No free money: a shutdown brings buyers (2-3 new clients over the next hour or so, daytime only); you still have to sell.
+    { id: 'shutdown', text: 'The feds shut down a big dark-web market. Its buyers are looking for a new connect: expect a few new numbers soon.',
+      run: (s) => { s.surge = (s.surge || 0) + 2 + Math.floor(Math.random() * 2); s.walkIn = Math.min(s.walkIn, rnd(5, 20) * MIN); } },
     { id: 'bribe', text: 'A cop offers to look away, for a price. You pay $100 and heat cools.',
       run: (s) => { if (s.cash >= 100) { s.cash -= 100; s.heat = Math.max(0, s.heat - 20); } else return 'A cop offers to look away for $100. You don\'t have it on you, so nothing changes.'; } },
   ];
@@ -1445,7 +1447,8 @@
     s.walkIn -= ms;
     while (s.walkIn <= 0) {
       if (!awake(s.now)) { s.walkIn = morning(s.now) - s.now + rnd(0, 2) * HOUR; break; } // word gets around in the daytime
-      s.walkIn += walkInMs(s) * rnd(0.7, 1.3);
+      if (s.surge > 0) { s.surge--; s.walkIn += rnd(10, 40) * MIN; } // buyers from a shut-down market, one after another
+      else s.walkIn += walkInMs(s) * rnd(0.7, 1.3);
       const open = Object.keys(DISTRICTS).filter((d) => districtOpen(s, d));
       if (addClient(s, open[Math.floor(Math.random() * open.length)])) say(s, 'Word got around. Someone new reached out.', 'client');
     }

@@ -323,6 +323,16 @@ console.log('ok bases');
   const o = G.newState(); o.v = 29; o.up.lawyer = 3; delete o.lawyerDue; G.migrate(o); assert(o.v === G.VERSION && o.up.lawyer === 3 && o.lawyerDue === G.MONTH_MS, 'old lawyer kept, next month on the house');
   console.log('ok lawyer');
 }
+{ // news never hands out cash; a market shutdown sends buyers instead
+  const e = G.newState(); e.cash = 1000; e.walkIn = 5 * G.HOUR; e.clients = []; const n0 = e.clients.length;
+  G.EVENTS.find((x) => x.id === 'shutdown').run(e); assert.strictEqual(e.cash, 1000, 'no free money');
+  assert(e.surge >= 2 && e.walkIn <= 20 * G.MIN);
+  for (let m = 0; m < 3 * 60; m++) G.tick(e, G.MIN);
+  assert(e.clients.length - n0 >= 2 && !e.surge, 'buyers reached out');
+  // droughts/floods only for drugs you deal
+  const d = G.newState(); for (let k = 0; k < 400; k++) { d.market = {}; G.marketEvent(d); for (const r in d.market) assert(r === 'weed' || G.plugHas(d, r), 'not a drug you deal: ' + r); }
+  console.log('ok events');
+}
 // base raid: rare, only after a bust at high heat, seizes everything at the base
 {
   const r = G.newState(); r.base = 2; r.cash = 1000; r.heat = 0;
