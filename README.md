@@ -244,7 +244,7 @@ Selling volume adds no heat. Heat cools by 3 per real hour (+2 per Lawyer level)
 Costs grow with each level.
 
 ### Random story events (25% chance every 10 real minutes, only while playing)
-Informant talking (names a client who talks to cops: usually right) · Border seizure (−40% ingredients) · Celebrity scandal (demand up) · Marketplace shutdown (2–3 new clients reach out over the next hour or so, daytime only: no cash, you still have to sell). No event ever just hands you money, and there is no robbery event for now (no way yet to see or defend against the risk) · Bribed cop (pay $100, −20 heat).
+Informant talking (names a client who talks to cops: usually right) · Celebrity scandal (demand up) · Marketplace shutdown (2–3 new clients reach out over the next hour or so, daytime only: no cash, you still have to sell). No event ever just hands you money, and there is no robbery event for now (no way yet to see or defend against the risk) · Bribed cop (pay $100, −20 heat).
 
 ### Never stuck
 - **Work a shift** (Home, shows when you have under $500): 4 hours of your time for $60.

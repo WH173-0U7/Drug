@@ -854,8 +854,6 @@
         return `Word on the street: ${who(c)} has been talking to the cops.`;
       } },
     // No robbery event for now: there's no way to see the risk or defend against it yet.
-    { id: 'seizure', text: 'Supplies get seized at the border. You lose some ingredients.',
-      run: (s) => { for (const k in s.ing) s.ing[k] = Math.floor(s.ing[k] * 0.6); } },
     { id: 'boom', text: 'A celebrity scandal puts your product in demand. Prices jump.',
       run: (s) => { for (const k in s.demand) s.demand[k] = Math.min(1.8, s.demand[k] + 0.3); } },
     // No free money: a shutdown brings buyers (2-3 new clients over the next hour or so, daytime only); you still have to sell.
