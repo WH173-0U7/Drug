@@ -761,9 +761,10 @@
     if (working.length) rows.push(row('👷', `${pl(working.length, 'crew member')} working`, working.map((w) => w.name).join(', '), go('crew', 'Crew', true)));
     const now = new Date();
     let h = `<div class="lockclock"><b data-live="hhmm">${now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M/i, '')}</b><span>${now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })} · ${G.city(s).name}</span></div>`;
+    h += '<div class="homefeed">';
     h += `<div class="widget"><div class="wh"><span>Today</span><span>${rows.length ? rows.length : ''}</span></div>${rows.join('') || '<div class="trow quiet">All quiet. Nothing needs you right now.</div>'}</div>`;
+    h += introHtml() + '</div>'; // end of the scrolling feed: the home screen itself never scrolls
     h += `<div class="appgrid">${GRID.map(appIcon).join('')}</div>`;
-    h += introHtml();
     return h + `<div class="dock">${DOCK.map(appIcon).join('')}</div>`;
   }
   // Bank › Side job: a legit shift for some cash, only while you're nearly broke.

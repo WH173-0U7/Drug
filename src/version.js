@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 93;
+self.BUILD = 94;
 self.NOTES = [
+  {"build": 94, "notes": ["The home screen no longer scrolls when a lot is going on: the Today card scrolls inside itself, and the apps and dock stay put."]},
   {"build": 93, "notes": ["Fix: the home screen could crash while seeds from your plug were on the way."]},
   {"build": 92, "notes": ["Runners now work for a cut instead of an hourly wage: they keep 15% of each sale they deliver and you get the rest. They're always on call, so there are no runner shifts to book.", "Any paid runner hours you had left were refunded to your bank.", "Crew shows each runner's deliveries and what they've earned. Growers still work paid hourly shifts."]},
   {"build": 91, "notes": ["Removed the clock, signal and battery strip at the very top: that space goes to the game."]},
