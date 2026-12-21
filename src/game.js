@@ -1,6 +1,6 @@
 // Game logic (no DOM here, so it can be tested in Node).
 (function (root) {
-  const VERSION = 31; // older saves are migrated, not wiped (see migrate)
+  const VERSION = 32; // older saves are migrated, not wiped (see migrate)
   // Everything runs on the real clock (no in-game days).
   const MIN = 60000, HOUR = 60 * MIN;
   const MARKET_MS = 10 * MIN;            // prices, demand and story events refresh this often
@@ -111,7 +111,7 @@
   // s.pots, s.tools...), so everything else works on "where you are"; the others wait in s.others and are
   // swapped in for a moment (withPlace) to grow, dry, bill rent and let their crew work.
   // Product, supplies and cash travel with you (one shared stock).
-  const PLACE_KEYS = ['placeId', 'base', 'prop', 'pots', 'drying', 'tools', 'stash', 'stashQ', 'rent', 'owned'];
+  const PLACE_KEYS = ['placeId', 'base', 'prop', 'pots', 'drying', 'tools', 'stash', 'stashQ', 'rent', 'owned', 'city'];
   function packPlace(s) {
     const P = {}; for (const k of PLACE_KEYS) P[k] = s[k];
     P.up = { drip: s.up.drip || 0, stash: s.up.stash || 0 };
@@ -135,7 +135,7 @@
   function emptyTools() { const t = {}; for (const id in TOOLS) t[id] = 0; return t; }
   function freshPlace(s, type, prop) {
     s.placeSeq = (s.placeSeq || 1) + 1;
-    return { placeId: s.placeSeq, base: type, prop, pots: [], drying: [], tools: emptyTools(), stash: {}, stashQ: {}, rent: { due: MONTH_MS, owed: 0, late: 0, power: 0, water: 0 }, owned: false, up: { drip: 0, stash: 0 } };
+    return { placeId: s.placeSeq, base: type, prop, pots: [], drying: [], tools: emptyTools(), stash: {}, stashQ: {}, rent: { due: MONTH_MS, owed: 0, late: 0, power: 0, water: 0 }, owned: false, city: prop && prop.city || s.cityId || 'columbus', up: { drip: 0, stash: 0 } };
   }
   // Busy with a chore at this place (you have to be there): finish or cancel it before going somewhere else.
   const PLACE_JOBS = ['fill', 'plant', 'water', 'harvest', 'clear', 'trim', 'press'];
@@ -143,6 +143,7 @@
     if (id === s.placeId) return 'Here';
     if (!(s.others || []).some((P) => P.placeId === id)) return 'Gone';
     if (s.task && PLACE_JOBS.includes(s.task.kind)) return 'Finish your chore first';
+    if ((s.others.find((P) => P.placeId === id).city || 'columbus') !== (s.cityId || 'columbus')) return 'Fly there';
     return '';
   }
   function goPlace(s, id) {
@@ -154,17 +155,83 @@
     return true;
   }
 
+  // ---- Cities ----
+  // You start in Columbus. Each city has its own neighborhoods, clients, plug, police (heat and case),
+  // market swings and street prices, and rent and house prices to match. The city you're in lives in the
+  // usual fields (s.clients, s.plug, s.heat...); the others wait in s.cities while you're gone: their
+  // clients don't text, their plug doesn't deliver, and heat cools. Places (and their crew) belong to a
+  // city and keep growing and billing wherever you are. Getting there is a flight (hours and a ticket).
+  // weed / pills = street price vs Columbus (weed is cheap where it's legal); rent / house = cost of a place.
+  const CITIES = {
+    columbus: { name: 'Columbus, OH',    lat: 39.96, lon: -83.0,   rep: 0,  rent: 1.0,  house: 1.0, weed: 1.0,  pills: 1.0,  risk: 1.0,  hoods: { docks: 'The Riverfront', downtown: 'Downtown', uptown: 'Short North' } },
+    atlanta:  { name: 'Atlanta, GA',     lat: 33.75, lon: -84.39,  rep: 55, rent: 1.25, house: 1.3, weed: 1.1,  pills: 1.05, risk: 1.1,  hoods: { docks: 'The Rail Yards', downtown: 'Downtown', uptown: 'Buckhead' } },
+    chicago:  { name: 'Chicago, IL',     lat: 41.88, lon: -87.63,  rep: 60, rent: 1.4,  house: 1.4, weed: 0.9,  pills: 1.1,  risk: 1.2,  hoods: { docks: 'The Lakefront', downtown: 'The Loop', uptown: 'Wicker Park' } },
+    miami:    { name: 'Miami, FL',       lat: 25.76, lon: -80.19,  rep: 65, rent: 1.7,  house: 2.0, weed: 1.15, pills: 1.2,  risk: 1.25, hoods: { docks: 'The Port', downtown: 'Brickell', uptown: 'South Beach' } },
+    la:       { name: 'Los Angeles, CA', lat: 34.05, lon: -118.24, rep: 70, rent: 2.0,  house: 3.0, weed: 0.75, pills: 1.2,  risk: 1.1,  hoods: { docks: 'The Harbor', downtown: 'Downtown LA', uptown: 'Hollywood' } },
+    nyc:      { name: 'New York, NY',    lat: 40.71, lon: -74.0,   rep: 75, rent: 2.4,  house: 3.5, weed: 1.2,  pills: 1.35, risk: 1.35, hoods: { docks: 'The Waterfront', downtown: 'Midtown', uptown: 'Lower East Side' } },
+  };
+  const CITY_KEYS = ['clients', 'plug', 'heat', 'case', 'market', 'demand', 'walkIn', 'buzz', 'surge', 'low'];
+  const city = (s) => CITIES[s.cityId || 'columbus'];
+  const cityOpen = (s, id) => s.rep >= CITIES[id].rep || id === (s.cityId || 'columbus') || allPlaces(s).some((P) => (P.city || 'columbus') === id);
+  const districtName = (s, d) => (d === 'darkweb' ? DISTRICTS.darkweb.name : city(s).hoods[d] || DISTRICTS[d].name);
+  function miles(a, b) { // great-circle distance
+    const A = CITIES[a], B = CITIES[b], r = Math.PI / 180, x = Math.sin((B.lat - A.lat) * r / 2) ** 2 + Math.cos(A.lat * r) * Math.cos(B.lat * r) * Math.sin((B.lon - A.lon) * r / 2) ** 2;
+    return 3959 * 2 * Math.asin(Math.sqrt(x));
+  }
+  // A flight: airport time plus air time; the ticket goes up with distance.
+  const travelMs = (a, b) => (a === b ? 0 : Math.round((2.5 + miles(a, b) / 450) * 4) / 4 * HOUR);
+  const ticket = (a, b) => (a === b ? 0 : Math.round(90 + miles(a, b) * 0.12));
+  function packCity(s) { const C = {}; for (const k of CITY_KEYS) C[k] = s[k]; C.leftAt = s.now; return C; }
+  function freshCity(s) {
+    const n = newState();
+    const C = {}; for (const k of CITY_KEYS) C[k] = n[k];
+    C.clients = []; C.walkIn = 30 * MIN; C.leftAt = s.now; C.heat = 0; C.case = 0; C.low = false;
+    C.plug.name = ''; C.plug.msgs = []; C.plug.orders = []; // a new plug, introduced on arrival (newPlug)
+    return C;
+  }
+  function enterCity(s, id) {
+    if (id === s.cityId) return;
+    (s.cities = s.cities || {})[s.cityId] = packCity(s);
+    const C = s.cities[id] || freshCity(s), away = Math.max(0, s.now - (C.leftAt || s.now)), h = away / HOUR;
+    delete s.cities[id];
+    for (const k of CITY_KEYS) s[k] = C[k];
+    s.cityId = id;
+    // While you were gone: the police there cooled off, market swings ran their course.
+    s.heat = Math.max(0, s.heat - 3 * h); s.case = Math.max(0, (s.case || 0) - CASE.decay * h);
+    for (const r in s.market || {}) if ((s.market[r].left -= away) <= 0) delete s.market[r];
+    if (!s.plug.name) newPlug(s);
+  }
+  // Fly to a place you have in another city (a task: you're in the air).
+  function travelBlock(s, placeId) {
+    const P = allPlaces(s).find((x) => x.placeId === placeId);
+    if (!P) return 'Gone';
+    const to = P.city || 'columbus';
+    if (to === s.cityId) return 'Same city';
+    if (s.task) return 'Busy';
+    if (s.cash < ticket(s.cityId, to)) return 'Need ' + cash(ticket(s.cityId, to));
+    return '';
+  }
+  function travel(s, placeId) {
+    if (travelBlock(s, placeId)) return false;
+    const to = allPlaces(s).find((x) => x.placeId === placeId).city || 'columbus', ms = travelMs(s.cityId, to), fare = ticket(s.cityId, to);
+    s.cash = c2(s.cash - fare);
+    s.task = { kind: 'travel', pot: placeId, remaining: ms, total: ms, at: null, to };
+    say(s, `Flying to ${CITIES[to].name} (${cash(fare)}). Clients here won't hear from you until you're back.`, 'base');
+    return true;
+  }
+
   // ---- Property listings (browsed on your phone: the one you're playing on) ----
   // Browsing takes 10 minutes and turns up 3 listings, each up for 24 hours. Numbers vary around the type.
   const LISTING_MS = 24 * 3600000;
   const STREETS = ['Elm St', 'Harbor Rd', 'Maple Ave', '5th St', 'Mill Ln', 'Canal St', 'Oak Dr', 'Ridge Rd', 'Station Rd', 'Pine Ct', 'Union Ave', 'Quarry Rd'];
-  function makeListing(s) {
+  function makeListing(s, cityId) {
+    const cid = cityId || s.cityId || 'columbus', C = CITIES[cid];
     const cur = Math.max(...allPlaces(s).map((P) => P.base || 0)), top = Math.min(BASES.length - 1, cur + 2);
     // Mostly one step up, sometimes two, sometimes a sideways option.
     const r = Math.random(), type = Math.max(1, Math.min(top, r < 0.2 ? cur : r < 0.75 ? cur + 1 : cur + 2));
     const B = BASES[type], v = () => 0.8 + Math.random() * 0.45;
-    return { type, name: `${B.name} · ${1 + Math.floor(Math.random() * 400)} ${STREETS[Math.floor(Math.random() * STREETS.length)]}`,
-      cost: Math.round(B.cost * v() / 50) * 50, price: Math.round(B.price * v() / 1000) * 1000, rentMonth: Math.round(B.rentMonth * v() / 25) * 25,
+    return { type, city: cid, name: `${B.name} · ${1 + Math.floor(Math.random() * 400)} ${STREETS[Math.floor(Math.random() * STREETS.length)]}`,
+      cost: Math.round(B.cost * C.rent * v() / 50) * 50, price: Math.round(B.price * C.house * v() / 1000) * 1000, rentMonth: Math.round(B.rentMonth * C.rent * v() / 25) * 25,
       pots: Math.max(1, Math.round(B.pots * v())), crew: B.crew, expires: LISTING_MS };
   }
   function moveBlock(s, k) {
@@ -179,7 +246,8 @@
     if (moveBlock(s, k) || (s.task && PLACE_JOBS.includes(s.task.kind))) return false;
     const L = s.listings.splice(k, 1)[0];
     s.cash = c2(s.cash - L.cost);
-    const P = freshPlace(s, L.type, { name: L.name, rentMonth: L.rentMonth, pots: L.pots, crew: L.crew, price: L.price || BASES[L.type].price }); // move-in cost covers the first month
+    const P = freshPlace(s, L.type, { name: L.name, rentMonth: L.rentMonth, pots: L.pots, crew: L.crew, price: L.price || BASES[L.type].price, city: L.city || s.cityId }); // move-in cost covers the first month
+    if (P.city !== s.cityId) { s.others.push(P); s.others.sort((a, b) => a.placeId - b.placeId); say(s, `Rented the ${L.name} in ${CITIES[P.city].name}: ${L.pots} pot spaces, rent ${cash(L.rentMonth)}/month (first month paid). Fly there from Home › Property.`, 'base'); return true; }
     (s.others = s.others || []).push(packPlace(s)); unpackPlace(s, P);
     s.others.sort((a, b) => a.placeId - b.placeId);
     say(s, `Rented the ${L.name}: ${L.pots} pot spaces, rent ${cash(L.rentMonth)}/month (first month paid). Your other place${placeCount(s) > 2 ? 's are' : ' is'} still yours.`, 'base');
@@ -202,8 +270,9 @@
     if (buyBlock(s, k)) return false;
     const L = s.listings.splice(k, 1)[0], price = L.price || BASES[L.type].price;
     s.cash = c2(s.cash - price);
-    const P = freshPlace(s, L.type, { name: L.name, rentMonth: L.rentMonth, pots: L.pots, crew: L.crew, price });
+    const P = freshPlace(s, L.type, { name: L.name, rentMonth: L.rentMonth, pots: L.pots, crew: L.crew, price, city: L.city || s.cityId });
     P.owned = true;
+    if (P.city !== s.cityId) { s.others.push(P); s.others.sort((a, b) => a.placeId - b.placeId); say(s, `Bought the ${L.name} in ${CITIES[P.city].name} for ${cash(price)}. Fly there from Home › Property.`, 'base'); return true; }
     (s.others = s.others || []).push(packPlace(s)); unpackPlace(s, P);
     s.others.sort((a, b) => a.placeId - b.placeId);
     say(s, `Bought the ${L.name} for ${cash(price)}: ${L.pots} pot spaces, no rent. You pay ${cash(propertyTax(P))}/month property tax plus its power and water.`, 'base');
@@ -338,7 +407,10 @@
     if (s._evicted == null) return;
     const gone = [];
     if (s._evicted === s.placeId) { // the place you're at: go to another one first
-      const P = packPlace(s), next = s.others.shift(); unpackPlace(s, next); gone.push(P);
+      const k = Math.max(0, s.others.findIndex((x) => (x.city || 'columbus') === (s.cityId || 'columbus'))); // another place in this city if you have one
+      const P = packPlace(s), next = s.others.splice(k, 1)[0];
+      if ((next.city || 'columbus') !== (s.cityId || 'columbus')) { enterCity(s, next.city); say(s, `With nowhere left in town, you flew back to ${CITIES[next.city].name}.`, 'base'); }
+      unpackPlace(s, next); gone.push(P);
     }
     for (let k = s.others.length - 1; k >= 0; k--) if (s.others[k].placeId === s._evicted) gone.push(s.others.splice(k, 1)[0]);
     delete s._evicted;
@@ -371,6 +443,7 @@
     clear:   { name: 'Clear dead plant',   ms: 10000 },
     scout:   { name: 'Find a client',      ms: 5 * 60000 },
     browse:  { name: 'Browse listings',    ms: 10 * 60000 },
+    travel:  { name: 'Flying',             ms: 4 * 3600000 }, // real time comes from the distance (travelMs)
     shift:   { name: 'Work a shift',       ms: 4 * 3600000, pay: 60 }, // a legit day job: 4 h at $15/h
     deliver: { name: 'Delivering',         ms: 15 * 60000 },
     press:   { name: 'Press pills',        ms: 60000 },    // + PRESS.msPerPill each
@@ -927,7 +1000,7 @@
 
   function newState() {
     const st = {
-      v: VERSION, placeId: 1, placeSeq: 1, others: [], cash: 200, heat: 0, marketClock: 0, lastSeen: Date.now(), now: Date.now(),
+      v: VERSION, placeId: 1, placeSeq: 1, others: [], cityId: 'columbus', city: 'columbus', cities: {}, cash: 200, heat: 0, marketClock: 0, lastSeen: Date.now(), now: Date.now(),
       walkIn: 30 * MIN, // until the next client finds you on their own
       ing: { crop: 0, supplies: 0, precursors: 0, seeds: 0, pseeds: 0, soil: 0, bulk: 0, binder: 0, coat: 0, booster: 0, pbase: 0 },
       look: {}, brand: {}, recipes: [], recipeId: 0, // pressed pills: pool look, current design per drug, saved recipes
@@ -1105,6 +1178,12 @@
     if (s.v === 30) { // buying places: everything you have is rented; water is metered too
       for (const P of [s, ...(s.others || [])]) { P.owned = false; P.rent.water = 0; }
       s.v = 31;
+    }
+    if (s.v === 31) { // cities: everything so far was in Columbus
+      s.cityId = 'columbus'; s.city = 'columbus'; s.cities = {};
+      for (const P of s.others || []) P.city = 'columbus';
+      for (const L of s.listings || []) L.city = 'columbus';
+      s.v = 32;
     }
     // Repair: anything a save is missing (a crash mid-write, a field we forgot to migrate) comes from a fresh game.
     if (s.v === VERSION) {
@@ -1338,7 +1417,8 @@
     }
     if (kind === 'shift') { s.cash = c2(s.cash + ACTIONS.shift.pay); say(s, `Worked a shift: +${cash(ACTIONS.shift.pay)}.`, 'system'); return; }
     if (kind === 'press') { if (t.batch) finishPress(s, t); return; }
-    if (kind === 'browse') { s.listings = [makeListing(s), makeListing(s), makeListing(s)]; say(s, 'Found 3 property listings (up for 24 h). See Home.', 'base'); return; }
+    if (kind === 'browse') { const c = CITIES[pot] ? pot : s.cityId; s.listings = [makeListing(s, c), makeListing(s, c), makeListing(s, c)]; say(s, `Found 3 property listings in ${CITIES[c].name} (up for 24 h). See Home › Property.`, 'base'); return; }
+    if (kind === 'travel') { const P = allPlaces(s).find((x) => x.placeId === pot); enterCity(s, t.to); if (P && P.placeId !== s.placeId) goPlace(s, P.placeId); say(s, `Landed in ${city(s).name}.`, 'base'); return; }
     if (!p) return; // the pot is gone (seized in a raid)
     if (kind === 'fill') p.state = 'soil';
     else if (kind === 'plant') Object.assign(p, { state: 'growing', growth: 0, water: 0, health: 1, gen: t.gen || SEEDS.seeds.gen });
@@ -1431,7 +1511,7 @@
   // Big buyers are a favorite police cover, so dealers and wholesale buyers are cops more often.
   function copChance(s, d, by, tier = 'user', item = 'weed') {
     const v = by ? (by.cop ? 3 : 0.25) : 1;
-    return Math.min(0.6, DISTRICTS[d].risk * (1 + s.heat / 50) * v * CLIENTS.tiers[tier].cop * (PLUG[item] ? PLUG[item].cop : 1));
+    return Math.min(0.6, DISTRICTS[d].risk * city(s).risk * (1 + s.heat / 50) * v * CLIENTS.tiers[tier].cop * (PLUG[item] ? PLUG[item].cop : 1));
   }
   // Kinds of buyer that could show up in district d right now for something you're selling:
   // some chance there (REP and district) and a free slot (REP).
@@ -1472,7 +1552,7 @@
       since: s.now, spent: 0, got: {}, last: 0, refs: 0, msgs: [] };
     if (by) by.refs = (by.refs || 0) + 1;
     s.clients.push(c); texts(s, c, true);
-    say(s, `New number: ${c.phone} (${DISTRICTS[d].name}) wants ${amount(item, c.qty)}.`, 'client');
+    say(s, `New number: ${c.phone} (${districtName(s, d)}) wants ${amount(item, c.qty)}.`, 'client');
     return c;
   }
 
@@ -1742,7 +1822,7 @@
   function productPrice(s, r, d) {
     const quality = r === 'weed' ? 0.3 + 0.8 * s.purity.weed : (0.4 + 0.6 * s.purity[r]) * (PLUG[r] ? 1 + 0.25 * (((s.look || {})[r] == null ? PILL_LOOK : s.look[r]) - PILL_LOOK) : 1); // weed: top shelf ~1.05x, mids ~0.85x; pills: strength and looks
     const repMult = 0.7 + 0.6 * (s.rep / 100);
-    const p = (RECIPES[r] ? RECIPES[r].base : PLUG[r].price) * s.demand[r] * DISTRICTS[d].demand * quality * repMult * (r === 'weed' ? 1 + 0.1 * coverage(s, 'jars') : 1) * streetMult(s, r);
+    const p = (RECIPES[r] ? RECIPES[r].base : PLUG[r].price) * s.demand[r] * DISTRICTS[d].demand * (r === 'weed' ? city(s).weed : city(s).pills) * quality * repMult * (r === 'weed' ? 1 + 0.1 * coverage(s, 'jars') : 1) * streetMult(s, r);
     return c2(p);
   }
   // What a client pays for qty grams of weed in district d.
@@ -1801,7 +1881,7 @@
   function caseClock(s, ms, offline) {
     const h = ms / HOUR, before = s.case || 0;
     // Police watch your biggest grow: its carbon filters slow them down, and that's the place they raid.
-    const target = (s.others || []).reduce((best, P) => (P.pots.length > best.pots.length ? P : best), { pots: s.pots, here: true });
+    const target = (s.others || []).filter((P) => (P.city || 'columbus') === (s.cityId || 'columbus')).reduce((best, P) => (P.pots.length > best.pots.length ? P : best), { pots: s.pots, here: true });
     const filter = target.here ? coverage(s, 'filter') : withPlace(s, target, () => coverage(s, 'filter'));
     if (s.heat > 50) s.case = before + (s.heat - 50) * CASE.grow * h * (1 - 0.3 * filter);
     else s.case = Math.max(0, before - CASE.decay * h);
@@ -1976,7 +2056,7 @@
     s.lastSeen = now; s.now = now;
   }
 
-  const api = { tripMs, enRoute, deliverBlock, deliver, TAX_YEAR, propertyTax, WATER_DAY, waterPerDay, placePrice, buyBlock, buyListing, buyPlaceBlock, buyPlace, LAWYERS, lawyerBlock, hireLawyer, lawyerClock, packPlace, withPlace, allPlaces, placeCount, placeName, goBlock, goPlace, settleEvictions, PLACE_JOBS, awake, morning, textIn, HOURS, FILLERS, PRESS, PILL_LOOK, addStock, pressPlan, riskWord, pressBlock, startPress, recipeBatch, proven, sickness, fillerName, pro, sexFor, cancelTask, shiftPaySoFar, STASH_L, stashL, stashCap, stashUsed, stashRoom, canStash, stashPut, stashTake, stashFit, SEEDS, MARKET, plugHas, unlockAt, unlockClock, grade, goods, streetMult, plugMkt, plugMaxFor, marketEvent, marketClock, plugClock, PLUG_REL, plugTrust, plugMood, plugMult, plugUnit, canFront, frontMax, takeFront, payPlug, nextText, awaySummary, upcoming, shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, PLUG_MAX, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, bigMax, slotsUsed, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, bust, BUST, CASE, caseClock, caseLevel, lieLow, copChance, cutOff, clientName, makeListing, moveBlock, moveTo, clientMax, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
+  const api = { CITIES, CITY_KEYS, city, cityOpen, districtName, miles, travelMs, ticket, enterCity, travelBlock, travel, tripMs, enRoute, deliverBlock, deliver, TAX_YEAR, propertyTax, WATER_DAY, waterPerDay, placePrice, buyBlock, buyListing, buyPlaceBlock, buyPlace, LAWYERS, lawyerBlock, hireLawyer, lawyerClock, packPlace, withPlace, allPlaces, placeCount, placeName, goBlock, goPlace, settleEvictions, PLACE_JOBS, awake, morning, textIn, HOURS, FILLERS, PRESS, PILL_LOOK, addStock, pressPlan, riskWord, pressBlock, startPress, recipeBatch, proven, sickness, fillerName, pro, sexFor, cancelTask, shiftPaySoFar, STASH_L, stashL, stashCap, stashUsed, stashRoom, canStash, stashPut, stashTake, stashFit, SEEDS, MARKET, plugHas, unlockAt, unlockClock, grade, goods, streetMult, plugMkt, plugMaxFor, marketEvent, marketClock, plugClock, PLUG_REL, plugTrust, plugMood, plugMult, plugUnit, canFront, frontMax, takeFront, payPlug, nextText, awaySummary, upcoming, shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, PLUG_MAX, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, bigMax, slotsUsed, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, bust, BUST, CASE, caseClock, caseLevel, lieLow, copChance, cutOff, clientName, makeListing, moveBlock, moveTo, clientMax, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
     sell, bustChance, productPrice, buyUpgrade, tick, catchUp, batchSize, jobTime, unlocked };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);

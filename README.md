@@ -177,6 +177,9 @@ Some new clients are **undercover cops**. A cop **builds a case**: 15% chance th
 
 At 50 heat the undercover share doubles.
 
+### Cities (Home › Property › Cities)
+You start in Columbus, OH. Other real cities open with REP: Atlanta 55, Chicago 60, Miami 65, Los Angeles 70, New York 75 (`CITIES` in game.js). Each city has its own three neighborhoods (same roles as Docks / Downtown / Uptown Club, real-ish names), its own clients, plug, heat, case file, market and walk-ins (`CITY_KEYS`: the city you're in is unpacked into the save, the others sit in `s.cities[id]`, frozen while you're away; heat and the case cool for the time you were gone). Cities differ in street prices (weed and pill multipliers), police risk (cop chance ×), and rent and house prices (×). You can browse and rent or buy places in any open city from where you are; plants there keep growing. Flying there is a chore (`travel`): 2.5 h plus distance (Columbus→NYC 3.5 h, →LA 7 h) and a ticket ($90 + 12¢ a mile). Product, cash, crew, lawyer and REP travel with you. Police only raid places in the city you're in. Landing somewhere new gives you a new plug and no clients yet.
+
 ### Price formula
 Price per gram = $10 × demand × district multiplier × (0.4 + 0.6 × purity) × (0.7 + 0.6 × REP ÷ 100).
 - **Bulk discount** like real street prices: up to an eighth full price ($35 at $10/g), quarter ×0.86, half ×0.79, ounce ×0.71, 2 oz ×0.66, QP ×0.6, half pound ×0.55, pound ×0.5.
@@ -282,7 +285,7 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 - The game was renamed from "Back Room" to Burner in build 31. Internal ids keep the old name on purpose: the app id `com.backroom.game` and signing key (so the new APK installs over the old one) and the save key `backroom-save` (so saves carry over).
 
 ## Status / where we left off
-- Current build: **36** (see `NOTES` in `src/version.js` for per-build changes).
+- Current build: **80** (see `NOTES` in `src/version.js` for per-build changes).
 - Tests pass (`node test.js`). Every feature is checked in headless Chromium at Nothing Phone 2 size (412×915) with touch: 4 tabs, swiping, grow room, clients, the ☰ menu and the update flow, no console errors.
 - The owner has the APK installed. It loads the GitHub Pages site and updates itself (menu / auto-update), so the APK only needs reinstalling for `android/` changes.
 - Not yet played start to finish in real time: the real-clock timings (7-day grow, clients every few days, monthly bills) need real playtesting.
@@ -290,7 +293,7 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 **Back button:** Android's back (and the browser's) goes back one step in the game: closes the menu, the away card or an open chat, then returns to the previous screen, then Home; on Home it says "Press back again to exit". It works through browser history (`goBack`/`trackNav` in src/ui.js), so the APK needed no change: it already goes back in the page while there is history.
 
 ## Next ideas
-- **Owned properties on a procedurally generated map:** buy places instead of only renting. Keeping several rentals at once is done (build 67); buying outright and a map are not.
+- **Cities:** more cities, city-specific events, moving crew between cities.
 - Playtest on the phone and tune timings and prices.
 - Grow ideas: seed strains with different yield/quality, nutrients, a second grow room, making buying supplies take time too.
 - Crew ideas: worker loyalty/skill, a trimmer role, workers stealing or snitching.

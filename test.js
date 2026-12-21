@@ -421,6 +421,29 @@ const L = (type, name) => ({ type, name, cost: 100, price: 240000, rentMonth: 14
   assert(G.CLIENTS.tiers.user.returnMs[1] === 24 * G.HOUR && G.CLIENTS.walkInMs === 3 * G.HOUR);
   Math.random = R; console.log('ok delivery');
 }
+{ // cities: rent elsewhere, fly there (hours + ticket), each city keeps its own clients, plug and heat
+const D = 24 * G.HOUR;
+const s = G.newState(); s.cash = 1e6; s.rep = 80; s.prod.weed = 100;
+
+for (let k = 0; k < 3; k++) G.addClient(s, 'docks'); const plug0 = s.plug.name; s.heat = 60;
+assert(G.startTask(s, 'browse', 'nyc')); G.tick(s, G.ACTIONS.browse.ms); console.log(s.listings.map((L) => `${L.city} ${L.name} rent ${L.rentMonth} buy ${L.price}`));
+assert(G.moveTo(s, 0)); assert(s.cityId === 'columbus' && G.placeCount(s) === 2, 'rented in NYC, still in Columbus');
+const ny = s.others.find((P) => P.city === 'nyc'); assert.strictEqual(G.goBlock(s, ny.placeId), 'Fly there');
+assert(G.travel(s, ny.placeId)); const nClients = s.clients.length;
+G.tick(s, s.task.remaining + 1000);
+assert(s.cityId === 'nyc' && s.placeId === ny.placeId && s.clients.length === 0 && s.plug.name && s.plug.name !== plug0 && s.heat === 0, 'landed: fresh city');
+const colLeft = s.cities.columbus.clients.length, colHeat = s.cities.columbus.heat;
+
+G.tick(s, 5 * D); const nyClients = s.clients.length;
+const col = s.others.find((P) => P.city === 'columbus'); assert(G.travel(s, col.placeId)); G.tick(s, s.task.remaining + 1000);
+
+assert(s.cityId === 'columbus' && s.clients.length >= colLeft && s.plug.name === plug0 && s.heat < colHeat, 'back home: old clients, old plug, heat cooled');
+assert(s.cities.nyc && s.cities.nyc.clients.length > 0, 'NYC waits');
+
+  assert(G.travelMs('columbus', 'la') > G.travelMs('columbus', 'chicago'), 'farther is longer');
+  const o = G.newState(); o.v = 31; delete o.cityId; delete o.cities; delete o.city; G.migrate(o); assert(o.v === G.VERSION && o.cityId === 'columbus' && o.city === 'columbus');
+  console.log('ok cities');
+}
 // base raid: rare, only after a bust at high heat, seizes everything at the base
 {
   const r = G.newState(); r.base = 2; r.cash = 1000; r.heat = 0;

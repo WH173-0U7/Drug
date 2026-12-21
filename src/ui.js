@@ -18,10 +18,11 @@
   const save = () => { if (wiped) return; s.lastSeen = Math.min(Date.now(), s.now || Date.now()); // how far the game has actually run, so a paused app catches up later
     try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} };
 
-  const secs = G.dur; // 45s, 12m 05s, 2h 05m 30s
+  const secs = G.dur;
+  const hm = (ms) => { const m = Math.round(ms / 60000), h = Math.floor(m / 60); return h ? `${h}h${m % 60 ? ` ${m % 60}m` : ''}` : `${m}m`; }; // 3h 30m // 45s, 12m 05s, 2h 05m 30s
   const STAGE = { empty: 'Empty', soil: 'Soil ready', seedling: 'Seedling', vegetative: 'Vegetative', flowering: 'Flowering', ready: 'Ready', dead: 'Dead' };
   const NEXT = { empty: 'fill', soil: 'plant', seedling: 'water', vegetative: 'water', flowering: 'water', ready: 'harvest', dead: 'clear' };
-  const ICON = { press: '💊', fill: '🪴', plant: '🌱', water: '💧', harvest: '✂️', trim: '✂️', clear: '🗑️', scout: '🔎', deliver: '🚗', browse: '📱', shift: '💼' };
+  const ICON = { press: '💊', fill: '🪴', plant: '🌱', water: '💧', harvest: '✂️', trim: '✂️', clear: '🗑️', scout: '🔎', deliver: '🚗', browse: '📱', shift: '💼', travel: '✈️' };
   const VERB = { press: 'Press', fill: 'Fill', plant: 'Plant', water: 'Water', harvest: 'Harvest', trim: 'Trim', clear: 'Clear', scout: 'Find', browse: 'Browse', shift: 'Work' };
   const cooking = () => Object.keys(G.RECIPES).some((r) => !G.RECIPES[r].grown && G.unlocked(s, r));
   const sub = { home: 'base', shop: 'grow', clients: 'chats', menu: 'updates', log: 'all', grow: 'stock' }; // sub-tab per screen
@@ -47,7 +48,7 @@
   // What your hands are doing (shown on every screen while busy).
   function busy() {
     if (!s.task) return '';
-    const k = s.task.kind, where = k === 'deliver' ? (s.clients.find((c) => c.name === s.task.client) ? G.who(s.clients.find((c) => c.name === s.task.client)) : 'a client') : k === 'scout' ? G.DISTRICTS[s.task.pot].name : k === 'browse' ? 'your phone' : k === 'shift' ? 'your day job' : k === 'trim' ? 'drying rack' : k === 'press' ? 'pill press' : 'pot ' + (s.task.pot + 1);
+    const k = s.task.kind, where = k === 'travel' ? 'to ' + G.CITIES[s.task.to].name : k === 'deliver' ? (s.clients.find((c) => c.name === s.task.client) ? G.who(s.clients.find((c) => c.name === s.task.client)) : 'a client') : k === 'scout' ? G.districtName(s, s.task.pot) : k === 'browse' ? 'your phone' : k === 'shift' ? 'your day job' : k === 'trim' ? 'drying rack' : k === 'press' ? 'pill press' : 'pot ' + (s.task.pot + 1);
     const stop = k === 'shift' ? `Leave early${G.shiftPaySoFar(s.task) ? ' · +' + money(G.shiftPaySoFar(s.task)) : ''}` : 'Cancel';
     return `<div class="busy"><div class="row"><span>${ICON[k]} ${G.ACTIONS[k].name} · ${where}</span><span class="fx"><span data-live="tasktime"></span>${btn('data-canceltask="1"', stop, true, 'ghost sm')}</span></div>
       <div class="bar thin"><i data-live="taskbar"></i></div></div>`;
@@ -120,7 +121,7 @@
     const r = G.itemOf(c), have = s.prod[r] || 0, q = r === 'weed' ? Math.round(Math.min(c.qty, have) * 10) / 10 : Math.min(c.qty, Math.floor(have));
     const rk = s.workers.findIndex((w) => w.task && w.task.kind === 'deliver' && w.task.client === c.name);
     const trusted = (c.bought || 0) >= G.CREW.trustBuys, amt = (n) => (r === 'weed' ? G.grams(n) : n);
-    let h = `<div class="chathead"><button class="back" data-chat="">‹</button>${avatar(c)}<div class="main"><b>${title(c)}</b><span class="sub">${c.saved ? c.phone + ' · ' : ''}<span class="tier t-${c.tier || 'user'}">${G.CLIENTS.tiers[c.tier || 'user'].name}</span> · ${G.DISTRICTS[c.d].name}</span></div><button class="info ${infoOpen ? 'on' : ''}" data-info="1">i</button></div>`;
+    let h = `<div class="chathead"><button class="back" data-chat="">‹</button>${avatar(c)}<div class="main"><b>${title(c)}</b><span class="sub">${c.saved ? c.phone + ' · ' : ''}<span class="tier t-${c.tier || 'user'}">${G.CLIENTS.tiers[c.tier || 'user'].name}</span> · ${G.districtName(s, c.d)}</span></div><button class="info ${infoOpen ? 'on' : ''}" data-info="1">i</button></div>`;
     // Profile: what you know about them.
     const got = Object.entries(c.got || {}).map(([x, n]) => G.amount(x, n)).join(', ') || 'nothing yet';
     const facts = [['Prefers', prefs(c)], ['Known since', when(c.since || s.now)], ['Orders', c.bought || 0], ['Spent', money(c.spent || 0)], ['Bought', got],
@@ -165,7 +166,7 @@
       <div class="stats"><div><b>${s.pots.length}/${G.maxPots(s)}</b><span>pots</span></div><div><b>${s.workers.length}</b><span>crew</span></div>
       <div><b>${money(G.powerPerDay(s) * 30 + G.waterPerDay(s) * 30)}</b><span>power + water / mo</span></div><div><b>${money(s.owned ? G.propertyTax(s) : B.rentMonth)}</b><span>${s.owned ? 'property tax / mo' : 'rent / mo'}</span></div></div>
       <div class="rentline ${s.rent.owed ? 'late' : ''}">${s.rent.owed ? `⚠️ You owe <b>${money(s.rent.owed)}</b> in bills. Paid from your cash as it comes in. ${s.rent.off ? '<b>Power and water are shut off</b> until it is.' : `${s.owned ? 'Power and water cut' : 'Evicted'} in <span data-live="evict"></span> if it isn't.`}`
-        : `${(s.others || []).some((P) => P.rent.owed > 0) ? '⚠️ One of your other places owes bills (Home › Property).<br>' : ''}Bills are monthly (real clock). Next: <b>${money(s.owned ? G.propertyTax(s) : B.rentMonth)}</b> ${s.owned ? 'property tax' : 'rent'} + <b>${money(s.rent.power)}</b> power + <b>${money(s.rent.water || 0)}</b> water so far, due in <span data-live="rentdue"></span>`}</div></div></div>`, !!s.rent.owed || (s.others || []).some((P) => P.rent.owed > 0), `<span>${B.name}${(s.others || []).length ? ` · ${s.others.length + 1} places` : ''}${s.rent.owed || (s.others || []).some((P) => P.rent.owed > 0) ? ' · ⚠️ bills owed' : ''}</span>`);
+        : `${(s.others || []).some((P) => P.rent.owed > 0) ? '⚠️ One of your other places owes bills (Home › Property).<br>' : ''}Bills are monthly (real clock). Next: <b>${money(s.owned ? G.propertyTax(s) : B.rentMonth)}</b> ${s.owned ? 'property tax' : 'rent'} + <b>${money(s.rent.power)}</b> power + <b>${money(s.rent.water || 0)}</b> water so far, due in <span data-live="rentdue"></span>`}</div></div></div>`, !!s.rent.owed || (s.others || []).some((P) => P.rent.owed > 0), `<span>${G.city(s).name.split(',')[0]} · ${B.name}${(s.others || []).length ? ` · ${s.others.length + 1} places` : ''}${s.rent.owed || (s.others || []).some((P) => P.rent.owed > 0) ? ' · ⚠️ bills owed' : ''}</span>`);
     h += stashHtml() + heatHtml();
     // First-time checklist: what you start with and what to do.
     if ((!s.stats.earned || !s.stats.grown) && !s.introHidden) {
@@ -217,7 +218,7 @@
   }
   // Home › Property: the places you rent (each its own pots, gear and stash; go between them) and listings to rent more.
   function propertyView() {
-    const others = s.others || [];
+    const others = s.others || [], multiCity = G.allPlaces(s).some((P) => (P.city || 'columbus') !== s.cityId) || Object.keys(G.CITIES).some((c) => c !== s.cityId && G.cityOpen(s, c));
     let h = label('Your places', `<span>${others.length + 1}</span>`) + '<div class="list">';
     G.allPlaces(s).sort((a, b) => a.placeId - b.placeId).forEach((P) => {
       const here = P.placeId === s.placeId, info = here ? { max: G.maxPots(s), rent: G.base(s).rentMonth } : G.withPlace(s, others.find((o) => o.placeId === P.placeId), () => ({ max: G.maxPots(s), rent: G.base(s).rentMonth }));
@@ -227,18 +228,33 @@
       const warn = P.rent.off ? `<br><span class="warn">⚠️ Power and water shut off: owes ${money(P.rent.owed)}</span>` : P.rent.owed ? `<br><span class="warn">⚠️ owes ${money(P.rent.owed)} in bills</span>` : '';
       const bw = G.buyPlaceBlock(s, P.placeId), key = 'own' + P.placeId;
       const buy = P.owned || bw === 'Pay what you owe first' ? '' : btn(`data-buyplace="${P.placeId}"`, buySel === key ? `Sure? ${money(G.placePrice(P))}` : `Buy ${money(G.placePrice(P))}`, !bw, buySel === key ? 'danger sm' : 'ghost sm');
-      const go = here ? '<span class="ok">Here</span>' : btn(`data-goplace="${P.placeId}"`, why || 'Go', !why, 'ghost');
-      h += item(`${here ? '📍 ' : ''}${G.placeName(P)}`, bits + warn, buy ? `<div class="btns col">${go}${buy}</div>` : go);
+      const far = (P.city || 'columbus') !== s.cityId, tw = far ? G.travelBlock(s, P.placeId) : '';
+      const go = here ? '<span class="ok">Here</span>' : far ? btn(`data-travel="${P.placeId}"`, tw && tw !== 'Need ' + money(G.ticket(s.cityId, P.city)) ? tw : `✈️ ${hm(G.travelMs(s.cityId, P.city))} · ${money(G.ticket(s.cityId, P.city))}`, !tw, 'ghost') : btn(`data-goplace="${P.placeId}"`, why || 'Go', !why, 'ghost');
+      h += item(`${here ? '📍 ' : ''}${G.placeName(P)}`, (multiCity ? `${G.CITIES[P.city || 'columbus'].name} · ` : '') + bits + warn, buy ? `<div class="btns col">${go}${buy}</div>` : go);
     });
     h += '</div>';
-    h += label('Listings', btn('data-task="browse:0"', G.taskBlock(s, 'browse') ? 'Busy' : `📱 Browse ${secs(G.ACTIONS.browse.ms)}`, !G.taskBlock(s, 'browse'), 'sm ghost')) + '<div class="list">';
+    { // Cities: what each one is like, and when it opens up
+      const lvl = (x) => (x < 0.95 ? 'low' : x <= 1.05 ? 'avg' : x <= 1.5 ? 'high' : 'very high');
+      let b = '<div class="list">';
+      for (const id in G.CITIES) {
+        const C = G.CITIES[id], n = G.allPlaces(s).filter((P) => (P.city || 'columbus') === id).length, ok = G.cityOpen(s, id);
+        b += item(`${id === s.cityId ? '📍 ' : ''}${C.name}`, `Rent ${lvl(C.rent)} · weed ${lvl(C.weed)} · pills ${lvl(C.pills)} · police ${lvl(C.risk)}${id !== s.cityId ? ` · ✈️ ${hm(G.travelMs(s.cityId, id))}` : ''}`,
+          id === s.cityId ? '<span class="ok">Here</span>' : n ? `<span class="dim">${n} place${n > 1 ? 's' : ''}</span>` : ok ? '<span class="dim">Open</span>' : `<span class="dim">REP ${C.rep}</span>`, ok ? '' : 'locked');
+      }
+      b += `<p class="empty">To expand, browse listings in another city and rent or buy there, then fly over. Each city has its own clients, plug and police; while you're away its clients don't hear from you.</p></div>`;
+      h += fold('home:cities', 'Cities', b, false, `<span>${G.city(s).name}</span>`);
+    }
+    const open = Object.keys(G.CITIES).filter((c) => G.cityOpen(s, c));
+    if (!open.includes(qin.bcity)) qin.bcity = s.cityId;
+    h += label('Listings', btn(`data-browse="1"`, G.taskBlock(s, 'browse') ? 'Busy' : `📱 Browse ${secs(G.ACTIONS.browse.ms)}`, !G.taskBlock(s, 'browse'), 'sm ghost')) + '<div class="list">';
+    if (open.length > 1) h += `<div class="pad"><div class="qtyrow offer"><select data-q="bcity">${open.map((c) => `<option value="${c}" ${c === qin.bcity ? 'selected' : ''}>${G.CITIES[c].name}${c === s.cityId ? ' (here)' : ''}</option>`).join('')}</select></div></div>`;
     if (!(s.listings || []).length) h += empty('No listings. Browse to see what\'s for rent or sale (10 min, listings stay up 24 h). A new place is added to the ones you have. Buying costs a fortune and swaps rent for property tax (1.5% of the price a year); every place also pays its own power and water.');
     else s.listings.forEach((L, k) => {
       const T = G.BASES[L.type], why = G.moveBlock(s, k), bw = G.buyBlock(s, k), price = L.price || T.price, key = 'L' + k;
       const extra = [T.lab ? 'lab space' : '', T.tools ? '' : 'fits all equipment'].filter(Boolean).join(' · ');
       const rent = btn(`data-move="${k}"`, why && why !== 'Need ' + money(L.cost) ? why : `Rent ${money(L.cost)}`, !why, 'sm');
       const buy = btn(`data-buylist="${k}"`, buySel === key ? `Sure? ${money(price)}` : `Buy ${money(price)}`, !bw, buySel === key ? 'danger sm' : 'ghost sm');
-      h += item(L.name, `${L.pots} pots · rent ${money(L.rentMonth)}/mo, or buy ${money(price)} (tax ${money(price * G.TAX_YEAR / 12)}/mo)${extra ? ' · ' + extra : ''}<br>Up for <span data-live="listing:${k}"></span>`,
+      h += item(L.name + (L.city && L.city !== s.cityId ? ` <em>${G.CITIES[L.city].name}</em>` : ''), `${L.pots} pots · rent ${money(L.rentMonth)}/mo, or buy ${money(price)} (tax ${money(price * G.TAX_YEAR / 12)}/mo)${extra ? ' · ' + extra : ''}<br>Up for <span data-live="listing:${k}"></span>`,
         `<div class="btns col">${rent}${buy}</div>`);
     });
     h += '</div>';
@@ -457,7 +473,7 @@
         }
         if (unknown.length) {
           h += '</div>' + fold('contacts:unknown', 'Unknown numbers', '', false, `<span>${unknown.length}</span>`) + '<div class="list">';
-          if (isOpen('contacts:unknown', false)) for (const c of unknown) h += `<div class="chat" data-chat="${c.name}">${avatar(c)}<div class="main"><b>${c.phone}</b><span class="sub">${c.met ? `Says ${G.pro(c).he}'s ${c.name} · save to add` : 'Never dealt with'} · ${G.DISTRICTS[c.d].name}</span></div></div>`;
+          if (isOpen('contacts:unknown', false)) for (const c of unknown) h += `<div class="chat" data-chat="${c.name}">${avatar(c)}<div class="main"><b>${c.phone}</b><span class="sub">${c.met ? `Says ${G.pro(c).he}'s ${c.name} · save to add` : 'Never dealt with'} · ${G.districtName(s, c.d)}</span></div></div>`;
         }
         if (s.clients.length) h += `<p class="empty">Save a number once you've dealt with them and trust they're legit. Only saved contacts with ${G.CREW.trustBuys}+ buys (★) can be hired.<br>New people find you by word of mouth: about every ${G.dur(G.walkInMs(s)).replace(/ \d+s$/, '')} right now, sooner the more you sell and the higher your REP, and happy clients send friends. Room for ${G.clientMax(s)} clients + ${G.bigMax(s)} big buyers (REP).<br>🚩 Some numbers are undercover cops: watch for red flags and block them.</p>`;
       } else if (sub.clients === 'crew') {
@@ -536,7 +552,8 @@
       sec('help:sell', 'Selling', [
         `<b>Plug</b> (pinned in Clients › Chats): your supplier, a contact you text. Ask what they've got and about deals, then text an order (Adderall and seeds at first; Xanax at REP 55, LSD at 60, MDMA at 65); you pay up front and it's dropped off in 2–4 h. Your first order of something adds it to what you're selling. Something to sell while your weed grows.`,
         `<b>Clients:</b> they text when they want something, between 10 am and midnight (users every 6 h to a day, regulars every day or two, big buyers every few days) and wait a few hours for your answer. Most only want one product, and they only ask for what you're selling (switch it in Drugs › Stock). Out of it? Tell them, or offer something else: they'll check back later. New numbers are unknown until you deal with them; then you can save the contact (only saved contacts can be hired). Tap <b>i</b> in a chat for their profile. Ignore 3 times and they leave. New people reach out faster the more you sell and the higher your REP; REP caps how many you can have.`,
-        `<b>Delivering</b> takes your time: you drive there and back (Docks 20 min, Downtown 30, Uptown Club 40) and the sale happens when you arrive. One trip at a time and no chores meanwhile; they wait for you once you're on the way. Dark web orders ship instantly. Runners make trips for you.`,
+        `<b>Delivering</b> takes your time: you drive there and back (20, 30 or 40 min depending on the neighborhood) and the sale happens when you arrive. One trip at a time and no chores meanwhile; they wait for you once you're on the way. Dark web orders ship instantly. Runners make trips for you.`,
+        `<b>Cities</b>: you start in Columbus. More real cities open with REP (Home › Property › Cities). Each has its own neighborhoods, clients, plug, police heat, street prices and rent. You can rent or buy places in any open city from anywhere, then fly there (a few hours and a ticket). Your stock, cash and crew come with you; clients and heat in other cities wait until you're back.`,
         `<b>Buyers</b> are users, regulars, dealers or wholesale, and never change. Dealers come from 40 REP and wholesale from 70 REP (more on the dark web, which needs a laptop), and only if you can supply them. Big buyers get their own slots. Bigger orders, lower price per gram.`,
         `<b>Market:</b> sometimes a drug dries up in town (drought: street price up, your plug charges more and caps orders) or floods in (cheap everywhere). Lasts 2–5 days; shown in Drugs › Stock.`]),
       sec('help:ops', 'Your operation', [
@@ -736,6 +753,8 @@
       else if (kind === 'offer') { G.offer(s, s.clients.findIndex((c) => c.name === b), qin[`ofr:${b}`], n); $('view').scrollTop = 1e6; }
       render(); save(); return;
     }
+    const tv = e.target.closest('[data-travel]'); if (tv) { G.travel(s, +tv.dataset.travel); render(); save(); return; }
+    const bw = e.target.closest('[data-browse]'); if (bw) { G.startTask(s, 'browse', qin.bcity || s.cityId); render(); save(); return; }
     const lw = e.target.closest('[data-lawyer]'); if (lw) { G.hireLawyer(s, +qin.lawyer); render(); save(); return; }
     const bp = e.target.closest('[data-buyplace],[data-buylist]');
     if (bp) { const pl = bp.dataset.buyplace, k = pl != null ? 'own' + pl : 'L' + bp.dataset.buylist;
