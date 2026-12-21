@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 85;
+self.BUILD = 86;
 self.NOTES = [
+  {"build": 86, "notes": ["Buying now asks you to confirm: tap once, then tap Confirm. You can turn this off in Settings › Gameplay.", "Amount boxes start empty and clear again after you buy or leave the screen.", "Texts can be marked as read: open a chat, or tap Mark all read in Chats. The badges now count unread chats.", "Lots more variety in what clients and your plug text you."]},
   {"build": 85, "notes": ["Vehicles (Shop › Dealing): real bikes, scooters, motorcycles and cars at real prices. They cut delivery times, but cost gas each trip plus monthly insurance, registration and upkeep, and older ones break down.", "Hand a runner a vehicle and their trips speed up too. Vehicles stay in the city you bought them in.", "REP now builds much more slowly: the game is meant to last many months. Sickness costs less REP to match."]},
   {"build": 84, "notes": ["You deliver on foot now (walking and the odd bus): 40, 60 or 80 min depending on the neighborhood. Runners walk too. Vehicles to speed this up are coming later."]},
   {"build": 83, "notes": ["Banks report cash, like in real life: more than $10,000 deposited in a day adds heat, and so do lots of smaller deposits or more than $50k in a month. The Bank section shows how much you can still deposit today before a report."]},

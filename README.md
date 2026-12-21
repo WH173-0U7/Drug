@@ -289,10 +289,14 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 - The game was renamed from "Back Room" to Burner in build 31. Internal ids keep the old name on purpose: the app id `com.backroom.game` and signing key (so the new APK installs over the old one) and the save key `backroom-save` (so saves carry over).
 
 ## Status / where we left off
-- Current build: **85** (see `NOTES` in `src/version.js` for per-build changes).
+- Current build: **86** (see `NOTES` in `src/version.js` for per-build changes).
 - Tests pass (`node test.js`). Every feature is checked in headless Chromium at Nothing Phone 2 size (412×915) with touch: 4 tabs, swiping, grow room, clients, the ☰ menu and the update flow, no console errors.
 - The owner has the APK installed. It loads the GitHub Pages site and updates itself (menu / auto-update), so the APK only needs reinstalling for `android/` changes.
 - Not yet played start to finish in real time: the real-clock timings (7-day grow, clients every few days, monthly bills) need real playtesting.
+
+**Buying asks first (owner's request):** every purchase button (shop gear, pots, supplies, upgrades, lawyer, plug orders, crew shifts, renting, flights, taking a front) needs a second tap (`Confirm · …`, red); tapping anything else or 6 s cancels. Settings › Gameplay turns it off (localStorage `confirmBuy`). Buying or selling property and vehicles already had their own two-tap confirm. **Amount boxes start empty** (the usual amount is the placeholder), empty again after you buy, and when you leave the screen (`clearAmounts`).
+
+**Read receipts:** a chat is unread when their last text is newer than `c.readAt`; opening it reads it, and Chats has "Mark all read". The Chats and Clients badges count unread chats (the plug's included).
 
 **Back button:** Android's back (and the browser's) goes back one step in the game: closes the menu, the away card or an open chat, then returns to the previous screen, then Home; on Home it says "Press back again to exit". It works through browser history (`goBack`/`trackNav` in src/ui.js), so the APK needed no change: it already goes back in the page while there is history.
 

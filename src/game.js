@@ -1,6 +1,6 @@
 // Game logic (no DOM here, so it can be tested in Node).
 (function (root) {
-  const VERSION = 36; // older saves are migrated, not wiped (see migrate)
+  const VERSION = 37; // older saves are migrated, not wiped (see migrate)
   // Everything runs on the real clock (no in-game days).
   const MIN = 60000, HOUR = 60 * MIN;
   const MARKET_MS = 10 * MIN;            // prices, demand and story events refresh this often
@@ -899,13 +899,13 @@
   // Ask the plug something: 'menu' (what they have, per-unit prices) or 'deals' (bulk discounts).
   function plugAsk(s, what) {
     if (what === 'menu') {
-      plugMsg(s, true, pick(['what you got?', 'what you working with', "what's on the menu"]));
+      plugMsg(s, true, pick(['what you got?', 'what you working with', "what's on the menu", 'what you holding these days?', 'menu?', 'anything new?', 'what can you get me']));
       const has = [...Object.keys(PLUG), ...Object.keys(SEEDS)].filter((r) => plugHas(s, r));
       plugSays(s, 'got ' + has.map((r) => `${SLANG[r]} ${cash(plugUnit(s, r))}`).join(', ') + ' each' + (plugMult(s) > 1 ? '. prices went up for you' : ''));
       const next = Object.keys(PLUG).filter((r) => !plugHas(s, r)).sort((a, b) => PLUG[a].rep - PLUG[b].rep)[0];
       if (next) plugSays(s, `can't get you ${SLANG[next]} yet. need to know you're legit first`);
     } else if (what === 'deals') {
-      plugMsg(s, true, pick(['any deals?', 'better price if I get more?', 'what if I buy bulk']));
+      plugMsg(s, true, pick(['any deals?', 'better price if I get more?', 'what if I buy bulk', 'can you do better on price?', 'what about a discount for volume', 'got a deal for a regular?']));
       const off = PACKS.slice(1).map(([n, m]) => `${n}+ ${Math.round((1 - m) * 100)}% off`).join(', ');
       const t = plugTrust(s);
       plugSays(s, `${off}. ${PLUG_MAX.toLocaleString('en-US')} max a drop`);
@@ -916,18 +916,18 @@
   function plugOrder(s, r, n) {
     if (!(PLUG[r] || SEEDS[r]) || !Number.isInteger(n) || n < 1 || n > PLUG_MAX) return false;
     const cost = plugCost(s, r, n);
-    plugMsg(s, true, pick([`need ${n} ${SLANG[r]}`, `can you do ${n} ${SLANG[r]}?`, `${n} ${SLANG[r]}`]));
+    plugMsg(s, true, pick([`need ${n} ${SLANG[r]}`, `can you do ${n} ${SLANG[r]}?`, `${n} ${SLANG[r]}`, `${n} ${SLANG[r]} when you can`, `looking for ${n} ${SLANG[r]}`, `put me down for ${n} ${SLANG[r]}`]));
     if (!plugHas(s, r)) { plugSays(s, `can't get you ${SLANG[r]}. not yet`); return false; }
     if (n > plugMaxFor(s, r)) { plugSays(s, `can't do that many. ${plugMaxFor(s, r)} max${mkt(s, r) ? ' right now' : ''}`); return false; }
     if (s.plug.cut) { plugSays(s, `nah. not till I get my ${cash(s.plug.debt.amount)}`); return false; }
     s.plug.front = null;
     if (s.cash < cost) {
       if (canFront(s, cost)) { s.plug.front = { item: r, qty: n, cost }; plugSays(s, `that's ${cash(cost)}. you're short but you're good with me. I can front it, ${cash(cost)} back in 3 days`); return false; }
-      plugSays(s, pick([`that's ${cash(cost)}. you're short. don't hit me till you got it`, `${cash(cost)}. you don't have it. stop wasting my time`]));
+      plugSays(s, pick([`that's ${cash(cost)}. you're short. don't hit me till you got it`, `you're short. ${cash(cost)}, no less`, `${cash(cost)}. you're short. come back when the money's right`, `${cash(cost)}. you're short. stop wasting my time`]));
       trustBy(s, -2); return false;
     }
     s.cash = c2(s.cash - cost);
-    plugSays(s, `${cash(cost)}, sent. ${pick(['dropping it off', 'be there', 'pulling up'])} in ~${Math.round(dispatch(s, r, n, cost) / HOUR)}h`);
+    plugSays(s, `${cash(cost)}, sent. ${pick(['dropping it off', 'be there', 'pulling up', 'my guy will drop it', 'got you, coming', 'on it. there'])} in ~${Math.round(dispatch(s, r, n, cost) / HOUR)}h`);
     say(s, `Texted ${s.plug.name} for ${goods(r, n)} (${cash(cost)}). Drop-off in a few hours.`, 'sale');
     return true;
   }
@@ -1286,6 +1286,11 @@
     if (s.v === 33) { s.bankLog = []; s.v = 34; } // deposits are tracked for bank reports
     if (s.v === 34) { s.ride = 'foot'; s.v = 35; } // how you get around (vehicles later)
     if (s.v === 35) { s.cars = []; s.carSeq = 0; delete s.ride; s.v = 36; } // vehicles
+    if (s.v === 36) { // chats remember when you last read them: everything so far counts as read
+      const now = s.now || Date.now();
+      for (const c of [...(s.clients || []), ...Object.values(s.cities || {}).flatMap((C) => C.clients || [])]) c.readAt = now;
+      s.v = 37;
+    }
     // Repair: anything a save is missing (a crash mid-write, a field we forgot to migrate) comes from a fresh game.
     if (s.v === VERSION) {
       for (const k in n) {
@@ -1593,11 +1598,26 @@
   const who = (c) => (c.saved ? c.name : c.phone || c.name);
   // Their side of the conversation (and yours). Kept short: the last 25 messages.
   function msg(c, me, text, t) { (c.msgs = c.msgs || []).push({ t, me: !!me, text }); if (c.msgs.length > 25) c.msgs.shift(); }
-  const ASK = ['you around? need {a}', 'can I grab {a} today?', 'yo. {a}?', 'need {a} if you got it', 'you good for {a}?', 'hey, {a} when you get a sec', 'same as usual? {a}', 'u up? looking for {a}'];
-  const FIRST = ['hey, is this the plug? looking for {a}', 'got your number from a friend. need {a}', 'hey. heard you can help me out. {a}?', 'is this still the number? need {a}'];
-  const VOUCHED = ['{v} gave me your number. need {a}', 'hey, friend of {v}. can I get {a}?'];
-  const OMW = ['omw', 'on my way', 'be there soon', 'coming now', 'leaving now'];
-  const GAVEUP = ['nvm', 'forget it, found someone', '??', 'ok never mind', 'guess not'];
+  // Read or not: a chat is unread when their last text came after you last opened it.
+  const unread = (c) => { const m = (c.msgs || [])[(c.msgs || []).length - 1]; return !!m && !m.me && m.t > (c.readAt || 0); };
+  function markRead(s, name) { const c = s.clients.find((x) => x.name === name); if (!c) return false; c.readAt = s.now || Date.now(); return true; }
+  function markAllRead(s) { for (const c of s.clients) c.readAt = s.now || Date.now(); s.plug.unread = false; return true; }
+  const unreadCount = (s) => s.clients.filter(unread).length + (s.plug.unread ? 1 : 0);
+  const ASK = ['you around? need {a}', 'can I grab {a} today?', 'yo. {a}?', 'need {a} if you got it', 'you good for {a}?', 'hey, {a} when you get a sec', 'same as usual? {a}', 'u up? looking for {a}',
+    'you holding? {a}', 'any chance I can get {a}?', 'hey stranger. {a}?', 'running low. {a}', 'got time today? {a}', 'need to re-up. {a}', 'can you do {a} later?', '{a}. same spot?',
+    'hey it\'s me again. {a}', 'you busy? {a} if not', 'tryna link today? {a}', 'weekend plans need {a} lol', 'quick one: {a}', 'you still doing {a}?', 'need a favor. {a}', 'what\'s good. {a}?'];
+  const FIRST = ['hey, is this the plug? looking for {a}', 'got your number from a friend. need {a}', 'hey. heard you can help me out. {a}?', 'is this still the number? need {a}',
+    'hi, someone at a party gave me this number. {a}?', 'hey sorry to text out of nowhere. looking for {a}', 'yo, new here. you sell {a}?', 'heard you\'re the person to ask. {a}?',
+    'not sure if this is the right number but need {a}', 'hey. a coworker said you could help. {a}?', 'got this number off a guy at the bar. {a}?', 'hey, you the one with {a}?'];
+  const VOUCHED = ['{v} gave me your number. need {a}', 'hey, friend of {v}. can I get {a}?', '{v} said you\'re good people. {a}?', '{v} sent me. looking for {a}', 'hey, {v}\'s cousin. you got {a}?', '{v} vouched for me. {a} if that\'s cool', 'this is {v}\'s friend from work. {a}?'];
+  const OMW = ['omw', 'on my way', 'be there soon', 'coming now', 'leaving now', 'heading out now', 'give me a bit', 'on the way 🚶', 'pulling up soon', 'leaving in 5', 'be there in a few'];
+  const GAVEUP = ['nvm', 'forget it, found someone', '??', 'ok never mind', 'guess not', 'took too long, I\'m good', 'nvm got it elsewhere', 'hello??', 'k forget it', 'guess you\'re busy. nvm', 'you dead? lol nvm'];
+  const THANKS = ['ty', 'appreciate it', 'good looking out', 'thanks 🙏', 'you\'re the best', 'ty ty', 'perfect, thanks', 'got it, thanks', '🙏', 'always reliable', 'good doing business'];
+  const FIRE = ['yo this is fire 🔥', 'that was some good shit', 'telling my people about you', 'best I\'ve had in a while', 'damn. this hits', 'where you getting this?? 🔥', 'ok this is the real deal', 'smooth af. ty'];
+  const SCHWAG = ['this is schwag bro', 'kinda dry and seedy ngl', 'not paying that for this again', 'bro this is mostly stems', 'smells like hay', 'did you find this in a ditch', 'barely did anything'];
+  const MID = ['mid but it works', "it's alright. had better", 'decent enough', 'not bad, not great', 'it does the job'];
+  const PILL_GOOD = ['these are legit', 'yep, the real deal', 'worked like it should', 'good stuff, ty', 'exactly what I needed'];
+  const PILL_BAD = ['these feel weak', 'barely felt it tbh', 'are these real?', 'not like last time', 'kinda sketchy ngl'];
   const callName = (c) => c.nick || c.name.split(' ')[0]; // what friends call them
   const fill = (t, o) => t.replace('{a}', o.a).replace('{v}', o.v || 'a friend');
   // A client's usual order for each thing they buy.
@@ -1732,10 +1752,11 @@
     // People notice what they smoke: fire gets talked about and they come back sooner; mids, not so much.
     if (isWeed(r) && s.clients.includes(c)) {
       const q = s.purity.weed;
-      if (q >= 0.88 && Math.random() < 0.3) { s.buzz += 1; c.wait *= 0.8; msg(c, false, pick(['yo this is fire 🔥', 'that was some good shit', 'telling my people about you']), s.now); }
-      else if (q < 0.66 && Math.random() < 0.5) { c.wait *= 1.6; msg(c, false, pick(['this is schwag bro', 'kinda dry and seedy ngl', 'not paying that for this again']), s.now); }
-      else if (q < 0.76 && Math.random() < 0.25) { c.wait *= 1.2; msg(c, false, pick(['mid but it works', "it's alright. had better"]), s.now); }
-    }
+      if (q >= 0.88 && Math.random() < 0.3) { s.buzz += 1; c.wait *= 0.8; msg(c, false, pick(FIRE), s.now); }
+      else if (q < 0.66 && Math.random() < 0.5) { c.wait *= 1.6; msg(c, false, pick(SCHWAG), s.now); }
+      else if (q < 0.76 && Math.random() < 0.25) { c.wait *= 1.2; msg(c, false, pick(MID), s.now); }
+      else if (Math.random() < 0.3) msg(c, false, pick(THANKS), s.now);
+    } else if (s.clients.includes(c) && Math.random() < 0.35) msg(c, false, pick(s.purity[r] >= 0.85 ? PILL_GOOD.concat(THANKS) : s.purity[r] < 0.6 ? PILL_BAD : THANKS), s.now); // just words: how pills hit is handled by sickness
     // A cop who's still around: the more you deal with them, the more you notice.
     if (c.cop && s.clients.includes(c) && Math.random() < CLIENTS.copTellGrow) {
       const f = CLIENTS.tells.find((x) => !c.flags.includes(x) && !(c.vouch && x === CLIENTS.tells[1]));
@@ -1747,10 +1768,10 @@
 
   // Answer a request without selling: you're out. They're fine with it (it's not ignoring them) and
   // check back sooner than usual, sometimes much sooner.
-  const OUT = ['out right now, sorry', "don't have any rn", 'dry at the moment. soon'];
-  const OK = ['ok lmk', 'damn ok', 'all good', 'k hit me up when you do'];
-  const NAH = ["nah I'm good", 'not really my thing', "nah, I'll wait", 'pass'];
-  const YES = ['sure why not', 'ok yeah', "bet, I'll take that", 'yeah ok'];
+  const OUT = ['out right now, sorry', "don't have any rn", 'dry at the moment. soon', 'all out. restocking soon', "can't today, sorry", 'nothing on me rn', 'empty till later this week', 'sold out, hit me later'];
+  const OK = ['ok lmk', 'damn ok', 'all good', 'k hit me up when you do', 'np, lmk', 'ah ok. soon?', 'cool cool', 'dang. ok', 'ok text me when you\'re back', 'no worries'];
+  const NAH = ["nah I'm good", 'not really my thing', "nah, I'll wait", 'pass', "I'll wait for the usual", 'nah only want what I asked for', 'not today', 'hmm no thanks'];
+  const YES = ['sure why not', 'ok yeah', "bet, I'll take that", 'yeah ok', 'works for me', "fine, I'll try it", 'say less', 'ok bet'];
   function backOff(s, c) { c.want = 0; c.wait = rnd(...tierOf(c).returnMs) * rnd(0.25, 1); c.turned = (c.turned || 0) + 1; }
   function decline(s, k) {
     const c = s.clients[k];
@@ -2260,7 +2281,7 @@
     s.lastSeen = now; s.now = now;
   }
 
-  const api = { RIDES, FOOT, VEHICLES, GAS, CITY_MPH, carMonth, carResale, carOk, carFor, tripMiles, gasCost, tripPlan, setOff, buyCarBlock, buyCar, assignCar, sellCar, carClock, ride, BANK, depositRisk, deposited, STOCK_KEYS, withStock, cityStock, funds, payFrom, deposit, withdraw, CARRY, carryCap, seizeChance, findChance, CITIES, CITY_KEYS, city, cityOpen, districtName, miles, travelMs, ticket, enterCity, travelBlock, travel, tripMs, enRoute, deliverBlock, deliver, TAX_YEAR, propertyTax, WATER_DAY, waterPerDay, placePrice, buyBlock, buyListing, buyPlaceBlock, buyPlace, LAWYERS, lawyerBlock, hireLawyer, lawyerClock, packPlace, withPlace, allPlaces, placeCount, placeName, goBlock, goPlace, settleEvictions, PLACE_JOBS, awake, morning, textIn, HOURS, FILLERS, PRESS, PILL_LOOK, addStock, pressPlan, riskWord, pressBlock, startPress, recipeBatch, proven, sickness, fillerName, pro, sexFor, cancelTask, shiftPaySoFar, STASH_L, stashL, stashCap, stashUsed, stashRoom, canStash, stashPut, stashTake, stashFit, SEEDS, MARKET, plugHas, unlockAt, unlockClock, grade, goods, streetMult, plugMkt, plugMaxFor, marketEvent, marketClock, plugClock, PLUG_REL, plugTrust, plugMood, plugMult, plugUnit, canFront, frontMax, takeFront, payPlug, nextText, awaySummary, upcoming, shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, PLUG_MAX, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, bigMax, slotsUsed, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, bust, BUST, CASE, caseClock, caseLevel, lieLow, copChance, cutOff, clientName, makeListing, moveBlock, moveTo, clientMax, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
+  const api = { unread, markRead, markAllRead, unreadCount, THANKS, RIDES, FOOT, VEHICLES, GAS, CITY_MPH, carMonth, carResale, carOk, carFor, tripMiles, gasCost, tripPlan, setOff, buyCarBlock, buyCar, assignCar, sellCar, carClock, ride, BANK, depositRisk, deposited, STOCK_KEYS, withStock, cityStock, funds, payFrom, deposit, withdraw, CARRY, carryCap, seizeChance, findChance, CITIES, CITY_KEYS, city, cityOpen, districtName, miles, travelMs, ticket, enterCity, travelBlock, travel, tripMs, enRoute, deliverBlock, deliver, TAX_YEAR, propertyTax, WATER_DAY, waterPerDay, placePrice, buyBlock, buyListing, buyPlaceBlock, buyPlace, LAWYERS, lawyerBlock, hireLawyer, lawyerClock, packPlace, withPlace, allPlaces, placeCount, placeName, goBlock, goPlace, settleEvictions, PLACE_JOBS, awake, morning, textIn, HOURS, FILLERS, PRESS, PILL_LOOK, addStock, pressPlan, riskWord, pressBlock, startPress, recipeBatch, proven, sickness, fillerName, pro, sexFor, cancelTask, shiftPaySoFar, STASH_L, stashL, stashCap, stashUsed, stashRoom, canStash, stashPut, stashTake, stashFit, SEEDS, MARKET, plugHas, unlockAt, unlockClock, grade, goods, streetMult, plugMkt, plugMaxFor, marketEvent, marketClock, plugClock, PLUG_REL, plugTrust, plugMood, plugMult, plugUnit, canFront, frontMax, takeFront, payPlug, nextText, awaySummary, upcoming, shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, PLUG_MAX, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, bigMax, slotsUsed, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, bust, BUST, CASE, caseClock, caseLevel, lieLow, copChance, cutOff, clientName, makeListing, moveBlock, moveTo, clientMax, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
     sell, bustChance, productPrice, buyUpgrade, tick, catchUp, batchSize, jobTime, unlocked };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -42,7 +42,19 @@
   // Shop and Clients sections live on the dial's outer ring instead of a tab strip.
   const SEGS = {}, ON_DIAL = ['home', 'grow', 'shop', 'clients'];
   const seg = (key, opts) => ON_DIAL.includes(key) ? ((SEGS[key] = opts), '') : '<div class="seg">' + opts.map(([v, t]) => `<button data-sub="${key}:${v}" class="${sub[key] === v ? 'on' : ''}">${t}</button>`).join('') + '</div>';
-  const btn = (attr, text, ok = true, cls = '') => `<button class="act ${cls}" ${attr} ${ok ? '' : 'disabled'}>${text}</button>`;
+  // A purchase button asks first (Settings › Gameplay): the first tap arms it, the second buys.
+  let armed = '', armTimer = 0;
+  const confirmOn = () => { try { return localStorage.getItem('confirmBuy') !== '0'; } catch (e) { return true; } };
+  const btn = (attr, text, ok = true, cls = '') => (ok && armed && attr === armed ? `<button class="act danger ${cls.replace(/\bghost\b/, '')}" ${attr}>Confirm · ${text}</button>` : `<button class="act ${cls}" ${attr} ${ok ? '' : 'disabled'}>${text}</button>`);
+  const BUY_ATTRS = ['data-tool', 'data-pot', 'data-up', 'data-lawyer', 'data-move', 'data-travel', 'data-qgo', 'data-front', 'data-bank'];
+  function buyKey(el) { // the button's attr as btn() wrote it, if it spends money
+    const a = BUY_ATTRS.find((x) => el.hasAttribute(x)); if (!a) return '';
+    const v = el.getAttribute(a);
+    if (a === 'data-qgo' && !/^(buy|plug|plugo|shift):?/.test(v)) return ''; // pressing, stashing: not a purchase
+    if (a === 'data-front' && v !== '1') return '';
+    if (a === 'data-bank') return ''; // moving your own money
+    return `${a}="${v}"`;
+  }
   const empty = (t) => `<p class="empty">${t}</p>`;
 
   // What your hands are doing (shown on every screen while busy).
@@ -94,9 +106,9 @@
     return ['OK', ok];
   }
   function qtyRow(key, def, min, max, step, cls = '') {
-    if (qin[key] === undefined || (key.startsWith('offer:') && qin['_d' + key] !== def)) { qin[key] = def; qin['_d' + key] = def; } // offer amount follows the product picked
+    if (qin[key] === undefined || (key.startsWith('offer:') && qin['_d' + key] !== def)) { qin[key] = ''; qin['_d' + key] = def; } // starts empty (the usual amount is the hint)
     const n = +qin[key], [t, ok] = qtyLabel(key, n);
-    return `<div class="qtyrow"><input class="qty" type="number" inputmode="${step < 1 ? 'decimal' : 'numeric'}" min="${min}" max="${max}" step="${step}" value="${qin[key]}" data-q="${key}">${btn(`data-qgo="${key}"`, t, ok, cls)}</div>`;
+    return `<div class="qtyrow"><input class="qty" type="number" inputmode="${step < 1 ? 'decimal' : 'numeric'}" min="${min}" max="${max}" step="${step}" value="${qin[key]}" placeholder="${def}" data-q="${key}">${btn(`data-qgo="${key}"`, t, ok, cls)}</div>`;
   }
   const PLUG_CHAT = '@plug';
   const plugAvatar = () => `<span class="av plug" style="--h:${hue(s.plug.name)}">${s.plug.name.split(' ').map((w) => w[0]).slice(0, 2).join('')}</span>`;
@@ -118,6 +130,7 @@
     return h + `<div class="actions">${acts.join('')}</div>`;
   }
   function chatView(c, k) {
+    if (G.unread(c)) c.readAt = s.now; // opening it reads it
     const r = G.itemOf(c), have = s.prod[r] || 0, q = r === 'weed' ? Math.round(Math.min(c.qty, have) * 10) / 10 : Math.min(c.qty, Math.floor(have));
     const rk = s.workers.findIndex((w) => w.task && w.task.kind === 'deliver' && w.task.client === c.name);
     const trusted = (c.bought || 0) >= G.CREW.trustBuys, amt = (n) => (r === 'weed' ? G.grams(n) : n);
@@ -210,9 +223,9 @@
   }
   // Home › Bank: one account for every city. Bills, the lawyer, property and flights come out of it first.
   function bankHtml() {
-    if (qin.bankn === undefined) qin.bankn = 100;
+    if (qin.bankn === undefined) qin.bankn = '';
     const b = `<div class="list"><div class="pad"><span class="sub">Reach it from any city. Bills, your lawyer, property and flights are paid from the bank first, then cash on hand. Cash, product and supplies stay in the city you leave them in.</span>
-      <div class="qtyrow offer"><input class="qty" style="min-width:7.5em" type="number" inputmode="decimal" min="1" step="1" value="${qin.bankn}" data-q="bankn">${btn('data-bank="in"', 'Deposit', s.cash > 0, 'ghost')}${btn('data-bank="out"', 'Withdraw', (s.bank || 0) > 0, 'ghost')}</div><span class="sub" id="bankrisk">${bankRisk()}</span></div></div>`;
+      <div class="qtyrow offer"><input class="qty" style="min-width:7.5em" type="number" inputmode="decimal" min="1" step="1" value="${qin.bankn}" placeholder="Amount" data-q="bankn">${btn('data-bank="in"', 'Deposit', s.cash > 0, 'ghost')}${btn('data-bank="out"', 'Withdraw', (s.bank || 0) > 0, 'ghost')}</div><span class="sub" id="bankrisk">${bankRisk()}</span></div></div>`;
     return fold('home:bank', 'Bank', b, false, `<span>${money(s.bank || 0)}</span>`);
   }
   // Home › Base › Secret stash: a hiding spot measured in liters.
@@ -256,11 +269,11 @@
     if (G.allPlaces(s).some((P) => (P.city || 'columbus') !== s.cityId)) { // what you take on the plane (everything else stays here)
       const can = ['weed', ...Object.keys(G.PLUG)].filter((r) => s.prod[r] > 0);
       if (!can.includes(qin.bagr)) qin.bagr = can[0] || 'weed';
-      if (qin.bagcash === undefined) qin.bagcash = 0; if (qin.bagn === undefined) qin.bagn = 0;
+      if (qin.bagcash === undefined) qin.bagcash = ''; if (qin.bagn === undefined) qin.bagn = '';
       const nm = (r) => (r === 'weed' ? 'Weed' : G.PLUG[r].name), B = bag();
       let b = `<div class="list"><div class="pad"><span class="sub">Cash, product and supplies you don't pack stay here. Up to ${money(G.CARRY.safeCash)} cash is safe; more can get seized at the airport. You can pack up to ${G.CARRY.cap.weed} g of weed or ${G.CARRY.cap.unit} pills, but security may find it (a bust).</span>
-        <div class="qtyrow offer"><span class="dim">Cash</span><input class="qty" type="number" inputmode="decimal" min="0" step="100" value="${qin.bagcash}" data-q="bagcash"></div>`;
-      if (can.length) b += `<div class="qtyrow offer"><select data-q="bagr">${can.map((k) => `<option value="${k}" ${k === qin.bagr ? 'selected' : ''}>${nm(k)} (${G.amount(k, s.prod[k])})</option>`).join('')}</select><input class="qty" type="number" inputmode="decimal" min="0" step="${qin.bagr === 'weed' ? 0.1 : 1}" value="${qin.bagn}" data-q="bagn"></div>`;
+        <div class="qtyrow offer"><span class="dim">Cash</span><input class="qty" type="number" inputmode="decimal" min="0" step="100" value="${qin.bagcash}" placeholder="0" data-q="bagcash"></div>`;
+      if (can.length) b += `<div class="qtyrow offer"><select data-q="bagr">${can.map((k) => `<option value="${k}" ${k === qin.bagr ? 'selected' : ''}>${nm(k)} (${G.amount(k, s.prod[k])})</option>`).join('')}</select><input class="qty" type="number" inputmode="decimal" min="0" step="${qin.bagr === 'weed' ? 0.1 : 1}" value="${qin.bagn}" placeholder="0" data-q="bagn"></div>`;
       b += `<span class="sub" id="bagrisk">${bagRisk()}</span></div></div>`;
       h += fold('home:bag', 'Flight bag', b, false, `<span>${[B.cash > 0 ? money(B.cash) : '', B.n > 0 ? G.amount(B.r, B.n) : ''].filter(Boolean).join(' · ') || 'empty'}</span>`);
     }
@@ -496,7 +509,7 @@
     },
     clients() {
       // A messaging app: chats (your plug pinned on top, then people asking, newest first), contacts, crew.
-      const waiting = s.clients.filter((c) => c.want > 0).length;
+      const waiting = G.unreadCount(s);
       if (chatSel === PLUG_CHAT) return plugView();
       const open = chatSel && s.clients.find((c) => c.name === chatSel);
       if (open) return chatView(open, s.clients.indexOf(open));
@@ -506,7 +519,7 @@
       const runnerFor = (name) => s.workers.findIndex((w) => w.task && w.task.kind === 'deliver' && w.task.client === name);
       h += '<div class="list">';
       if (sub.clients === 'chats') {
-        h += `<div class="pad selling"><span class="sub">Selling: ${['weed', ...Object.keys(G.PLUG)].filter((r) => G.selling(s, r)).map((r) => (r === 'weed' ? 'Weed' : G.PLUG[r].name)).join(', ') || 'nothing'} · <a data-goto="grow:stock">change</a></span></div></div><div class="list">`;
+        h += `<div class="pad selling"><span class="sub">Selling: ${['weed', ...Object.keys(G.PLUG)].filter((r) => G.selling(s, r)).map((r) => (r === 'weed' ? 'Weed' : G.PLUG[r].name)).join(', ') || 'nothing'} · <a data-goto="grow:stock">change</a></span>${waiting ? '<button class="chip" data-readall="1">✓ Mark all read</button>' : ''}</div></div><div class="list">`;
         const last = (c) => (c.msgs && c.msgs.length ? c.msgs[c.msgs.length - 1] : null);
         { const P = s.plug, m = last(P), o = P.orders.length;
           h += `<div class="chat pinned ${P.unread ? 'unread' : ''}" data-chat="${PLUG_CHAT}">${plugAvatar()}<div class="main"><b>${P.name} <em>Plug</em></b><span class="sub">${m ? (m.me ? 'You: ' : '') + m.text : ''}</span></div>${o ? `<span class="due">📦 <span data-live="plug:0"></span></span>` : `<span class="time">${m ? ago(m.t) : ''}</span>`}</div>`; }
@@ -515,7 +528,7 @@
         for (const [c, k] of rows) {
           const m = last(c), rk = runnerFor(c.name);
           const right = rk >= 0 ? `<span class="crew">🚶 <span data-live="wtask:${rk}"></span></span>` : c.want > 0 ? `<span class="due"><span data-live="client:${k}"></span></span>` : `<span class="time">${m ? ago(m.t) : ''}</span>`;
-          h += `<div class="chat ${c.want > 0 ? 'unread' : ''}" data-chat="${c.name}">${avatar(c)}<div class="main"><b>${title(c)}</b><span class="sub">${m ? (m.me ? 'You: ' : '') + m.text : ''}</span></div>${right}</div>`;
+          h += `<div class="chat ${G.unread(c) ? 'unread' : ''}" data-chat="${c.name}">${avatar(c)}<div class="main"><b>${title(c)}</b><span class="sub">${m ? (m.me ? 'You: ' : '') + m.text : ''}</span></div>${right}</div>`;
         }
       } else if (sub.clients === 'contacts') {
         const saved = s.clients.filter((c) => c.saved).sort((a, b) => a.name.localeCompare(b.name)), unknown = s.clients.filter((c) => !c.saved);
@@ -627,7 +640,7 @@
 
   function render() {
     $('cash').textContent = money(s.cash);
-    const asks = s.clients.filter((c) => c.want > 0).length;
+    const asks = G.unreadCount(s);
     document.querySelectorAll('.wbadge').forEach((b) => { const want = asks ? String(asks) : ''; if (b.textContent !== want) b.textContent = want; });
     $('heat').textContent = Math.round(s.heat);
     $('heat').className = s.heat >= 80 ? 'hot' : s.heat >= 50 ? 'warm' : '';
@@ -736,6 +749,9 @@
     render(); renderUpdate();
   });
   document.addEventListener('click', (e) => {
+    const pb = e.target.closest('button'), key = pb && !pb.disabled && confirmOn() ? buyKey(pb) : '';
+    if (key && armed !== key) { armed = key; clearTimeout(armTimer); armTimer = setTimeout(() => { armed = ''; render(); }, 6000); render(); return; } // first tap: confirm?
+    if (armed) { const was = armed; armed = ''; clearTimeout(armTimer); if (!key) { render(); if (pb && was) { /* tapped something else: just disarm */ } } }
     const m = e.target.closest('[data-menu]');
     if (m) {
       const a = m.dataset.menu;
@@ -747,6 +763,7 @@
       else if (a === 'notify') { try { window.BurnerNotify.ask(); } catch (err) {} setTimeout(renderUpdate, 1500); setTimeout(renderUpdate, 5000); }
       else if (a === 'testnote') { try { window.BurnerNotify.show(1, 'Burner', 'Notifications work. Your phone will buzz when something needs you.'); } catch (err) {} }
       else if (a === 'auto') localStorage.setItem('autoUpdate', m.checked ? '1' : '0');
+      else if (a === 'confirmbuy') localStorage.setItem('confirmBuy', m.checked ? '1' : '0');
       else if (a === 'erase') {
         if (!eraseSel) { eraseSel = true; renderUpdate(); setTimeout(() => { eraseSel = false; renderUpdate(); }, 4000); return; }
         wiped = true; try { localStorage.removeItem(KEY); localStorage.removeItem('burner-theme'); sessionStorage.clear(); } catch (err) {}
@@ -806,12 +823,14 @@
       else if (key === 'press') { if (G.startPress(s, prBatch(), (qin['pr:name'] || '').trim() || null)) qin['pr:name'] = ''; }
       else if (kind === 'rec') { const rec = (s.recipes || []).find((x) => x.id === +a); if (rec) G.startPress(s, G.recipeBatch(rec, Math.floor(n))); }
       else if (kind === 'offer') { G.offer(s, s.clients.findIndex((c) => c.name === b), qin[`ofr:${b}`], n); $('view').scrollTop = 1e6; }
+      if (['buy', 'plug', 'plugo', 'shift', 'stashin', 'offer'].includes(kind)) qin[key] = ''; // done: empty again
       render(); save(); return;
     }
-    const tv = e.target.closest('[data-travel]'); if (tv) { if (G.travel(s, +tv.dataset.travel, bag())) { qin.bagcash = 0; qin.bagn = 0; } render(); save(); return; }
+    const tv = e.target.closest('[data-travel]'); if (tv) { if (G.travel(s, +tv.dataset.travel, bag())) { qin.bagcash = ''; qin.bagn = ''; } render(); save(); return; }
     const bk = e.target.closest('[data-bank]'); if (bk) { const n = +qin.bankn; if (bk.dataset.bank === 'in') G.deposit(s, Math.min(n, s.cash)); else G.withdraw(s, Math.min(n, s.bank || 0)); render(); save(); return; }
     const bw = e.target.closest('[data-browse]'); if (bw) { G.startTask(s, 'browse', qin.bcity || s.cityId); render(); save(); return; }
     const lw = e.target.closest('[data-lawyer]'); if (lw) { G.hireLawyer(s, +qin.lawyer); render(); save(); return; }
+    if (e.target.closest('[data-readall]')) { G.markAllRead(s); render(); save(); return; }
     const bc = e.target.closest('[data-buycar]'); if (bc) { const k = 'buycar' + bc.dataset.buycar; if (buySel === k) { G.buyCar(s, bc.dataset.buycar); buySel = ''; } else buySel = k; render(); save(); return; }
     const sc = e.target.closest('[data-sellcar]'); if (sc) { const k = 'car' + sc.dataset.sellcar; if (sellSel === k) { G.sellCar(s, +sc.dataset.sellcar); sellSel = ''; } else sellSel = k; render(); save(); return; }
     const bp = e.target.closest('[data-buyplace],[data-buylist]');
@@ -924,6 +943,7 @@
     if (sub.menu === 'help') h += helpHtml();
     else {
       h += appearanceHtml();
+      h += fold('menu:play', 'Gameplay', `<div class="list"><div class="pad"><label class="toggle"><input type="checkbox" data-menu="confirmbuy" ${confirmOn() ? 'checked' : ''}> Confirm before buying (tap twice)</label></div></div>`, false, `<span>${confirmOn() ? 'confirm buys' : 'one-tap buys'}</span>`);
       h += phoneHtml();
       h += fold('menu:updates', 'Updates', `<div class="list"><div class="pad"><b>Build ${self.BUILD}</b><span class="sub">${status}</span>
         <div class="btns" style="margin-top:10px">${upd.state === 'ready' ? btn('data-menu="update"', 'Update now') : ''}${btn('data-menu="check"', 'Check', true, upd.state === 'ready' ? 'ghost' : '')}</div>
@@ -990,6 +1010,7 @@
   document.addEventListener('input', (e) => {
     const q = e.target.dataset && e.target.dataset.q; if (!q) return;
     qin[q] = e.target.value;
+    if (armed) { armed = ''; clearTimeout(armTimer); } // changed the amount: ask again
     if (q.startsWith('ofr:') || q === 'plugr' || q === 'lawyer' || q === 'bagr') { render(); return; }
     if (q === 'bankn') { const el = $('bankrisk'); if (el) el.innerHTML = bankRisk(); }
     if (q === 'bagcash' || q === 'bagn') { const el = $('bagrisk'); if (el) el.innerHTML = bagRisk(); document.querySelectorAll('[data-travel]').forEach((b) => { const id = +b.dataset.travel, P = G.allPlaces(s).find((x) => x.placeId === id), tw = P && G.travelBlock(s, id, bag()); if (P) { b.disabled = !!tw; b.textContent = tw && tw !== 'Need ' + money(G.ticket(s.cityId, P.city)) ? tw : `✈️ ${hm(G.travelMs(s.cityId, P.city))} · ${money(G.ticket(s.cityId, P.city))}`; } }); } // picked another product: its usual amount
@@ -1009,9 +1030,11 @@
   // The app's back button (and the browser's) goes back one step in the game instead of closing it:
   // close the menu / away card / open chat, then the previous screen, then Home; on Home it asks for a second press.
   // Works through browser history (the APK goes back in the page while it has history), so no app update is needed.
+  // Leaving a screen empties its amount boxes, so nothing carries over by accident.
+  function clearAmounts() { for (const k in qin) if (/^(buy:|plugo|stashin|shift:|offer:|rec:|bankn|bagcash|bagn)/.test(k)) qin[k] = ''; }
   function trackNav() {
     const loc = tab + ':' + (sub[tab] || '');
-    if (loc !== navAt) { if (navAt && !navBack) { navHist.push(navAt); if (navHist.length > 30) navHist.shift(); } navAt = loc; navExit = 0; }
+    if (loc !== navAt) { clearAmounts(); armed = ''; if (navAt && !navBack) { navHist.push(navAt); if (navHist.length > 30) navHist.shift(); } navAt = loc; navExit = 0; }
     navBack = false;
     // after "press back again", leave the next press to the app for a moment
     if (!navArmed && Date.now() > navExit) { try { history.pushState({ burner: 1 }, '', location.href); navArmed = true; } catch (e) {} }

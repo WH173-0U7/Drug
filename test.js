@@ -513,6 +513,15 @@ console.log('ok flights');
   const o = G.newState(); o.v = 35; delete o.cars; o.ride = 'foot'; G.migrate(o); assert(o.v === G.VERSION && Array.isArray(o.cars) && !('ride' in o));
   Math.random = R; console.log('ok vehicles');
 }
+{ // read receipts: a new text is unread until you open the chat or mark all read
+  const s = G.newState(); s.prod.weed = 50; const c = G.addClient(s, 'docks'); c.wait = 1; G.tick(s, 1000);
+  assert(G.unread(c) && G.unreadCount(s) >= 1);
+  assert(G.markRead(s, c.name) && !G.unread(c));
+  s.now += 1000; c.msgs.push({ t: s.now, me: false, text: 'hi' }); assert(G.unread(c)); s.plug.unread = true;
+  G.markAllRead(s); assert(!G.unread(c) && G.unreadCount(s) === 0);
+  const o = G.newState(); o.v = 36; o.clients = [{ name: 'X', msgs: [{ t: 1, me: false, text: 'yo' }] }]; G.migrate(o); assert(o.v === G.VERSION && !G.unread(o.clients[0]), 'old chats count as read');
+  console.log('ok read');
+}
 }
 // base raid: rare, only after a bust at high heat, seizes everything at the base
 {
