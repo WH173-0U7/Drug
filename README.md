@@ -287,7 +287,7 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 - Not yet played start to finish in real time: the real-clock timings (7-day grow, clients every few days, monthly bills) need real playtesting.
 
 ## Next ideas
-- **Owned properties on a procedurally generated map** (planned next): buy places instead of only renting, keep more than one, and fall back to another after a raid. Listings (build 23) are the first step.
+- **Owned properties on a procedurally generated map:** buy places instead of only renting. Keeping several rentals at once is done (build 67); buying outright and a map are not.
 - Playtest on the phone and tune timings and prices.
 - Grow ideas: seed strains with different yield/quality, nutrients, a second grow room, making buying supplies take time too.
 - Crew ideas: worker loyalty/skill, a trimmer role, workers stealing or snitching.
