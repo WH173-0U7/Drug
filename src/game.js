@@ -44,7 +44,7 @@
     scissors: { cat: 'basics',  name: 'Trimming Scissors',   cost: 15,  desc: 'Needed to harvest and trim' },
     scale:    { cat: 'basics',  name: 'Digital Scale',       cost: 25,  desc: 'Exact weights: without one you eyeball bags and give away ~10% extra' },
     laptop:   { cat: 'basics',  name: 'Laptop + VPN',        cost: 600, desc: 'Access the dark web market (opens at $5,000 earned)' },
-    // Pressing your own pills (Drugs › Press)
+    // Pressing your own pills (Grow › Press)
     press:    { cat: 'press', name: 'Hand Pill Press',   cost: 450, desc: 'Crush plug pills and re-press them with fillers into your own pills' },
     mixer:    { cat: 'press', name: 'Powder Mixer',      cost: 200, desc: 'Even batches: every pill gets the same dose, so far fewer "hot" pills that make people sick' },
     stamps:   { cat: 'press', name: 'Custom Stamp Set',  cost: 150, desc: 'Put a logo on your pills (or copy the real imprint): better looking pills sell better' },
@@ -335,7 +335,7 @@
     const L = s.listings.splice(k, 1)[0];
     payFrom(s, L.cost);
     const P = freshPlace(s, L.type, { name: L.name, rentMonth: L.rentMonth, pots: L.pots, crew: L.crew, price: L.price || BASES[L.type].price, city: L.city || s.cityId }); // move-in cost covers the first month
-    if (P.city !== s.cityId || (s.task && s.task.kind === 'travel')) { s.others.push(P); s.others.sort((a, b) => a.placeId - b.placeId); say(s, `Rented the ${L.name} in ${CITIES[P.city].name}: ${L.pots} pot spaces, rent ${cash(L.rentMonth)}/month (first month paid). ${P.city !== s.cityId ? 'Fly there' : 'Go there'} from Home › Property.`, 'base'); return true; }
+    if (P.city !== s.cityId || (s.task && s.task.kind === 'travel')) { s.others.push(P); s.others.sort((a, b) => a.placeId - b.placeId); say(s, `Rented the ${L.name} in ${CITIES[P.city].name}: ${L.pots} pot spaces, rent ${cash(L.rentMonth)}/month (first month paid). ${P.city !== s.cityId ? 'Fly there' : 'Go there'} from Maps.`, 'base'); return true; }
     (s.others = s.others || []).push(packPlace(s)); unpackPlace(s, P);
     s.others.sort((a, b) => a.placeId - b.placeId);
     say(s, `Rented the ${L.name}: ${L.pots} pot spaces, rent ${cash(L.rentMonth)}/month (first month paid). Your other place${placeCount(s) > 2 ? 's are' : ' is'} still yours.`, 'base');
@@ -360,7 +360,7 @@
     payFrom(s, price);
     const P = freshPlace(s, L.type, { name: L.name, rentMonth: L.rentMonth, pots: L.pots, crew: L.crew, price, city: L.city || s.cityId });
     P.owned = true;
-    if (P.city !== s.cityId || (s.task && s.task.kind === 'travel')) { s.others.push(P); s.others.sort((a, b) => a.placeId - b.placeId); say(s, `Bought the ${L.name} in ${CITIES[P.city].name} for ${cash(price)}. ${P.city !== s.cityId ? 'Fly there' : 'Go there'} from Home › Property.`, 'base'); return true; }
+    if (P.city !== s.cityId || (s.task && s.task.kind === 'travel')) { s.others.push(P); s.others.sort((a, b) => a.placeId - b.placeId); say(s, `Bought the ${L.name} in ${CITIES[P.city].name} for ${cash(price)}. ${P.city !== s.cityId ? 'Fly there' : 'Go there'} from Maps.`, 'base'); return true; }
     (s.others = s.others || []).push(packPlace(s)); unpackPlace(s, P);
     s.others.sort((a, b) => a.placeId - b.placeId);
     say(s, `Bought the ${L.name} for ${cash(price)}: ${L.pots} pot spaces, no rent. You pay ${cash(propertyTax(P))}/month property tax plus its power and water.`, 'base');
@@ -692,7 +692,7 @@
   }
   // Weed quality grades (street terms).
   function grade(q) { return q >= 0.88 ? 'Top shelf' : q >= 0.76 ? 'Good' : q >= 0.66 ? 'Mids' : 'Schwag'; }
-  // ---- Pressing pills (Drugs › Press) ----
+  // ---- Pressing pills (Grow › Press) ----
   // Crush pills from the plug and press them again with fillers: more pills out than you put in, with your
   // own look. Fillers are game categories, not real substances (see the content rule in CLAUDE.md).
   // Per scoop (one scoop makes `vol` pills' worth): str = strength it adds compared with one real pill,
@@ -934,7 +934,7 @@
   function dispatch(s, r, n, cost) {
     const eta = rnd(...PLUG_MS);
     s.plug.orders.push({ item: r, qty: n, eta });
-    if (PLUG[r] && !s.plug.seen[r] && !selling(s, r)) { s.menu[r] = true; say(s, `You're now selling ${PLUG[r].name} (turn it off in Clients › Chats).`, 'client'); } // first order: let people know
+    if (PLUG[r] && !s.plug.seen[r] && !selling(s, r)) { s.menu[r] = true; say(s, `You're now selling ${PLUG[r].name} (turn it off in Messages).`, 'client'); } // first order: let people know
     s.plug.seen[r] = Math.max(s.plug.seen[r] || 0, n); // your biggest order of it (unlocks bulk)
     trustBy(s, 2 + Math.min(6, cost / 250)); s.plug.idle = 0;
     return eta;
@@ -1525,7 +1525,7 @@
     }
     if (kind === 'shift') { s.cash = c2(s.cash + ACTIONS.shift.pay); say(s, `Worked a shift: +${cash(ACTIONS.shift.pay)}.`, 'system'); return; }
     if (kind === 'press') { if (t.batch) finishPress(s, t); return; }
-    if (kind === 'browse') { const c = CITIES[pot] ? pot : s.cityId; s.listings = [makeListing(s, c), makeListing(s, c), makeListing(s, c)]; say(s, `Found 3 property listings in ${CITIES[c].name} (up for 24 h). See Home › Property.`, 'base'); return; }
+    if (kind === 'browse') { const c = CITIES[pot] ? pot : s.cityId; s.listings = [makeListing(s, c), makeListing(s, c), makeListing(s, c)]; say(s, `Found 3 property listings in ${CITIES[c].name} (up for 24 h). See Maps.`, 'base'); return; }
     if (kind === 'travel') {
       const P = allPlaces(s).find((x) => x.placeId === pot) || allPlaces(s).find((x) => (x.city || 'columbus') === t.to);
       if (!P) { unpackBag(s, t.bag); s.bank = c2((s.bank || 0) + (t.fare || 0)); say(s, `You lost your place in ${CITIES[t.to].name} before you got there, so you changed your ticket and stayed (refunded).`, 'base'); return; }

@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 87;
+self.BUILD = 88;
 self.NOTES = [
+  {"build": 88, "notes": ["New layout: the game is now your burner phone. The home screen has a Today card (who's waiting, plants ready, bills due) and apps instead of the dial.", "Messages, Grow, Stash and Maps sit in the dock; Bank, Garage, Crew, Scanner, Shop, Activity and Settings in the grid. Badges show what needs you.", "Grow has Pots (now cards, two across), Drying, Press and Supplies (all the grow gear). Shop keeps dealing gear and upgrades; the lawyer is in Scanner.", "Chats are split into Waiting on you and Earlier, with each client's tier.", "Back goes to the app you came from, then home."]},
   {"build": 87, "notes": ["Fix: a runner who is fired or arrested hands their vehicle back right away."]},
   {"build": 86, "notes": ["Buying now asks you to confirm: tap once, then tap Confirm. You can turn this off in Settings › Gameplay.", "Amount boxes start empty and clear again after you buy or leave the screen.", "Texts can be marked as read: open a chat, or tap Mark all read in Chats. The badges now count unread chats.", "Lots more variety in what clients and your plug text you."]},
   {"build": 85, "notes": ["Vehicles (Shop › Dealing): real bikes, scooters, motorcycles and cars at real prices. They cut delivery times, but cost gas each trip plus monthly insurance, registration and upkeep, and older ones break down.", "Hand a runner a vehicle and their trips speed up too. Vehicles stay in the city you bought them in.", "REP now builds much more slowly: the game is meant to last many months. Sickness costs less REP to match."]},
