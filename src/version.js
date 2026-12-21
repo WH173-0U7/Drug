@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 83;
+self.BUILD = 84;
 self.NOTES = [
+  {"build": 84, "notes": ["You deliver on foot now (walking and the odd bus): 40, 60 or 80 min depending on the neighborhood. Runners walk too. Vehicles to speed this up are coming later."]},
   {"build": 83, "notes": ["Banks report cash, like in real life: more than $10,000 deposited in a day adds heat, and so do lots of smaller deposits or more than $50k in a month. The Bank section shows how much you can still deposit today before a report."]},
   {"build": 82, "notes": ["Cash, drugs and supplies now stay in the city you leave them in.", "Bank (Home): one account for every city. Deposit and withdraw anywhere; bills, your lawyer, property and flights come out of it first.", "Flight bag (Home › Property): pick how much cash and product to take. Up to $10k is safe; more can get seized at the airport. You can pack up to an ounce of weed or 60 pills, but security might find it."]},
   {"build": 81, "notes": ["Fixes: a police raid no longer cancels your flight, losing your place in a city while flying there refunds the ticket, and locked cities can't be browsed."]},

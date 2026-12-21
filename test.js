@@ -408,13 +408,13 @@ const L = (type, name) => ({ type, name, cost: 100, price: 240000, rentMonth: 14
 { // hand delivery: takes your time (trip by district), patience holds while you're on the way, dark web ships
   const h = G.newState(); h.prod.weed = 50; h.clients = []; const c = G.addClient(h, 'uptown'); Object.assign(c, { tier: 'user', qty: 3.5, items: ['weed'], item: 'weed', cop: false, want: 10 * G.MIN });
   const R = Math.random; Math.random = () => 0.99;
-  assert.strictEqual(G.deliverBlock(h, 0), ''); assert(G.deliver(h, 0)); assert(h.task.kind === 'deliver' && h.task.total === 40 * G.MIN);
+  assert.strictEqual(G.deliverBlock(h, 0), ''); assert(G.deliver(h, 0)); assert(h.task.kind === 'deliver' && h.task.total === 80 * G.MIN && G.ride(h).name === "On foot");
   assert.strictEqual(G.deliverBlock(h, 0), 'On the way'); assert(!G.startTask(h, 'scout', 'docks'), 'busy delivering');
-  for (let m = 0; m < 39; m++) G.tick(h, G.MIN); assert(c.want > 0 && h.prod.weed === 50, 'still waiting for you past their patience');
+  for (let m = 0; m < 79; m++) G.tick(h, G.MIN); assert(c.want > 0 && h.prod.weed === 50, 'still waiting for you past their patience');
   for (let m = 0; m < 2; m++) G.tick(h, G.MIN); assert(h.prod.weed < 47 && c.want === 0 && !h.task, 'sold on arrival');
   // nobody there
   const c2 = G.addClient(h, 'docks'); Object.assign(c2, { tier: 'user', qty: 1, items: ['weed'], item: 'weed', cop: false }); const k2 = h.clients.indexOf(c2);
-  assert(G.deliver(h, k2)); c2.want = 0; c2.wait = 1e9; G.tick(h, 21 * G.MIN); assert(h.log.some((l) => /nobody was waiting/.test(l.msg)));
+  assert(G.deliver(h, k2)); c2.want = 0; c2.wait = 1e9; G.tick(h, 41 * G.MIN); assert(h.log.some((l) => /nobody was waiting/.test(l.msg)));
   // dark web: ships at once
   h.tools.laptop = 1; const c3 = G.addClient(h, 'darkweb'); if (c3) { Object.assign(c3, { tier: 'user', qty: 1, items: ['weed'], item: 'weed', cop: false }); const w0 = h.prod.weed; assert(G.deliver(h, h.clients.indexOf(c3)) && h.prod.weed < w0 && !h.task, 'shipped'); }
   // texts come about twice as often as before

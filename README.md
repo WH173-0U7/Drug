@@ -149,7 +149,7 @@ You can only sell to clients, and only when they ask. Each client runs on their 
 
   Districts tilt the odds (Docks: mostly users, no wholesale; Uptown: more regulars; Dark Web: mostly dealers and wholesale). **Dealers and wholesale buyers only take their full order.** 
 - **Daytime hours (`HOURS`):** people text from 10:00 to midnight on your phone's clock. A text due overnight comes the next morning (each person a little later than 10:00), new clients also only reach out in the daytime, and patience doesn't run down overnight. Phone alerts are planned for those morning times too.
-- **Hand delivery (build 79):** selling takes your time like a chore: a trip there and back (`DISTRICTS[].tripMs`: Docks 20 min, Downtown 30, Uptown Club 40); the sale and its bust roll happen when you arrive. One at a time, so you can't do chores meanwhile; the client's patience doesn't run out while someone is on the way. Dark Web orders ship (instant). Runners use the same trip times. Cancel to turn back (the client keeps waiting).
+- **Hand delivery (build 79):** selling takes your time like a chore: a trip there and back (`DISTRICTS[].tripMs` is the drive: Docks 20 min, Downtown 30, Uptown Club 40; times `RIDES[s.ride].mult`: on foot ×2 = 40 / 60 / 80 min, the only ride for now; vehicles are planned and will add entries to `RIDES`); the sale and its bust roll happen when you arrive. One at a time, so you can't do chores meanwhile; the client's patience doesn't run out while someone is on the way. Dark Web orders ship (instant). Runners go on foot. Cancel to turn back (the client keeps waiting).
 - **Ignore a request** and they give up until next time. **Ignore 3 in a row** and they find another dealer.
 - **New clients find you on their own:** the first after about 30 minutes; while you have fewer than 8 (not counting dealers and wholesale) someone new comes at least every 1.25 h (`fewWalkInMs`); otherwise about every 3 h at base (`walkInMs`), adjusted then based on REP and how much you've been selling (word of mouth: each sale adds buzz that fades by half every 3 days). Selling nothing at 50 REP: about every 12 hours; selling steadily: every 2–3 hours; faster with high REP. Stock doesn't matter: they come for what you say you sell.
 - **No going out looking:** clients only come by word of mouth (walk-ins and referrals).
@@ -286,7 +286,7 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 - The game was renamed from "Back Room" to Burner in build 31. Internal ids keep the old name on purpose: the app id `com.backroom.game` and signing key (so the new APK installs over the old one) and the save key `backroom-save` (so saves carry over).
 
 ## Status / where we left off
-- Current build: **83** (see `NOTES` in `src/version.js` for per-build changes).
+- Current build: **84** (see `NOTES` in `src/version.js` for per-build changes).
 - Tests pass (`node test.js`). Every feature is checked in headless Chromium at Nothing Phone 2 size (412×915) with touch: 4 tabs, swiping, grow room, clients, the ☰ menu and the update flow, no console errors.
 - The owner has the APK installed. It loads the GitHub Pages site and updates itself (menu / auto-update), so the APK only needs reinstalling for `android/` changes.
 - Not yet played start to finish in real time: the real-clock timings (7-day grow, clients every few days, monthly bills) need real playtesting.
@@ -294,6 +294,7 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 **Back button:** Android's back (and the browser's) goes back one step in the game: closes the menu, the away card or an open chat, then returns to the previous screen, then Home; on Home it says "Press back again to exit". It works through browser history (`goBack`/`trackNav` in src/ui.js), so the APK needed no change: it already goes back in the page while there is history.
 
 ## Next ideas
+- **Vehicles** (owner's plan): buy rides to cut delivery times (`RIDES`, `s.ride`), with more content around them later.
 - **Cities:** more cities, city-specific events, moving crew between cities.
 - Playtest on the phone and tune timings and prices.
 - Grow ideas: seed strains with different yield/quality, nutrients, a second grow room, making buying supplies take time too.

@@ -22,7 +22,7 @@
   const hm = (ms) => { const m = Math.round(ms / 60000), h = Math.floor(m / 60); return h ? `${h}h${m % 60 ? ` ${m % 60}m` : ''}` : `${m}m`; }; // 3h 30m // 45s, 12m 05s, 2h 05m 30s
   const STAGE = { empty: 'Empty', soil: 'Soil ready', seedling: 'Seedling', vegetative: 'Vegetative', flowering: 'Flowering', ready: 'Ready', dead: 'Dead' };
   const NEXT = { empty: 'fill', soil: 'plant', seedling: 'water', vegetative: 'water', flowering: 'water', ready: 'harvest', dead: 'clear' };
-  const ICON = { press: '💊', fill: '🪴', plant: '🌱', water: '💧', harvest: '✂️', trim: '✂️', clear: '🗑️', scout: '🔎', deliver: '🚗', browse: '📱', shift: '💼', travel: '✈️' };
+  const ICON = { press: '💊', fill: '🪴', plant: '🌱', water: '💧', harvest: '✂️', trim: '✂️', clear: '🗑️', scout: '🔎', deliver: '🚶', browse: '📱', shift: '💼', travel: '✈️' };
   const VERB = { press: 'Press', fill: 'Fill', plant: 'Plant', water: 'Water', harvest: 'Harvest', trim: 'Trim', clear: 'Clear', scout: 'Find', browse: 'Browse', shift: 'Work' };
   const cooking = () => Object.keys(G.RECIPES).some((r) => !G.RECIPES[r].grown && G.unlocked(s, r));
   const sub = { home: 'base', shop: 'grow', clients: 'chats', menu: 'updates', log: 'all', grow: 'stock' }; // sub-tab per screen
@@ -135,12 +135,12 @@
     h += '<div class="thread">' + (c.msgs || []).map((m) => `<div class="bub ${m.me ? 'me' : ''}">${m.text}<i>${ago(m.t)}</i></div>`).join('') + '</div>';
     // What you can do.
     const full = G.fullOnly(c), short = q < c.qty, acts = [];
-    const mine = s.task && s.task.kind === 'deliver' && s.task.client === c.name, trip = G.tripMs(c);
-    if (rk >= 0) acts.push(`<span class="crew">🚗 ${s.workers[rk].name} is on the way · <span data-live="wtask:${rk}"></span></span>`);
-    else if (mine) acts.push(`<span class="crew">🚗 You're on the way · <span data-live="tasktime"></span></span>`);
+    const mine = s.task && s.task.kind === 'deliver' && s.task.client === c.name, trip = G.tripMs(c, s), rideIcon = G.ride(s).icon;
+    if (rk >= 0) acts.push(`<span class="crew">🚶 ${s.workers[rk].name} is on the way · <span data-live="wtask:${rk}"></span></span>`);
+    else if (mine) acts.push(`<span class="crew">${rideIcon} You're on the way · <span data-live="tasktime"></span></span>`);
     else if (c.want > 0 && q > 0 && s.low) acts.push(btn('data-goto="home:base"', 'Lying low · no deals', false));
     else if (c.want > 0 && q > 0) {
-      const why = G.deliverBlock(s, k), how = trip ? `🚗 ${Math.round(trip / 60000)} min` : '📦 ship';
+      const why = G.deliverBlock(s, k), how = trip ? `${rideIcon} ${Math.round(trip / 60000)} min` : '📦 ship';
       acts.push(full && short ? btn(`data-client="${k}"`, `Need ${amt(c.qty)} (have ${amt(q)})`, false)
         : btn(`data-client="${k}"`, why === 'Busy' ? `Busy · finish what you're doing` : `${trip ? 'Deliver' : 'Send'} ${short ? amt(q) : G.amount(r, c.qty)} · ${money(G.orderPrice(s, c.d, q, r))} · ${how}`, !why));
     }
@@ -491,7 +491,7 @@
         const rows = s.clients.map((c, k) => [c, k]).sort((a, b) => (b[0].want > 0) - (a[0].want > 0) || (a[0].want > 0 ? a[0].want - b[0].want : ((last(b[0]) || {}).t || 0) - ((last(a[0]) || {}).t || 0)));
         for (const [c, k] of rows) {
           const m = last(c), rk = runnerFor(c.name);
-          const right = rk >= 0 ? `<span class="crew">🚗 <span data-live="wtask:${rk}"></span></span>` : c.want > 0 ? `<span class="due"><span data-live="client:${k}"></span></span>` : `<span class="time">${m ? ago(m.t) : ''}</span>`;
+          const right = rk >= 0 ? `<span class="crew">🚶 <span data-live="wtask:${rk}"></span></span>` : c.want > 0 ? `<span class="due"><span data-live="client:${k}"></span></span>` : `<span class="time">${m ? ago(m.t) : ''}</span>`;
           h += `<div class="chat ${c.want > 0 ? 'unread' : ''}" data-chat="${c.name}">${avatar(c)}<div class="main"><b>${title(c)}</b><span class="sub">${m ? (m.me ? 'You: ' : '') + m.text : ''}</span></div>${right}</div>`;
         }
       } else if (sub.clients === 'contacts') {
@@ -584,7 +584,7 @@
       sec('help:sell', 'Selling', [
         `<b>Plug</b> (pinned in Clients › Chats): your supplier, a contact you text. Ask what they've got and about deals, then text an order (Adderall and seeds at first; Xanax at REP 55, LSD at 60, MDMA at 65); you pay up front and it's dropped off in 2–4 h. Your first order of something adds it to what you're selling. Something to sell while your weed grows.`,
         `<b>Clients:</b> they text when they want something, between 10 am and midnight (users every 6 h to a day, regulars every day or two, big buyers every few days) and wait a few hours for your answer. Most only want one product, and they only ask for what you're selling (switch it in Drugs › Stock). Out of it? Tell them, or offer something else: they'll check back later. New numbers are unknown until you deal with them; then you can save the contact (only saved contacts can be hired). Tap <b>i</b> in a chat for their profile. Ignore 3 times and they leave. New people reach out faster the more you sell and the higher your REP; REP caps how many you can have.`,
-        `<b>Delivering</b> takes your time: you drive there and back (20, 30 or 40 min depending on the neighborhood) and the sale happens when you arrive. One trip at a time and no chores meanwhile; they wait for you once you're on the way. Dark web orders ship instantly. Runners make trips for you.`,
+        `<b>Delivering</b> takes your time: you go there and back on foot (40, 60 or 80 min depending on the neighborhood: walking and the odd bus; vehicles will speed this up later) and the sale happens when you arrive. One trip at a time and no chores meanwhile; they wait for you once you're on the way. Dark web orders ship instantly. Runners make trips for you.`,
         `<b>Cities</b>: you start in Columbus. More real cities open with REP (Home › Property › Cities). Each has its own neighborhoods, clients, plug, police heat, street prices and rent. You can rent or buy places in any open city from anywhere, then fly there (a few hours and a ticket). Your cash, product and supplies stay in the city you leave them in: pack a little in the Flight bag (cash over $10k can get seized at the airport, and packed product can get you busted), or move money through the <b>Bank</b> (Home), which works in every city and pays your bills. Crew and REP come with you; clients and heat in other cities wait until you're back.`,
         `<b>Buyers</b> are users, regulars, dealers or wholesale, and never change. Dealers come from 40 REP and wholesale from 70 REP (more on the dark web, which needs a laptop), and only if you can supply them. Big buyers get their own slots. Bigger orders, lower price per gram.`,
         `<b>Market:</b> sometimes a drug dries up in town (drought: street price up, your plug charges more and caps orders) or floods in (cheap everywhere). Lasts 2–5 days; shown in Drugs › Stock.`]),
