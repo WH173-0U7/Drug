@@ -391,3 +391,36 @@ body.onhome .dock{position:static;flex:none;margin-top:auto}
 .pad.runs{display:flex;flex-wrap:wrap;gap:8px;padding-top:2px}
 .pad.runs button{display:flex;flex-direction:column;align-items:flex-start;line-height:1.2}
 .pad.runs button small,.acts button small{display:block;font-weight:500;opacity:.8;font-size:11px}
+
+/* Wallpapers (src/wall.js): each sets --wallbg on body (home screen) or on a preview swatch */
+[data-wall="city"]{--wallbg:var(--skyline) center bottom/100% auto no-repeat,radial-gradient(60% 30% at 50% 100%,rgba(255,150,80,.18),transparent 70%),linear-gradient(180deg,#05060c 0%,#0c1226 55%,#1b2140 100%)}
+[data-wall="rain"]{--wallbg:radial-gradient(14px 14px at 18% 22%,rgba(255,190,120,.35),transparent),radial-gradient(22px 22px at 72% 30%,rgba(120,170,255,.28),transparent),radial-gradient(10px 10px at 40% 64%,rgba(255,90,110,.3),transparent),radial-gradient(18px 18px at 85% 76%,rgba(255,210,120,.25),transparent),radial-gradient(12px 12px at 26% 84%,rgba(140,220,255,.25),transparent),repeating-linear-gradient(100deg,transparent 0 22px,rgba(255,255,255,.035) 22px 23px),linear-gradient(180deg,#0b1220,#141c2c 60%,#0a0e18)}
+[data-wall="smoke"]{--wallbg:radial-gradient(80% 50% at 20% 20%,rgba(140,90,255,.30),transparent 60%),radial-gradient(70% 50% at 90% 60%,rgba(40,200,200,.20),transparent 60%),radial-gradient(60% 40% at 30% 95%,rgba(255,80,140,.18),transparent 60%),#090a10}
+[data-wall="glow"]{--wallbg:radial-gradient(120% 60% at 85% 0%,color-mix(in srgb,var(--acc) 22%,transparent) 0%,transparent 60%),radial-gradient(90% 50% at 0% 100%,color-mix(in srgb,var(--ok) 16%,transparent) 0%,transparent 60%),var(--bg)}
+[data-wall="plain"]{--wallbg:var(--bg)}
+body.onhome main{background:var(--wallbg,var(--bg))}
+.theme.wallpick .pv{background:var(--wallbg)!important;background-size:cover}
+body.onhome .lockclock b,body.onhome .lockclock span{text-shadow:0 2px 12px rgba(0,0,0,.6)}
+body.onhome .app span{text-shadow:0 1px 4px rgba(0,0,0,.8)}
+
+/* Heads-up text: one compact line that slides down and doesn't sit on the clock for long */
+#textpop{flex-direction:row;align-items:center;gap:8px;padding:8px 12px;border-radius:16px;max-height:52px}
+#textpop .hu{margin:0;flex:none}
+#textpop .hu .lbl{display:none}
+#textpop b{flex:none;font-size:13.5px;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#textpop>span{flex:1;min-width:0;font-size:13.5px;color:var(--dim)}
+#textpop .more{flex:none;font-size:11px;color:var(--dim)}
+#textpop.in{animation:hudown .28s cubic-bezier(.2,.8,.2,1)}
+#textpop.out{animation:huup .22s ease-in forwards}
+@keyframes hudown{from{transform:translateY(-120%);opacity:0}to{transform:none;opacity:1}}
+@keyframes huup{to{transform:translateY(-120%);opacity:0}}
+header>div{position:relative}
+.mpop{position:absolute;left:50%;top:70%;transform:translateX(-50%);font-style:normal;font-weight:700;font-size:13px;color:var(--ok);pointer-events:none;white-space:nowrap;animation:mpop 1.3s ease-out forwards;text-shadow:0 1px 6px rgba(0,0,0,.7);z-index:5}
+@keyframes mpop{0%{opacity:0;transform:translate(-50%,6px)}15%{opacity:1}100%{opacity:0;transform:translate(-50%,-28px)}}
+#cash.gain{animation:gain .9s ease-out}
+@keyframes gain{0%{color:var(--ok);transform:scale(1.12)}100%{transform:none}}
+.hero{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:34px 22px 26px;margin:6px 0 12px;border:1px dashed var(--line);border-radius:var(--r);background:color-mix(in srgb,var(--panel) 60%,transparent)}
+.hero .hi{font-size:42px;width:78px;height:78px;border-radius:24px;display:grid;place-items:center;background:var(--panel2);margin-bottom:4px}
+.hero>b{font-size:17px}
+.hero span{color:var(--dim);font-size:13.5px;line-height:1.45;max-width:300px}
+.hero .act{margin-top:6px}

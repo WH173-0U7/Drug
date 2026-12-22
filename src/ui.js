@@ -56,6 +56,8 @@
     return `${a}="${v}"`;
   }
   const empty = (t) => `<p class="empty">${t}</p>`;
+  // A friendly empty screen: big icon, a title, one line, maybe one button.
+  const hero = (icon, title, line, button = '') => `<div class="hero"><div class="hi">${icon}</div><b>${title}</b><span>${line}</span>${button}</div>`;
 
   // What your hands are doing (shown on every screen while busy).
   function busy() {
@@ -433,7 +435,7 @@
       const sell = here ? btn(`data-sellcar="${car.id}"`, sellSel === key ? `Sure? ${money(G.carResale(car))}` : `Sell ${money(G.carResale(car))}`, true, sellSel === key ? 'danger sm' : 'ghost sm') : '';
       b += item(`${V.icon} ${V.name}`, `${G.carMonth(V) ? `${money(G.carMonth(V))}/mo insurance, registration & upkeep` : 'no monthly costs'}${V.mpg ? ` · ${V.mpg} mpg` : ''} · ${Math.round((V.miles + (car.driven || 0))).toLocaleString()} mi${state ? '<br>' + state : ''}`, `<div class="btns col">${who}${sell}</div>`);
     }
-    if (!cars.length) b += `<p class="empty">You deliver on foot: ${mins(G.FOOT.mult)} min there and back. A ride cuts that. Bills come from the bank, then cash; gas is paid each trip. Give a runner a vehicle and their trips speed up too.</p>`;
+    if (which === 'owned' && !cars.length) return hero('🚶', 'On foot for now', `Trips take ${mins(G.FOOT.mult)} min there and back. A ride cuts that (gas each trip, plus insurance and upkeep), and a runner you hand it to gets faster too.`, btn('data-goto="maps:cars"', '🚘 Car dealer'));
     if (which === 'owned') return label('Your vehicles', `<span>${cars.length}</span>`) + b + `</div><div class="list">${item('🚘 Need a ride?', 'The car dealer on the map has bikes, scooters, motorcycles and cars.', btn('data-goto="maps:cars"', 'Dealer', true, 'ghost'))}</div>`;
     b = '<div class="list">';
     for (const id in G.VEHICLES) {
@@ -591,7 +593,7 @@
   function crewView() {
     const R = G.CREW.roles, pc = Math.round(R.runner.cut * 100);
     let h = '<div class="list">';
-    if (!s.workers.length) h += empty(`No crew yet. Saved contacts you trust (★, ${G.CREW.trustBuys}+ buys) can be hired from their chat.<br>Grower: ${money(R.grower.wagePerHour)}/h, does grow chores; book them for paid shifts. Runner: always on call, delivers to waiting clients for ${pc}% of each sale.`);
+    if (!s.workers.length) h += hero('👥', 'No crew yet', `Saved contacts you trust (★, ${G.CREW.trustBuys}+ buys) can be hired from their chat. <b>Grower</b>: ${money(R.grower.wagePerHour)}/h for grow chores. <b>Runner</b>: always on call, delivers for ${pc}% of each sale.`, btn('data-goto="msgs:contacts"', 'Contacts'));
     s.workers.forEach((w, k) => {
       const runner = w.role === 'runner', cl = w.task && s.clients.find((c) => c.name === w.task.client);
       const doing = w.task ? `${ICON[w.task.kind]} ${w.task.kind === 'deliver' ? 'Delivering to ' + (cl ? G.who(cl) : w.task.client) + (G.stopsOf(w.task).length > 1 ? ` +${G.stopsOf(w.task).length - 1} more` : '') : G.ACTIONS[w.task.kind].name} · <span data-live="wtask:${k}"></span>` : runner ? (s.low ? 'Lying low with you' : 'Waiting for a client') : w.shift > 0 ? 'Waiting for work' : 'Off';
@@ -687,7 +689,19 @@
   }
 
 
+  // Money pop: when a sale lands, the cash flashes and a "+$35.00" floats up from it.
+  let lastEarned = null;
+  function moneyPop() {
+    const e = (s.stats && s.stats.earned) || 0;
+    if (lastEarned !== null && e > lastEarned + 0.004 && !document.hidden) {
+      const el = document.createElement('i'); el.className = 'mpop'; el.textContent = '+' + money(e - lastEarned);
+      const box = $('cash').parentNode; box.appendChild(el); setTimeout(() => el.remove(), 1300);
+      $('cash').classList.remove('gain'); void $('cash').offsetWidth; $('cash').classList.add('gain');
+    }
+    lastEarned = e;
+  }
   function render() {
+    moneyPop();
     $('cash').textContent = money(s.cash);
     $('bank').textContent = money(s.bank || 0);
     $('heat').textContent = Math.round(s.heat);
@@ -1016,10 +1030,11 @@
     show.sort((a, b) => b.m.t - a.m.t);
     const f = show[0], name = f.id === PLUG_CHAT ? s.plug.name || 'Your plug' : (f.c.saved ? f.c.name : f.c.phone);
     const el = $('textpop'); el.hidden = false; el.dataset.pop = f.id;
-    el.innerHTML = `<div class="hu"><span class="ai">💬</span>Messages · now${show.length > 1 ? ` · +${show.length - 1} more` : ''}</div><b>${name}</b><span>${f.m.text}</span>`;
+    el.innerHTML = `<div class="hu"><span class="ai">💬</span></div><b>${name}</b><span>${f.m.text}</span>${show.length > 1 ? `<span class="more">+${show.length - 1}</span>` : ''}`;
+    el.classList.remove('out');
     el.classList.remove('in'); void el.offsetWidth; el.classList.add('in');
     try { if (window.BurnerHaptics) window.BurnerHaptics.select(); else if (navigator.vibrate) navigator.vibrate(25); } catch (err) {}
-    clearTimeout(popTimer); popTimer = setTimeout(() => { el.hidden = true; }, 5000);
+    clearTimeout(popTimer); popTimer = setTimeout(() => { el.classList.add('out'); popTimer = setTimeout(() => { el.hidden = true; el.classList.remove('out'); }, 230); }, 3500);
   }
   $('textpop').addEventListener('click', () => {
     const el = $('textpop'), id = el.dataset.pop; el.hidden = true;
@@ -1128,13 +1143,15 @@
     const swatches = (kind, val, base) => { const list = [...new Set([P[kind].toLowerCase(), ...base])]; return list.map((c) => `<button class="sw ${val.toLowerCase() === c ? 'on' : ''}" style="background:${c}" data-theme="${kind}:${c}" aria-label="${c}"></button>`).join('')
       + `<label class="sw pick ${list.includes(val.toLowerCase()) ? '' : 'on'}" aria-label="Custom color"><input type="color" value="${val}" data-themepick="${kind}"></label>`
       + (cur[kind] ? `<button class="sw reset" data-theme="${kind}:" aria-label="Reset">↺</button>` : ''); };
-    return fold('menu:look', 'Appearance', `<div class="list"><div class="setrow">Theme<span>Background and panels</span></div><div class="themes">${themes}</div>
+    const W = window.Wall, walls = Object.entries(W.WALLS).map(([id, n]) => `<button class="theme wallpick ${W.get() === id ? 'on' : ''}" data-wall="${id}"><span class="pv" data-wall="${id}"></span><span>${n}</span></button>`).join('');
+    return fold('menu:look', 'Appearance', `<div class="list"><div class="setrow">Wallpaper<span>Home screen</span></div><div class="themes">${walls}</div><div class="setrow">Theme<span>Background and panels</span></div><div class="themes">${themes}</div>
       <div class="setrow">Accent<span>Buttons, tabs and highlights</span></div><div class="swatches">${swatches('acc', acc, T.ACCENTS)}</div>
       <div class="setrow">Good color<span>Growth bars, profits, ready</span></div><div class="swatches">${swatches('ok', ok, ['#3ddc97', '#7cf0b8', '#9ad66b', '#2ec4d6', '#6c8cff', '#ffd166'])}</div>
       <div class="pad" style="padding-top:2px"><button class="act ghost sm" data-theme="reset:">Reset colors</button></div></div>`);
   }
   // Theme taps and the custom color picker.
   document.addEventListener('click', (e) => {
+    const wb = e.target.closest('button[data-wall]'); if (wb) { window.Wall.set(wb.dataset.wall); renderUpdate(); return; }
     const b = e.target.closest('[data-theme]'); if (!b) return;
     const [k, v] = b.dataset.theme.split(':');
     if (k === 'preset') window.Theme.set({ preset: v, acc: null, ok: null });
