@@ -51,7 +51,7 @@
   const ICON = { press: '💊', fill: '🪴', plant: '🌱', water: '💧', harvest: '✂️', trim: '✂️', clear: '🗑️', scout: '🔎', deliver: '🚶', browse: '📱', shift: '💼', travel: '✈️' };
   const VERB = { press: 'Press', fill: 'Fill', plant: 'Plant', water: 'Water', harvest: 'Harvest', trim: 'Trim', clear: 'Clear', scout: 'Find', browse: 'Browse', shift: 'Work' };
   const cooking = () => Object.keys(G.RECIPES).some((r) => !G.RECIPES[r].grown && G.unlocked(s, r));
-  const sub = { msgs: 'chats', shop: 'dealing', menu: 'updates', log: 'all', grow: 'pots', maps: 'map' }; // sub-tab per screen
+  const sub = { msgs: 'chats', shop: 'dealing', menu: 'home', log: 'all', grow: 'pots', maps: 'map' }; // sub-tab per screen
   let hireSel = '', fireSel = '', cutSel = '', sellSel = '', buySel = '', delSel = 0; // open Hire options / pending 'Let go' confirm (no browser dialogs: the Android app can't show them)
   // Which crew member (index) is working on pot i, if any.
   const crewOn = (i) => s.workers.findIndex((w) => w.task && w.task.pot === i && w.task.kind !== 'deliver' && w.task.kind !== 'trim');
@@ -61,7 +61,8 @@
   const label = (t, extra = '<span></span>') => `<div class="lbl"><span>${t}</span>${extra}</div>`;
   // A collapsible section: tap the header to open or fold it. Remembered per section (localStorage 'folds').
   let folds = {}; try { folds = JSON.parse(localStorage.getItem('folds') || '{}'); } catch (e) {}
-  const isOpen = (key, def) => (key in folds ? folds[key] : def);
+  let forceOpen = false; // Settings pages show a section's body without its fold header
+  const isOpen = (key, def) => forceOpen || (key in folds ? folds[key] : def);
   const fold = (key, title, body, def = false, extra = '') =>
     `<div class="lbl fold ${isOpen(key, def) ? 'open' : ''}" data-fold="${key}" data-def="${def ? 1 : 0}"><span>${title}</span><span class="fx">${extra}<i class="chev"></i></span></div>` + (isOpen(key, def) ? body : '');
   const item = (main, subtxt, right = '', cls = '') => `<div class="item ${cls}"><div class="main"><b>${main}</b>${subtxt ? `<span class="sub">${subtxt}</span>` : ''}</div>${right}</div>`;
@@ -170,16 +171,23 @@
   function plugView() {
     const P = s.plug; P.unread = false;
     let h = `<div class="chathead"><button class="back" data-chat="">‹</button>${plugAvatar()}<div class="main"><b>${P.name}${P.nick ? ` <em>“${P.nick}”</em>` : ''}</b><span class="sub">${P.phone} · <span class="tier">Plug</span> · <span class="mood m-${G.plugMood(s).toLowerCase()}">${G.plugMood(s)}</span></span></div></div>`;
+    // Pinned card: who they are, how tight you are, and today's menu. Tap an item to put it in the order box.
+    const goodsList = [...Object.keys(G.PLUG), ...Object.keys(G.SEEDS)].filter((r) => G.plugHas(s, r));
+    if (!goodsList.includes(qin.plugr)) qin.plugr = goodsList[0];
+    const have = (r) => (G.SEEDS[r] ? s.ing[r] : s.prod[r]) || 0, nm = (r) => (G.PLUG[r] || G.SEEDS[r]).name, tr = Math.round(G.plugTrust(s));
+    const unitOf = (r) => (G.PLUG[r] ? G.PLUG[r].unit : 'seed');
+    const menu = goodsList.map((r) => { const m = (s.market || {})[r]; return `<button class="pm ${qin.plugr === r ? 'on' : ''}" data-plugpick="${r}"><b>${nm(r)}</b><span>${money(G.plugCost(s, r, 1))}<small>/${unitOf(r)}</small>${m ? ` <em class="mk ${m.kind}">${m.kind === 'drought' ? '↑' : '↓'}</em>` : ''}</span><small>you have ${have(r)}</small></button>`; }).join('');
+    const locked = Object.keys(G.PLUG).filter((r) => !G.plugHas(s, r)).map((r) => `${G.PLUG[r].name} at REP ${G.PLUG[r].rep}`);
+    const card = `<div class="plugcard"><div class="pcrow"><div class="pctrust"><span>Trust</span><div class="tbar"><i style="width:${tr}%"></i></div><b>${tr}</b></div><span class="mood m-${G.plugMood(s).toLowerCase()}">${G.plugMood(s)}</span></div>
+      <div class="pmenu">${menu}</div>${locked.length ? `<span class="sub pclock">🔒 ${locked.join(' · ')}</span>` : ''}</div>`;
+    h += fold('plug:card', "Today's menu", card, true, `<span>${goodsList.length} items · trust ${tr}</span>`);
     h += threadHtml(P.msgs, PLUG_CHAT);
     const acts = [];
     P.orders.forEach((o, k) => acts.push(`<span class="due">📦 ${G.goods(o.item, o.qty)} · <span data-live="plug:${k}"></span></span>`));
     if (P.front) acts.push(`<div class="btns">${btn('data-front="1"', `Take the front · owe ${money(P.front.cost)}`)}${btn('data-front="0"', 'Nah', true, 'ghost')}</div>`);
     if (P.debt) acts.push(`<span class="due ${P.debt.due <= 0 ? 'late' : ''}">💸 You owe ${money(P.debt.amount)} · ${P.cut ? "cut off till it's paid" : P.debt.due > 0 ? 'due in <span data-live="plugdebt"></span>' : 'late'}</span>`,
       btn('data-payplug="1"', s.cash >= P.debt.amount ? `Pay back ${money(P.debt.amount)}` : `Pay ${money(s.cash)} of it`, s.cash > 0));
-    acts.push(`<div class="chips">${btn('data-plugask="menu"', 'What you got?', true, 'ghost sm')}${btn('data-plugask="deals"', 'Any deals?', true, 'ghost sm')}</div>`);
-    const goodsList = [...Object.keys(G.PLUG), ...Object.keys(G.SEEDS)].filter((r) => G.plugHas(s, r));
-    if (!goodsList.includes(qin.plugr)) qin.plugr = goodsList[0];
-    const have = (r) => (G.SEEDS[r] ? s.ing[r] : s.prod[r]) || 0, nm = (r) => (G.PLUG[r] || G.SEEDS[r]).name;
+    acts.push(`<div class="chips quick">${btn('data-plugask="menu"', 'What you got?', true, 'ghost sm')}${btn('data-plugask="deals"', 'Any deals?', true, 'ghost sm')}</div>`);
     acts.push(`<div class="qtyrow offer"><select data-q="plugr">${goodsList.map((r) => `<option value="${r}" ${qin.plugr === r ? 'selected' : ''}>${nm(r)} (${have(r)})</option>`).join('')}</select>${qtyRow('plugo', 10, 1, G.plugMaxFor(s, qin.plugr), 1)}</div>`);
     return h + `<div class="actions">${acts.join('')}</div>`;
   }
@@ -243,12 +251,22 @@
     let h = '';
     if ((!s.stats.earned || !s.stats.grown) && !s.introHidden) {
       const grew = s.pots.some((p) => p.state !== 'empty') || s.drying.length || s.stats.grown > 0;
+      // A swipeable row of cards: where you start, then each step with how to do it and a button that takes you there.
+      // The step you're on comes first; finished ones drop out (the dots show how far you are).
       const steps = [
-        ['Buy a pot', s.pots.length > 0], ['Buy a watering can and scissors', s.tools.can && s.tools.scissors], ['Buy a light timer (plants can\'t flower without one)', s.tools.timer > 0],
-        ['Buy soil, and text your plug for seeds', (s.ing.soil > 0 && (s.ing.seeds > 0 || s.ing.pseeds > 0)) || grew], ['Fill a pot, plant and water it', s.pots.some((p) => p.state === 'growing' && (p.water > 0 || p.growth > 0)) || s.drying.length || s.stats.grown > 0],
-        ['Harvest (~7 days of watered growth), dry (1 day) and trim', s.stats.grown > 0], ['Sell your starter 5 g to a client', s.stats.earned > 0]];
-      h += fold('home:intro', 'Getting started', `<div class="list"><p class="pad intro">You start with <b>${money(200)}</b>, a run-down shack with room for <b>2 pots</b>, <b>5 g of weed</b> to sell while your first plants grow, and no gear. Plants take about a week. Your plug (pinned in Messages) sells you seeds, and Adderall to resell meanwhile; more as your REP grows.</p>`
-        + steps.map(([t, done]) => `<div class="step ${done ? 'done' : ''}">${done ? '✓' : '○'} ${t}</div>`).join('') + '</div>', true, `<span>${steps.filter((x) => x[1]).length}/${steps.length} done</span>${btn('data-dismiss="intro"', '✕', true, 'ghost sm')}`);
+        ['🪴', 'Buy a pot', 'Green Thumb Hydro on the map sells pots. Your shack fits 2.', s.pots.length > 0, 'maps:garden', 'Hydro'],
+        ['✂️', 'Get a watering can and scissors', 'Also at the hydro store: one waters, the other harvests and trims.', s.tools.can && s.tools.scissors, 'maps:garden', 'Hydro'],
+        ['⏱️', 'Buy a light timer', "Plants can't flower without one. Each covers 4 pots.", s.tools.timer > 0, 'maps:garden', 'Hydro'],
+        ['🌱', 'Soil, then seeds from your plug', 'Soil at the hydro store; text your plug (pinned in Messages) for seeds.', (s.ing.soil > 0 && (s.ing.seeds > 0 || s.ing.pseeds > 0)) || grew, 'msgs:@plug', 'Plug'],
+        ['💧', 'Fill a pot, plant and water it', 'In Grow: fill with soil, plant a seed, then keep it watered.', s.pots.some((p) => p.state === 'growing' && (p.water > 0 || p.growth > 0)) || s.drying.length || s.stats.grown > 0, 'grow', 'Grow'],
+        ['🌿', 'Harvest, dry and trim', 'About a week of watered growth, a day drying, then trim it into weed you can sell.', s.stats.grown > 0, 'grow', 'Grow'],
+        ['💬', 'Sell your starter 5 g', "Clients text you. Open a chat and deliver: that's your first sale.", s.stats.earned > 0, 'msgs', 'Messages'],
+      ];
+      const done = steps.filter((x) => x[3]).length, todo = steps.filter((x) => !x[3]);
+      const welcome = done ? '' : `<div class="ob welcome"><span class="obi">📱</span><b>Welcome to your burner</b><span>You start with <b>${money(200)}</b>, a run-down shack with room for <b>2 pots</b>, <b>5 g of weed</b> to sell while your first plants grow, and no gear. Your plug sells you seeds, and Xanax to resell meanwhile; more as your REP grows.</span><small>Swipe for your first steps →</small></div>`;
+      const cards = todo.map(([ic, title, how, , go, where], k) => `<div class="ob ${k === 0 ? 'now' : ''}"><span class="obi">${ic}</span><b>${title}</b><span>${how}</span>${btn(`data-goto="${go}"`, `Go to ${where}`, true, k === 0 ? 'sm' : 'ghost sm')}</div>`).join('');
+      const dots = steps.map((x) => `<i class="${x[3] ? 'on' : ''}"></i>`).join('');
+      h += fold('home:intro', 'Getting started', `<div class="obrow">${welcome}${cards}</div>`, true, `<span class="obdots">${dots}</span>${btn('data-dismiss="intro"', '✕', true, 'ghost sm')}`);
     }
     return h;
   }
@@ -749,15 +767,27 @@
     if (s.workers.some((w) => w.role === 'runner')) h += `<p class="empty">Runners take the client who's waiting longest (plus up to 2 more in the same neighborhood) and keep ${pc}% of each sale; you get the rest. They stop while you lie low.</p>`;
     return h + '</div>';
   }
+  // Upgrades: one card each with level pips (filled = owned, hollow = this place allows, dim = needs a bigger place)
+  // and what the next level changes, now → next.
+  const UPIC = { stash: '🗄️', drip: '💧', speed: '⚡', batch: '🧪' };
   views.upgrades = function () {
-      let h = '<div class="list">';
-      for (const id in G.UPGRADES) {
-        if (G.UPGRADES[id].cook && !cooking()) continue;
-        const u = G.UPGRADES[id], l = s.up[id], cap = G.upgradeCap(s, id), c = u.cost(l);
-        const right = l >= u.max ? '<span class="ok">Max</span>' : l >= cap ? '<span class="dim">Bigger base</span>' : btn(`data-up="${id}"`, money(c), s.cash >= c);
-        h += item(`${u.name} <em>${l}/${cap}${cap < u.max ? ' (base)' : ''}</em>`, u.desc, right);
-      }
-      return h + '</div>';
+    let h = '';
+    for (const id in G.UPGRADES) {
+      if (G.UPGRADES[id].cook && !cooking()) continue;
+      const u = G.UPGRADES[id], l = s.up[id] || 0, cap = G.upgradeCap(s, id), c = u.cost(l);
+      const pips = Array.from({ length: u.max }, (_, k) => `<i class="${k < l ? 'on' : k < cap ? '' : 'lock'}"></i>`).join('');
+      let now = '', next = '';
+      if (id === 'stash') { const per = G.stashCap(s) / (1 + l); now = `${Math.round(G.stashCap(s) * 10) / 10} L`; next = `${Math.round(per * (2 + l) * 10) / 10} L`; }
+      else if (id === 'drip') { const w = G.GROW.waterMs / G.HOUR; now = `${Math.round(w * Math.pow(1.5, l))} h`; next = `${Math.round(w * Math.pow(1.5, l + 1))} h`; }
+      else if (id === 'speed') { now = `${Math.round(100 * Math.pow(0.85, l))}%`; next = `${Math.round(100 * Math.pow(0.85, l + 1))}%`; }
+      else if (id === 'batch') { now = `+${2 * l}`; next = `+${2 * (l + 1)}`; }
+      const what = { stash: 'Hidden space', drip: 'Water lasts', speed: 'Cook time', batch: 'Extra units' }[id] || '';
+      const right = l >= u.max ? '<span class="maxed">Max</span>' : l >= cap ? '<span class="dim sm">Needs a bigger place</span>' : btn(`data-up="${id}"`, `Upgrade · ${money(c)}`, s.cash >= c, 'sm');
+      h += `<div class="upcard"><div class="uphead"><span class="upic">${UPIC[id] || '🛠️'}</span><div class="main"><b>${u.name}</b><span class="sub">${u.desc}</span></div></div>
+        <div class="uprow"><div class="pips">${pips}<span>${l}/${u.max}</span></div>${l < u.max ? `<div class="nn"><span>${what}</span><b>${now}</b><em>→</em><b class="ok">${next}</b></div>` : `<div class="nn"><span>${what}</span><b class="ok">${now}</b></div>`}</div>
+        <div class="upact">${right}</div></div>`;
+    }
+    return h;
   };
 
   // Scanner › Lawyer: a monthly retainer, pick a tier from the list.
@@ -1109,7 +1139,7 @@
   }
   function setTab(next) {
     plan = null;
-    if (next === 'settings') { $('menu').hidden = false; renderUpdate(); if (upd.state === 'idle' || upd.state === 'offline') checkForUpdate('manual'); return; }
+    if (next === 'settings') { sub.menu = 'home'; $('menu').hidden = false; renderUpdate(); if (upd.state === 'idle' || upd.state === 'offline') checkForUpdate('manual'); return; }
     if (!views[next]) next = 'phone';
     if (next !== tab) { chatSel = ''; infoOpen = false; }
     const prevTab = tab; tab = next;
@@ -1139,7 +1169,7 @@
     if (m) {
       const a = m.dataset.menu;
       if (a === 'open' && !$('menu').hidden) $('menu').hidden = true; // ☰ again closes it
-      else if (a === 'open') { $('menu').hidden = false; renderUpdate(); if (upd.state === 'idle' || upd.state === 'offline') checkForUpdate('manual'); }
+      else if (a === 'open') { sub.menu = 'home'; $('menu').hidden = false; renderUpdate(); if (upd.state === 'idle' || upd.state === 'offline') checkForUpdate('manual'); }
       else if (a === 'close') $('menu').hidden = true;
       else if (a === 'check') checkForUpdate('manual');
       else if (a === 'update') applyUpdate();
@@ -1224,6 +1254,7 @@
     const bk = e.target.closest('[data-bank]'); if (bk) { const n = +qin.bankn; if (bk.dataset.bank === 'in') G.deposit(s, Math.min(n, s.cash)); else G.withdraw(s, Math.min(n, s.bank || 0)); render(); save(); return; }
     const lw = e.target.closest('[data-lawyer]'); if (lw) { G.hireLawyer(s, +qin.lawyer); render(); save(); return; }
     const rs = e.target.closest('[data-rsel]'); if (rs && plan) { const n = rs.dataset.rsel; plan.sel = plan.sel.includes(n) ? plan.sel.filter((x) => x !== n) : [...plan.sel, n]; render(); return; }
+    const pp = e.target.closest('[data-plugpick]'); if (pp) { qin.plugr = pp.dataset.plugpick; render(); return; }
     if (e.target.closest('[data-plan]')) { plan = null; render(); return; }
     if (e.target.closest('[data-rungo]') && plan) { const k = s.clients.findIndex((c) => c.name === plan.first); if (G.startRun(s, plan.d, k >= 0 && plan.sel.includes(plan.first) ? k : undefined, plan.sel)) plan = null; render(); save(); return; }
     if (e.target.closest('[data-readall]')) { G.markAllRead(s); render(); save(); return; }
@@ -1358,19 +1389,29 @@
     if ($('menu').hidden) return;
     const status = { idle: 'Not checked yet', checking: 'Checking…', current: 'Up to date', offline: 'Offline, can\'t check right now', ready: `Build ${upd.live} is ready` }[upd.state];
     let h = `<div class="sheet"><div class="row head"><span class="brand"><img src="logo.svg" alt=""><span><b>Burner</b><small>Build ${self.BUILD}</small></span></span><button class="xbtn" data-menu="close" aria-label="Close">✕</button></div>`
-      + seg('menu', [['updates', 'Settings' + (upd.state === 'ready' ? ' •' : '')], ['help', 'Help']]);
-    if (sub.menu === 'help') h += helpHtml();
-    else {
-      h += appearanceHtml();
-      h += fold('menu:play', 'Gameplay', `<div class="list"><div class="pad"><label class="toggle"><input type="checkbox" data-menu="confirmbuy" ${confirmOn() ? 'checked' : ''}> Confirm before buying (tap twice)</label></div></div>`, false, `<span>${confirmOn() ? 'confirm buys' : 'one-tap buys'}</span>`);
-      h += phoneHtml();
-      h += fold('menu:updates', 'Updates', `<div class="list"><div class="pad"><b>Build ${self.BUILD}</b><span class="sub">${status}</span>
+
+    // Android-style settings: a list of categories with icons and a one-line summary; each opens its own page.
+    const page = (html) => html.replace(/^<div class="lbl fold[^>]*>.*?<\/div>/, '');
+    const confirmRow = `<div class="list"><div class="pad"><label class="toggle sw"><input type="checkbox" data-menu="confirmbuy" ${confirmOn() ? 'checked' : ''}><span>Confirm before buying<small>Tap twice to buy, so a stray tap can't spend money</small></span></label></div></div>`;
+    const PAGES = {
+      look: ['🎨', '#8a6bff', 'Appearance', `${(window.Wall && window.Wall.WALLS[window.Wall.get()]) || 'Wallpaper'} · theme and colors`, () => page(appearanceHtml())],
+      play: ['🎮', '#2fbf71', 'Gameplay', `Confirm before buying: ${confirmOn() ? 'on' : 'off'}`, () => confirmRow],
+      phone: ['📳', '#ff7a59', 'Phone', 'Vibration and notifications', () => page(phoneHtml())],
+      updates: ['⬇️', '#4da3ff', 'Updates', status + (upd.state === 'ready' ? ' •' : ''), () => `<div class="list"><div class="pad"><b>Build ${self.BUILD}</b><span class="sub">${status}</span>
         <div class="btns" style="margin-top:10px">${upd.state === 'ready' ? btn('data-menu="update"', 'Update now') : ''}${btn('data-menu="check"', 'Check', true, upd.state === 'ready' ? 'ghost' : '')}</div>
-        <label class="toggle"><input type="checkbox" data-menu="auto" ${autoOn() ? 'checked' : ''}> Update automatically when I open the app</label></div></div>`, true, `<span>${status}</span>`);
-      if (upd.state === 'ready') h += label('Coming next') + `<div class="list"><div class="pad">${notesHtml(upd.notes, self.BUILD, upd.live) || 'No notes.'}</div></div>`;
-      h += fold('menu:data', 'Data', `<div class="list"><div class="pad"><b>Erase all data</b><span class="sub">Deletes your save and color settings and starts a fresh game. This can't be undone.</span>
-        <div class="btns" style="margin-top:10px">${btn('data-menu="erase"', eraseSel ? 'Tap again to erase' : 'Erase all data', true, eraseSel ? 'danger' : 'ghost')}</div></div></div>`);
-      h += fold('menu:new', "What's new", `<div class="list"><div class="pad">${notesHtml(self.NOTES || [], 0, self.BUILD)}</div></div>`);
+        <label class="toggle sw"><input type="checkbox" data-menu="auto" ${autoOn() ? 'checked' : ''}><span>Update automatically<small>When you open the app</small></span></label></div></div>${upd.state === 'ready' ? label('Coming next') + `<div class="list"><div class="pad">${notesHtml(upd.notes, self.BUILD, upd.live) || 'No notes.'}</div></div>` : ''}`],
+      new: ['✨', '#ffb84d', "What's new", `Build ${self.BUILD}`, () => `<div class="list"><div class="pad">${notesHtml(self.NOTES || [], 0, self.BUILD)}</div></div>`],
+      help: ['❓', '#5fa8ff', 'Help', 'How the game works', () => helpHtml()],
+      data: ['🗑️', '#ff5d6c', 'Data', 'Erase your save', () => `<div class="list"><div class="pad"><b>Erase all data</b><span class="sub">Deletes your save and color settings and starts a fresh game. This can't be undone.</span>
+        <div class="btns" style="margin-top:10px">${btn('data-menu="erase"', eraseSel ? 'Tap again to erase' : 'Erase all data', true, eraseSel ? 'danger' : 'ghost')}</div></div></div>`],
+    };
+    if (!(sub.menu in PAGES)) sub.menu = 'home';
+    if (sub.menu === 'home') {
+      h += '<div class="list setlist">' + Object.entries(PAGES).map(([k, [ic, col, name, sum]]) => `<button class="setitem" data-sub="menu:${k}"><span class="sic" style="background:${col}">${ic}</span><span class="main"><b>${name}</b><span class="sub">${sum}</span></span><i class="chev r"></i></button>`).join('') + '</div>';
+    } else {
+      const P = PAGES[sub.menu];
+      h += `<div class="setpage"><button class="back" data-sub="menu:home">‹</button><b>${P[2]}</b></div>`;
+      forceOpen = true; try { h += P[4](); } finally { forceOpen = false; }
     }
     h += '</div>';
     $('menu').innerHTML = h;
@@ -1411,7 +1452,8 @@
     const swatches = (kind, val, base) => { const list = [...new Set([P[kind].toLowerCase(), ...base])]; return list.map((c) => `<button class="sw ${val.toLowerCase() === c ? 'on' : ''}" style="background:${c}" data-theme="${kind}:${c}" aria-label="${c}"></button>`).join('')
       + `<label class="sw pick ${list.includes(val.toLowerCase()) ? '' : 'on'}" aria-label="Custom color"><input type="color" value="${val}" data-themepick="${kind}"></label>`
       + (cur[kind] ? `<button class="sw reset" data-theme="${kind}:" aria-label="Reset">↺</button>` : ''); };
-    const W = window.Wall, walls = Object.entries(W.WALLS).map(([id, n]) => `<button class="theme wallpick ${W.get() === id ? 'on' : ''}" data-wall="${id}"><span class="pv" data-wall="${id}"></span><span>${n}</span></button>`).join('');
+    const W = window.Wall, walls = Object.entries(W.WALLS).filter(([id]) => id !== 'photo' || W.hasPhoto()).map(([id, n]) => `<button class="theme wallpick ${W.get() === id ? 'on' : ''}" data-wall="${id}"><span class="pv" data-wall="${id}"></span><span>${n}</span></button>`).join('')
+      + `<label class="theme wallpick up"><input type="file" accept="image/*" data-wallup="1" hidden><span class="pv"><b>＋</b></span><span>${W.hasPhoto() ? 'New photo' : 'Upload photo'}</span></label>`;
     return fold('menu:look', 'Appearance', `<div class="list"><div class="setrow">Wallpaper<span>Home screen</span></div><div class="themes">${walls}</div><div class="setrow">Theme<span>Background and panels</span></div><div class="themes">${themes}</div>
       <div class="setrow">Accent<span>Buttons, tabs and highlights</span></div><div class="swatches">${swatches('acc', acc, T.ACCENTS)}</div>
       <div class="setrow">Good color<span>Growth bars, profits, ready</span></div><div class="swatches">${swatches('ok', ok, ['#3ddc97', '#7cf0b8', '#9ad66b', '#2ec4d6', '#6c8cff', '#ffd166'])}</div>
@@ -1445,6 +1487,9 @@
     window.Theme.set({ [k]: e.target.value });
   });
   document.addEventListener('change', (e) => { if (e.target.dataset && e.target.dataset.themepick) renderUpdate(); });
+  // Settings › Appearance › Upload photo: your own wallpaper.
+  document.addEventListener('change', (e) => { if (!(e.target.dataset && e.target.dataset.wallup)) return; const f = e.target.files && e.target.files[0]; if (!f) return;
+    window.Wall.upload(f).then(() => { toast('Wallpaper set'); renderUpdate(); }, (err) => toast(err.message)); });
   document.addEventListener('change', (e) => { const id = e.target.dataset && e.target.dataset.cardrv; if (id) { G.assignCar(s, +id, e.target.value); render(); save(); } });
 
   // ---- Android back button ----
@@ -1469,7 +1514,7 @@
   // Back: close what's on top, then the app you came from, then the home screen.
   function goBack() {
     if (!$('away').hidden) { s.away = null; save(); render(); return true; }
-    if (!$('menu').hidden) { $('menu').hidden = true; return true; }
+    if (!$('menu').hidden) { if (sub.menu !== 'home') { sub.menu = 'home'; renderUpdate(); return true; } $('menu').hidden = true; return true; }
     if (!$('textpop').hidden) { $('textpop').hidden = true; }
     if (plan) { plan = null; render(); return true; }
     if (chatSel) { chatSel = ''; infoOpen = false; render(); return true; }

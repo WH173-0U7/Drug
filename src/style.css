@@ -393,11 +393,13 @@ body.onhome .dock{position:static;flex:none;margin-top:auto}
 .pad.runs button small,.acts button small{display:block;font-weight:500;opacity:.8;font-size:11px}
 
 /* Wallpapers (src/wall.js): each sets --wallbg on body (home screen) or on a preview swatch */
-[data-wall="city"]{--wallbg:var(--skyline) center bottom/100% auto no-repeat,radial-gradient(60% 30% at 50% 100%,rgba(255,150,80,.18),transparent 70%),linear-gradient(180deg,#05060c 0%,#0c1226 55%,#1b2140 100%)}
-[data-wall="rain"]{--wallbg:radial-gradient(14px 14px at 18% 22%,rgba(255,190,120,.35),transparent),radial-gradient(22px 22px at 72% 30%,rgba(120,170,255,.28),transparent),radial-gradient(10px 10px at 40% 64%,rgba(255,90,110,.3),transparent),radial-gradient(18px 18px at 85% 76%,rgba(255,210,120,.25),transparent),radial-gradient(12px 12px at 26% 84%,rgba(140,220,255,.25),transparent),repeating-linear-gradient(100deg,transparent 0 22px,rgba(255,255,255,.035) 22px 23px),linear-gradient(180deg,#0b1220,#141c2c 60%,#0a0e18)}
-[data-wall="smoke"]{--wallbg:radial-gradient(80% 50% at 20% 20%,rgba(140,90,255,.30),transparent 60%),radial-gradient(70% 50% at 90% 60%,rgba(40,200,200,.20),transparent 60%),radial-gradient(60% 40% at 30% 95%,rgba(255,80,140,.18),transparent 60%),#090a10}
 [data-wall="glow"]{--wallbg:radial-gradient(120% 60% at 85% 0%,color-mix(in srgb,var(--acc) 22%,transparent) 0%,transparent 60%),radial-gradient(90% 50% at 0% 100%,color-mix(in srgb,var(--ok) 16%,transparent) 0%,transparent 60%),var(--bg)}
 [data-wall="plain"]{--wallbg:var(--bg)}
+[data-wall="black"]{--wallbg:#000}
+[data-wall="photo"]{--wallbg:linear-gradient(180deg,rgba(0,0,0,.4),rgba(0,0,0,.1) 40%,rgba(0,0,0,.3)),var(--wallimg) center/cover no-repeat,#000}
+html.light [data-wall="photo"]{--wallbg:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,.2) 40%,rgba(255,255,255,.45)),var(--wallimg) center/cover no-repeat,#fff}
+.theme.wallpick.up .pv{display:grid;place-items:center;border:1.5px dashed var(--line);background:var(--panel2)!important}
+.theme.wallpick.up .pv b{font-size:22px;color:var(--dim)}
 body.onhome main{background:var(--wallbg,var(--bg))}
 .theme.wallpick .pv{background:var(--wallbg)!important;background-size:cover}
 body.onhome .lockclock b,body.onhome .lockclock span{text-shadow:0 2px 12px rgba(0,0,0,.6)}
@@ -580,9 +582,6 @@ i.tt.t-user{color:#5fb3ff}i.tt.t-regular{color:#a77bff}i.tt.t-dealer{color:#ffb8
 .app.back-in .i{animation:iconback .32s cubic-bezier(.2,.9,.3,1.3)}
 @keyframes iconback{0%{transform:scale(1.35);filter:brightness(1.3)}100%{transform:none}}
 /* Light theme: daytime wallpapers and a daytime map (build 107) */
-html.light [data-wall="city"]{--wallbg:var(--skyday) center bottom/100% auto no-repeat,radial-gradient(70% 35% at 70% 8%,rgba(255,220,150,.55),transparent 70%),linear-gradient(180deg,#a9cdf0 0%,#d4e6f7 55%,#eef3f9 100%)}
-html.light [data-wall="rain"]{--wallbg:radial-gradient(14px 14px at 18% 22%,rgba(255,170,90,.3),transparent),radial-gradient(22px 22px at 72% 30%,rgba(80,140,255,.25),transparent),radial-gradient(10px 10px at 40% 64%,rgba(255,90,110,.22),transparent),linear-gradient(180deg,#c9d3df,#e6ebf1)}
-html.light [data-wall="smoke"]{--wallbg:radial-gradient(80% 50% at 20% 20%,rgba(140,90,255,.22),transparent 60%),radial-gradient(70% 50% at 90% 60%,rgba(40,200,200,.18),transparent 60%),radial-gradient(60% 40% at 30% 95%,rgba(255,80,140,.16),transparent 60%),#f1f2f7}
 html.light .map{background:#e9edf2}
 html.light .rmap .land{fill:#eceff3}
 html.light .rmap .apt{fill:#e1e5eb}
@@ -625,3 +624,58 @@ html.light .rmap [fill="url(#vig)"]{opacity:.18}
 .idcard .idstats b{font-size:14px;font-variant-numeric:tabular-nums}.idcard .idstats div>span{font-size:10.5px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em}
 .idcard .idctl{display:flex;gap:8px;align-items:center;justify-content:flex-end;padding:4px 12px 12px;flex-wrap:wrap}
 .idcard .idctl .qtyrow{flex:1;margin:0}
+/* Plug chat: pinned card with trust and today's menu (build 109) */
+.plugcard{padding:10px 12px 12px}
+.plugcard .pcrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.plugcard .pctrust{display:flex;align-items:center;gap:8px;flex:1;font-size:12px;color:var(--dim)}
+.plugcard .tbar{flex:1;height:6px;border-radius:3px;background:color-mix(in srgb,var(--txt) 10%,transparent);overflow:hidden}
+.plugcard .tbar i{display:block;height:100%;background:linear-gradient(90deg,var(--warn),var(--ok));border-radius:3px}
+.plugcard .pctrust b{color:var(--txt);font-variant-numeric:tabular-nums}
+.plugcard .pmenu{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}
+.plugcard .pm{display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;padding:8px 10px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel2);color:var(--txt);font:inherit}
+.plugcard .pm b{font-size:13px}.plugcard .pm span{font-size:15px;font-weight:700;color:var(--ok)}.plugcard .pm span small{font-size:11px;color:var(--dim);font-weight:500}
+.plugcard .pm>small{font-size:11px;color:var(--dim)}
+.plugcard .pm.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--panel2))}
+.plugcard .pclock{display:block;margin-top:8px;font-size:11.5px}
+.chips.quick .btn{border-radius:999px}
+/* Upgrades cards (build 109) */
+.upcard{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px;margin-bottom:10px;box-shadow:var(--shadow)}
+.upcard .uphead{display:flex;gap:12px;align-items:center}
+.upcard .upic{flex:none;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-size:21px;background:var(--panel2)}
+.upcard .main{display:flex;flex-direction:column;gap:2px;min-width:0}
+.upcard .uprow{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:12px 0 10px}
+.upcard .pips{display:flex;align-items:center;gap:4px}
+.upcard .pips i{width:14px;height:8px;border-radius:3px;border:1.5px solid var(--acc)}
+.upcard .pips i.on{background:var(--acc)}
+.upcard .pips i.lock{border-color:var(--line)}
+.upcard .pips span{margin-left:6px;font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}
+.upcard .nn{display:flex;align-items:baseline;gap:5px;font-size:12px;color:var(--dim);white-space:nowrap}
+.upcard .nn b{font-size:14px;color:var(--txt)}.upcard .nn b.ok{color:var(--ok)}.upcard .nn em{font-style:normal}
+.upcard .upact{display:flex;justify-content:flex-end}
+.upcard .maxed{font-weight:700;color:var(--ok)}
+/* Android-style Settings (build 109) */
+.setlist{padding:4px 0}
+.setitem{display:flex;align-items:center;gap:14px;width:100%;padding:12px 14px;background:none;border:0;color:var(--txt);font:inherit;text-align:left}
+.setitem+.setitem{border-top:1px solid var(--line)}
+.setitem .sic{flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-size:18px}
+.setitem .main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.setitem .main b{font-size:15px}
+.setitem .main .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chev.r{transform:rotate(-90deg);opacity:.6}
+.setpage{display:flex;align-items:center;gap:10px;margin:4px 0 12px}.setpage b{font-size:18px}
+.setpage .back{background:none;border:0;color:var(--txt);font-size:26px;line-height:1;padding:0 6px}
+.toggle.sw{width:100%;box-sizing:border-box;display:flex;align-items:center;gap:12px;justify-content:space-between;flex-direction:row-reverse;margin-top:10px}
+.toggle.sw span{flex:1;min-width:0;color:var(--txt);font-size:14px;display:flex;flex-direction:column}.toggle.sw small{color:var(--dim);font-size:12px}
+.toggle.sw input{appearance:none;-webkit-appearance:none;flex:none;width:44px;height:26px;border-radius:13px;background:color-mix(in srgb,var(--txt) 18%,transparent);position:relative;transition:background .2s;margin:0}
+.toggle.sw input::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.toggle.sw input:checked{background:var(--acc)}.toggle.sw input:checked::after{transform:translateX(18px)}
+/* Getting started: swipeable cards (build 109) */
+.obrow{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 10px;margin-bottom:6px;scrollbar-width:none}
+.obrow::-webkit-scrollbar{display:none}
+.ob{flex:0 0 82%;scroll-snap-align:start;display:flex;flex-direction:column;gap:6px;padding:14px;border-radius:16px;background:var(--panel);border:1px solid var(--line);font-size:13px;color:var(--dim);box-shadow:var(--shadow)}
+.ob b{font-size:15px;color:var(--txt)}.ob span b{font-size:inherit}
+.ob .obi{font-size:24px;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:var(--panel2)}
+.ob.now{border-color:color-mix(in srgb,var(--acc) 60%,var(--line))}
+.ob.welcome{background:linear-gradient(150deg,color-mix(in srgb,var(--acc) 22%,var(--panel)),var(--panel))}
+.ob small{margin-top:auto;color:var(--acc);font-weight:600}
+.ob .btn{align-self:flex-start;margin-top:auto}
+.obdots{display:inline-flex;gap:3px;align-items:center;margin-right:6px}.obdots i{width:6px;height:6px;border-radius:50%;background:color-mix(in srgb,var(--txt) 20%,transparent)}.obdots i.on{background:var(--ok)}

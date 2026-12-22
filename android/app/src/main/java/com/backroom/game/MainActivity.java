@@ -2,6 +2,8 @@ package com.backroom.game;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.VibrationEffect;
@@ -11,6 +13,8 @@ import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -20,7 +24,9 @@ public class MainActivity extends Activity {
     // service worker caches it, so it also works offline after the first launch.
     private static final String URL = "https://wh173-0u7.github.io/Drug/";
     private static final String NOTIFY_PERMISSION = "android.permission.POST_NOTIFICATIONS";
+    private static final int PICK_FILE = 7;
     private WebView web;
+    private ValueCallback<Uri[]> pick; // a page's <input type=file> waiting for the photo picker
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -32,6 +38,19 @@ public class MainActivity extends Activity {
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         web.setBackgroundColor(0xFF0D0F14);
         web.setWebViewClient(new WebViewClient());
+        // File inputs (Settings › Appearance › Your photo): open the phone's photo picker.
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams params) {
+                if (pick != null) pick.onReceiveValue(null);
+                pick = cb;
+                Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("image/*");
+                try { startActivityForResult(Intent.createChooser(i, "Choose a wallpaper"), PICK_FILE); }
+                catch (Exception e) { pick = null; return false; }
+                return true;
+            }
+        });
         web.addJavascriptInterface(new Haptics(), "BurnerHaptics"); // taps on apps
         web.addJavascriptInterface(new Notify(), "BurnerNotify");   // game notifications
         if (b == null) web.loadUrl(URL); else web.restoreState(b);
@@ -84,6 +103,14 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void show(int id, String title, String text) { Alarms.show(MainActivity.this, id, title, text); }
         @JavascriptInterface public void schedule(int id, double delayMs, String title, String text) { Alarms.schedule(MainActivity.this, id, (long) delayMs, title, text); }
         @JavascriptInterface public void clear() { Alarms.clear(MainActivity.this); }
+    }
+
+    @Override protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != PICK_FILE || pick == null) return;
+        Uri u = res == RESULT_OK && data != null ? data.getData() : null;
+        pick.onReceiveValue(u != null ? new Uri[] { u } : null);
+        pick = null;
     }
 
     @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); web.saveState(b); }
