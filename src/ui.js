@@ -963,8 +963,25 @@
     if (id === 'scanner') return G.caseLevel(s) >= 2 ? '!' : '';
     return '';
   }
+  // Drawn app icons: one flat white-line style on each app's gradient (the emoji stays as a fallback in APPS).
+  const GLYPH = {
+    msgs: '<path d="M4 5.5h16a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 3.5V17.5H4A1.5 1.5 0 0 1 2.5 16V7A1.5 1.5 0 0 1 4 5.5z"/><path d="M7 10h10M7 13.5h6"/>',
+    grow: '<path d="M12 21v-8"/><path d="M12 13C12 7 16 4 21 3.5 20.5 9 17 13 12 13z"/><path d="M12 15.5C12 11 9 8.5 3.5 8 4 12.5 7 15.5 12 15.5z"/>',
+    stash: '<path d="M3.5 8 12 3.5 20.5 8v8.5L12 21l-8.5-4.5z"/><path d="M3.5 8 12 12.5 20.5 8M12 12.5V21"/><path d="M7.7 5.8l8.5 4.5"/>',
+    maps: '<path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20z"/><path d="M9 4v13.5M15 6.5V20"/>',
+    bank: '<path d="M3 9.5 12 4l9 5.5z"/><path d="M5.5 10v7M10 10v7M14 10v7M18.5 10v7M3 20h18M4 17.5h16"/>',
+    garage: '<path d="M4.5 16.5v-4l2-5h11l2 5v4z"/><path d="M4.5 12.5h15"/><circle cx="8" cy="16.5" r="1.8"/><circle cx="16" cy="16.5" r="1.8"/>',
+    crew: '<circle cx="9" cy="8.5" r="3.2"/><path d="M3 20c0-3.6 2.7-6 6-6s6 2.4 6 6"/><circle cx="17" cy="9.5" r="2.5"/><path d="M15.8 14.2c3 0 5.2 2.2 5.2 5.3"/>',
+    scanner: '<path d="M7 20h10M8.5 20v-6a3.5 3.5 0 0 1 7 0v6"/><path d="M12 4v2.5M5 7l1.8 1.8M19 7l-1.8 1.8M3 13h2.2M21 13h-2.2"/>',
+    shop: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94z"/>',
+    realty: '<path d="M4 21V8l7-4v17M11 21V10l9 3v8M2.5 21h19"/><path d="M6.5 10h2M6.5 13.5h2M6.5 17h2M14 15h2.5M14 18h2.5"/>',
+    log: '<rect x="4" y="3.5" width="16" height="17" rx="2"/><path d="M8 8h8M8 11.5h8M8 15h5"/>',
+    settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.9 1.9M16.6 16.6l1.9 1.9M5.5 18.5l1.9-1.9M16.6 7.4l1.9-1.9"/><circle cx="12" cy="12" r="6.6"/>',
+  };
+  const glyph = (id) => `<svg viewBox="0 0 24 24" class="gl" aria-hidden="true">${GLYPH[id]}</svg>`;
+  let leftApp = '';
   const appIcon = (id) => { const [name, ic, g] = APPS[id], bd = appBadge(id);
-    return `<button class="app" data-app="${id}"><span class="i" style="background:linear-gradient(145deg,${g})">${ic}</span><span class="n">${name}</span>${bd ? `<i class="bd">${bd}</i>` : ''}</button>`; };
+    return `<button class="app${id === leftApp ? ' back-in' : ''}" data-app="${id}"><span class="i" style="background:linear-gradient(145deg,${g})">${GLYPH[id] ? glyph(id) : ic}</span><span class="n">${name}</span>${bd ? `<i class="bd">${bd}</i>` : ''}</button>`; };
   function phoneView() {
     const rows = [], row = (ic, main, subt, act = '') => `<div class="trow"><span class="ic">${ic}</span><div class="m"><b>${main}</b><span>${subt}</span></div>${act}</div>`;
     const go = (to, text, ghost = false, extra = '') => `<button class="act sm ${ghost ? 'ghost' : ''}" data-goto="${to}" ${extra}>${text}</button>`;
@@ -1023,9 +1040,10 @@
     if (next === 'settings') { $('menu').hidden = false; renderUpdate(); if (upd.state === 'idle' || upd.state === 'offline') checkForUpdate('manual'); return; }
     if (!views[next]) next = 'phone';
     if (next !== tab) { chatSel = ''; infoOpen = false; }
-    tab = next;
+    const prevTab = tab; tab = next;
     const v = $('view');
     v.classList.remove('opening', 'homing'); void v.offsetWidth; v.classList.add(tab === 'phone' ? 'homing' : 'opening'); // restart the animation
+    leftApp = tab === 'phone' && prevTab !== 'phone' ? prevTab : '';
     if (tab === 'phone') v.style.transformOrigin = '';
     v.scrollTop = 0;
   }
