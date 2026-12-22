@@ -148,6 +148,7 @@
       const off = valid ? Math.round((1 - c / (G.plugUnit(s, r) * n)) * 100) : 0;
       return [valid ? `Send<small>${money(c)}${off > 0 ? ` · ${off}% off` : ''}${c > s.cash ? ' · short' : ''}</small>` : n > G.plugMaxFor(s, r) ? `Max ${G.plugMaxFor(s, r)}` : 'Send', valid];
     }
+    if (kind === 'chemo') { const k = qin.chemr, valid = ok && Number.isInteger(n) && !!k && n <= G.chemLeft(s, k), c = valid ? G.chemUnit(s, k) * n : 0; return [valid ? `Send<small>${money(c)}${c > s.cash ? ' · short' : ''}</small>` : k && n > G.chemLeft(s, k) ? `Max ${G.chemLeft(s, k)}` : 'Send', valid && c <= s.cash]; }
     if (kind === 'offer') { const r = qin[`ofr:${b}`]; return ['Offer', ok && G.canOffer(s, s.clients.findIndex((c) => c.name === b), r, n)]; }
     return ['OK', ok];
   }
@@ -507,7 +508,7 @@
   const fillerOk = (f) => s.ing[f] > 0 || +qin['pr:f:' + f] > 0; // only fillers you have (the form stays short)
   function prBatch() {
     const fill = {}; for (const f in G.FILLERS) fill[f] = Math.max(0, Math.floor(+qin['pr:f:' + f] || 0));
-    return { r: qin['pr:r'] || 'adderall', base: Math.floor(+qin['pr:base'] || 0), fill, stamp: qin['pr:stamp'] || 'plain', color: qin['pr:color'] || 'white', shape: qin['pr:shape'] || 'round' };
+    return { r: qin['pr:r'] || 'adderall', src: qin['pr:src'] === 'pow' ? 'pow' : 'pills', base: Math.floor(+qin['pr:base'] || 0), fill, stamp: qin['pr:stamp'] || 'plain', color: qin['pr:color'] || 'white', shape: qin['pr:shape'] || 'round' };
   }
   // A drawn pill: shape, dye, logo pressed in, with a bit of light and shadow so it reads as a tablet.
   function pillSvg(d, k = 0) {
@@ -531,13 +532,14 @@
   const prLabel = () => { const why = G.pressBlock(s, prBatch()); return [why === 'Busy' ? 'Busy' : (qin['pr:name'] || '').trim() ? 'Press & save' : 'Press', !why]; };
   function pressView() {
     if (!s.tools.press) return '<div class="list">' + item('You need a pill press', 'Crush pills from your plug and press them again with fillers: more pills, your own logo and color. The medical supply store on the map has one.', btn('data-goto="maps:med"', 'Map')) + '</div>';
-    const drugs = G.PRESS.drugs.filter((r) => G.plugHas(s, r) || s.prod[r] > 0);
+    const drugs = G.PRESS.drugs.filter((r) => G.plugHas(s, r) || s.prod[r] > 0 || G.powN(s, r) > 0);
     if (!drugs.includes(qin['pr:r'])) qin['pr:r'] = drugs[0] || 'adderall';
     if (qin['pr:base'] === undefined) qin['pr:base'] = 20;
     const r = qin['pr:r'], sel = (key, opts, on = true) => `<select data-q="${key}" ${on ? '' : 'disabled'}>${opts.map(([v, t]) => `<option value="${v}" ${(qin[key] || opts[0][0]) === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
     const num = (key, def, max) => { if (qin[key] === undefined) qin[key] = def; return `<input class="qty" type="number" inputmode="numeric" min="0" max="${max}" step="1" value="${qin[key]}" data-q="${key}">`; };
     let f = `<div class="pad prform">
-      <div class="prrow"><span>Pills in</span>${sel('pr:r', drugs.map((d) => [d, `${G.PLUG[d].name} (${Math.floor(s.prod[d] || 0)})`]))}${num('pr:base', 20, 500)}</div>`;
+      ${G.powN(s, r) > 0 || qin['pr:src'] === 'pow' ? `<div class="prrow"><span>From</span>${sel('pr:src', [['pills', `${G.PLUG[r].unit[0].toUpperCase() + G.PLUG[r].unit.slice(1)}s from your plug (${Math.floor(s.prod[r] || 0)})`], ['pow', `Lab powder (${Math.floor(G.powN(s, r))})`]])}</div>` : ''}
+      <div class="prrow"><span>${qin['pr:src'] === 'pow' ? 'Doses in' : 'Pills in'}</span>${sel('pr:r', drugs.map((d) => [d, `${G.PLUG[d].name} (${Math.floor(qin['pr:src'] === 'pow' ? G.powN(s, d) : s.prod[d] || 0)})`]))}${num('pr:base', 20, 500)}</div>`;
     for (const k in G.FILLERS) if (fillerOk(k)) f += `<div class="prrow"><span>${G.fillerName(k)} <em class="dim">${s.ing[k] || 0}</em><small>${G.FILLERS[k].note}</small></span>${num('pr:f:' + k, 0, 999)}</div>`;
     if (!Object.keys(G.FILLERS).some(fillerOk)) f += '<div class="sub">No fillers yet: <a data-goto="maps:med">the medical supply store</a> or your plug.</div>';
     f += `<div class="prrow design">${sel('pr:stamp', Object.entries(G.PRESS.stamps).map(([v, t]) => [v, s.tools.stamps ? t : 'No logo (stamps)']), !!s.tools.stamps)}
@@ -559,6 +561,82 @@
     const kit = ['mixer', 'stamps', 'dyes', 'testkit'].filter((t) => s.tools[t]).length;
     h += fold('press:gear', 'Gear', '<div class="list">' + ['press', 'mixer', 'stamps', 'dyes', 'testkit'].map((t) => item(G.TOOLS[t].name, G.TOOLS[t].desc, s.tools[t] ? '<span class="ok">✓</span>' : btn('data-goto="maps:med"', 'Map', true, 'ghost sm'))).join('') + '</div>', false, `<span>press + ${kit}/4</span>`);
     return h;
+  }
+
+  // ---- Grow › Lab: your own batches (abstract stages; see LAB in game.js) ----
+  const LAB_GEAR = ['reactor', 'mantle', 'vacfilter', 'hood', 'rotovap', 'oven', 'analyzer', 'capper', 'blotter'];
+  const LAB_SUP = ['solv', 'wash', 'cat', 'paper', 'caps', 'prex', 'prea', 'prem', 'prel'];
+  // A drawn glass reactor: liquid level and color by drug, bubbling while a stage runs.
+  const LAB_COL = { xanax: '#cfd8e6', adderall: '#f2a65a', mdma: '#d9c3a0', lsd: '#b39ddb' };
+  function reactorSvg(L) {
+    const c = L ? LAB_COL[L.r] || '#9fc3e6' : 'transparent', lvl = L ? 18 + Math.min(1, (L.stage + (L.running ? 0.5 : 0)) / G.LAB.drugs[L.r].stages.length) * 16 : 0;
+    const bub = L && L.running ? '<g class="bubs"><circle cx="26" cy="46" r="1.6"/><circle cx="33" cy="49" r="1.2"/><circle cx="38" cy="45" r="1.4"/></g>' : '';
+    return `<svg viewBox="0 0 64 64" class="reactor ${L && L.running ? 'on' : ''}" aria-hidden="true"><rect x="27" y="4" width="10" height="9" rx="1.5" fill="#6b7385"/><path d="M20 13h24v6l6 8v22a9 9 0 0 1-9 9H23a9 9 0 0 1-9-9V27l6-8z" fill="rgba(159,195,230,.12)" stroke="#9fc3e6" stroke-width="1.6"/>
+      <clipPath id="rclip"><path d="M20 13h24v6l6 8v22a9 9 0 0 1-9 9H23a9 9 0 0 1-9-9V27l6-8z"/></clipPath><rect x="10" y="${58 - lvl}" width="44" height="${lvl}" fill="${c}" opacity=".75" clip-path="url(#rclip)"/>${bub}
+      <path d="M17 31h3M17 39h3M17 47h3" stroke="#9fc3e6" stroke-width="1"/><rect x="8" y="58" width="48" height="4" rx="2" fill="#4a5163"/></svg>`;
+  }
+  let dumpSel = false;
+  function labView() {
+    if (!G.labOk(s)) return '<div class="list">' + item('You need lab space', 'A lab only fits a warehouse unit or a farmhouse (Listings). Lab gear and basic supplies come from the lab supply store on the map; controlled precursors only from your chem contact.', `<div class="btns col">${btn('data-goto="realty"', 'Listings')}${btn('data-goto="maps:lab"', 'Store', true, 'ghost sm')}</div>`) + '</div>';
+    let h = '';
+    const L = s.lab, nm = (r) => G.PLUG[r].name, rot = s.tools.rotovap ? 0.8 : 1, xp = G.labXp(s);
+    const outWord = (r, n) => `${n.toLocaleString('en-US')} ${G.LAB.drugs[r].out === 'powder' ? 'doses of powder' : G.PLUG[r].unit + 's'}`;
+    const dump = btn('data-labdump="1"', dumpSel ? 'Sure? Dump it' : 'Dump', true, dumpSel ? 'danger sm' : 'ghost sm');
+    if (L) {
+      const D = G.LAB.drugs[L.r];
+      const steps = D.stages.map((st, i) => `<div class="lstep ${i < L.stage || L.done ? 'done' : i === L.stage ? (L.failed ? 'bad' : L.running ? 'run' : 'next') : ''}"><i>${i < L.stage || L.done ? '✓' : L.failed && i === L.stage ? '✕' : i + 1}</i><span>${st.name}</span><small>${hm(st.ms * rot)}</small></div>`).join('');
+      let state = '', acts = '';
+      if (L.failed) { state = `<span class="warnt">Ruined at the ${D.stages[L.stage].name.toLowerCase()} stage. The inputs are lost.</span>`; acts = btn('data-labcollect="1"', 'Clean out'); }
+      else if (L.done) {
+        const test = s.tools.analyzer ? `${Math.round(L.purity * 100)}% pure · ${L.toxic ? '<b class="rk rk-dangerous">Toxic: dump it</b>' : '<b class="rk rk-safe">Clean</b>'}` : '<span class="dim">untested (a lab analyzer tests it)</span>';
+        state = `<b>Done:</b> ${outWord(L.r, G.labOut(L))}<br>${test}`; acts = btn('data-labcollect="1"', 'Collect') + dump;
+      } else if (L.running) state = `<b>${D.stages[L.stage].name}</b> · <span data-live="lab"></span> left<div class="mb"><i class="st" data-live="labbar" style="width:${pct(1 - L.remaining / L.total)}"></i></div>`;
+      else { const why = G.stageBlock(s, L.r, L.stage, L.scale), st = D.stages[L.stage], use = Object.entries(G.stageUse(L.r, L.stage, L.scale)).map(([k, q]) => `${q} ${G.INGREDIENTS[k].name}`).join(', ');
+        state = `Next: <b>${st.name}</b>${use ? ` · uses ${use}` : ''}`; acts = btn('data-labnext="1"', why || `Start ${st.name.toLowerCase()} · ${hm(st.ms * rot)}`, !why) + dump; }
+      h += fold('lab:batch', `${nm(L.r)} batch`, `<div class="pad labcard"><div class="labtop">${reactorSvg(L)}<div class="lsteps">${steps}</div></div><div class="lstate">${state}</div>${acts ? `<div class="btns">${acts}</div>` : ''}</div>`, true,
+        `<span>${L.scale}× · ${L.done ? 'done' : L.failed ? 'ruined' : `stage ${L.stage + 1}/${D.stages.length}`}</span>`);
+    }
+    const drugs = Object.keys(G.LAB.drugs).filter((r) => s.unlocked[r]);
+    if (!drugs.includes(qin['lab:r'])) qin['lab:r'] = drugs[0];
+    const r = qin['lab:r'], max = G.labScale(s), n = Math.min(max, Math.max(1, Math.floor(+qin['lab:n'] || max)));
+    if (r && !L) {
+      const D = G.LAB.drugs[r], need = G.labNeeds(r, n), miss = G.labGear(s, r), why = G.labBlock(s, r, n);
+      const rows = Object.entries(need).map(([k, q]) => { const have = s.ing[k] || 0, I = G.INGREDIENTS[k]; return `<div class="lneed ${have >= q ? 'ok' : 'short'}"><span>${I.name}<small>${I.lab === 'chem' ? 'chem contact' : 'lab supply store'}</small></span><b>${have}/${q}</b></div>`; }).join('');
+      const total = D.stages.reduce((a, st) => a + st.ms, 0) * rot;
+      const f = `<div class="pad prform"><div class="prrow"><span>Make</span><select data-q="lab:r">${drugs.map((d) => `<option value="${d}" ${d === r ? 'selected' : ''}>${nm(d)}</option>`).join('')}</select><select data-q="lab:n">${Array.from({ length: max }, (_, i) => i + 1).map((k) => `<option value="${k}" ${k === n ? 'selected' : ''}>${k} reactor${k > 1 ? 's' : ''}</option>`).join('')}</select></div>
+        <div class="sub">→ ${outWord(r, D.yield * n)}${D.out === 'powder' ? ` (press into ${G.PLUG[r].unit}s)` : ', ready to sell'} · ${D.stages.length} stages, ~${hm(total)} · each stage adds heat${s.tools.hood ? ' (halved by the hood)' : ''}</div>
+        <div class="lneeds">${rows}</div>${miss.length ? `<div class="sub warnt">Missing gear: ${miss.map((g) => G.TOOLS[g].name).join(', ')}</div>` : ''}
+        <div class="btns">${btn('data-labgo="1"', why || 'Start batch', !why)}</div></div>`;
+      h += fold('lab:new', 'New batch', f, true, `<span>${nm(r)} · ${batchWord(xp)}</span>`);
+    }
+    const pw = Object.keys(G.LAB.drugs).filter((d) => G.powN(s, d) > 0);
+    if (pw.length) h += fold('lab:pow', 'Powder', '<div class="list">' + pw.map((d) => item(`${nm(d)} powder <em>${Math.floor(G.powN(s, d)).toLocaleString('en-US')}</em>`, `doses · ${s.tools.analyzer ? `${Math.round(s.pow[d].purity * 100)}% pure${s.pow[d].taint ? ' · <span class="warnt">toxic</span>' : ''}` : 'untested'}`, btn('data-goto="grow:press"', 'Press', true, 'ghost sm'))).join('') + '</div>', true, `<span>${pw.map((d) => nm(d)).join(', ')}</span>`);
+    const sup = LAB_SUP.filter((k) => s.ing[k] > 0 || G.INGREDIENTS[k].lab === 'shop' || G.chemHas(s, k));
+    h += fold('lab:sup', 'Supplies', '<div class="list">' + sup.map((k) => { const I = G.INGREDIENTS[k]; return item(`${I.name} <em>${s.ing[k] || 0}</em>`, `${I.unit}s · ${I.lab === 'chem' ? `controlled, for ${nm(I.for)}` : 'lab supply store'}`, I.lab === 'chem' ? (s.chem ? btn('data-goto="msgs:@chem"', 'Text', true, 'ghost sm') : '') : btn('data-goto="maps:lab"', 'Store', true, 'ghost sm')); }).join('')
+      + (s.chem ? '' : item('Precursors', `Controlled: only from a chem contact, who reaches out once you have lab space and REP ${G.CHEM.rep}.`, '', 'locked')) + '</div>', false, `<span>${sup.filter((k) => s.ing[k] > 0).length} kinds on hand</span>`);
+    h += fold('lab:gear', 'Gear', '<div class="list">' + LAB_GEAR.map((t) => item(`${G.TOOLS[t].name}${t === 'reactor' && s.tools.reactor ? ` <em>${s.tools.reactor}/${G.LAB.maxReactors}</em>` : ''}`, G.TOOLS[t].desc, s.tools[t] && t !== 'reactor' ? '<span class="ok">✓</span>' : btn('data-goto="maps:lab"', 'Store', true, 'ghost sm'))).join('') + '</div>', false, `<span>${LAB_GEAR.filter((t) => s.tools[t]).length}/${LAB_GEAR.length}</span>`);
+    return h;
+  }
+  const batchWord = (xp) => (xp ? `${xp} batch${xp > 1 ? 'es' : ''} done` : 'first batch');
+
+  // ---- Your chem contact: controlled precursors (pinned under the plug once they reach out) ----
+  const CHEM_CHAT = '@chem';
+  const chemAvatar = () => `<span class="av plug chem" style="--h:${hue(s.chem.name)}">${s.chem.name.split(' ').map((w) => w[0]).slice(0, 2).join('')}</span>`;
+  function chemView() {
+    const C = s.chem; C.unread = false;
+    let h = `<div class="chathead"><button class="back" data-chat="">‹</button>${chemAvatar()}<div class="main"><b>${C.name}</b><span class="sub">${C.phone} · <span class="tier">Chem</span></span></div></div>`;
+    const items = G.chemItems(s), tr = Math.round(C.trust);
+    if (!items.includes(qin.chemr)) qin.chemr = items[0];
+    const menu = items.map((k) => { const I = G.INGREDIENTS[k], left = G.chemLeft(s, k); return `<button class="pm ${qin.chemr === k ? 'on' : ''}" data-chempick="${k}"><b>${I.name}</b><span>${money(G.chemUnit(s, k))}<small>/${I.unit}</small></span><small>for ${G.PLUG[I.for].name} · ${left > 0 ? `${left} left this month` : '<b class="out">out till refill</b>'}</small></button>`; }).join('');
+    const locked = Object.keys(G.CHEM.stock).filter((k) => !G.chemHas(s, k)).map((k) => `${G.INGREDIENTS[k].name} once you sell ${G.PLUG[G.INGREDIENTS[k].for].name}`);
+    const card = `<div class="plugcard"><div class="pctier"><b>Lab supplier</b><span>paid up front · refills in ${Math.max(1, Math.ceil((C.restockAt - s.now) / (24 * G.HOUR)))} days</span></div><div class="pcrow"><div class="pctrust"><span>Trust</span><div class="tbar"><i style="width:${tr}%"></i></div><b>${tr}</b></div></div>
+      <div class="pmenu">${menu || '<span class="sub">Nothing you can use yet.</span>'}</div>${locked.length ? `<span class="sub pclock">🔒 ${locked.join(' · ')}</span>` : ''}</div>`;
+    h += fold('chem:card', 'Precursors', card, true, `<span>${items.length} items · trust ${tr}</span>`);
+    h += threadHtml(C.msgs, CHEM_CHAT);
+    const acts = [];
+    C.orders.forEach((o) => acts.push(`<span class="due">📦 ${o.qty} ${G.INGREDIENTS[o.item].name} · ~${Math.max(1, Math.round(o.eta / G.HOUR))}h</span>`));
+    if (items.length) acts.push(`<div class="qtyrow offer"><select data-q="chemr">${items.map((k) => `<option value="${k}" ${qin.chemr === k ? 'selected' : ''}>${G.INGREDIENTS[k].name} (${s.ing[k] || 0})</option>`).join('')}</select>${qtyRow('chemo', 2, 1, 99, 1)}</div>`);
+    return h + `<div class="actions">${acts.join('')}</div>`;
   }
 
   // ---- Shops on the map, by what the gear is for ----
@@ -608,6 +686,7 @@
     med: [['Pressing', ['press', 'mixer', 'stamps', 'dyes', 'testkit']], ['Fillers', ['bulk', 'binder', 'coat', 'fillnote']], ['Lab supplies', ['crop', 'supplies', 'precursors']]],
     corner: [['Selling', ['scale', 'bags']]],
     pawn: [['Electronics', ['laptop']]],
+    lab: [['Lab gear', ['reactor', 'mantle', 'vacfilter', 'hood', 'rotovap', 'oven', 'analyzer']], ['Finishing', ['capper', 'blotter', 'paper', 'caps']], ['Reagents', ['solv', 'wash', 'cat', 'chemnote']]],
   };
 
   const views = {
@@ -619,10 +698,11 @@
     log: () => activityHtml(),
     crew: () => crewView(),
     grow() {
-      const press = +s.tools.press > 0 || plugStock() > 0 || (s.task && s.task.kind === 'press');
-      if (!['pots', 'drying', 'press'].includes(sub.grow) || (sub.grow === 'press' && !press)) sub.grow = 'pots';
-      let h = seg('grow', [['pots', `Pots ${s.pots.filter((p) => G.plantStage(p) === 'ready' || p.state === 'dead').length ? '<i class="badge">!</i>' : ''}`], ['drying', `Drying${s.drying.length ? ` <i class="badge">${s.drying.length}</i>` : ''}`], ...(press ? [['press', 'Press']] : [])]);
+      const press = +s.tools.press > 0 || plugStock() > 0 || (s.task && s.task.kind === 'press'), lab = G.labOk(s) || !!s.chem;
+      if (!['pots', 'drying', 'press', 'lab'].includes(sub.grow) || (sub.grow === 'press' && !press) || (sub.grow === 'lab' && !lab)) sub.grow = 'pots';
+      let h = seg('grow', [['pots', `Pots ${s.pots.filter((p) => G.plantStage(p) === 'ready' || p.state === 'dead').length ? '<i class="badge">!</i>' : ''}`], ['drying', `Drying${s.drying.length ? ` <i class="badge">${s.drying.length}</i>` : ''}`], ...(press ? [['press', 'Press']] : []), ...(lab ? [['lab', `Lab${s.lab && (s.lab.done || s.lab.failed || !s.lab.running) ? ' <i class="badge">!</i>' : ''}`]] : [])]);
       if (sub.grow === 'press') return h + pressView();
+      if (sub.grow === 'lab') return h + labView();
       if (sub.grow === 'drying') {
         if (!s.drying.length) return h + `<div class="list">${empty('Nothing drying. Harvest a ready plant (Pots) and the buds hang here for ~1 day, then trim and bag them.')}</div>`;
         const why = G.taskBlock(s, 'trim', 0);
@@ -685,7 +765,7 @@
       };
       const supply = (id) => {
         const I = G.INGREDIENTS[id], p = s.prices[id];
-        const have = id in G.FILLERS ? `have ${s.ing[id] || 0} scoops · ${G.FILLERS[id].note}` : id === 'soil' ? `${s.ing.soil} bag${s.ing.soil === 1 ? '' : 's'} · fills 2 pots` : `have ${s.ing[id]}`;
+        const have = I.unit ? `a ${I.unit} · have ${s.ing[id] || 0}` : id in G.FILLERS ? `have ${s.ing[id] || 0} scoops · ${G.FILLERS[id].note}` : id === 'soil' ? `${s.ing.soil} bag${s.ing.soil === 1 ? '' : 's'} · fills 2 pots` : `have ${s.ing[id]}`;
         return item(I.name, `${money(p)}${id in G.FILLERS ? ' a scoop' : ''} · ${have}`, id in G.FILLERS ? qtyRow(`buy:${id}`, 50, 1, 999, 1) : qtyRow(`buy:${id}`, 1, 1, 99, 1));
       };
       const row = (id) => {
@@ -696,6 +776,7 @@
         }
         if (id === 'seedsnote') return item('Seeds', "Illegal, so not sold here: your plug has them", btn('data-goto="msgs:@plug"', 'Text plug', true, 'ghost'));
         if (id === 'fillnote') return item(`${G.SEEDS.booster.name} & ${G.SEEDS.pbase.name}`, `Stronger fillers aren't sold here: your plug gets them (REP ${G.SEEDS.booster.rep} and ${G.SEEDS.pbase.rep})`, btn('data-goto="msgs:@plug"', 'Text plug', true, 'ghost'));
+        if (id === 'chemnote') return item('Precursors', 'Controlled: no store sells them. Your chem contact ships them.', s.chem ? btn('data-goto="msgs:@chem"', 'Text', true, 'ghost') : `<span class="dim">REP ${G.CHEM.rep} + lab space</span>`);
         if (id in G.INGREDIENTS) return supply(id);
         return tool(id);
       };
@@ -739,6 +820,7 @@
       const waiting = G.unreadCount(s);
       if (plan) return planView();
       if (chatSel === PLUG_CHAT) return plugView();
+      if (chatSel === CHEM_CHAT && s.chem) return chemView();
       const open = chatSel && s.clients.find((c) => c.name === chatSel);
       if (open) return chatView(open, s.clients.indexOf(open));
       chatSel = '';
@@ -751,6 +833,8 @@
         const last = (c) => (c.msgs && c.msgs.length ? c.msgs[c.msgs.length - 1] : null);
         { const P = s.plug, m = last(P), o = P.orders.length;
           h += `<div class="chat pinned ${P.unread ? 'unread' : ''}" data-chat="${PLUG_CHAT}">${plugAvatar()}<div class="main"><b>${P.name} <em>Plug</em></b><span class="sub">${m ? (m.me ? 'You: ' : '') + m.text : ''}</span></div>${o ? `<span class="due">📦 <span data-live="plug:0"></span></span>` : `<span class="time">${m ? ago(m.t) : ''}</span>`}</div>`; }
+        if (s.chem) { const C = s.chem, m = last(C), o = C.orders.length;
+          h += `<div class="chat pinned ${C.unread ? 'unread' : ''}" data-chat="${CHEM_CHAT}">${chemAvatar()}<div class="main"><b>${C.name} <em>Chem</em></b><span class="sub">${m ? (m.me ? 'You: ' : '') + m.text : ''}</span></div>${o ? `<span class="due">📦 ${o}</span>` : ''}</div>`; }
         if (!s.clients.length) h += empty('No one else yet. Word gets around: people will find your number.');
         const rows = s.clients.map((c, k) => [c, k]).sort((a, b) => (b[0].want > 0) - (a[0].want > 0) || (a[0].want > 0 ? a[0].want - b[0].want : ((last(b[0]) || {}).t || 0) - ((last(a[0]) || {}).t || 0)));
         let sec = '';
@@ -878,7 +962,7 @@
         `<b>Grow:</b> fill → plant → water (lasts ~1 day) → harvest after ~7 days of watered growth → dry 1 day (a rack and dehumidifier keep quality up) → trim. ~100 g per healthy plant. 1 real hour ≈ 4 days of plant life.`,
         `You do one chore at a time. A dry plant stops growing and dies after ~1 day (never while you're away).`,
         `<b>Weed quality</b> (Schwag, Mids, Good, Top shelf): the seeds' genetics (premium seeds unlock at REP 58), how healthy the plant stayed, and drying (rack, dehumidifier). Better weed sells for more, builds REP and gets talked about; stored weed goes stale without a vacuum sealer.`,
-        `<b>Gear</b> comes from shops on the map (Maps): the garden store (growing, drying, odor control), the medical supply store (pill press, fillers), the corner store (scale, baggies), the pawn shop (laptop) and the car dealer. Buying is instant: a light timer is needed to flower. Bulky gear covers a few pots per unit, so bigger grows need more units. Bigger places fit bigger gear.`]),
+        `<b>Gear</b> comes from shops on the map (Maps): the garden store (growing, drying, odor control), the medical supply store (pill press, fillers), the corner store (scale, baggies), the pawn shop (laptop), Apex Scientific Supply (lab gear and reagents for Grow › Lab, which needs a warehouse or farmhouse) and the car dealer. Buying is instant: a light timer is needed to flower. Bulky gear covers a few pots per unit, so bigger grows need more units. Bigger places fit bigger gear.`]),
       sec('help:press', 'Pressing pills', [
         `<b>Press</b> (Grow › Press, needs a pill press from the medical supply store on the map): crush pills from your plug and press them again with fillers. Name a batch to save it as a recipe.`,
         `<b>Fillers:</b> Pressadine and Calvexa make more but weaker pills, Quellex Coat makes them look better, Velorin Base (plug) makes more at full strength, Sorvane (plug) makes them much stronger but can make people sick.`,
@@ -955,6 +1039,8 @@
       if (k === 'jobtime' && s.job) el.textContent = secs(s.job.remaining) + ' left';
       else if (k === 'jobbar' && s.job) el.style.width = pct(1 - s.job.remaining / G.jobTime(s, s.job.recipe));
       else if (k === 'tasktime' && s.task) el.textContent = secs(s.task.remaining);
+      else if (k === 'lab' && s.lab) el.textContent = secs(s.lab.remaining);
+      else if (k === 'labbar' && s.lab && s.lab.total) el.style.width = pct(1 - s.lab.remaining / s.lab.total);
       else if (k === 'gring' && p) el.style.setProperty('--g', Math.round(Math.min(1, p.growth) * 360) + 'deg');
       else if ((k === 'wpct' || k === 'hpct') && p) { const v = k === 'wpct' ? p.water : p.health, txt = `${k === 'wpct' ? '💧' : '❤️'} ${Math.round(v * 100)}%`; if (el.textContent !== txt) el.textContent = txt; el.classList.toggle('low', v < (k === 'wpct' ? 0.25 : 0.6)); }
       else if (k === 'taskbar' && s.task) el.style.width = pct(1 - s.task.remaining / s.task.total);
@@ -979,6 +1065,7 @@
     garden:  { icon: '🌱', short: 'Hydro', x: 40, y: 66, hood: 'downtown', name: 'Green Thumb Hydro', desc: () => 'Pots, soil, lights, climate, drying, odor control' },
     med:     { icon: '💊', short: 'Medical', x: 63, y: 32, hood: 'downtown', name: 'Westside Medical Supply', desc: () => 'Pill press, stamps, dyes, test kits, fillers' },
     corner:  { icon: '🏪', short: 'Corner', x: 15, y: 62, hood: 'docks', name: 'Corner Mart', desc: () => 'Baggies and scales' },
+    lab:     { icon: '🧪', short: 'Lab supply', x: 66, y: 64, hood: 'downtown', name: 'Apex Scientific Supply', desc: () => 'Lab gear, solvents, catalysts, blotter, capsules' },
     pawn:    { icon: '💰', short: 'Pawn', x: 27, y: 84, hood: 'docks', name: 'Cash & Pawn', desc: () => 'Used laptops' },
     cars:    { icon: '🚘', short: 'Dealer', x: 83, y: 46, hood: 'uptown', name: 'Auto Sales', desc: () => 'Bikes, scooters, motorcycles and cars' },
     airport: { icon: '✈️', short: 'Airport', x: 86, y: 84, hood: '', name: 'Airport', desc: () => 'Flights to other cities, your flight bag' },
@@ -1075,7 +1162,7 @@
     const at = sub.maps in SPOTS ? sub.maps : 'map';
     if (at === 'places') return baseHtml() + placesView();
     if (at === 'airport') return airportView();
-    const STORE = { garden: ['Green Thumb Hydro', 'Indoor gardening · open 9–8', '#2fbf71,#145c38'], med: ['Westside Medical Supply', 'Lab & pharmacy supplies · open 8–6', '#4aa3ff,#1d4f8f'], corner: ['Corner Mart', 'Open 24 hours', '#ffb84d,#a2560f'], pawn: ['Cash & Pawn', 'We buy & sell · open 10–7', '#d4af37,#6b5410'], cars: [spotName('cars'), 'New & used · open 9–9', '#ff6b6b,#8f1f2a'] };
+    const STORE = { lab: ['Apex Scientific Supply', 'Lab equipment & reagents · open 7–5', '#b39ddb,#5a3f9e'], garden: ['Green Thumb Hydro', 'Indoor gardening · open 9–8', '#2fbf71,#145c38'], med: ['Westside Medical Supply', 'Lab & pharmacy supplies · open 8–6', '#4aa3ff,#1d4f8f'], corner: ['Corner Mart', 'Open 24 hours', '#ffb84d,#a2560f'], pawn: ['Cash & Pawn', 'We buy & sell · open 10–7', '#d4af37,#6b5410'], cars: [spotName('cars'), 'New & used · open 9–9', '#ff6b6b,#8f1f2a'] };
     const banner = STORE[at] ? `<div class="storefront" style="--sg:linear-gradient(135deg,${STORE[at][2]})"><span class="si">${SPOTS[at].icon}</span><div><b>${STORE[at][0]}</b><span>${STORE[at][1]}</span></div></div>` : '';
     if (at === 'cars') return banner + label('For sale', '<span>real models, about real prices</span>') + vehiclesHtml('sale');
     if (at !== 'map') return banner + gearHtml([at]);
@@ -1236,7 +1323,7 @@
       if (v) sub[key] = v;
       if (sb.dataset.sub && key === 'maps') $('view').scrollTop = 0; // a pin opens its place from the top
       if (sb.dataset.goto && key === 'menu') { $('menu').hidden = false; renderUpdate(); return; }
-      if (sb.dataset.goto && key === 'msgs' && v === '@plug') { sub.msgs = 'chats'; setTab('msgs'); chatSel = PLUG_CHAT; render(); return; }
+      if (sb.dataset.goto && key === 'msgs' && (v === '@plug' || v === '@chem')) { sub.msgs = 'chats'; setTab('msgs'); chatSel = v; render(); return; }
       if (sb.dataset.goto) { setTab(key); if (sb.dataset.chatgo) { chatSel = sb.dataset.chatgo; infoOpen = false; } }
       if (key === 'menu') renderUpdate(); else render();
       return;
@@ -1278,11 +1365,12 @@
       else if (kind === 'buy') G.buy(s, a, n);
       else if (kind === 'shift') G.bookShift(s, s.workers.findIndex((w) => w.name === b), n);
       else if (kind === 'plugo') { G.plugOrder(s, qin.plugr, n); $('view').scrollTop = 1e6; }
+      else if (kind === 'chemo') { G.chemOrder(s, qin.chemr, n); $('view').scrollTop = 1e6; }
       else if (kind === 'stashin') G.stashPut(s, qin.stashr, n);
       else if (key === 'press') { if (G.startPress(s, prBatch(), (qin['pr:name'] || '').trim() || null)) qin['pr:name'] = ''; }
       else if (kind === 'rec') { const rec = (s.recipes || []).find((x) => x.id === +a); if (rec) G.startPress(s, G.recipeBatch(rec, Math.floor(n))); }
       else if (kind === 'offer') { G.offer(s, s.clients.findIndex((c) => c.name === b), qin[`ofr:${b}`], n); $('view').scrollTop = 1e6; }
-      if (['buy', 'plug', 'plugo', 'shift', 'stashin', 'offer'].includes(kind)) qin[key] = ''; // done: empty again
+      if (['buy', 'plug', 'plugo', 'chemo', 'shift', 'stashin', 'offer'].includes(kind)) qin[key] = ''; // done: empty again
       render(); save(); return;
     }
     const tv = e.target.closest('[data-travel]'); if (tv) { if (G.travel(s, +tv.dataset.travel, bag())) { qin.bagcash = ''; qin.bagn = ''; } render(); save(); return; }
@@ -1290,6 +1378,14 @@
     const lw = e.target.closest('[data-lawyer]'); if (lw) { G.hireLawyer(s, +qin.lawyer); render(); save(); return; }
     const rs = e.target.closest('[data-rsel]'); if (rs && plan) { const n = rs.dataset.rsel; plan.sel = plan.sel.includes(n) ? plan.sel.filter((x) => x !== n) : [...plan.sel, n]; render(); return; }
     const io = e.target.closest('[data-intro]'); if (io) { G.takeIntro(s, io.dataset.intro === '1'); render(); save(); return; }
+    const cp = e.target.closest('[data-chempick]'); if (cp) { qin.chemr = cp.dataset.chempick; render(); return; }
+    const lb = e.target.closest('[data-labgo],[data-labnext],[data-labcollect],[data-labdump]');
+    if (lb) { const d = lb.dataset;
+      if (d.labgo) { G.startLab(s, qin['lab:r'], +qin['lab:n'] || G.labScale(s)); dumpSel = false; }
+      else if (d.labnext) G.labNext(s);
+      else if (d.labcollect) { G.collectLab(s); dumpSel = false; }
+      else if (d.labdump) { if (dumpSel) { G.dumpLab(s); dumpSel = false; } else dumpSel = true; }
+      render(); save(); return; }
     const pp = e.target.closest('[data-plugpick]'); if (pp) { qin.plugr = pp.dataset.plugpick; render(); return; }
     if (e.target.closest('[data-plan]')) { plan = null; render(); return; }
     if (e.target.closest('[data-rungo]') && plan) { const k = s.clients.findIndex((c) => c.name === plan.first); if (G.startRun(s, plan.d, k >= 0 && plan.sel.includes(plan.first) ? k : undefined, plan.sel)) plan = null; render(); save(); return; }

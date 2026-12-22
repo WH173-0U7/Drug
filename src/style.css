@@ -709,3 +709,15 @@ html.light .rmap [fill="url(#vig)"]{opacity:.18}
 .plugcard .pctier{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px;font-size:12px;color:var(--dim)}.plugcard .pctier b{font-size:13px;color:var(--txt)}
 .plugcard .pm .out{color:var(--bad);font-size:11px}
 .intro-offer{display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:12px;background:color-mix(in srgb,var(--acc) 12%,var(--panel2));font-size:13px}
+/* Lab (build 112) */
+.labcard{display:flex;flex-direction:column;gap:10px}.labtop{display:flex;gap:12px;align-items:center}
+.reactor{width:72px;height:72px;flex:none}.reactor .bubs circle{fill:rgba(255,255,255,.7);animation:bub 1.6s ease-in infinite}.reactor .bubs circle:nth-child(2){animation-delay:.5s}.reactor .bubs circle:nth-child(3){animation-delay:1s}
+@keyframes bub{0%{transform:translateY(0);opacity:0}20%{opacity:1}100%{transform:translateY(-16px);opacity:0}}
+.lsteps{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0}
+.lstep{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--dim)}.lstep i{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:11px;background:var(--panel2);flex:none}
+.lstep span{flex:1}.lstep small{font-size:11px}.lstep.done{color:var(--txt)}.lstep.done i{background:color-mix(in srgb,var(--ok,#3ddc97) 30%,var(--panel2))}
+.lstep.run,.lstep.next{color:var(--txt);font-weight:600}.lstep.run i{background:var(--acc);color:#fff}.lstep.next i{border:1.5px solid var(--acc)}.lstep.bad i{background:var(--bad);color:#fff}
+.lstate{font-size:13px;line-height:1.5}.lstate .mb{margin-top:6px;height:6px;border-radius:3px;background:color-mix(in srgb,var(--txt) 10%,transparent);overflow:hidden}.lstate .mb i{display:block;height:100%;border-radius:3px;background:var(--acc)}
+.lneeds{display:grid;grid-template-columns:1fr 1fr;gap:6px}.lneed{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:7px 9px;border-radius:10px;background:var(--panel2);font-size:12px}
+.lneed span{display:flex;flex-direction:column;min-width:0}.lneed small{color:var(--dim);font-size:10px}.lneed.short b{color:var(--bad)}.lneed.ok b{color:var(--ok,#3ddc97)}
+.av.chem{border-radius:10px}

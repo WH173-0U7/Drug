@@ -931,3 +931,31 @@ console.log('ok flights');
   const o = G.newState(); o.v = 40; delete o.plug.tier; delete o.plug.stock; G.migrate(o); assert(o.plug.tier === 0 && o.plug.stock && o.plug.restockAt > 0, 'old saves get a street plug');
   console.log('ok suppliers');
 }
+{ // the lab: gear, stages on the clock, powder you press, failures, toxic batches, heat; the chem contact
+  const s = G.newState(); s.cash = 1e6; s.rep = 62; s.introHidden = true; G.tick(s, 1000);
+  assert(!s.chem, 'no chem contact without lab space');
+  assert.strictEqual(G.labBlock(s, 'xanax'), 'Needs lab space');
+  s.base = 3; s.prop = null; G.tick(s, 1000); assert(s.chem && s.chem.msgs.length, 'chem contact reaches out once you have lab space');
+  assert(!G.buy(s, 'prex', 1), 'precursors only from the chem contact');
+  assert(/reactor/.test(G.labBlock(s, 'xanax')));
+  for (const t of ['reactor', 'mantle', 'vacfilter']) assert(G.buyTool(s, t));
+  assert(/Pyrazene/.test(G.labBlock(s, 'xanax')), 'needs the precursor');
+  assert(G.chemOrder(s, 'prex', 4)); assert(!G.chemOrder(s, 'prem', 1), 'MDMA precursor locked until MDMA is');
+  assert(G.buy(s, 'solv', 10) && G.buy(s, 'wash', 6) && G.buy(s, 'cat', 3));
+  G.tick(s, 21 * G.HOUR); assert.strictEqual(s.ing.prex, 4, 'shipped');
+  const realRandom = Math.random; Math.random = () => 0.99; // no failure, not toxic
+  const heat0 = s.heat; assert(G.startLab(s, 'xanax')); assert(s.heat > heat0, 'cooking adds heat'); assert.strictEqual(s.ing.prex, 2);
+  assert(!G.labNext(s), 'one stage at a time');
+  for (let i = 0; i < 3; i++) { G.tick(s, 7 * G.HOUR); assert(!s.lab.running); assert(G.labNext(s)); }
+  G.tick(s, 5 * G.HOUR); assert(s.lab.done); assert(G.collectLab(s)); assert.strictEqual(G.powN(s, 'xanax'), 3000);
+  assert(s.pow.xanax.purity > 0.6 && s.pow.xanax.purity <= 1 && s.pow.xanax.taint === 0);
+  s.tools.press = 1; s.task = null;
+  assert(G.startPress(s, { r: 'xanax', src: 'pow', base: 200, fill: {} })); assert.strictEqual(G.powN(s, 'xanax'), 2800);
+  G.tick(s, s.task.remaining + 1000); assert(s.prod.xanax >= 200, 'pressed powder into bars');
+  // a stage that fails ruins the batch; a toxic one carries its risk into what you press
+  Math.random = () => 0.001; assert(G.startLab(s, 'xanax')); assert(s.lab.toxic); G.tick(s, 2 * G.HOUR); assert(s.lab.failed); assert(G.collectLab(s) && !s.lab);
+  Math.random = realRandom;
+  const o = G.newState(); o.v = 41; delete o.pow; delete o.lab; delete o.chem; delete o.ing.solv; delete o.tools.reactor; G.migrate(o);
+  assert(o.pow && o.lab === null && o.chem === null && o.ing.solv === 0 && o.tools.reactor === 0, 'old saves get the lab fields');
+  console.log('ok lab');
+}

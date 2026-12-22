@@ -223,6 +223,15 @@ Crush pills from the plug (Adderall or Xanax) and press them again with fillers.
 - **Selling:** price × (0.4 + 0.6 × strength) × (1 + 0.25 × (look − 0.85)); REP from strength is capped at 100%. Each sale of risky stock can make the buyer sick: −3 REP, they text you about it and stay away much longer. 1 in 12 sicknesses is a death (the existing death rule: +35 heat, −25 REP, the client is gone).
 - **Recipes:** name a batch before pressing to save it (mix per 10 pills + logo, color, shape). Each recipe has its own typed-amount Press row and tracks pills made, sold and sick reports; 50 sold with nobody sick = **Proven ✓**.
 
+### Lab (Grow › Lab, build 112, save v42)
+Make your own drugs as an abstract system; nothing is a real process. All data lives in `LAB` (game.js):
+- **Where:** only a place with lab space (warehouse unit, farmhouse); `s.lab` is the batch at the place you're at (in `PLACE_KEYS`, so each place has its own). Lab gear (`TOOLS` cat `lab`, real kinds of lab equipment at rough real prices) only fits those places.
+- **Inputs:** invented reagents in `INGREDIENTS` with `lab:`. `'shop'` ones (Dravex Solvent, Kelmor Wash, Tirocene Catalyst, blotter sheets, capsules) are sold at **Apex Scientific Supply** on the map; `'chem'` precursors (Pyrazene-B → Xanax, Phenoryl-A → Adderall, Lumeryl-M → MDMA, Calixine-L → LSD) only from the **chem contact** (`CHEM`, `s.chem`, pinned in Messages): they reach out through your plug at REP 60 once you have lab space; paid up front, ships in 10–20 h, monthly amount per item × (0.6 + trust/100), price 15% over list when new down to 10% under at full trust. A precursor shows once its drug is unlocked.
+- **Batches:** `LAB.drugs[r]` = stages `{ name, ms, use, gear, dry }`, `yield` per reactor (1–3 reactors), `risk` per stage, `heat` per stage, `out`. You start each stage (`labNext`; its inputs go in then) and it runs on the real clock, also offline and at your other places (`labClock`); a phone alert fires when it's done. Xanax ~13 h → 3,000 doses, Adderall ~12 h → 2,000, MDMA ~19 h → 1,500 capsules, LSD ~17 h → 5,000 tabs.
+- **Risk:** a stage can fail and ruin the batch (`risk` × 0.8 with a hood, × 0.3 on drying with a vacuum oven, × skill); a batch can be toxic (18%, 6% with a hood, × skill), which carries its risk per unit into what you sell (the existing sickness system; test kits show it on pressed pills, the Lab Analyzer shows purity and toxic on the batch so you can dump it). Skill = 5% better per finished batch, up to 12 (`s.stats.labs`).
+- **Output:** `out: 'powder'` (Xanax, Adderall) goes to `s.pow[r]` `{ n, purity, taint }` (per city, in `STOCK_KEYS`) and you press it in Grow › Press with "From: Lab powder"; `out: 'prod'` (MDMA capsules, LSD blotter) goes straight to stock. Purity 0.72 base, +0.10 rotary evaporator, +0.05 oven, + skill, ±0.05.
+- **Adding a drug:** a `PLUG` entry (so it sells), a precursor in `INGREDIENTS` (`lab: 'chem', for: id`) plus `CHEM.stock`, and a `LAB.drugs` entry.
+
 ### Cutting (hidden for now)
 **Weed can't be cut** (people don't really do that). Cutting only applies to cocaine and meth, so the Store tab is hidden while they're locked. The code is still there. Each unit of filler adds one unit of product and lowers purity (cutting 1:1 halves purity, which is still more total money).
 | Agent | Cost | Danger |
@@ -251,6 +260,7 @@ A hiding spot at your place, measured in liters: shack 2 L, apartment 5 L, house
 2. **High reputation:** above 80 REP, a big name keeps heat at a floor of (REP − 80) × 3, max 60, minus 5 per Lawyer level. Heat creeps up to that floor at (REP − 80) × 0.6 per real hour and cools back down to it, never below. REP alone can't push heat past 60, so base raids need busts on top of a big name.
 3. **Deaths** from bad filler: +35 heat and −10 REP. (Can't happen right now, since weed can't be cut.)
 4. **Bank reports** (Bank): cash deposits over $10k in a day (CTR) or suspicious patterns (SAR). See Cities › Bank.
+5. **Lab stages** (build 112, owner-approved): each stage you start adds the drug's `heat` (4–7), halved by a Fume Hood.
 
 Selling volume adds no heat. Heat cools by 3 per real hour (+2 per Lawyer level) down to the REP floor, three times as fast while **lying low** (Scanner: no deals by you or runners until you switch it off). The bribe event also cools it.
 
@@ -310,7 +320,7 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 - The game was renamed from "Back Room" to Burner in build 31. Internal ids keep the old name on purpose: the app id `com.backroom.game` and signing key (so the new APK installs over the old one) and the save key `backroom-save` (so saves carry over).
 
 ## Status / where we left off
-- Current build: **111** (see `NOTES` in `src/version.js` for per-build changes).
+- Current build: **112** (see `NOTES` in `src/version.js` for per-build changes).
 - Tests pass (`node test.js`). Every feature is checked in headless Chromium at Nothing Phone 2 size (412×915) with touch: every app, grow room, clients, the ☰ menu and the update flow, no console errors.
 - The owner has the APK installed. It loads the GitHub Pages site and updates itself (menu / auto-update), so the APK only needs reinstalling for `android/` changes.
 - Not yet played start to finish in real time: the real-clock timings (7-day grow, clients every few days, monthly bills) need real playtesting.
