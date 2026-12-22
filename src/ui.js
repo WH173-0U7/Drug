@@ -85,7 +85,10 @@
   const navHist = []; let navAt = '', navBack = false, navArmed = false, navExit = 0; // back-button history (see goBack)
   let chatSel = '', infoOpen = false; // which chat is open; whether its profile is expanded
   const hue = (t) => [...t].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 360, 7);
-  const avatar = (c) => c.saved ? `<span class="av" style="--h:${hue(c.name)}">${c.name.split(' ').map((w) => w[0]).slice(0, 2).join('')}</span>` : '<span class="av unknown">#</span>';
+  // Avatars: a silhouette until you've saved them; initials after. A ring in the buyer's tier color once you know it, a red dot if flagged.
+  const SILHOUETTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="4.2"/><path d="M3.5 21c.8-4.3 4.2-6.6 8.5-6.6s7.7 2.3 8.5 6.6z"/></svg>';
+  const avatar = (c) => { const known = c.bought || c.met, ring = known ? ` ring-${c.tier || 'user'}` : '', flag = (c.flags && c.flags.length) || c.rumor ? '<i class="flagdot"></i>' : '';
+    return c.saved ? `<span class="av${ring}" style="--h:${hue(c.name)}">${c.name.split(' ').map((w) => w[0]).slice(0, 2).join('')}${flag}</span>` : `<span class="av unknown${ring}">${SILHOUETTE}${flag}</span>`; };
   const title = (c) => (c.saved ? `${c.name}${c.nick ? ` <em>“${c.nick}”</em>` : ''}` : c.phone);
   const prefs = (c) => (c.items || [G.itemOf(c)]).map((r) => G.amount(r, (c.usual || {})[r] || c.qty)).join(' or ');
   const when = (t) => new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -122,19 +125,27 @@
     const d = new Date(t), now = new Date(s.now || Date.now()), day = (x) => Math.floor((x.getTime() - x.getTimezoneOffset() * 60000) / 864e5), n = day(now) - day(d);
     return n <= 0 ? 'Today' : n === 1 ? 'Yesterday' : n < 7 ? d.toLocaleDateString([], { weekday: 'long' }) : d.toLocaleDateString([], { month: 'short', day: 'numeric' });
   }
-  function threadHtml(msgs) {
+  // Typing dots: a text that comes in while the chat is open shows "..." for a moment first.
+  const typer = { id: '', n: 0, until: 0 };
+  function threadHtml(msgs, id) {
     let h = '<div class="thread">', lastDay = '';
-    (msgs || []).forEach((m, i, a) => {
+    const list = msgs || [], now = performance.now();
+    if (typer.id !== id) Object.assign(typer, { id, n: list.length, until: 0 });
+    else if (list.length > typer.n) { if (!list[list.length - 1].me) typer.until = now + 1100; typer.n = list.length; }
+    const hide = now < typer.until ? 1 : 0, shown = hide ? list.slice(0, -1) : list;
+    shown.forEach((m, i, a) => {
       const dn = dayName(m.t); if (dn !== lastDay) { lastDay = dn; h += `<div class="day">${dn}</div>`; }
       const prev = a[i - 1], next = a[i + 1], same = (x) => x && !!x.me === !!m.me && dayName(x.t) === dn;
-      h += `<div class="bub ${m.me ? 'me' : ''} ${same(prev) ? 'cont' : ''} ${same(next) ? 'more' : ''}">${m.text}<i>${tod(m.t)}</i></div>`;
+      h += `<div class="bub ${m.me ? 'me' : ''} ${same(prev) ? 'cont' : ''} ${same(next) ? 'more' : 'tail'}">${m.text}<i>${tod(m.t)}</i></div>`;
+      if (m.me && i === a.length - 1 && !hide) h += '<div class="seen">Delivered</div>';
     });
+    if (hide) h += '<div class="bub typing"><b></b><b></b><b></b></div>';
     return h + '</div>';
   }
   function plugView() {
     const P = s.plug; P.unread = false;
     let h = `<div class="chathead"><button class="back" data-chat="">‹</button>${plugAvatar()}<div class="main"><b>${P.name}${P.nick ? ` <em>“${P.nick}”</em>` : ''}</b><span class="sub">${P.phone} · <span class="tier">Plug</span> · <span class="mood m-${G.plugMood(s).toLowerCase()}">${G.plugMood(s)}</span></span></div></div>`;
-    h += threadHtml(P.msgs);
+    h += threadHtml(P.msgs, PLUG_CHAT);
     const acts = [];
     P.orders.forEach((o, k) => acts.push(`<span class="due">📦 ${G.goods(o.item, o.qty)} · <span data-live="plug:${k}"></span></span>`));
     if (P.front) acts.push(`<div class="btns">${btn('data-front="1"', `Take the front · owe ${money(P.front.cost)}`)}${btn('data-front="0"', 'Nah', true, 'ghost')}</div>`);
@@ -163,7 +174,7 @@
       + (infoOpen ? `<div class="facts">${facts.map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('')}</div>` : `<span class="sub">${prefs(c)} · ${c.bought || 0} orders · ${money(c.spent || 0)} spent</span>`)
       + flags.map((f) => `<span class="flag">${f}</span>`).join('<br>') + '</div>';
     // The thread.
-    h += threadHtml(c.msgs);
+    h += threadHtml(c.msgs, c.name);
     // What you can do.
     const full = G.fullOnly(c), short = q < c.qty, acts = [];
     const mine = s.task && s.task.kind === 'deliver' && G.stopsOf(s.task).includes(c.name), trip = G.tripMs(c, s), rideIcon = G.ride(s).icon;
@@ -570,7 +581,7 @@
             if (now === 'Waiting on you') { const runs = Object.keys(G.DISTRICTS).filter((d) => !G.runBlock(s, d) && G.runStops(s, d).length > 1);
               if (runs.length) h += `<div class="pad runs">${runs.map((d) => { const n = G.runStops(s, d).length; return btn(`data-run="${d}"`, `${G.ride(s).icon} Run · ${G.districtName(s, d)}<small>${n} stops · ${Math.round(G.runMs(s, d, n) / 60000)} min</small>`, true, 'sm'); }).join('')}</div>`; } }
           const right = rk >= 0 ? `<span class="crew">🚶 <span data-live="wtask:${rk}"></span></span>` : c.want > 0 ? `<span class="due"><span data-live="client:${k}"></span></span>` : `<span class="time">${m ? ago(m.t) : ''}</span>`;
-          h += `<div class="chat ${G.unread(c) ? 'unread' : ''}" data-chat="${c.name}">${avatar(c)}<div class="main"><b>${title(c)} <i class="tt">${c.bought || c.met ? G.CLIENTS.tiers[c.tier || 'user'].name : 'New'}</i></b><span class="sub">${m ? (m.me ? 'You: ' : '') + m.text : ''}</span></div>${right}</div>`;
+          h += `<div class="chat swipe ${G.unread(c) ? 'unread' : ''}" data-chat="${c.name}" data-k="${k}">${avatar(c)}<div class="main"><b>${title(c)} <i class="tt ${c.bought || c.met ? 't-' + (c.tier || 'user') : ''}">${c.bought || c.met ? G.CLIENTS.tiers[c.tier || 'user'].name : 'New'}</i></b><span class="sub">${m ? (m.me ? 'You: ' : '') + m.text : ''}</span></div>${right}</div>`;
         }
       } else if (sub.msgs === 'contacts') {
         const saved = s.clients.filter((c) => c.saved).sort((a, b) => a.name.localeCompare(b.name)), unknown = s.clients.filter((c) => !c.saved);
@@ -655,7 +666,7 @@
     return [
       sec('help:around', 'Getting around', [
         `Your burner phone's home screen has a <b>Today</b> card (who's waiting, plants ready, bills due) and your apps. Tap an app to open it. The bar at the bottom has back (◀), home (●) and ☰ (settings and help).`,
-        `<b>Messages</b>: clients and your plug. <b>Grow</b>: pots, drying and the pill press. <b>Stash</b>: what you've got, street prices, what you're selling, and the secret stash. <b>Maps</b>: a map of your city: tap a pin for your places, the shops or the airport (flights, cities). <b>Listings</b>: buildings to rent or buy, in every city you've opened.`,
+        `<b>Messages</b>: clients and your plug (swipe a chat right to deliver, left to mark it read; rings show the kind of buyer, a red dot a red flag). <b>Grow</b>: pots, drying and the pill press. <b>Stash</b>: what you've got, street prices, what you're selling, and the secret stash. <b>Maps</b>: a map of your city: tap a pin for your places, the shops or the airport (flights, cities). <b>Listings</b>: buildings to rent or buy, in every city you've opened.`,
         `<b>Bank</b>: deposits and monthly bills. <b>Garage</b>: your vehicles. <b>Crew</b>: shifts. <b>Scanner</b>: heat, police and your lawyer. <b>Upgrades</b>: improvements to your place. <b>Activity</b>: everything that happened. <b>Settings</b>: updates, alerts and the look.`,
         `Tap a section header to fold it open or shut.`]),
       sec('help:grow', 'Growing', [
@@ -1042,6 +1053,26 @@
     setTab('msgs');
     sub.msgs = 'chats'; chatSel = id; infoOpen = false; render(); save(); $('view').scrollTop = 1e6;
   });
+  // Swipe a chat row: right = deliver (if you can), left = mark read. A short drag is still a tap.
+  { let sw = null;
+    const eat = (e) => { e.stopPropagation(); e.preventDefault(); };
+    document.addEventListener('pointerdown', (e) => { const row = e.target.closest('.chat.swipe'); if (!row || e.button > 0) return;
+      const k = +row.dataset.k, c = s.clients[k]; if (!c) return;
+      sw = { row, k, c, x: e.clientX, y: e.clientY, dx: 0, on: false, can: c.want > 0 && !G.deliverBlock(s, k), read: G.unread(c) }; });
+    document.addEventListener('pointermove', (e) => { if (!sw) return;
+      const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
+      if (!sw.on) { if (Math.abs(dy) > 10) { sw = null; return; } if (Math.abs(dx) < 12) return; sw.on = true; sw.row.classList.add('dragging'); }
+      sw.dx = Math.max(sw.read ? -110 : -30, Math.min(sw.can ? 110 : 30, dx));
+      sw.row.style.transform = `translateX(${sw.dx}px)`;
+      sw.row.dataset.sw = sw.dx > 70 ? 'deliver' : sw.dx < -70 ? 'read' : ''; });
+    const end = () => { if (!sw) return; const { row, k, c, dx, on } = sw; sw = null;
+      row.classList.remove('dragging'); row.style.transform = ''; delete row.dataset.sw;
+      if (!on) return;
+      document.addEventListener('click', eat, { capture: true, once: true }); setTimeout(() => document.removeEventListener('click', eat, { capture: true }), 400);
+      if (dx > 70) { if (G.deliver(s, k)) { try { if (window.BurnerHaptics) window.BurnerHaptics.select(); else if (navigator.vibrate) navigator.vibrate(20); } catch (err) {} } }
+      else if (dx < -70) G.markRead(s, c.name);
+      render(); save(); };
+    document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end); }
   requestAnimationFrame(frame);
   setInterval(save, 5000);
   // ---- Updates ----

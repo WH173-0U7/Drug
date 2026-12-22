@@ -424,3 +424,27 @@ header>div{position:relative}
 .hero>b{font-size:17px}
 .hero span{color:var(--dim);font-size:13.5px;line-height:1.45;max-width:300px}
 .hero .act{margin-top:6px}
+
+/* Messages polish: silhouettes, tier rings, flag dot, bubble tails, Delivered, typing dots */
+.av{position:relative}
+.av.unknown svg{width:58%;height:58%;fill:color-mix(in srgb,var(--dim) 70%,transparent);margin-top:4px}
+.av[class*="ring-"]{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--ring)}
+.av.ring-user{--ring:#5fb3ff}.av.ring-regular{--ring:#a77bff}.av.ring-dealer{--ring:#ffb84d}.av.ring-wholesale{--ring:#ff6b6b}
+.av .flagdot{position:absolute;right:-2px;top:-2px;width:12px;height:12px;border-radius:50%;background:var(--bad);border:2px solid var(--bg)}
+i.tt.t-user{color:#5fb3ff}i.tt.t-regular{color:#a77bff}i.tt.t-dealer{color:#ffb84d}i.tt.t-wholesale{color:#ff6b6b}
+.bub{position:relative}
+.bub.tail:not(.me)::before{content:"";position:absolute;left:-5px;bottom:0;width:12px;height:14px;background:inherit;clip-path:path("M12 0 C12 8 8 12 0 14 C6 14 10 12 12 10 Z")}
+.bub.me.tail::before{content:"";position:absolute;right:-5px;bottom:0;width:12px;height:14px;background:inherit;clip-path:path("M0 0 C0 8 4 12 12 14 C6 14 2 12 0 10 Z")}
+.bub.tail:not(.me){border-bottom-left-radius:16px}.bub.me.tail{border-bottom-right-radius:16px}
+.seen{align-self:flex-end;font-size:10.5px;color:var(--dim);margin:2px 4px 0}
+.bub.typing{display:flex;gap:4px;padding:12px 14px;align-items:center}
+.bub.typing b{width:7px;height:7px;border-radius:50%;background:var(--dim);animation:tdot 1s infinite ease-in-out}
+.bub.typing b:nth-child(2){animation-delay:.15s}.bub.typing b:nth-child(3){animation-delay:.3s}
+@keyframes tdot{0%,60%,100%{opacity:.35;transform:none}30%{opacity:1;transform:translateY(-3px)}}
+.chat.swipe{touch-action:pan-y;transition:transform .2s ease;position:relative}
+.chat.swipe.dragging{transition:none;z-index:2;background:var(--panel)}
+.chat.swipe[data-sw="deliver"]{box-shadow:inset 4px 0 0 var(--ok)}
+.chat.swipe[data-sw="read"]{box-shadow:inset -4px 0 0 var(--acc)}
+.chat.swipe.dragging::after{position:absolute;top:50%;transform:translateY(-50%);font-size:12px;font-weight:700;padding:4px 8px;border-radius:8px}
+.chat.swipe[data-sw="deliver"]::after{content:"🚶 Deliver";left:-96px;color:var(--ok)}
+.chat.swipe[data-sw="read"]::after{content:"✓ Read";right:-80px;color:var(--acc)}

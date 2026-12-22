@@ -169,6 +169,7 @@ You can only sell to clients, and only when they ask. Each client runs on their 
 
 ### Undercover cops (the only way to get busted)
 Some new clients are **undercover cops**. A cop **builds a case**: 15% chance they move in on the first sale, 30% on the second, 45% on the third, and so on (max 90%); the cop is then gone. Dealers are 1.5× and wholesale buyers 2× as likely to be cops. Honest clients never bust you. You get some control:
+- **Chat list:** avatars are silhouettes until saved; a ring in the tier color once you know the buyer (`ring-<tier>`), a red dot for any red flag or rumor. Swipe a row right to deliver, left to mark read (pointer handlers near the end of ui.js; a drag never counts as a tap). Threads show bubble tails, "Delivered" under your last text, and typing dots for ~1 s before a reply that arrives while the chat is open (`typer`).
 - **Runs (`RUN`, `runStops`, `startRun`):** one trip to a neighborhood covers everyone waiting there (the client you opened goes first, then by least time left, as far as your stock stretches), max 5 stops, each extra stop +10 min. Runners take up to 3 stops a trip (never a rumored cop). A delivery task lists its stops in `task.stops` (`stopsOf`); each handoff and its bust roll happen on arrival, stop by stop.
 - **No new clients (`s.closed`, `setClosed`):** a toggle in Messages. Word of mouth and referrals stop reaching you; scouting still works.
 - **🚩 Red flags only come after the fact:** a new client never shows any at first contact. After each sale to a cop there's a 45% chance you notice a tell (logged as "Something seems off about ..."), so a cop can bust you before you spot anything. After a sale to an honest client with no flag yet, there's an 8% chance they seem off anyway (at most one, it never grows). `CLIENTS.copTellGrow`, `CLIENTS.honestTell`.
@@ -302,7 +303,7 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 - The game was renamed from "Back Room" to Burner in build 31. Internal ids keep the old name on purpose: the app id `com.backroom.game` and signing key (so the new APK installs over the old one) and the save key `backroom-save` (so saves carry over).
 
 ## Status / where we left off
-- Current build: **98** (see `NOTES` in `src/version.js` for per-build changes).
+- Current build: **99** (see `NOTES` in `src/version.js` for per-build changes).
 - Tests pass (`node test.js`). Every feature is checked in headless Chromium at Nothing Phone 2 size (412×915) with touch: every app, grow room, clients, the ☰ menu and the update flow, no console errors.
 - The owner has the APK installed. It loads the GitHub Pages site and updates itself (menu / auto-update), so the APK only needs reinstalling for `android/` changes.
 - Not yet played start to finish in real time: the real-clock timings (7-day grow, clients every few days, monthly bills) need real playtesting.
