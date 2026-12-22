@@ -705,3 +705,7 @@ html.light .rmap [fill="url(#vig)"]{opacity:.18}
 .prm .mb i{display:block;height:100%;border-radius:3px}.prm .mb i.st{background:var(--ok)}.prm .mb i.lk{background:var(--acc)}
 .prm b{font-size:12.5px;color:var(--txt);font-variant-numeric:tabular-nums}
 .prm .rk,.prm>.dim{grid-column:2/4}
+/* Supplier tier, stock left, introductions (build 111) */
+.plugcard .pctier{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px;font-size:12px;color:var(--dim)}.plugcard .pctier b{font-size:13px;color:var(--txt)}
+.plugcard .pm .out{color:var(--bad);font-size:11px}
+.intro-offer{display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:12px;background:color-mix(in srgb,var(--acc) 12%,var(--panel2));font-size:13px}

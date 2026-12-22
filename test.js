@@ -426,7 +426,7 @@ const L = (type, name) => ({ type, name, cost: 100, price: 240000, rentMonth: 14
   // dark web: ships at once
   h.tools.laptop = 1; const c3 = G.addClient(h, 'darkweb'); if (c3) { Object.assign(c3, { tier: 'user', qty: 1, items: ['weed'], item: 'weed', cop: false }); const w0 = h.prod.weed; assert(G.deliver(h, h.clients.indexOf(c3)) && h.prod.weed < w0 && !h.task, 'shipped'); }
   // texts come about twice as often as before
-  assert(G.CLIENTS.tiers.user.returnMs[1] === 24 * G.HOUR && G.CLIENTS.walkInMs === 3 * G.HOUR);
+  assert(G.CLIENTS.tiers.user.returnMs[1] === 48 * G.HOUR && G.CLIENTS.walkInMs === 6 * G.HOUR);
   Math.random = R; console.log('ok delivery');
 }
 { // cities: rent elsewhere, fly there (hours + ticket), each city keeps its own clients, plug and heat
@@ -913,4 +913,21 @@ console.log('ok flights');
   assert(!G.runStops(s2, 'docks', undefined, true).length, 'runners skip red flags');
   assert(!G.startRun(s2, 'docks', undefined, []), 'empty pick: no run');
   console.log('ok run planner');
+}
+{ // suppliers: monthly stock, refill, tiers with minimums, introductions
+  const s = G.newState(); s.cash = 1e6; s.rep = 50; G.tick(s, 1000);
+  const cap = G.stockCap(s, 'xanax'); assert(cap > 300 && cap < 1000, 'street plug: a few hundred bars a month');
+  assert(G.plugOrder(s, 'xanax', cap - 10)); const left = G.stockLeft(s, 'xanax'); assert.strictEqual(left, G.stockCap(s, 'xanax') - (cap - 10), 'trust grew the cap a little');
+  assert(!G.plugOrder(s, 'xanax', left + 50) && new RegExp(`only get you ${left} more`).test(s.plug.msgs[s.plug.msgs.length - 1].text), 'says how many are left');
+  s.plug.trust = 100; s.plug.stock.xanax = G.stockCap(s, 'xanax'); assert(!G.plugOrder(s, 'xanax', 1) && /tapped/.test(s.plug.msgs[s.plug.msgs.length - 1].text), 'bought out');
+  assert(G.plugOrder(s, 'seeds', 10), 'seeds are not limited');
+  G.tick(s, 31 * 24 * G.HOUR); assert(G.stockLeft(s, 'xanax') > 0, 'refills after a month');
+  s.rep = 72; G.tick(s, 1000); assert.strictEqual(s.plug.intro, 1, 'offered an intro at REP 70');
+  const old = s.plug.name, before = G.plugCost(s, 'xanax', 100);
+  assert(G.takeIntro(s, true)); assert(s.plug.name !== old && s.plug.tier === 1, 'a new contact');
+  assert(G.plugCost(s, 'xanax', 100) < before, 'cheaper'); assert(G.stockCap(s, 'xanax') > cap * 2, 'more stock');
+  assert(!G.plugOrder(s, 'xanax', 20) && /minimum/.test(s.plug.msgs[s.plug.msgs.length - 1].text), 'minimum order'); assert(G.plugOrder(s, 'xanax', 150));
+  const t = G.newState(); t.rep = 72; G.tick(t, 1000); assert(G.takeIntro(t, false) && !t.plug.intro && t.plug.tier === 0, 'said no'); G.tick(t, 2 * 24 * G.HOUR); assert(!t.plug.intro, 'waits a week'); G.tick(t, 6 * 24 * G.HOUR); assert.strictEqual(t.plug.intro, 1, 'asks again');
+  const o = G.newState(); o.v = 40; delete o.plug.tier; delete o.plug.stock; G.migrate(o); assert(o.plug.tier === 0 && o.plug.stock && o.plug.restockAt > 0, 'old saves get a street plug');
+  console.log('ok suppliers');
 }

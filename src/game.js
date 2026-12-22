@@ -1,6 +1,6 @@
 // Game logic (no DOM here, so it can be tested in Node).
 (function (root) {
-  const VERSION = 40; // older saves are migrated, not wiped (see migrate)
+  const VERSION = 41; // older saves are migrated, not wiped (see migrate)
   // Everything runs on the real clock (no in-game days).
   const MIN = 60000, HOUR = 60 * MIN;
   const MARKET_MS = 10 * MIN;            // prices, demand and story events refresh this often
@@ -551,20 +551,20 @@
     // What kind of buyer someone is never changes: a user stays a user. Bigger fish only show up as your
     // REP grows (and where they hang out). qty = grams per order (3.5 eighth, 28 ounce, 112 QP, 454 pound);
     // returnMs = how long until they text again; patienceMs = how long a request waits for you.
-    // Real-clock buying habits: a user re-ups every 12 h to 2 days, a regular every 2-5 days, dealers and
-    // wholesale buyers every week or two. Patience = how long they wait for an answer to a text.
+    // Real-clock buying habits (owner's 'halfway' pacing): a light user re-ups every 12 h to 2 days, a heavy user every 2-5 days,
+    // dealers every 5-10 days, wholesale every 10-20. Patience = how long they wait for an answer to a text.
     tiers: {
-      user:      { name: 'Light user',      qty: [1, 2, 3.5],    returnMs: [6 * 3600000, 24 * 3600000],      patienceMs: 6 * 3600000, cop: 1 },
-      regular:   { name: 'Heavy user',   qty: [3.5, 7, 14],   returnMs: [24 * 3600000, 2.5 * 24 * 3600000],   patienceMs: 9 * 3600000, cop: 1 },
-      dealer:    { name: 'Dealer',    qty: [28, 56, 112],  returnMs: [2.5 * 24 * 3600000, 5 * 24 * 3600000],  patienceMs: 16 * 3600000, cop: 1.5 },
-      wholesale: { name: 'Wholesale', qty: [227, 454],     returnMs: [5 * 24 * 3600000, 10 * 24 * 3600000], patienceMs: 24 * 3600000, cop: 2 },
+      user:      { name: 'Light user',      qty: [1, 2, 3.5],    returnMs: [12 * 3600000, 48 * 3600000],      patienceMs: 6 * 3600000, cop: 1 },
+      regular:   { name: 'Heavy user',   qty: [3.5, 7, 14],   returnMs: [2 * 24 * 3600000, 5 * 24 * 3600000],   patienceMs: 9 * 3600000, cop: 1 },
+      dealer:    { name: 'Dealer',    qty: [28, 56, 112],  returnMs: [5 * 24 * 3600000, 10 * 24 * 3600000],  patienceMs: 16 * 3600000, cop: 1.5 },
+      wholesale: { name: 'Wholesale', qty: [227, 454],     returnMs: [10 * 24 * 3600000, 20 * 24 * 3600000], patienceMs: 24 * 3600000, cop: 2 },
     },
     // How likely each kind is, by district (multiplies the REP-based odds).
     tierBias: { docks: { user: 1.5, dealer: 0.5, wholesale: 0 }, downtown: {}, uptown: { regular: 1.5 }, darkweb: { user: 0.2, dealer: 2, wholesale: 2 } },
     maxMisses: 3,             // ignore this many requests in a row and they find another dealer
-    fewClients: 8, fewWalkInMs: 1.25 * 3600000, // until you have this many (not counting big buyers), someone new shows up at least this often
-    walkInMs: 3 * 3600000,    // a new client finds you about this often (sooner with high REP)
-    referral: 0.3,            // chance a happy client (good product) brings a friend: word of mouth is how you grow
+    fewClients: 8, fewWalkInMs: 2.5 * 3600000, // until you have this many (not counting big buyers), someone new shows up at least this often
+    walkInMs: 6 * 3600000,    // a new client finds you about this often (sooner with high REP)
+    referral: 0.2,            // chance a happy client (good product) brings a friend: word of mouth is how you grow
     nickChance: 0.35,         // share of people who go by a street nickname
     // Real people: a first and last name (unique for good: once someone is gone, that name never comes
     // back) plus the street nickname you know them by. Each person is a man or a woman (sex: 'm' / 'f') with a
@@ -658,7 +658,6 @@
   // unit (x district demand; real US street prices: about $8–12 an Adderall, $5–7 a Xanax bar, $15–22 a molly, $8–11 a tab, $10–15 a gram of weed; richer areas pay 20–50% more, not double). qty = units per order by kind of buyer. bias = how popular it is per district. cop = how much
   // police attention its buyers draw (multiplies the undercover share).
   const PACKS = [[10, 1], [50, 0.9], [100, 0.8], [500, 0.7]]; // [units, price multiplier]: bulk is cheaper
-  const PLUG_MAX = 1000; // biggest single order
   const PLUG_MS = [2 * 3600000, 4 * 3600000];                  // delivery time
   const PLUG = {
     adderall: { name: 'Adderall', rep: 60, unit: 'pill', cost: 4, price: 8, cop: 0.8, desc: 'Prescription stimulant. Students call it a study drug.',
@@ -851,7 +850,7 @@
   const mkt = (s, r) => (s.market || {})[r];
   const streetMult = (s, r) => mkt(s, r) ? MARKET.street[mkt(s, r).kind] : 1;
   const plugMkt = (s, r) => PLUG[r] && mkt(s, r) ? MARKET.plug[mkt(s, r).kind] : 1;
-  const plugMaxFor = (s, r) => SEEDS[r] ? SEEDS[r].max : mkt(s, r) && mkt(s, r).kind === 'drought' ? MARKET.droughtMax : PLUG_MAX;
+  const plugMaxFor = (s, r) => SEEDS[r] ? SEEDS[r].max : Math.min(mkt(s, r) && mkt(s, r).kind === 'drought' ? MARKET.droughtMax : supTier(s).max, stockLeft(s, r));
   function marketClock(s, ms) {
     s.market = s.market || {};
     for (const r in s.market) {
@@ -880,14 +879,54 @@
   const packMult = (n) => (PACKS.slice().reverse().find(([u]) => n >= u) || PACKS[0])[1];
   // How the plug feels about you (trust 0-100). Steady orders and paying back on time build it; wasting their
   // time, going quiet for weeks and owing money late wear it down. It sets your price and whether they'll front.
+  // Suppliers: your plug only gets so much a month (STOCK, units per product, times the tier and your trust).
+  // Buy it out and you wait for the refill. At REP milestones they put you on with bigger people (TIERS):
+  // more stock and cheaper, but a minimum order. Seeds and supplies aren't limited.
+  const STOCK = { xanax: 600, lsd: 400, adderall: 500, mdma: 300 }, RESTOCK_MS = 30 * 24 * HOUR;
+  const TIERS = [
+    { name: 'Street plug', rep: 0, stock: 1, price: 1, min: 1, max: 1000 },
+    { name: 'Connect', rep: 70, stock: 3, price: 0.85, min: 100, max: 3000 },
+    { name: 'Source', rep: 85, stock: 8, price: 0.7, min: 500, max: 8000 },
+  ];
+  const supTier = (s) => TIERS[s.plug.tier || 0];
+  const stockCap = (s, r) => (STOCK[r] ? Math.round(STOCK[r] * supTier(s).stock * (0.6 + plugTrust(s) / 100) / 10) * 10 : Infinity);
+  const stockLeft = (s, r) => (STOCK[r] ? Math.max(0, stockCap(s, r) - ((s.plug.stock || {})[r] || 0)) : Infinity);
+  function restockClock(s) {
+    const P = s.plug; if (!P.restockAt) P.restockAt = (s.now || Date.now()) + RESTOCK_MS;
+    if ((s.now || Date.now()) < P.restockAt) return;
+    const was = Object.keys(P.stock || {}).filter((r) => STOCK[r] && stockLeft(s, r) <= 0 && plugHas(s, r));
+    P.stock = {}; P.restockAt = (s.now || Date.now()) + RESTOCK_MS;
+    if (was.length) plugSays(s, `re-upped. got ${was.map((r) => SLANG[r]).join(' and ')} again`);
+  }
+  // Moving up: at the next tier's REP, the plug offers to put you on with their people.
+  function tierClock(s) {
+    const P = s.plug, nx = TIERS[(P.tier || 0) + 1];
+    if (!nx || s.rep < nx.rep || P.intro || !P.name) return;
+    P.intro = (P.tier || 0) + 1;
+    plugSays(s, P.intro === 1 ? "you're moving more than I can keep up with. I can put you on with my people. bigger orders only" : "my people say you're ready for the real source. big numbers only. want the intro?");
+    say(s, `Your plug offered to introduce you to a bigger supplier (${nx.name}). Answer in their chat.`, 'sale');
+  }
+  // yes: a new contact takes over (more stock, better prices, a minimum order); your old plug is gone. no: they ask again in a week.
+  function takeIntro(s, yes) {
+    const P = s.plug, k = P.intro;
+    if (!k) return false;
+    if (!yes) { P.intro = 0; plugMsg(s, true, "not yet. I'm good with you"); plugSays(s, 'aight. offer stands'); P.introAt = (s.now || Date.now()) + 7 * 24 * HOUR; return true; }
+    if (P.debt) { plugSays(s, `pay me my ${cash(P.debt.amount)} first`); return false; }
+    plugMsg(s, true, 'yeah. put me on');
+    const old = P.name, orders = P.orders;
+    newPlug(s); Object.assign(P, { tier: k, intro: 0, orders, stock: {}, restockAt: (s.now || Date.now()) + RESTOCK_MS });
+    plugSays(s, `${old.split(' ')[0]} said you're solid. I move weight: ${TIERS[k].min}+ a drop, better prices`);
+    say(s, `${old} put you on with ${P.name}, a ${TIERS[k].name.toLowerCase()}: about ${TIERS[k].stock}× the stock, ${Math.round((1 - TIERS[k].price) * 100)}% cheaper, ${TIERS[k].min}+ per order.`, 'sale');
+    return true;
+  }
   const PLUG_REL = { start: 25, frontAt: 50, frontPerTrust: 20, dueMs: 3 * 24 * HOUR, idleMs: 14 * 24 * HOUR, cutDays: 7 };
   const plugTrust = (s) => s.plug.trust == null ? PLUG_REL.start : s.plug.trust;
   function trustBy(s, d) { s.plug.trust = Math.max(0, Math.min(100, plugTrust(s) + d)); }
   function plugMood(s) { const t = plugTrust(s); return t < 15 ? 'Cold' : t < 40 ? 'New' : t < 70 ? 'Solid' : 'Tight'; }
   // Cold: they charge you more. Solid and up: a little off, up to 10% at full trust.
   function plugMult(s) { const t = plugTrust(s); return t < 15 ? 1.15 : 1 - 0.1 * Math.max(0, (t - 40) / 60); }
-  const plugUnit = (s, r) => c2(s.plug.prices[r] * plugMult(s) * plugMkt(s, r));
-  function plugCost(s, r, n) { return c2(s.plug.prices[r] * plugMult(s) * plugMkt(s, r) * n * packMult(n)); }
+  const plugUnit = (s, r) => c2(s.plug.prices[r] * plugMult(s) * plugMkt(s, r) * (PLUG[r] ? supTier(s).price : 1));
+  function plugCost(s, r, n) { return c2(s.plug.prices[r] * plugMult(s) * plugMkt(s, r) * (PLUG[r] ? supTier(s).price : 1) * n * packMult(n)); }
   const frontMax = (s) => plugTrust(s) >= PLUG_REL.frontAt ? plugTrust(s) * PLUG_REL.frontPerTrust : 0;
   function canFront(s, cost) { return !s.plug.debt && !s.plug.cut && cost <= frontMax(s); }
   // Your plug is a contact you text. One plug at a time; if this one ever gets burned, you'd need a new
@@ -912,17 +951,19 @@
       plugMsg(s, true, pick(['any deals?', 'better price if I get more?', 'what if I buy bulk', 'can you do better on price?', 'what about a discount for volume', 'got a deal for a regular?']));
       const off = PACKS.slice(1).map(([n, m]) => `${n}+ ${Math.round((1 - m) * 100)}% off`).join(', ');
       const t = plugTrust(s);
-      plugSays(s, `${off}. ${PLUG_MAX.toLocaleString('en-US')} max a drop`);
+      plugSays(s, `${off}. ${supTier(s).max.toLocaleString('en-US')} max a drop${supTier(s).min > 1 ? `, ${supTier(s).min} minimum` : ''}`);
       plugSays(s, t < 15 ? "honestly you ain't been good to me. prices are what they are" : t < 40 ? 'keep it steady and I look after you' : t < PLUG_REL.frontAt ? "you're good people. keep it up and I'll front you sometimes" : `you're good with me. I can front you up to ${cash(frontMax(s))} if you're ever short`);
     } else return false;
     return true;
   }
   function plugOrder(s, r, n) {
-    if (!(PLUG[r] || SEEDS[r]) || !Number.isInteger(n) || n < 1 || n > PLUG_MAX) return false;
+    if (!(PLUG[r] || SEEDS[r]) || !Number.isInteger(n) || n < 1 || n > TIERS[TIERS.length - 1].max) return false;
     const cost = plugCost(s, r, n);
     plugMsg(s, true, pick([`need ${n} ${SLANG[r]}`, `can you do ${n} ${SLANG[r]}?`, `${n} ${SLANG[r]}`, `${n} ${SLANG[r]} when you can`, `looking for ${n} ${SLANG[r]}`, `put me down for ${n} ${SLANG[r]}`]));
     if (!plugHas(s, r)) { plugSays(s, `can't get you ${SLANG[r]}. not yet`); return false; }
-    if (n > plugMaxFor(s, r)) { plugSays(s, `can't do that many. ${plugMaxFor(s, r)} max${mkt(s, r) ? ' right now' : ''}`); return false; }
+    if (PLUG[r] && stockLeft(s, r) <= 0) { plugSays(s, `I'm tapped on ${SLANG[r]}. re-up in ${Math.max(1, Math.ceil((s.plug.restockAt - (s.now || Date.now())) / (24 * HOUR)))} days`); return false; }
+    if (PLUG[r] && n < supTier(s).min && stockLeft(s, r) >= supTier(s).min) { plugSays(s, `I don't do small. ${supTier(s).min} minimum`); return false; }
+    if (n > plugMaxFor(s, r)) { plugSays(s, n > stockLeft(s, r) ? `can only get you ${plugMaxFor(s, r)} more ${SLANG[r]} this month` : `can't do that many. ${plugMaxFor(s, r)} max${mkt(s, r) ? ' right now' : ''}`); return false; }
     if (s.plug.cut) { plugSays(s, `nah. not till I get my ${cash(s.plug.debt.amount)}`); return false; }
     s.plug.front = null;
     if (s.cash < cost) {
@@ -938,6 +979,7 @@
   function dispatch(s, r, n, cost) {
     const eta = rnd(...PLUG_MS);
     s.plug.orders.push({ item: r, qty: n, eta });
+    if (STOCK[r]) { s.plug.stock = s.plug.stock || {}; s.plug.stock[r] = (s.plug.stock[r] || 0) + n; }
     if (PLUG[r] && !s.plug.seen[r] && !selling(s, r)) { s.menu[r] = true; say(s, `You're now selling ${PLUG[r].name} (turn it off in Messages).`, 'client'); } // first order: let people know
     s.plug.seen[r] = Math.max(s.plug.seen[r] || 0, n); // your biggest order of it (unlocks bulk)
     trustBy(s, 2 + Math.min(6, cost / 250)); s.plug.idle = 0;
@@ -1110,7 +1152,7 @@
       demand: { weed: 1, cocaine: 1, meth: 1, adderall: 1, xanax: 1, mdma: 1, lsd: 1 },
       menu: { weed: true, adderall: false, xanax: false, mdma: false, lsd: false }, // what you're selling (clients only ask for these)
       buzz: 0, // recent sales: word of mouth (fades over a few days)
-      plug: { trust: PLUG_REL.start, idle: 0, debt: null, cut: false, front: null, orders: [], seen: {}, prices: { adderall: PLUG.adderall.cost, xanax: PLUG.xanax.cost, mdma: PLUG.mdma.cost, lsd: PLUG.lsd.cost, seeds: SEEDS.seeds.cost, pseeds: SEEDS.pseeds.cost, booster: SEEDS.booster.cost, pbase: SEEDS.pbase.cost } }, // orders: [{ item, qty, eta }]; seen = biggest order per item
+      plug: { tier: 0, stock: {}, restockAt: 0, intro: 0, trust: PLUG_REL.start, idle: 0, debt: null, cut: false, front: null, orders: [], seen: {}, prices: { adderall: PLUG.adderall.cost, xanax: PLUG.xanax.cost, mdma: PLUG.mdma.cost, lsd: PLUG.lsd.cost, seeds: SEEDS.seeds.cost, pseeds: SEEDS.pseeds.cost, booster: SEEDS.booster.cost, pbase: SEEDS.pbase.cost } }, // orders: [{ item, qty, eta }]; seen = biggest order per item
       job: null, // { recipe, remaining }
       up: { speed: 0, batch: 0, lawyer: 0, stash: 0, drip: 0 }, lawyerDue: 0,
       pots: [], tools: Object.fromEntries(Object.keys(TOOLS).map((k) => [k, 0])),
@@ -1309,6 +1351,11 @@
     if (s.v === 39) { // the plug's menu opens cheapest first now: Xanax from the start (anything you'd unlocked stays unlocked)
       s.unlocked = Object.assign(s.unlocked || {}, { xanax: true });
       s.v = 40;
+    }
+    if (s.v === 40) { // suppliers: monthly stock and tiers (every city's plug starts as a street plug with a fresh month)
+      const fix = (P) => { if (P) { P.tier = P.tier || 0; P.stock = P.stock || {}; P.restockAt = P.restockAt || (s.now || Date.now()) + RESTOCK_MS; P.intro = P.intro || 0; } };
+      fix(s.plug); for (const c in s.cities || {}) fix(s.cities[c].plug);
+      s.v = 41;
     }
     // Repair: anything a save is missing (a crash mid-write, a field we forgot to migrate) comes from a fresh game.
     if (s.v === VERSION) {
@@ -2288,7 +2335,7 @@
     settleEvictions(s);
     plugClock(s, ms);
     marketClock(s, ms);
-    unlockClock(s);
+    unlockClock(s); restockClock(s); if (!(s.plug.introAt > (s.now || 0))) tierClock(s);
     for (const r in PLUG) if (s.prod[r] % 1) s.prod[r] = Math.floor(s.prod[r] + 1e-6); // pills and tabs come whole
     heatClock(s, ms);
     caseClock(s, ms, offline);
@@ -2354,7 +2401,7 @@
     s.lastSeen = now; s.now = now;
   }
 
-  const api = { runnerCut, setClosed, RUN, runStops, runCands, runMs, runBlock, startRun, stopsOf, unread, markRead, markAllRead, unreadCount, THANKS, RIDES, FOOT, VEHICLES, GAS, CITY_MPH, carMonth, carResale, carOk, carFor, tripMiles, gasCost, tripPlan, setOff, buyCarBlock, buyCar, assignCar, sellCar, carClock, ride, BANK, depositRisk, deposited, STOCK_KEYS, withStock, cityStock, funds, payFrom, deposit, withdraw, CARRY, carryCap, seizeChance, findChance, CITIES, CITY_KEYS, city, cityOpen, districtName, miles, travelMs, ticket, enterCity, travelBlock, travel, tripMs, enRoute, deliverBlock, deliver, TAX_YEAR, propertyTax, WATER_DAY, waterPerDay, placePrice, buyBlock, buyListing, buyPlaceBlock, buyPlace, LAWYERS, lawyerBlock, hireLawyer, lawyerClock, packPlace, withPlace, allPlaces, placeCount, placeName, goBlock, goPlace, settleEvictions, PLACE_JOBS, awake, morning, textIn, HOURS, FILLERS, PRESS, PILL_LOOK, addStock, pressPlan, riskWord, pressBlock, startPress, recipeBatch, proven, sickness, fillerName, pro, sexFor, cancelTask, shiftPaySoFar, STASH_L, stashL, stashCap, stashUsed, stashRoom, canStash, stashPut, stashTake, stashFit, SEEDS, MARKET, plugHas, unlockAt, unlockClock, grade, goods, streetMult, plugMkt, plugMaxFor, marketEvent, marketClock, plugClock, PLUG_REL, plugTrust, plugMood, plugMult, plugUnit, canFront, frontMax, takeFront, payPlug, nextText, awaySummary, upcoming, shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, PLUG_MAX, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, bigMax, slotsUsed, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, bust, BUST, CASE, caseClock, caseLevel, lieLow, copChance, cutOff, clientName, refreshListings, cityListings, moveBlock, moveTo, clientMax, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
+  const api = { TIERS, STOCK, stockCap, stockLeft, takeIntro, supTier, runnerCut, setClosed, RUN, runStops, runCands, runMs, runBlock, startRun, stopsOf, unread, markRead, markAllRead, unreadCount, THANKS, RIDES, FOOT, VEHICLES, GAS, CITY_MPH, carMonth, carResale, carOk, carFor, tripMiles, gasCost, tripPlan, setOff, buyCarBlock, buyCar, assignCar, sellCar, carClock, ride, BANK, depositRisk, deposited, STOCK_KEYS, withStock, cityStock, funds, payFrom, deposit, withdraw, CARRY, carryCap, seizeChance, findChance, CITIES, CITY_KEYS, city, cityOpen, districtName, miles, travelMs, ticket, enterCity, travelBlock, travel, tripMs, enRoute, deliverBlock, deliver, TAX_YEAR, propertyTax, WATER_DAY, waterPerDay, placePrice, buyBlock, buyListing, buyPlaceBlock, buyPlace, LAWYERS, lawyerBlock, hireLawyer, lawyerClock, packPlace, withPlace, allPlaces, placeCount, placeName, goBlock, goPlace, settleEvictions, PLACE_JOBS, awake, morning, textIn, HOURS, FILLERS, PRESS, PILL_LOOK, addStock, pressPlan, riskWord, pressBlock, startPress, recipeBatch, proven, sickness, fillerName, pro, sexFor, cancelTask, shiftPaySoFar, STASH_L, stashL, stashCap, stashUsed, stashRoom, canStash, stashPut, stashTake, stashFit, SEEDS, MARKET, plugHas, unlockAt, unlockClock, grade, goods, streetMult, plugMkt, plugMaxFor, marketEvent, marketClock, plugClock, PLUG_REL, plugTrust, plugMood, plugMult, plugUnit, canFront, frontMax, takeFront, payPlug, nextText, awaySummary, upcoming, shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, bigMax, slotsUsed, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, bust, BUST, CASE, caseClock, caseLevel, lieLow, copChance, cutOff, clientName, refreshListings, cityListings, moveBlock, moveTo, clientMax, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
     sell, bustChance, productPrice, buyUpgrade, tick, catchUp, batchSize, jobTime, unlocked };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);

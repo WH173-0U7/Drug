@@ -137,7 +137,7 @@
   const qin = {};
   function qtyLabel(key, n) {
     const [kind, a, b] = key.split(':'), ok = Number.isFinite(n) && n > 0;
-    if (kind === 'plug') { const c = ok && Number.isInteger(n) && n <= G.PLUG_MAX ? G.plugCost(s, a, n) : 0; return [c ? `Order<small>${money(c)}</small>` : 'Order', !!c && s.cash >= c]; }
+    if (kind === 'plug') { const c = ok && Number.isInteger(n) && n <= G.plugMaxFor(s, a) ? G.plugCost(s, a, n) : 0; return [c ? `Order<small>${money(c)}</small>` : 'Order', !!c && s.cash >= c]; }
     if (kind === 'buy') { const c = ok && Number.isInteger(n) ? s.prices[a] * n : 0; return [c ? `Buy<small>${money(c)}</small>` : 'Buy', !!c && s.cash >= c]; }
     if (kind === 'shift') { const k = s.workers.findIndex((w) => w.name === b), h = n; const c = ok && Number.isInteger(h) ? G.shiftCost(s, k, h) : 0; return [c ? `${s.workers[k] && s.workers[k].shift > 0 ? 'Add' : 'Book'} ${h} h<small>${money(c)}</small>` : 'Book', !!c && G.canBook(s, k, h)]; }
     if (kind === 'stashin') return ['Stash', G.canStash(s, qin.stashr, n)];
@@ -190,20 +190,21 @@
     const goodsList = [...Object.keys(G.PLUG), ...Object.keys(G.SEEDS)].filter((r) => G.plugHas(s, r));
     if (!goodsList.includes(qin.plugr)) qin.plugr = goodsList[0];
     const have = (r) => (G.SEEDS[r] ? s.ing[r] : s.prod[r]) || 0, nm = (r) => (G.PLUG[r] || G.SEEDS[r]).name, tr = Math.round(G.plugTrust(s));
-    const unitOf = (r) => (G.PLUG[r] ? G.PLUG[r].unit : 'seed');
-    const menu = goodsList.map((r) => { const m = (s.market || {})[r]; return `<button class="pm ${qin.plugr === r ? 'on' : ''}" data-plugpick="${r}"><b>${nm(r)}</b><span>${money(G.plugCost(s, r, 1))}<small>/${unitOf(r)}</small>${m ? ` <em class="mk ${m.kind}">${m.kind === 'drought' ? '↑' : '↓'}</em>` : ''}</span><small>you have ${have(r)}</small></button>`; }).join('');
+    const unitOf = (r) => (G.PLUG[r] ? G.PLUG[r].unit : G.SEEDS[r] && G.SEEDS[r].filler ? 'unit' : 'seed');
+    const menu = goodsList.map((r) => { const m = (s.market || {})[r]; return `<button class="pm ${qin.plugr === r ? 'on' : ''}" data-plugpick="${r}"><b>${nm(r)}</b><span>${money(G.plugCost(s, r, 1))}<small>/${unitOf(r)}</small>${m ? ` <em class="mk ${m.kind}">${m.kind === 'drought' ? '↑' : '↓'}</em>` : ''}</span><small>${G.STOCK[r] ? (G.stockLeft(s, r) > 0 ? `${G.stockLeft(s, r)} left this month` : '<b class="out">out till refill</b>') : `you have ${have(r)}`}</small></button>`; }).join('');
     const locked = Object.keys(G.PLUG).filter((r) => !G.plugHas(s, r)).map((r) => `${G.PLUG[r].name} at REP ${G.PLUG[r].rep}`);
-    const card = `<div class="plugcard"><div class="pcrow"><div class="pctrust"><span>Trust</span><div class="tbar"><i style="width:${tr}%"></i></div><b>${tr}</b></div><span class="mood m-${G.plugMood(s).toLowerCase()}">${G.plugMood(s)}</span></div>
+    const card = `<div class="plugcard"><div class="pctier"><b>${G.supTier(s).name}</b><span>${G.supTier(s).min > 1 ? `${G.supTier(s).min}+ per order · ` : ''}refills in ${Math.max(1, Math.ceil((P.restockAt - s.now) / (24 * G.HOUR)))} days</span></div><div class="pcrow"><div class="pctrust"><span>Trust</span><div class="tbar"><i style="width:${tr}%"></i></div><b>${tr}</b></div><span class="mood m-${G.plugMood(s).toLowerCase()}">${G.plugMood(s)}</span></div>
       <div class="pmenu">${menu}</div>${locked.length ? `<span class="sub pclock">🔒 ${locked.join(' · ')}</span>` : ''}</div>`;
     h += fold('plug:card', "Today's menu", card, true, `<span>${goodsList.length} items · trust ${tr}</span>`);
     h += threadHtml(P.msgs, PLUG_CHAT);
     const acts = [];
     P.orders.forEach((o, k) => acts.push(`<span class="due">📦 ${G.goods(o.item, o.qty)} · <span data-live="plug:${k}"></span></span>`));
+    if (P.intro) acts.push(`<div class="intro-offer"><span>🤝 Meet a ${G.TIERS[P.intro].name.toLowerCase()}: ~${G.TIERS[P.intro].stock}× stock, ${Math.round((1 - G.TIERS[P.intro].price) * 100)}% cheaper, ${G.TIERS[P.intro].min}+ per order. ${P.name.split(' ')[0]} is out of the picture after.</span><div class="btns">${btn('data-intro="1"', 'Put me on')}${btn('data-intro="0"', 'Not yet', true, 'ghost')}</div></div>`);
     if (P.front) acts.push(`<div class="btns">${btn('data-front="1"', `Take the front · owe ${money(P.front.cost)}`)}${btn('data-front="0"', 'Nah', true, 'ghost')}</div>`);
     if (P.debt) acts.push(`<span class="due ${P.debt.due <= 0 ? 'late' : ''}">💸 You owe ${money(P.debt.amount)} · ${P.cut ? "cut off till it's paid" : P.debt.due > 0 ? 'due in <span data-live="plugdebt"></span>' : 'late'}</span>`,
       btn('data-payplug="1"', s.cash >= P.debt.amount ? `Pay back ${money(P.debt.amount)}` : `Pay ${money(s.cash)} of it`, s.cash > 0));
     acts.push(`<div class="chips quick">${btn('data-plugask="menu"', 'What you got?', true, 'ghost sm')}${btn('data-plugask="deals"', 'Any deals?', true, 'ghost sm')}</div>`);
-    acts.push(`<div class="qtyrow offer"><select data-q="plugr">${goodsList.map((r) => `<option value="${r}" ${qin.plugr === r ? 'selected' : ''}>${nm(r)} (${have(r)})</option>`).join('')}</select>${qtyRow('plugo', 10, 1, G.plugMaxFor(s, qin.plugr), 1)}</div>`);
+    acts.push(`<div class="qtyrow offer"><select data-q="plugr">${goodsList.map((r) => `<option value="${r}" ${qin.plugr === r ? 'selected' : ''}>${nm(r)} (${have(r)})</option>`).join('')}</select>${qtyRow('plugo', G.PLUG[qin.plugr] ? Math.max(10, G.supTier(s).min) : 10, 1, G.plugMaxFor(s, qin.plugr), 1)}</div>`);
     return h + `<div class="actions">${acts.join('')}</div>`;
   }
   function chatView(c, k) {
@@ -1288,6 +1289,7 @@
     const bk = e.target.closest('[data-bank]'); if (bk) { const n = +qin.bankn; if (bk.dataset.bank === 'in') G.deposit(s, Math.min(n, s.cash)); else G.withdraw(s, Math.min(n, s.bank || 0)); render(); save(); return; }
     const lw = e.target.closest('[data-lawyer]'); if (lw) { G.hireLawyer(s, +qin.lawyer); render(); save(); return; }
     const rs = e.target.closest('[data-rsel]'); if (rs && plan) { const n = rs.dataset.rsel; plan.sel = plan.sel.includes(n) ? plan.sel.filter((x) => x !== n) : [...plan.sel, n]; render(); return; }
+    const io = e.target.closest('[data-intro]'); if (io) { G.takeIntro(s, io.dataset.intro === '1'); render(); save(); return; }
     const pp = e.target.closest('[data-plugpick]'); if (pp) { qin.plugr = pp.dataset.plugpick; render(); return; }
     if (e.target.closest('[data-plan]')) { plan = null; render(); return; }
     if (e.target.closest('[data-rungo]') && plan) { const k = s.clients.findIndex((c) => c.name === plan.first); if (G.startRun(s, plan.d, k >= 0 && plan.sel.includes(plan.first) ? k : undefined, plan.sel)) plan = null; render(); save(); return; }

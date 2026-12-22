@@ -51,6 +51,8 @@ Hidden for now: **Store** (cutting), only useful for cocaine/meth.
 | Meth | 2 Lab Supplies, 2 Precursors | 22s | $300 | **locked for now** |
 
 ### The plug (pinned in Messages)
+**Supply limits and tiers (build 111, save v41):** each plug gets a monthly amount per drug (`STOCK`: Xanax 600, LSD 400, Adderall 500, MDMA 300 units, × tier × (0.6 + trust/100)); orders count against it (`plug.stock`), and it refills every 30 days (`restockAt`, `restockClock`). Seeds and fillers aren't limited. `TIERS`: Street plug → Connect (REP 70: 3× stock, 15% off, 100 min, 3,000 max a drop) → Source (REP 85: 8×, 30% off, 500 min, 8,000 max). At the next tier's REP the plug offers an intro (`plug.intro`, `tierClock`); `takeIntro(s, yes)` swaps in a new contact (orders in transit carry over; debt must be paid first); no = asked again in 7 days. No heat from any of it.
+
 A supplier you text: a named contact with their own number (names are retired like everyone else's). The thread works like texting: **What you got?** (they reply with today's price per unit) and **Any deals?** (they reply with the bulk discounts: 10% off 50+, 20% off 100+, 30% off 500+, 1,000 max a drop). To order, pick the product, type how many and tap Send; they reply with the total, or tell you you're short. You pay up front and it's dropped off 2–4 real hours later (works while the app is closed; they text when it's dropped). Plug prices drift a little over time. Your first order of a product puts it on what you're selling (you can turn it off in Chats). Pills carry a bit less cop risk than weed for Adderall (0.8×); MDMA (1.3×) and LSD (1.2×) carry more. Settings live in `PLUG` / `PACKS` in `src/game.js`. Only one plug at a time; `newPlug()` makes a fresh one (name, number, empty thread), ready for a future "your plug got burned, find a new one" feature.
 
 **What the plug sells grows with your REP, cheapest on the street first (owner's request):** Xanax and regular seeds from the start; LSD at REP 55, premium seeds at 58, Adderall at 60, MDMA at 65 (`PLUG[r].rep`, `SEEDS[r].rep`). Once reached it stays unlocked (`s.unlocked`), and the plug texts you. Locked items can't be ordered or put on your selling menu.
@@ -308,7 +310,7 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 - The game was renamed from "Back Room" to Burner in build 31. Internal ids keep the old name on purpose: the app id `com.backroom.game` and signing key (so the new APK installs over the old one) and the save key `backroom-save` (so saves carry over).
 
 ## Status / where we left off
-- Current build: **110** (see `NOTES` in `src/version.js` for per-build changes).
+- Current build: **111** (see `NOTES` in `src/version.js` for per-build changes).
 - Tests pass (`node test.js`). Every feature is checked in headless Chromium at Nothing Phone 2 size (412×915) with touch: every app, grow room, clients, the ☰ menu and the update flow, no console errors.
 - The owner has the APK installed. It loads the GitHub Pages site and updates itself (menu / auto-update), so the APK only needs reinstalling for `android/` changes.
 - Not yet played start to finish in real time: the real-clock timings (7-day grow, clients every few days, monthly bills) need real playtesting.
