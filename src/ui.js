@@ -60,7 +60,7 @@
   // What your hands are doing (shown on every screen while busy).
   function busy() {
     if (!s.task) return '';
-    const k = s.task.kind, where = k === 'travel' ? 'to ' + G.CITIES[s.task.to].name : k === 'deliver' ? (s.clients.find((c) => c.name === s.task.client) ? G.who(s.clients.find((c) => c.name === s.task.client)) : 'a client') : k === 'scout' ? G.districtName(s, s.task.pot) : k === 'browse' ? 'your phone' : k === 'shift' ? 'your day job' : k === 'trim' ? 'drying rack' : k === 'press' ? 'pill press' : 'pot ' + (s.task.pot + 1);
+    const k = s.task.kind, where = k === 'travel' ? 'to ' + G.CITIES[s.task.to].name : k === 'deliver' ? (G.stopsOf(s.task).length > 1 ? `${G.stopsOf(s.task).length} stops` : s.clients.find((c) => c.name === s.task.client) ? G.who(s.clients.find((c) => c.name === s.task.client)) : 'a client') : k === 'scout' ? G.districtName(s, s.task.pot) : k === 'browse' ? 'your phone' : k === 'shift' ? 'your day job' : k === 'trim' ? 'drying rack' : k === 'press' ? 'pill press' : 'pot ' + (s.task.pot + 1);
     const stop = k === 'shift' ? `Leave early${G.shiftPaySoFar(s.task) ? ' · +' + money(G.shiftPaySoFar(s.task)) : ''}` : 'Cancel';
     return `<div class="busy"><div class="row"><span>${ICON[k]} ${G.ACTIONS[k].name} · ${where}</span><span class="fx"><span data-live="tasktime"></span>${btn('data-canceltask="1"', stop, true, 'ghost sm')}</span></div>
       <div class="bar thin"><i data-live="taskbar"></i></div></div>`;
@@ -148,7 +148,7 @@
   function chatView(c, k) {
     if (G.unread(c)) c.readAt = s.now; // opening it reads it
     const r = G.itemOf(c), have = s.prod[r] || 0, q = r === 'weed' ? Math.round(Math.min(c.qty, have) * 10) / 10 : Math.min(c.qty, Math.floor(have));
-    const rk = s.workers.findIndex((w) => w.task && w.task.kind === 'deliver' && w.task.client === c.name);
+    const rk = s.workers.findIndex((w) => w.task && w.task.kind === 'deliver' && G.stopsOf(w.task).includes(c.name));
     const trusted = (c.bought || 0) >= G.CREW.trustBuys, amt = (n) => (r === 'weed' ? G.grams(n) : n);
     let h = `<div class="chathead"><button class="back" data-chat="">‹</button>${avatar(c)}<div class="main"><b>${title(c)}</b><span class="sub">${c.saved ? c.phone + ' · ' : ''}<span class="tier t-${c.tier || 'user'}">${G.CLIENTS.tiers[c.tier || 'user'].name}</span> · ${G.districtName(s, c.d)}</span></div><button class="info ${infoOpen ? 'on' : ''}" data-info="1">i</button></div>`;
     // Profile: what you know about them.
@@ -164,7 +164,7 @@
     h += threadHtml(c.msgs);
     // What you can do.
     const full = G.fullOnly(c), short = q < c.qty, acts = [];
-    const mine = s.task && s.task.kind === 'deliver' && s.task.client === c.name, trip = G.tripMs(c, s), rideIcon = G.ride(s).icon;
+    const mine = s.task && s.task.kind === 'deliver' && G.stopsOf(s.task).includes(c.name), trip = G.tripMs(c, s), rideIcon = G.ride(s).icon;
     if (rk >= 0) acts.push(`<span class="crew">${G.ride(s, s.workers[rk].name).icon} ${s.workers[rk].name} is on the way · <span data-live="wtask:${rk}"></span></span>`);
     else if (mine) acts.push(`<span class="crew">${rideIcon} You're on the way · <span data-live="tasktime"></span></span>`);
     else if (c.want > 0 && q > 0 && s.low) acts.push(btn('data-goto="phone"', 'Lying low · no deals', false));
@@ -172,6 +172,8 @@
       const why = G.deliverBlock(s, k), how = trip ? `${rideIcon} ${Math.round(trip / 60000)} min` : '📦 ship';
       acts.push(full && short ? btn(`data-client="${k}"`, `Need ${amt(c.qty)} (have ${amt(q)})`, false)
         : btn(`data-client="${k}"`, why === 'Busy' ? `Busy · finish what you're doing` : `${trip ? 'Deliver' : 'Send'} ${short ? amt(q) : G.amount(r, c.qty)}<small>${money(G.orderPrice(s, c.d, q, r))} · ${how}</small>`, !why, 'big'));
+      const run = trip && !why ? G.runStops(s, c.d, k) : [];
+      if (run.length > 1) acts.push(btn(`data-run="${c.d}:${k}"`, `Run: ${run.length} stops<small>+${run.length - 1} waiting nearby · ${rideIcon} ${Math.round(G.runMs(s, c.d, run.length) / 60000)} min</small>`, true));
     }
     if (c.want > 0 && rk < 0 && !mine) {
       // Don't have it? Say so, or offer something else you've got (once per request).
@@ -550,10 +552,10 @@
       chatSel = '';
       if (!['chats', 'contacts'].includes(sub.msgs)) sub.msgs = 'chats';
       let h = seg('msgs', [['chats', `Chats${waiting ? ` <i class="badge">${waiting}</i>` : ''}`], ['contacts', 'Contacts']]);
-      const runnerFor = (name) => s.workers.findIndex((w) => w.task && w.task.kind === 'deliver' && w.task.client === name);
+      const runnerFor = (name) => s.workers.findIndex((w) => w.task && w.task.kind === 'deliver' && G.stopsOf(w.task).includes(name));
       h += '<div class="list">';
       if (sub.msgs === 'chats') {
-        h += `<div class="pad selling"><span class="sub">Selling: ${['weed', ...Object.keys(G.PLUG)].filter((r) => G.selling(s, r)).map((r) => (r === 'weed' ? 'Weed' : G.PLUG[r].name)).join(', ') || 'nothing'} · <a data-goto="stash">change</a></span>${waiting ? '<button class="chip" data-readall="1">✓ Mark all read</button>' : ''}</div></div><div class="list">`;
+        h += `<div class="pad selling"><span class="sub">Selling: ${['weed', ...Object.keys(G.PLUG)].filter((r) => G.selling(s, r)).map((r) => (r === 'weed' ? 'Weed' : G.PLUG[r].name)).join(', ') || 'nothing'} · <a data-goto="stash">change</a></span><span class="chips"><button class="chip ${s.closed ? 'on' : ''}" data-closed="1">${s.closed ? '🔒 No new clients' : '🟢 New clients'}</button>${waiting ? '<button class="chip" data-readall="1">✓ Read all</button>' : ''}</span></div></div><div class="list">`;
         const last = (c) => (c.msgs && c.msgs.length ? c.msgs[c.msgs.length - 1] : null);
         { const P = s.plug, m = last(P), o = P.orders.length;
           h += `<div class="chat pinned ${P.unread ? 'unread' : ''}" data-chat="${PLUG_CHAT}">${plugAvatar()}<div class="main"><b>${P.name} <em>Plug</em></b><span class="sub">${m ? (m.me ? 'You: ' : '') + m.text : ''}</span></div>${o ? `<span class="due">📦 <span data-live="plug:0"></span></span>` : `<span class="time">${m ? ago(m.t) : ''}</span>`}</div>`; }
@@ -562,7 +564,9 @@
         let sec = '';
         for (const [c, k] of rows) {
           const m = last(c), rk = runnerFor(c.name), now = c.want > 0 || rk >= 0 ? 'Waiting on you' : 'Earlier';
-          if (now !== sec) { sec = now; h += `<div class="sec">${now}</div>`; }
+          if (now !== sec) { sec = now; h += `<div class="sec">${now}</div>`;
+            if (now === 'Waiting on you') { const runs = Object.keys(G.DISTRICTS).filter((d) => !G.runBlock(s, d) && G.runStops(s, d).length > 1);
+              if (runs.length) h += `<div class="pad runs">${runs.map((d) => { const n = G.runStops(s, d).length; return btn(`data-run="${d}"`, `${G.ride(s).icon} Run · ${G.districtName(s, d)}<small>${n} stops · ${Math.round(G.runMs(s, d, n) / 60000)} min</small>`, true, 'sm'); }).join('')}</div>`; } }
           const right = rk >= 0 ? `<span class="crew">🚶 <span data-live="wtask:${rk}"></span></span>` : c.want > 0 ? `<span class="due"><span data-live="client:${k}"></span></span>` : `<span class="time">${m ? ago(m.t) : ''}</span>`;
           h += `<div class="chat ${G.unread(c) ? 'unread' : ''}" data-chat="${c.name}">${avatar(c)}<div class="main"><b>${title(c)} <i class="tt">${c.bought || c.met ? G.CLIENTS.tiers[c.tier || 'user'].name : 'New'}</i></b><span class="sub">${m ? (m.me ? 'You: ' : '') + m.text : ''}</span></div>${right}</div>`;
         }
@@ -590,7 +594,7 @@
     if (!s.workers.length) h += empty(`No crew yet. Saved contacts you trust (★, ${G.CREW.trustBuys}+ buys) can be hired from their chat.<br>Grower: ${money(R.grower.wagePerHour)}/h, does grow chores; book them for paid shifts. Runner: always on call, delivers to waiting clients for ${pc}% of each sale.`);
     s.workers.forEach((w, k) => {
       const runner = w.role === 'runner', cl = w.task && s.clients.find((c) => c.name === w.task.client);
-      const doing = w.task ? `${ICON[w.task.kind]} ${w.task.kind === 'deliver' ? 'Delivering to ' + (cl ? G.who(cl) : w.task.client) : G.ACTIONS[w.task.kind].name} · <span data-live="wtask:${k}"></span>` : runner ? (s.low ? 'Lying low with you' : 'Waiting for a client') : w.shift > 0 ? 'Waiting for work' : 'Off';
+      const doing = w.task ? `${ICON[w.task.kind]} ${w.task.kind === 'deliver' ? 'Delivering to ' + (cl ? G.who(cl) : w.task.client) + (G.stopsOf(w.task).length > 1 ? ` +${G.stopsOf(w.task).length - 1} more` : '') : G.ACTIONS[w.task.kind].name} · <span data-live="wtask:${k}"></span>` : runner ? (s.low ? 'Lying low with you' : 'Waiting for a client') : w.shift > 0 ? 'Waiting for work' : 'Off';
       const pay = runner ? `${Math.round(G.runnerCut(s, w) * 100)}% cut <em>${w.runs || 0} deliveries · earned ${money(w.earned || 0)}</em>` : `${money(R.grower.wagePerHour)}/h <em>${R.grower.desc}</em>`;
       const where = !runner && (s.others || []).length ? ` · ${G.placeName(G.allPlaces(s).find((P) => P.placeId === (w.at || s.placeId)) || s)}${w.shift > 0 ? '' : ' (books where you are)'}` : '';
       const body = `<div class="list"><div class="pad crewrow"><div class="row"><b>${pay}</b>${btn(`data-fire="${k}"`, fireSel === w.name ? 'Sure?' : 'Let go', true, fireSel === w.name ? 'danger' : 'ghost sm')}</div>
@@ -599,7 +603,7 @@
       h += '</div>' + fold(`crew:${w.name}`, `${w.name} · ${R[w.role].name}`, body, false, sum) + '<div class="list">';
     });
     if (s.workers.some((w) => w.role === 'grower')) h += '<p class="empty">Growers: type hours and book, paid up front. They finish the job in hand when the shift ends.</p>';
-    if (s.workers.some((w) => w.role === 'runner')) h += `<p class="empty">Runners take the client who's waiting longest and keep ${pc}% of each sale; you get the rest. They stop while you lie low.</p>`;
+    if (s.workers.some((w) => w.role === 'runner')) h += `<p class="empty">Runners take the client who's waiting longest (plus up to 2 more in the same neighborhood) and keep ${pc}% of each sale; you get the rest. They stop while you lie low.</p>`;
     return h + '</div>';
   }
   views.upgrades = function () {
@@ -664,8 +668,8 @@
         `<b>Sick clients</b> lose you REP and stay away much longer; rarely someone dies (big heat). Recipes track it: 50 sold with nobody sick makes one Proven ✓.`]),
       sec('help:sell', 'Selling', [
         `<b>Plug</b> (pinned in Messages): your supplier, a contact you text. Ask what they've got and about deals, then text an order (Adderall and seeds at first; Xanax at REP 55, LSD at 60, MDMA at 65); you pay up front and it's dropped off in 2–4 h. Your first order of something adds it to what you're selling. Something to sell while your weed grows.`,
-        `<b>Clients:</b> they text when they want something, between 10 am and midnight (light users every 6 h to a day, heavy users every day or two, big buyers every few days) and wait a few hours for your answer. Most only want one product, and they only ask for what you're selling (switch it in Stash). Out of it? Tell them, or offer something else: they'll check back later. New numbers are unknown until you deal with them; then you can save the contact (only saved contacts can be hired). Tap <b>i</b> in a chat for their profile. Ignore 3 times and they leave. New people reach out faster the more you sell and the higher your REP; REP caps how many you can have.`,
-        `<b>Delivering</b> takes your time: you go there and back on foot (40, 60 or 80 min depending on the neighborhood: walking and the odd bus). A vehicle (Garage) cuts that; it costs gas each trip plus monthly insurance, registration and upkeep, and older ones break down. The sale happens when you arrive. One trip at a time and no chores meanwhile; they wait for you once you're on the way. Dark web orders ship instantly. Runners make trips for you (on foot, unless you hand them a vehicle).`,
+        `<b>Clients:</b> they text when they want something, between 10 am and midnight (light users every 6 h to a day, heavy users every day or two, big buyers every few days) and wait for your answer: light users about 6 h, heavy users 9 h, dealers 16 h, wholesale a day. Most only want one product, and they only ask for what you're selling (switch it in Stash). Out of it? Tell them, or offer something else: they'll check back later. New numbers are unknown until you deal with them; then you can save the contact (only saved contacts can be hired). Tap <b>i</b> in a chat for their profile. Ignore 3 times and they leave. New people reach out faster the more you sell and the higher your REP; REP caps how many you can have.`,
+        `<b>Delivering</b> takes your time: you go there and back on foot (40, 60 or 80 min depending on the neighborhood: walking and the odd bus). A vehicle (the car dealer on the map) cuts that; it costs gas each trip plus monthly insurance, registration and upkeep, and older ones break down. The sale happens when you arrive. One trip at a time and no chores meanwhile; they wait for you once you're on the way. <b>Runs:</b> when several people wait in the same neighborhood, one trip covers them all (each extra stop adds 10 min, up to 5 stops): tap Run in Messages or in a chat. Dark web orders ship instantly. Runners make trips for you (on foot, unless you hand them a vehicle) and take up to 3 stops a trip. Swamped? Tap 🟢 New clients in Messages to stop taking new numbers for a while (word of mouth and referrals pause; your clients can still text).`,
         `<b>Cities</b>: you start in Columbus. More real cities open with REP (Maps › Cities). Each has its own neighborhoods, clients, plug, police heat, street prices and rent. You can rent or buy places in any open city from anywhere, then fly there (a few hours and a ticket). Your cash, product and supplies stay in the city you leave them in: pack a little in the Flight bag (cash over $10k can get seized at the airport, and packed product can get you busted), or move money through the <b>Bank</b> (Home), which works in every city and pays your bills. Crew and REP come with you; clients and heat in other cities wait until you're back.`,
         `<b>Buyers</b> are light users (1–3.5 g), heavy users (3.5–14 g), dealers or wholesale: how much and how often they buy, not how long you've known them. It never changes; ★ marks the ones you trust. Dealers come from 40 REP and wholesale from 70 REP (more on the dark web, which needs a laptop), and only if you can supply them. Big buyers get their own slots. Bigger orders, lower price per gram.`,
         `<b>Market:</b> sometimes a drug dries up in town (drought: street price up, your plug charges more and caps orders) or floods in (cheap everywhere). Lasts 2–5 days; shown in Stash.`]),
@@ -961,6 +965,7 @@
     const bk = e.target.closest('[data-bank]'); if (bk) { const n = +qin.bankn; if (bk.dataset.bank === 'in') G.deposit(s, Math.min(n, s.cash)); else G.withdraw(s, Math.min(n, s.bank || 0)); render(); save(); return; }
     const lw = e.target.closest('[data-lawyer]'); if (lw) { G.hireLawyer(s, +qin.lawyer); render(); save(); return; }
     if (e.target.closest('[data-readall]')) { G.markAllRead(s); render(); save(); return; }
+    if (e.target.closest('[data-closed]')) { G.setClosed(s, !s.closed); render(); save(); return; }
     const bc = e.target.closest('[data-buycar]'); if (bc) { const k = 'buycar' + bc.dataset.buycar; if (buySel === k) { G.buyCar(s, bc.dataset.buycar); buySel = ''; } else buySel = k; render(); save(); return; }
     const sc = e.target.closest('[data-sellcar]'); if (sc) { const k = 'car' + sc.dataset.sellcar; if (sellSel === k) { G.sellCar(s, +sc.dataset.sellcar); sellSel = ''; } else sellSel = k; render(); save(); return; }
     const bp = e.target.closest('[data-buyplace],[data-buylist]');
@@ -968,7 +973,7 @@
       if (buySel === k) { if (pl != null) G.buyPlace(s, +pl); else G.buyListing(s, +bp.dataset.buylist); buySel = ''; } else buySel = k; render(); save(); return; }
     const gp = e.target.closest('[data-goplace]'); if (gp) { G.goPlace(s, +gp.dataset.goplace); render(); save(); return; }
     const mv = e.target.closest('[data-move]'); if (mv) { G.moveTo(s, +mv.dataset.move); render(); save(); return; }
-    const t = e.target.closest('[data-tab],[data-brew],[data-buy],[data-sell],[data-up],[data-abuy],[data-cut],[data-pot],[data-tool],[data-task],[data-client]');
+    const t = e.target.closest('[data-tab],[data-brew],[data-buy],[data-sell],[data-up],[data-abuy],[data-cut],[data-pot],[data-tool],[data-task],[data-client],[data-run]');
     if (!t) return;
     if (t.dataset.tab) setTab(t.dataset.tab);
     else if (t.dataset.brew) G.brew(s, t.dataset.brew);
@@ -983,6 +988,7 @@
     else if (t.dataset.tool) G.buyTool(s, t.dataset.tool);
     else if (t.dataset.task) { const [k, i] = t.dataset.task.split(':'); G.startTask(s, k, k === 'scout' ? i : +i); }
     else if (t.dataset.client) G.deliver(s, ck(t.dataset.client));
+    else if (t.dataset.run) { const [d, k] = t.dataset.run.split(':'); G.startRun(s, d, k === undefined ? undefined : ck(k)); }
     render(); save();
   });
 

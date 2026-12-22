@@ -422,7 +422,7 @@ const L = (type, name) => ({ type, name, cost: 100, price: 240000, rentMonth: 14
   for (let m = 0; m < 2; m++) G.tick(h, G.MIN); assert(h.prod.weed < 47 && c.want === 0 && !h.task, 'sold on arrival');
   // nobody there
   const c2 = G.addClient(h, 'docks'); Object.assign(c2, { tier: 'user', qty: 1, items: ['weed'], item: 'weed', cop: false }); const k2 = h.clients.indexOf(c2);
-  assert(G.deliver(h, k2)); c2.want = 0; c2.wait = 1e9; G.tick(h, 41 * G.MIN); assert(h.log.some((l) => /nobody was waiting/.test(l.msg)));
+  assert(G.deliver(h, k2)); c2.want = 0; c2.wait = 1e9; G.tick(h, 41 * G.MIN); assert(h.log.some((l) => /weren't waiting anymore/.test(l.msg)));
   // dark web: ships at once
   h.tools.laptop = 1; const c3 = G.addClient(h, 'darkweb'); if (c3) { Object.assign(c3, { tier: 'user', qty: 1, items: ['weed'], item: 'weed', cop: false }); const w0 = h.prod.weed; assert(G.deliver(h, h.clients.indexOf(c3)) && h.prod.weed < w0 && !h.task, 'shipped'); }
   // texts come about twice as often as before
@@ -878,4 +878,17 @@ console.log('ok flights');
   Math.random = () => 0.05; c.want = 1; G.sellToClient(s, s.clients.indexOf(c)); assert.strictEqual(c.flags.length, 1, 'a false alarm after the deal');
   c.want = 1; G.sellToClient(s, s.clients.indexOf(c)); assert.strictEqual(c.flags.length, 1, 'never more than one on an honest client'); Math.random = R;
   console.log('ok flags after the fact');
+}
+{ // runs: one trip covers everyone waiting in a neighborhood; extra stops add 10 min each; closed = no new numbers
+  const R = Math.random; Math.random = () => 0.99; const s = G.newState(); s.prod.weed = 100; s.now = new Date(2026, 5, 1, 12).getTime();
+  const cs = [0, 1, 2].map(() => { const c = G.addClient(s, 'docks'); Object.assign(c, { tier: 'user', qty: 2, items: ['weed'], item: 'weed', cop: false, met: true }); return c; });
+  const far = G.addClient(s, 'uptown'); Object.assign(far, { tier: 'user', qty: 2, items: ['weed'], item: 'weed', cop: false });
+  assert.deepStrictEqual(G.runStops(s, 'docks', 2).map((k) => s.clients[k].name)[0], s.clients[2].name, 'the client you opened goes first');
+  assert.strictEqual(G.runStops(s, 'docks').length, 3); assert.strictEqual(G.runMs(s, 'docks', 3), G.DISTRICTS.docks.tripMs * G.FOOT.mult + 2 * G.RUN.stopMs);
+  assert(G.startRun(s, 'docks', 0) && s.task.stops.length === 3 && G.deliverBlock(s, 1) === 'On the way' && far.want > 0);
+  G.tick(s, s.task.remaining + 1000); Math.random = R;
+  assert(cs.every((c) => c.want === 0) && Math.abs(s.prod.weed - 93.4) < 1e-9 && !s.task, 'three sales, one trip');
+  assert.strictEqual(G.runBlock(s, 'docks'), 'Nobody to deliver to');
+  s.closed = true; s.walkIn = 0; const n = s.clients.length; for (let i = 0; i < 48; i++) G.tick(s, G.HOUR); assert.strictEqual(s.clients.length, n, 'closed: nobody new');
+  console.log('ok runs');
 }

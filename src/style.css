@@ -387,3 +387,7 @@ body.onhome .dock{position:static;flex:none;margin-top:auto}
 .pin:active .pi{transform:rotate(-45deg) scale(.9)}
 .chat.spot .spotic{background:var(--panel2);font-size:20px}
 .apptop h1.sm{font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pad.selling .chips{margin-top:0;flex:none;justify-content:flex-end}
+.pad.runs{display:flex;flex-wrap:wrap;gap:8px;padding-top:2px}
+.pad.runs button{display:flex;flex-direction:column;align-items:flex-start;line-height:1.2}
+.pad.runs button small,.acts button small{display:block;font-weight:500;opacity:.8;font-size:11px}

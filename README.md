@@ -147,13 +147,13 @@ You can only sell to clients, and only when they ask. Each client runs on their 
 - **What they want:** most clients only use one thing (weed, or one plug product); about 1 in 4 also buys a second product. A referred friend usually wants the same thing as the client who sent them.
 - **They text you** when they want something: "need 5 MDMA pills". The request **waits a few real hours** (longer for big buyers, see Waits). Sell before then (their usual amount, or whatever you have if you're short).
 - After buying, they go quiet for a while (depends on the kind of buyer, below), then text again.
-- **Kinds of buyer (fixed for life: a user stays a user):**
+- **Kinds of buyer (fixed for life: a light user stays a light user):**
 
 | Kind | Order | Texts again after | Waits | Shows up |
 |---|---|---|---|---|
-| User | 1 g, 2 g, eighth | 6 h–1 day | 4 h | always |
-| Regular | eighth, quarter, half | 1–2.5 days | 6 h | more with REP |
-| Dealer | ounce, 2 oz, QP (112 g) | 2.5–5 days | 12 h | from 40 REP |
+| Light user | 1 g, 2 g, eighth | 6 h–1 day | 6 h | always |
+| Heavy user | eighth, quarter, half | 1–2.5 days | 9 h | more with REP |
+| Dealer | ounce, 2 oz, QP (112 g) | 2.5–5 days | 16 h | from 40 REP |
 | Wholesale | half pound, pound (454 g) | 5–10 days | 24 h | from 70 REP |
 
   Districts tilt the odds (Docks: mostly light users, no wholesale; Uptown: more heavy users; Dark Web: mostly dealers and wholesale). **Dealers and wholesale buyers only take their full order.** 
@@ -169,6 +169,8 @@ You can only sell to clients, and only when they ask. Each client runs on their 
 
 ### Undercover cops (the only way to get busted)
 Some new clients are **undercover cops**. A cop **builds a case**: 15% chance they move in on the first sale, 30% on the second, 45% on the third, and so on (max 90%); the cop is then gone. Dealers are 1.5× and wholesale buyers 2× as likely to be cops. Honest clients never bust you. You get some control:
+- **Runs (`RUN`, `runStops`, `startRun`):** one trip to a neighborhood covers everyone waiting there (the client you opened goes first, then by least time left, as far as your stock stretches), max 5 stops, each extra stop +10 min. Runners take up to 3 stops a trip (never a rumored cop). A delivery task lists its stops in `task.stops` (`stopsOf`); each handoff and its bust roll happen on arrival, stop by stop.
+- **No new clients (`s.closed`, `setClosed`):** a toggle in Messages. Word of mouth and referrals stop reaching you; scouting still works.
 - **🚩 Red flags only come after the fact:** a new client never shows any at first contact. After each sale to a cop there's a 45% chance you notice a tell (logged as "Something seems off about ..."), so a cop can bust you before you spot anything. After a sale to an honest client with no flag yet, there's an 8% chance they seem off anyway (at most one, it never grows). `CLIENTS.copTellGrow`, `CLIENTS.honestTell`.
 - **Street rumors:** the informant event names a client ("talks to cops"): right 70% of the time when there's a cop. Runners won't deliver to a rumored client.
 - **Referrals are safer:** a friend vouched for by an honest client is a cop ¼ as often (a cop's "friend" is 3× as likely).
@@ -299,7 +301,7 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 - The game was renamed from "Back Room" to Burner in build 31. Internal ids keep the old name on purpose: the app id `com.backroom.game` and signing key (so the new APK installs over the old one) and the save key `backroom-save` (so saves carry over).
 
 ## Status / where we left off
-- Current build: **96** (see `NOTES` in `src/version.js` for per-build changes).
+- Current build: **97** (see `NOTES` in `src/version.js` for per-build changes).
 - Tests pass (`node test.js`). Every feature is checked in headless Chromium at Nothing Phone 2 size (412×915) with touch: every app, grow room, clients, the ☰ menu and the update flow, no console errors.
 - The owner has the APK installed. It loads the GitHub Pages site and updates itself (menu / auto-update), so the APK only needs reinstalling for `android/` changes.
 - Not yet played start to finish in real time: the real-clock timings (7-day grow, clients every few days, monthly bills) need real playtesting.
