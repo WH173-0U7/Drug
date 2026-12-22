@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 95;
+self.BUILD = 96;
 self.NOTES = [
+  {"build": 96, "notes": ["Undercover cops are harder to spot: no red flags at first contact. You only notice something off after a deal (and an honest client can seem off now and then).", "New Listings app on the home screen: no more browsing. Each city has a fixed set of nearby buildings (apartments, houses, warehouse units, a farmhouse) that stay on the market until you take one.", "Maps is now a map of your city. Tap a pin: your places, the airport (flights, flight bag, cities), and real shops: a garden/hydro store (grow gear), a medical supply store (pill press and fillers), a corner store (scales, baggies), a pawn shop (laptops) and a car dealer. Buying is instant. Grow no longer has a Supplies tab; Shop is now Upgrades; Garage shows the cars you own.", "Real street prices: richer neighborhoods pay 20–50% more instead of double (weed about $10–15 a gram, Adderall $8–13, molly $15–22, acid $7–11).", "Xanax bars sell for about $5–7 (your plug charges $2.25), and premium seeds cost $15."]},
   {"build": 95, "notes": ["Client tags now say what kind of buyer someone is, not how long you've known them: Light user (1–3.5 g), Heavy user (3.5–14 g), Dealer, Wholesale. New stays on until you've dealt with them, and ★ marks the ones you trust."]},
   {"build": 94, "notes": ["The home screen no longer scrolls when a lot is going on: the Today card scrolls inside itself, and the apps and dock stay put."]},
   {"build": 93, "notes": ["Fix: the home screen could crash while seeds from your plug were on the way."]},

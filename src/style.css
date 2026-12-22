@@ -364,3 +364,26 @@ body.onhome main{overflow:hidden;padding-bottom:10px}
 body.onhome .appgrid,body.onhome .lockclock,body.onhome .busy{flex:none}
 body.onhome .dock{position:static;flex:none;margin-top:auto}
 @media (max-height:760px){.lockclock{padding:0 0 8px}.lockclock b{font-size:34px}.appgrid{gap:10px 4px;padding:12px 4px 10px}}
+
+/* Maps: a drawn city map with tappable pins */
+.map{position:relative;aspect-ratio:4/3;border-radius:var(--r);overflow:hidden;border:1px solid var(--line);margin-bottom:12px;box-shadow:var(--shadow)}
+.mapsvg{position:absolute;inset:0;width:100%;height:100%}
+.mapsvg .land{fill:color-mix(in srgb,var(--panel2) 80%,var(--bg))}
+.mapsvg .water{fill:color-mix(in srgb,var(--water) 30%,var(--panel))}
+.mapsvg .park{fill:color-mix(in srgb,var(--ok) 16%,var(--panel))}
+.mapsvg .zone{stroke:var(--line);stroke-width:1}
+.mapsvg .z1{fill:color-mix(in srgb,#8a6bff 12%,var(--panel))}
+.mapsvg .z2{fill:color-mix(in srgb,var(--acc) 12%,var(--panel))}
+.mapsvg .z3{fill:color-mix(in srgb,var(--warn) 12%,var(--panel))}
+.mapsvg .road{fill:none;stroke:color-mix(in srgb,var(--txt) 14%,transparent);stroke-width:3;stroke-linecap:round}
+.mapsvg .road.big{stroke:color-mix(in srgb,var(--txt) 22%,transparent);stroke-width:6}
+.mapsvg .hl{fill:var(--dim);font:700 10px system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;text-anchor:middle}
+.pin{position:absolute;transform:translate(-50%,-50%);background:none;border:0;padding:0;display:flex;flex-direction:column;align-items:center;gap:1px;color:var(--txt)}
+.pin .pi{position:relative;width:36px;height:36px;border-radius:50% 50% 50% 6px;transform:rotate(-45deg);background:var(--panel);border:2px solid var(--acc);display:grid;place-items:center;box-shadow:0 4px 10px rgba(0,0,0,.35)}
+.pin .pi{font-size:17px}.pin .pi .e{transform:rotate(45deg);display:block}
+.pin .pi{line-height:1}
+.pin .pi .bd{position:absolute;top:-6px;right:-6px;transform:rotate(45deg);min-width:16px;height:16px;border-radius:8px;background:var(--bad);color:#fff;font:700 10px/16px system-ui;font-style:normal;text-align:center}
+.pin b{font-size:10.5px;font-weight:700;background:color-mix(in srgb,var(--panel) 85%,transparent);padding:0 5px;border-radius:6px;margin-top:3px}
+.pin:active .pi{transform:rotate(-45deg) scale(.9)}
+.chat.spot .spotic{background:var(--panel2);font-size:20px}
+.apptop h1.sm{font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

@@ -91,11 +91,11 @@ for (let i = 0; i < 48; i++) G.tick(idle, G.HOUR); // two real days
 assert.strictEqual(idle.stats.raids, 0, 'no busts without selling');
 // busts come only from undercover cops posing as clients
 Math.random = () => 0; const ub = G.newState(); ub.tools.timer = 20; ub.pots = [{ state: 'empty', growth: 0, water: 0, health: 1 }]; ub.prod.weed = 50; ub.tools.scale = 1;
-const cop = G.addClient(ub, 'docks'); assert(cop.cop && cop.flags.length === 1, 'roll 0: a cop with a tell');
+const cop = G.addClient(ub, 'docks'); assert(cop.cop && cop.flags.length === 0, 'roll 0: a cop, but nothing to notice before dealing');
 // a cop builds a case: 15%, 30%, 45%, 60% ... per sale, and you notice more tells as you go
-Math.random = () => 0.5; let sales = 0;
-while (ub.clients.includes(cop)) { cop.want = 1; G.sellToClient(ub, ub.clients.indexOf(cop)); sales++; if (ub.clients.includes(cop)) assert.strictEqual(cop.flags.length, 1 + sales, 'a new tell each sale'); }
-assert.strictEqual(sales, 4, 'busted on the 4th sale (60% > roll)'); assert.strictEqual(ub.stats.raids, 1, 'sold to a cop: busted'); assert(!ub.clients.includes(cop), 'the cop is gone');
+Math.random = () => 0.4; let sales = 0;
+while (ub.clients.includes(cop)) { cop.want = 1; G.sellToClient(ub, ub.clients.indexOf(cop)); sales++; if (ub.clients.includes(cop)) assert.strictEqual(cop.flags.length, sales, 'a tell after each sale'); }
+assert.strictEqual(sales, 3, 'busted on the 3rd sale (45% > roll)'); assert.strictEqual(ub.stats.raids, 1, 'sold to a cop: busted'); assert(!ub.clients.includes(cop), 'the cop is gone');
 assert(ub.log.some((l) => /undercover cop/.test(l.msg)));
 Math.random = () => 0.99; const ok = G.addClient(ub, 'docks'); assert(!ok.cop && !ok.flags.length);
 ub.prod.weed = 50; for (let i = 0; i < 20; i++) { ok.want = 1; G.sellToClient(ub, ub.clients.indexOf(ok)); } assert.strictEqual(ub.stats.raids, 1, 'honest client: never a bust');
@@ -261,14 +261,17 @@ bs.tools.timer = 1; G.addClient(bs, 'docks'); bs.clients[0].bought = 5;
   assert.strictEqual(G.base(r).id, 'closet'); assert.strictEqual(r.pots.length, 2);
   assert(r.workers.length && r.up.drip === 0); assert(r.rent.owed > 0 && r.rent.late === 0); assert(r.log.some((l) => /EVICTED/.test(l.msg)));
 }
-// moving: browse listings on your phone from the start, then pick one
-assert.strictEqual(G.taskBlock(bs, 'browse'), ''); bs.cash = 1e4; assert(!G.TOOLS.phone, 'no smartphone to buy');
-assert(G.startTask(bs, 'browse')); G.tick(bs, G.ACTIONS.browse.ms); assert.strictEqual(bs.listings.length, 3);
-assert(bs.listings.every((L) => L.type >= 1 && L.type <= 2 && L.cost > 0 && L.pots > 0), 'listings are a step or two up');
+// moving: a fixed set of buildings in each open city, always on the market until you take one
+bs.cash = 1e4; assert(!G.TOOLS.phone, 'no smartphone to buy');
+G.tick(bs, 1000); const fixed = bs.listings.map((L) => L.id + L.name + L.cost).join(); assert.strictEqual(bs.listings.length, 7);
+assert(bs.listings.every((L) => L.type >= 1 && L.cost > 0 && L.pots > 0 && L.city === 'columbus'));
+G.tick(bs, 3 * 24 * G.HOUR); assert.strictEqual(bs.listings.map((L) => L.id + L.name + L.cost).join(), fixed, 'same buildings, no expiry');
+assert.deepStrictEqual(G.cityListings('columbus'), G.cityListings('columbus'), 'seeded: same in every save');
+{ const t = G.newState(); t.cash = 1e5; G.tick(t, 1000); const id = t.listings[0].id; assert(G.moveTo(t, 0)); G.tick(t, 1000);
+  assert(!t.listings.some((L) => L.id === id) && t.listings.length === 6, 'rented: off the market'); }
 bs.listings[0] = { type: 1, name: 'One-bed apartment · 12 Elm St', cost: 1600, rentMonth: 1300, pots: 5, crew: 1, expires: G.HOUR };
 bs.cash = 1599; assert.strictEqual(G.moveBlock(bs, 0), 'Need $1,600.00'); bs.cash = 1600; assert(G.moveTo(bs, 0));
 assert.strictEqual(G.base(bs).id, 'apartment'); assert.strictEqual(bs.cash, 0); assert.strictEqual(G.maxPots(bs), 5); assert.strictEqual(G.base(bs).rentMonth, 1300);
-G.tick(bs, 25 * G.HOUR); assert.strictEqual(bs.listings.length, 0, 'listings expire');
 assert.strictEqual(G.placeCount(bs), 2, 'renting adds a place: the shack is still yours');
 assert(G.buyUpgrade(Object.assign(bs, { cash: 1e4 }), 'stash'), 'apartment raises the cap');
 assert(bs.log.some((l) => l.cat === 'base' && /Rented the/.test(l.msg))); assert(bs.log.every((l) => l.t && l.cat && l.msg), 'log entries are timestamped and tagged');
@@ -431,8 +434,8 @@ const D = 24 * G.HOUR;
 const s = G.newState(); s.cash = 1e6; s.rep = 80; s.prod.weed = 100; const R0 = Math.random;
 
 for (let k = 0; k < 3; k++) G.addClient(s, 'docks'); const plug0 = s.plug.name; s.heat = 60;
-assert(G.startTask(s, 'browse', 'nyc')); G.tick(s, G.ACTIONS.browse.ms); console.log(s.listings.map((L) => `${L.city} ${L.name} rent ${L.rentMonth} buy ${L.price}`));
-assert(G.moveTo(s, 0)); assert(s.cityId === 'columbus' && G.placeCount(s) === 2, 'rented in NYC, still in Columbus');
+G.refreshListings(s); const nk = s.listings.findIndex((L) => L.city === 'nyc'); console.log(G.cityListings('nyc').map((L) => `${L.name} rent ${L.rentMonth} buy ${L.price}`).join(' | '));
+assert(nk >= 0 && G.moveTo(s, nk)); assert(s.cityId === 'columbus' && G.placeCount(s) === 2, 'rented in NYC, still in Columbus');
 const ny = s.others.find((P) => P.city === 'nyc'); assert.strictEqual(G.goBlock(s, ny.placeId), 'Fly there');
 Math.random = () => 0.99; assert(G.travel(s, ny.placeId, { cash: 5000 })); Math.random = R0; const nClients = s.clients.length;
 G.tick(s, s.task.remaining + 1000);
@@ -452,8 +455,8 @@ assert(s.cities.nyc && s.cities.nyc.clients.length > 0, 'NYC waits');
   console.log('ok cities');
 { // flights: a raid doesn't cancel them; losing the place you're flying to refunds the ticket; locked cities can't be browsed
   const D = 24 * G.HOUR, s = G.newState(); s.rep = 80; s.cash = 5e6;
-  assert.strictEqual(G.taskBlock(G.newState(), 'browse', 'nyc'), 'Locked');
-  s.listings = [G.makeListing(s, 'nyc')]; G.moveTo(s, 0);
+  { const z = G.newState(); G.refreshListings(z); assert(!z.listings.some((L) => L.city === 'nyc'), 'locked city: nothing listed'); }
+  s.listings = [G.cityListings('nyc')[0]]; G.moveTo(s, 0);
   const P = s.others.find((x) => x.city === 'nyc');
   G.travel(s, P.placeId); assert.strictEqual(G.goBlock(s, P.placeId), 'In the air');
   s.heat = 99; s.case = 99.95; G.tick(s, 60000); assert.strictEqual(s.task.kind, 'travel');
@@ -464,7 +467,7 @@ console.log('ok flights');
 { // bank and flight bag: bills from the bank, cash over $10k can be seized, packed product can get you busted
   const s = G.newState(); s.rep = 80; s.cash = 50000; s.prod.weed = 100; const R = Math.random;
   assert(G.deposit(s, 30000) && s.bank === 30000 && s.cash === 20000 && !G.deposit(s, 1e6) && G.withdraw(s, 5000) && s.cash === 25000);
-  Math.random = () => 0.1; s.listings = [G.makeListing(s, 'nyc')]; Math.random = R; assert(G.moveTo(s, 0)); const ny = s.others.find((x) => x.city === 'nyc');
+  s.listings = [G.cityListings('nyc')[0]]; assert(G.moveTo(s, 0)); const ny = s.others.find((x) => x.city === 'nyc');
   assert(s.bank < 25000 && s.cash === 25000, 'move-in paid from the bank');
   assert.strictEqual(G.travelBlock(s, ny.placeId, { r: 'weed', n: 40 }), 'Too much to pack');
   assert.strictEqual(G.travelBlock(s, ny.placeId, { cash: 1e6 }), 'Not that much cash');
@@ -868,4 +871,11 @@ console.log('ok flights');
   G.addStock(st, 'adderall', 10, 1, 0, G.PILL_LOOK); G.stashTake(st, 'adderall', 10);
   assert(st.prod.adderall === 20 && Math.abs(st.taint.adderall - t0 / 2) < 1e-9, 'stash keeps their quality');
   console.log('ok bugcheck');
+}
+{ // red flags only come after a deal; an honest client can seem off once, never more
+  const R = Math.random; Math.random = () => 0.99; const s = G.newState(); s.prod.weed = 1000; const c = G.addClient(s, "docks"); Math.random = R;
+  assert(!c.cop && !c.flags.length, 'no flags at first contact');
+  Math.random = () => 0.05; c.want = 1; G.sellToClient(s, s.clients.indexOf(c)); assert.strictEqual(c.flags.length, 1, 'a false alarm after the deal');
+  c.want = 1; G.sellToClient(s, s.clients.indexOf(c)); assert.strictEqual(c.flags.length, 1, 'never more than one on an honest client'); Math.random = R;
+  console.log('ok flags after the fact');
 }

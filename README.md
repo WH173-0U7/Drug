@@ -12,10 +12,10 @@ Offline-first mobile tycoon game about running a drug business. Real drug names 
 ## What's in the game (progress so far)
 **Current focus: weed only.** Cocaine and meth are locked for now.
 
-The loop: **buy gear and supplies (Grow › Supplies) → grow weed (Grow) → sell to clients (Messages) → buy upgrades (Shop).** **Everything runs on the real clock** (there are no in-game days). You start with **$200.00, a shack with room for 2 pots, 5 g of weed to sell while your first plants grow, and no gear** (50 REP, 0 heat). Money shows cents and weights show decimals. The header shows cash, bagged weed, REP and heat, plus the ☰ menu (**Settings**, **Help**). The **Activity** log (times, icons, filters) is Activity. Every log entry is timestamped and tagged (💵 sale, 🌱 grow, 💬 client, 👷 crew, 🚨 heat, 📰 news, 🏠 base). A strip at the top of every screen shows the chore you're doing. Timers show hours, minutes and seconds (e.g. `2h 05m 30s`).
+The loop: **buy gear and supplies (shops on the map in Maps) → grow weed (Grow) → sell to clients (Messages) → buy upgrades (Upgrades app).** **Everything runs on the real clock** (there are no in-game days). You start with **$200.00, a shack with room for 2 pots, 5 g of weed to sell while your first plants grow, and no gear** (50 REP, 0 heat). Money shows cents and weights show decimals. The header shows cash, bagged weed, REP and heat, plus the ☰ menu (**Settings**, **Help**). The **Activity** log (times, icons, filters) is Activity. Every log entry is timestamped and tagged (💵 sale, 🌱 grow, 💬 client, 👷 crew, 🚨 heat, 📰 news, 🏠 base). A strip at the top of every screen shows the chore you're doing. Timers show hours, minutes and seconds (e.g. `2h 05m 30s`).
 
 ### The burner phone (layout)
-The game is laid out like a burner phone (`src/ui.js`: `APPS`, `phoneView`, `appTop`, `setTab`). It opens on the **home screen**: a big clock and date (and city), a **Today** card (up to 3 clients waiting with Reply, the plug's unread text, plants ready / thirsty / dead, dried batches to trim, plug drop-offs, bills owed or due within 3 days, a raid coming, lying low, crew on shift), the app grid (Bank, Garage, Crew, Scanner, Shop, Activity, Settings), the getting-started checklist (a fold, ✕ dismisses it; it and the Today card share a scrolling area, `.homefeed`, so the home screen itself never scrolls) and a dock (Messages, Grow, Stash, Maps). App icons carry badges (unread chats; plants ready or dead plus dried batches; bills owed; a raid coming). Each app has a sticky title bar with ‹ (home), and its sections as tabs; apps zoom open from their icon. Chats (`threadHtml`) show day lines, the time on each text and grouped bubbles, with the reply bar pinned to the bottom (`body.inchat`); incoming texts show as a heads-up notification (`#textpop`). Android/browser back closes what's on top (away card, menu, open chat), then returns to the app you jumped from by a link, then to the home screen; on the home screen it asks for a second press to exit. Old `tab:sub` links map to apps in `goto` (`msgs:@plug` opens the plug's chat; `data-chatgo` opens a client's chat). **Full screen:** the Android app hides the system status and navigation bars (`immersive()` in `MainActivity.java`, re-applied on focus; an edge swipe shows them briefly), and the web manifest asks for `fullscreen`. The game shows no fake status bar (the space goes to the game) and always shows its own nav bar (`#navbar`: ◀ back = `goBack()`, ● home closes sheets and chats and opens the home screen, ☰ toggles Settings). The side job (a 4 h shift) is in Bank while cash plus bank is under $500, not on the Today card. The Android app's `BurnerHaptics` bridge (`MainActivity.java`) ticks when an app opens; in a browser it falls back to a short vibration where supported.
+The game is laid out like a burner phone (`src/ui.js`: `APPS`, `phoneView`, `appTop`, `setTab`). It opens on the **home screen**: a big clock and date (and city), a **Today** card (up to 3 clients waiting with Reply, the plug's unread text, plants ready / thirsty / dead, dried batches to trim, plug drop-offs, bills owed or due within 3 days, a raid coming, lying low, crew on shift), the app grid (Bank, Garage, Crew, Scanner, Listings, Upgrades, Activity, Settings), the getting-started checklist (a fold, ✕ dismisses it; it and the Today card share a scrolling area, `.homefeed`, so the home screen itself never scrolls) and a dock (Messages, Grow, Stash, Maps). App icons carry badges (unread chats; plants ready or dead plus dried batches; bills owed; a raid coming). Each app has a sticky title bar with ‹ (home), and its sections as tabs; apps zoom open from their icon. Chats (`threadHtml`) show day lines, the time on each text and grouped bubbles, with the reply bar pinned to the bottom (`body.inchat`); incoming texts show as a heads-up notification (`#textpop`). Android/browser back closes what's on top (away card, menu, open chat), then returns to the app you jumped from by a link, then to the home screen; on the home screen it asks for a second press to exit. Old `tab:sub` links map to apps in `goto` (`msgs:@plug` opens the plug's chat; `data-chatgo` opens a client's chat). **Full screen:** the Android app hides the system status and navigation bars (`immersive()` in `MainActivity.java`, re-applied on focus; an edge swipe shows them briefly), and the web manifest asks for `fullscreen`. The game shows no fake status bar (the space goes to the game) and always shows its own nav bar (`#navbar`: ◀ back = `goBack()`, ● home closes sheets and chats and opens the home screen, ☰ toggles Settings). The side job (a 4 h shift) is in Bank while cash plus bank is under $500, not on the Today card. The Android app's `BurnerHaptics` bridge (`MainActivity.java`) ticks when an app opens; in a browser it falls back to a short vibration where supported.
 
 **While you were away:** after 15+ minutes away, `catchUp` builds `s.away` (sales, day job, bills, plug drop-offs and debts, new and lost clients, texts waiting, plants ready or dry, batches dried, crew and heat events) and the UI shows it as a card until you tap Got it. Saves record `s.lastSeen` as how far the game has actually run, so a paused app catches up instead of losing the time.
 
@@ -26,14 +26,15 @@ The game is laid out like a burner phone (`src/ui.js`: `APPS`, `phoneView`, `app
 | App | What you do |
 |---|---|
 | **Messages** (dock) | **Chats**: what you're selling (summary, change it in Stash), Mark all read, your plug pinned, then *Waiting on you* (soonest first) and *Earlier*, each with a tier tag (User / Regular / Dealer / Wholesale, New for numbers you haven't dealt with). **Contacts**: saved A–Z, unknown numbers. No way to go looking for clients: they find you. |
-| **Grow** (dock) | **Pots** as two-across cards (needs you first, then a "Growing fine" fold; seed count on top; Premium tag). **Drying**. **Press** (only once you have a press or plug pills). **Supplies**: the grow, harvest and lab gear and supplies by purpose (Essentials · Lights & climate · Plant care · Cutting · Drying & curing · Pressing · Fillers), then "Needs a bigger place". |
+| **Grow** (dock) | **Pots** as two-across cards (needs you first, then a "Growing fine" fold; seed count on top; Premium tag). **Drying**. **Press** (only once you have a press or plug pills). Gear is bought at the shops on the map. |
 | **Stash** (dock) | Each product: amount, grade, street price, plug price, drought/flood tag and its Selling switch; seeds; what's locked; the secret stash. |
-| **Maps** (dock) | Your base and its bills, your places (go between them, buy them), flight bag, cities, listings. |
+| **Maps** (dock) | A drawn map of the city (`mapsView`, `SPOTS`, `mapSvg`; a list of the same spots under it). Pins: **Your places** (base, bills, go between them), **Airport** (flights to your places, flight bag, cities), and shops that sell instantly: **Green Thumb Hydro** (grow, harvest, odor gear), **Westside Medical Supply** (press gear, fillers), **Corner Mart** (scale, baggies), **Cash & Pawn** (laptop), **Auto Sales** (vehicles). ‹ on a spot goes back to the map. What each shop sells: `SHOP` in ui.js. |
 | **Bank** | Deposit / withdraw, cash-report warnings, monthly bills (each place, lawyer, vehicles), and a side job (a 4 h legit shift) while cash plus bank is under $500. |
-| **Garage** | Vehicles you own (who drives) and the dealer's list. |
+| **Garage** | Vehicles you own (who drives, sell); the dealer is on the map. |
 | **Crew** | Book shifts, let people go. |
 | **Scanner** | Heat, the police case, lie low, and the Lawyer. |
-| **Shop** | **Dealing** gear (scale, bags, carbon filter, laptop) and **Upgrades**. |
+| **Listings** (`realty`) | The only place to rent or buy buildings (`realtorView`), with a city picker once more than one is open. |
+| **Upgrades** (`shop`) | Upgrades to your place. |
 | **Activity** | The full log with filters. |
 
 Hidden for now: **Store** (cutting), only useful for cocaine/meth.
@@ -43,7 +44,7 @@ Hidden for now: **Store** (cutting), only useful for cocaine/meth.
 |---|---|---|---|---|
 | Weed | grown, see Grow room | ~7 days + chores | $10 per gram | start |
 | Adderall | the plug | 2–4 h delivery | ~$8 a pill (costs ~$4) | start |
-| Xanax | the plug | 2–4 h delivery | ~$7 a bar (costs ~$3.50) | start |
+| Xanax | the plug | 2–4 h delivery | ~$5 a bar (costs ~$2.25) | start |
 | MDMA | the plug | 2–4 h delivery | ~$14 a pill (costs ~$6) | start |
 | LSD | the plug | 2–4 h delivery | ~$7 a tab (costs ~$3) | start |
 | Cocaine | 3 Raw Crop, 1 Precursors | 14s | $140 | **locked for now** |
@@ -54,7 +55,7 @@ A supplier you text: a named contact with their own number (names are retired li
 
 **What the plug sells grows with your REP:** Adderall and regular seeds from the start; Xanax at REP 55, premium seeds at 58, LSD at 60, MDMA at 65 (`PLUG[r].rep`, `SEEDS[r].rep`). Once reached it stays unlocked (`s.unlocked`), and the plug texts you. Locked items can't be ordered or put on your selling menu.
 
-**Seeds come from the plug** (illegal, so not in the Shop): regular ($8, genetics 0.8, 50 max a drop) and premium ($22, genetics 0.95). Planting uses premium first.
+**Seeds come from the plug** (illegal, so not in any shop): regular ($8, genetics 0.8, 50 max a drop) and premium ($15, genetics 0.95). Planting uses premium first.
 
 **Weed quality** (`s.purity.weed`, 0–1; graded Schwag < 0.66 ≤ Mids < 0.76 ≤ Good < 0.88 ≤ Top shelf): a batch = seed genetics × (0.75 + 0.25 × plant health) × drying (0.85, +0.075 rack, +0.075 dehumidifier). Batches mix into your stock's average; it goes stale toward 0.7 without a vacuum sealer. Weed price × (0.3 + 0.8 × quality); REP per sale (quality − 0.5) × 2. Clients react: top shelf sometimes gets talked about (extra buzz, they come back sooner); mids and schwag can get complaints (they wait longer). New games start with 5 g of Good (0.875).
 
@@ -85,8 +86,10 @@ Weed is grown, not cooked, and works like a real (time-compressed) grow:
 
 Shortest first harvest from a fresh pot: about 8 days (plant to bagged weed), less with gear; the starter 5 g and the side job carry you until then. Balance: a healthy pot makes ~100 g a week (~$1,000), so a 2-pot shack makes about $200 a day: real monthly rent and bills matter. Income was slowed on purpose (build 36) so bills on the real clock count. All timings are constants in `GROW` / `ACTIONS` in `src/game.js`.
 
-### Bases (Home)
+### Bases (Maps)
 Your base sets the limits and drives progression. **Bills run on the real clock:** rent (the listed monthly amount) plus the metered power are billed together every **30 real days**. You start with the first month's rent paid, and moving in pays the first month at the new place. If you can't cover a bill, you owe the rest and it comes out of your cash automatically as money comes in. **Each place is billed on its own: rent (property tax if you own it), power, and water** (about 2.5 gal a day per growing plant at ~1.6¢/gal, `WATER_DAY` = $0.04). Power and water are only billed while something is growing there. **Still owing 30 days after a bill was due gets you evicted** (notice 7 days before). With several places you lose only that one: its pots and plants are sold for half, its gear goes to the place you're at, its crew comes with you, you grab its stash, and its debt follows you. With only one place you land back in the starter shack, extra pots (and their plants) are sold for half, crew you have no room for walk, Drip and Stash stay behind, gear that doesn't fit goes into storage, and what you owe still follows you. Home shows monthly rent, estimated power per month, power used so far and a countdown to the next bill. **Power:** gear that plugs in uses electricity while plants are growing, at real rates ($0.16/kWh), metered per real day: LED light $0.36, clip fan $0.08, portable AC $1.92, dehumidifier $0.58, carbon filter fan $0.38 per unit. Only the units your growing plants need run (spares stay unplugged). Pots, gear and stash stay at their own place.
+
+**Listings (Listings app):** each open city has a fixed set of nearby buildings (`NEARBY`, `cityListings`, seeded by city so every save sees the same addresses and prices): two apartments, two houses, two warehouse units and a farmhouse. They stay on the market until you rent or buy one; give it up and it's back (`refreshListings`, places remember their listing as `prop.lid`). No browsing, no expiry.
 
 **Buying outright:** every listing can also be bought (`price`, about ±20% around the type's price: shack $45k, apartment $240k, house $420k, warehouse $1.5M, farmhouse $2M), and you can buy any place you rent now (Maps, two taps). An owned place pays property tax instead of rent (`TAX_YEAR` 1.5% of the price a year, billed monthly: ~$300/mo on a $240k apartment) and can't be evicted; if its power and water bills go unpaid for 30 days the utilities are cut (`rent.off`): no power bill, and its plants stop growing until you pay. Raids don't take a place you own. **Several places (no straight upgrade):** renting or buying a listing adds a place; you keep the ones you have. Each place has its own pots, drying, gear, Drip and Stash upgrades, hiding spot and rent (`PLACE_KEYS`; the one you're at is unpacked into the save, the others sit in `s.others`). Go between them in Maps (not in the middle of a chore there). Plants at other places keep growing and drying, their growers keep working, and phone alerts name the place. Growers work at the place where their shift was booked (`w.at`). Police watch your biggest grow and raid that place: with several places you keep half your product and supplies, and only that place's growers are arrested. **Browse listings** in Maps from the start (a 10-minute chore on your phone: the phone you're playing on is the dealer's phone). You get 3 listings, each up for 24 hours, mostly one type up, sometimes two, sometimes the same type. Each listing has its own move-in cost, rent and pot space (about ±20% around the type's typical numbers below). The type sets which equipment fits, upgrade caps and lab space.
 
@@ -100,8 +103,8 @@ Your base sets the limits and drives progression. **Bills run on the real clock:
 
 Lab space is for cooking later (cocaine/meth are locked for now). Old saves were placed in the smallest base that fits their pots and crew.
 
-### Gear (Grow › Supplies and Shop › Dealing, real retail prices)
-Bulky gear **covers a set number of pots per unit**, so a bigger grow needs more units (the Shop shows how many of your pots are covered; units cover pots in order). Small items are one per operation. Gear that doesn't fit your place goes into storage.
+### Gear (shops on the map, real retail prices)
+Bulky gear **covers a set number of pots per unit**, so a bigger grow needs more units (the shop shows how many of your pots are covered; units cover pots in order). Small items are one per operation. Gear that doesn't fit your place goes into storage.
 
 | Group | Item | Price | Covers | Effect |
 |---|---|---|---|---|
@@ -166,27 +169,28 @@ You can only sell to clients, and only when they ask. Each client runs on their 
 
 ### Undercover cops (the only way to get busted)
 Some new clients are **undercover cops**. A cop **builds a case**: 15% chance they move in on the first sale, 30% on the second, 45% on the third, and so on (max 90%); the cop is then gone. Dealers are 1.5× and wholesale buyers 2× as likely to be cops. Honest clients never bust you. You get some control:
-- **🚩 Red flags grow the more you deal with them:** 35% of cops show a tell from the start, and after each sale to a cop there's a 70% chance you notice another (logged as "Something seems off about ..."). 20% of honest clients show one tell, but theirs never grows.
+- **🚩 Red flags only come after the fact:** a new client never shows any at first contact. After each sale to a cop there's a 45% chance you notice a tell (logged as "Something seems off about ..."), so a cop can bust you before you spot anything. After a sale to an honest client with no flag yet, there's an 8% chance they seem off anyway (at most one, it never grows). `CLIENTS.copTellGrow`, `CLIENTS.honestTell`.
 - **Street rumors:** the informant event names a client ("talks to cops"): right 70% of the time when there's a cop. Runners won't deliver to a rumored client.
 - **Referrals are safer:** a friend vouched for by an honest client is a cop ¼ as often (a cop's "friend" is 3× as likely).
 - **Cut off** (Messages, or on Waiting for flagged clients, tap twice) drops a client for good. Ignoring them also works (3 misses and they leave).
 - Hiring a cop as crew = instant bust.
 - Share of new clients who are cops = district base × (1 + heat ÷ 50), max 60%.
 
-### Vehicles (Garage app)
+### Vehicles (Garage app; the dealer is on the map)
 Deliveries are on foot by default (`FOOT`, ×2 the drive: 40 / 60 / 80 min). Vehicles are real models at roughly real 2026 US prices (`VEHICLES`): used Schwinn bike $250 (×1.4), Rad Power RadCity 5 e-bike $1,700 (×1.2), Honda Metropolitan 50cc $2,900 (×1.1), Honda Rebel 500 $6,800 (×0.95), 2012 Honda Civic $9,500, 2015 Ford F-150 $21,000, 2026 Toyota Camry Hybrid $30,000, 2026 Toyota RAV4 Hybrid $34,000, 2026 BMW 5 Series $60,000 (cars ×1: in city traffic they're all about as fast; better ones break down less and cost less to fix). Each vehicle is parked in the city you bought it in (`s.cars`: model, city, driver, miles driven, monthly due, owed, shop time) and has a driver: you, a runner you hand the keys to, or nobody (runners walk otherwise). Costs: gas paid each trip from the bank, then cash (trip miles = drive time × 20 mph, $3.20/gal, premium ×1.2); a monthly bill of insurance + registration + upkeep (bikes: upkeep only); unpaid bills keep it off the road (uninsured) until paid. Breakdowns: per trip `fail` × (1 + total miles / 100k) (used cars start with miles): a repair bill in the model's range, 1–3 days in the shop, and the rest of that trip on foot. Selling back: 75% (new) or 80% (used) of the price, less for miles driven. Real brand names are used with the owner's OK; rename before any store release.
 
 ### Districts
+**Prices are meant to match real US street prices** (owner's request): weed ~$10/g in the cheap area up to ~$15 in the rich one ($35–52 an eighth, $200–300 an ounce, bulk cheaper), Adderall $8–13, Xanax bars $5–7, molly $15–22, acid $7–11 a tab, before quality, REP (0.7×–1.3×), city and market swings. Neighborhoods differ by 20–50%, not double.
 | District | Price multiplier | Undercover share of new clients | Buyers | Unlocks at |
 |---|---|---|---|---|
-| The Docks | 1.0× (~$10/g) | 6% | mostly users | start |
-| Downtown | 1.4× | 12% | mixed | start |
-| Uptown Club | 2.0× | 20% | more heavy users | start |
-| Dark Web Market | 1.7× | 10% | mostly dealers and wholesale | $5,000 earned + a laptop |
+| The Docks | 1.0× (~$10/g) | 6% | mostly light users | start |
+| Downtown | 1.2× | 12% | mixed | start |
+| Uptown Club | 1.5× | 20% | more heavy users | start |
+| Dark Web Market | 1.3× | 10% | mostly dealers and wholesale | $5,000 earned + a laptop |
 
 At 50 heat the undercover share doubles.
 
-### Cities (Maps › Cities)
+### Cities (Maps › Airport)
 You start in Columbus, OH. Other real cities open with REP: Atlanta 55, Chicago 60, Miami 65, Los Angeles 70, New York 75 (`CITIES` in game.js). Each city has its own three neighborhoods (same roles as Docks / Downtown / Uptown Club, real-ish names), its own clients, plug, heat, case file, market and walk-ins (`CITY_KEYS`: the city you're in is unpacked into the save, the others sit in `s.cities[id]`, frozen while you're away; heat and the case cool for the time you were gone). Cities differ in street prices (weed and pill multipliers), police risk (cop chance ×), and rent and house prices (×). You can browse and rent or buy places in any open city from where you are; plants there keep growing. Flying there is a chore (`travel`): 2.5 h plus distance (Columbus→NYC 3.5 h, →LA 7 h) and a ticket ($90 + 12¢ a mile). **Cash and stock stay put:** cash on hand, product, supplies, cutting agents and pill pools are per city too (`STOCK_KEYS`, part of `CITY_KEYS`); a place in another city grows, harvests and pays bills with that city's stock (`withStock`, used by `withPlace`). **Flight bag:** you choose what to take (`travel(s, placeId, { cash, r, n })`). US domestic flights have no cash limit, but big amounts get flagged and seized (civil forfeiture): up to $10k is safe, then the seizure chance is (cash − $10k) / $100k, max 60%, all of it lost, no heat. You can pack up to 28 g of weed or 60 pills; security finds it 3% + up to 17% more by amount, which is a bust (fine + heat, product lost, flight missed). Cancelling a flight unpacks the bag. **Bank** (Bank, `s.bank`): one account for every city; deposit and withdraw cash where you are. Bills, the lawyer, property and tickets are paid from the bank first, then cash on hand (`payFrom`); shop, plug, crew and bribes are cash only. **Bank reports** (like real US banks, `BANK`, `depositRisk`): cash deposits over $10,000 in a day (rolling 24 h, `s.bankLog`) trigger a Currency Transaction Report: heat +5, +1 per $10k over, max +25, once per day's total. A Suspicious Activity Report (heat +15, at most once per 30 days, `s.sarAt`) fires on structuring (3+ deposits of $10k or less in 30 days totalling over $10k) or on more than $50k cash in 30 days. These are the only bank heat sources (owner approved); withdrawals don't add heat. Crew, lawyer and REP are global. A raid keeps half your product only if you have another place in the same city. Police only raid places in the city you're in. Landing somewhere new gives you a new plug and no clients yet.
 
 ### Price formula
@@ -196,7 +200,7 @@ Price per gram = $10 × demand × district multiplier × (0.4 + 0.6 × purity) �
 - **Demand** drifts every 10 real minutes (0.5× to 1.8×) and drops a little with every gram you sell.
 - **REP** moves per sale (not per gram).
 
-### Pressing pills (Grow › Press, gear in Grow › Supplies)
+### Pressing pills (Grow › Press, gear at the medical supply store)
 Crush pills from the plug (Adderall or Xanax) and press them again with fillers. It's a timed chore (1 min + 1 s per pill out, max 500), cancellable with everything refunded. Code: `FILLERS`, `PRESS`, `pressPlan`, `startPress`, `sickness` in `src/game.js`.
 
 - **Gear:** Hand Pill Press $450 (required), Powder Mixer $200 (even batches: less risk, better look), Custom Stamp Set $150 (logo or a copy of the real imprint), Colors & Coating $120 (pick a color, cleaner finish), Test Kits $80 (shows a batch's risk; without them risk is unknown). All fit any place.
@@ -204,9 +208,9 @@ Crush pills from the plug (Adderall or Xanax) and press them again with fillers.
 
 | Filler | Where | Cost | Pills | Strength | Look | Risk |
 |---|---|---|---|---|---|---|
-| Pressadine (`bulk`) | Shop | $0.50 | +1 | none (dilutes) | worse | none |
-| Calvexa (`binder`) | Shop | $1.50 | +1 | none (dilutes) | better | none |
-| Quellex Coat (`coat`) | Shop | $1 | +0.1 | none | much better (a coating) | none |
+| Pressadine (`bulk`) | medical supply | $0.50 | +1 | none (dilutes) | worse | none |
+| Calvexa (`binder`) | medical supply | $1.50 | +1 | none (dilutes) | better | none |
+| Quellex Coat (`coat`) | medical supply | $1 | +0.1 | none | much better (a coating) | none |
 | Velorin Base (`pbase`) | Plug, REP 62, max 60/order | $3 | +1 | 110% of a real pill | better | none |
 | Sorvane, street name "sorv" (`booster`) | Plug, REP 57, max 40/order | $6 | +0.2 | 4 pills' worth | — | toxic |
 
@@ -245,7 +249,7 @@ A hiding spot at your place, measured in liters: shack 2 L, apartment 5 L, house
 
 Selling volume adds no heat. Heat cools by 3 per real hour (+2 per Lawyer level) down to the REP floor, three times as fast while **lying low** (Scanner: no deals by you or runners until you switch it off). The bribe event also cools it.
 
-### Upgrades (Shop › Upgrades)
+### Upgrades (Upgrades app)
 | Upgrade | Effect | Max level | First cost |
 |---|---|---|---|
 | Faster Gear | Cooking 15% faster per level (hidden while cooking is locked) | 8 | $150 |
@@ -262,7 +266,7 @@ Informant talking (names a client who talks to cops: usually right) · Celebrity
 
 ### Never stuck
 - **Work a shift** (Home, shows when you have under $500): 4 hours of your time for $60.
-- **Sell gear back** (Shop, tap twice) for half price, and your last pot if it's empty.
+- **Sell gear back** (at the shop that sells it, tap twice) for half price, and your last pot if it's empty.
 
 ### Saving and offline
 Auto-saves on the device. While the game is closed, up to 7 days of real time count (simulated minute by minute): your current chore finishes, your crew keeps working, plants grow as long as their water lasts, buds dry, clients text (and give up if you don't answer), new clients find you, heat cools and prices move. No events or plant deaths happen while away, and you make no sales yourself; your runners keep delivering, so a runner can still sell to a cop and get busted. Saves from the previous version are upgraded automatically (your cash and stock are kept).
@@ -295,7 +299,7 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 - The game was renamed from "Back Room" to Burner in build 31. Internal ids keep the old name on purpose: the app id `com.backroom.game` and signing key (so the new APK installs over the old one) and the save key `backroom-save` (so saves carry over).
 
 ## Status / where we left off
-- Current build: **95** (see `NOTES` in `src/version.js` for per-build changes).
+- Current build: **96** (see `NOTES` in `src/version.js` for per-build changes).
 - Tests pass (`node test.js`). Every feature is checked in headless Chromium at Nothing Phone 2 size (412×915) with touch: every app, grow room, clients, the ☰ menu and the update flow, no console errors.
 - The owner has the APK installed. It loads the GitHub Pages site and updates itself (menu / auto-update), so the APK only needs reinstalling for `android/` changes.
 - Not yet played start to finish in real time: the real-clock timings (7-day grow, clients every few days, monthly bills) need real playtesting.

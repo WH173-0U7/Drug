@@ -26,7 +26,7 @@
   const ICON = { press: '💊', fill: '🪴', plant: '🌱', water: '💧', harvest: '✂️', trim: '✂️', clear: '🗑️', scout: '🔎', deliver: '🚶', browse: '📱', shift: '💼', travel: '✈️' };
   const VERB = { press: 'Press', fill: 'Fill', plant: 'Plant', water: 'Water', harvest: 'Harvest', trim: 'Trim', clear: 'Clear', scout: 'Find', browse: 'Browse', shift: 'Work' };
   const cooking = () => Object.keys(G.RECIPES).some((r) => !G.RECIPES[r].grown && G.unlocked(s, r));
-  const sub = { msgs: 'chats', shop: 'dealing', menu: 'updates', log: 'all', grow: 'pots' }; // sub-tab per screen
+  const sub = { msgs: 'chats', shop: 'dealing', menu: 'updates', log: 'all', grow: 'pots', maps: 'map' }; // sub-tab per screen
   let hireSel = '', fireSel = '', cutSel = '', sellSel = '', buySel = '', delSel = 0; // open Hire options / pending 'Let go' confirm (no browser dialogs: the Android app can't show them)
   // Which crew member (index) is working on pot i, if any.
   const crewOn = (i) => s.workers.findIndex((w) => w.task && w.task.pot === i && w.task.kind !== 'deliver' && w.task.kind !== 'trim');
@@ -258,7 +258,8 @@
     return out.join(' · ') || 'Nothing packed: you fly with empty pockets.';
   }
   // Maps: the places you rent (each its own pots, gear and stash; go between them) and listings to rent more.
-  function propertyView() {
+  // Maps › Your places: the places you rent or own (each its own pots, gear and stash; go between them).
+  function placesView() {
     const others = s.others || [], multiCity = G.allPlaces(s).some((P) => (P.city || 'columbus') !== s.cityId) || Object.keys(G.CITIES).some((c) => c !== s.cityId && G.cityOpen(s, c));
     let h = label('Your places', `<span>${others.length + 1}</span>`) + '<div class="list">';
     G.allPlaces(s).sort((a, b) => a.placeId - b.placeId).forEach((P) => {
@@ -274,6 +275,11 @@
       h += item(`${here ? '📍 ' : ''}${G.placeName(P)}`, (multiCity ? `${G.CITIES[P.city || 'columbus'].name} · ` : '') + bits + warn, buy ? `<div class="btns col">${go}${buy}</div>` : go);
     });
     h += '</div>';
+    return h;
+  }
+  // Maps › Airport: the flight bag and the cities.
+  function airportView() {
+    let h = '';
     if (G.allPlaces(s).some((P) => (P.city || 'columbus') !== s.cityId)) { // what you take on the plane (everything else stays here)
       const can = ['weed', ...Object.keys(G.PLUG)].filter((r) => s.prod[r] > 0);
       if (!can.includes(qin.bagr)) qin.bagr = can[0] || 'weed';
@@ -283,7 +289,10 @@
         <div class="qtyrow offer"><span class="dim">Cash</span><input class="qty" type="number" inputmode="decimal" min="0" step="100" value="${qin.bagcash}" placeholder="0" data-q="bagcash"></div>`;
       if (can.length) b += `<div class="qtyrow offer"><select data-q="bagr">${can.map((k) => `<option value="${k}" ${k === qin.bagr ? 'selected' : ''}>${nm(k)} (${G.amount(k, s.prod[k])})</option>`).join('')}</select><input class="qty" type="number" inputmode="decimal" min="0" step="${qin.bagr === 'weed' ? 0.1 : 1}" value="${qin.bagn}" placeholder="0" data-q="bagn"></div>`;
       b += `<span class="sub" id="bagrisk">${bagRisk()}</span></div></div>`;
-      h += fold('home:bag', 'Flight bag', b, false, `<span>${[B.cash > 0 ? money(B.cash) : '', B.n > 0 ? G.amount(B.r, B.n) : ''].filter(Boolean).join(' · ') || 'empty'}</span>`);
+      const far = G.allPlaces(s).filter((P) => (P.city || 'columbus') !== s.cityId);
+      h += label('Flights', `<span>to your places</span>`) + '<div class="list">' + far.map((P) => { const tw = G.travelBlock(s, P.placeId, bag()), fare = G.ticket(s.cityId, P.city);
+        return item(`${G.placeName(P)} <em>${G.CITIES[P.city].name}</em>`, 'one way; what you pack goes with you', btn(`data-travel="${P.placeId}"`, tw && tw !== 'Need ' + money(fare) ? tw : `✈️ ${hm(G.travelMs(s.cityId, P.city))} · ${money(fare)}`, !tw, 'sm')); }).join('') + '</div>';
+      h += fold('home:bag', 'Flight bag', b, true, `<span>${[B.cash > 0 ? money(B.cash) : '', B.n > 0 ? G.amount(B.r, B.n) : ''].filter(Boolean).join(' · ') || 'empty'}</span>`);
     }
     { // Cities: what each one is like, and when it opens up
       const lvl = (x) => (x < 0.95 ? 'low' : x <= 1.05 ? 'avg' : x <= 1.5 ? 'high' : 'very high');
@@ -294,25 +303,32 @@
         b += item(`${id === s.cityId ? '📍 ' : ''}${C.name}`, `Rent ${lvl(C.rent)} · weed ${lvl(C.weed)} · pills ${lvl(C.pills)} · police ${lvl(C.risk)}${id !== s.cityId ? ` · ✈️ ${hm(G.travelMs(s.cityId, id))}` : ''}${left ? `<br>Left there: ${left}` : ''}`,
           id === s.cityId ? '<span class="ok">Here</span>' : n ? `<span class="dim">${n} place${n > 1 ? 's' : ''}</span>` : ok ? '<span class="dim">Open</span>' : `<span class="dim">REP ${C.rep}</span>`, ok ? '' : 'locked');
       }
-      b += `<p class="empty">To expand, browse listings in another city and rent or buy there, then fly over. Each city has its own clients, plug and police; while you're away its clients don't hear from you.</p></div>`;
+      b += `<p class="empty">To expand, rent or buy a building in another city (Listings app), then fly over. Each city has its own clients, plug and police; while you're away its clients don't hear from you.</p></div>`;
       h += fold('home:cities', 'Cities', b, false, `<span>${G.city(s).name}</span>`);
     }
+    return h;
+  }
+  // The Listings app: buildings to rent or buy (the only place listings show up).
+  function realtorView() {
+    let h = '';
+    G.refreshListings(s);
     const open = Object.keys(G.CITIES).filter((c) => G.cityOpen(s, c));
     if (!open.includes(qin.bcity)) qin.bcity = s.cityId;
-    h += label('Listings', btn(`data-browse="1"`, G.taskBlock(s, 'browse') ? 'Busy' : `📱 Browse ${secs(G.ACTIONS.browse.ms)}`, !G.taskBlock(s, 'browse'), 'sm ghost')) + '<div class="list">';
     if (open.length > 1) h += `<div class="pad"><div class="qtyrow offer"><select data-q="bcity">${open.map((c) => `<option value="${c}" ${c === qin.bcity ? 'selected' : ''}>${G.CITIES[c].name}${c === s.cityId ? ' (here)' : ''}</option>`).join('')}</select></div></div>`;
-    if (!(s.listings || []).length) h += empty('No listings. Browse to see what\'s for rent or sale (10 min, listings stay up 24 h). A new place is added to the ones you have. Buying costs a fortune and swaps rent for property tax (1.5% of the price a year); every place also pays its own power and water.');
-    else s.listings.forEach((L, k) => {
+    const list = s.listings.map((L, k) => [L, k]).filter(([L]) => L.city === qin.bcity);
+    h += label('On the market', `<span>${list.length} building${list.length === 1 ? '' : 's'}</span>`) + '<div class="list">';
+    if (!list.length) h += empty('You have every building here. Give one up and it goes back on the market.');
+    list.forEach(([L, k]) => {
       const T = G.BASES[L.type], why = G.moveBlock(s, k), bw = G.buyBlock(s, k), price = L.price || T.price, key = 'L' + k;
       const extra = [T.lab ? 'lab space' : '', T.tools ? '' : 'fits all equipment'].filter(Boolean).join(' · ');
       const rent = btn(`data-move="${k}"`, why && why !== 'Need ' + money(L.cost) ? why : `Rent ${money(L.cost)}`, !why, 'sm');
       const buy = btn(`data-buylist="${k}"`, buySel === key ? `Sure? ${money(price)}` : `Buy ${money(price)}`, !bw, buySel === key ? 'danger sm' : 'ghost sm');
-      h += item(L.name + (L.city && L.city !== s.cityId ? ` <em>${G.CITIES[L.city].name}</em>` : ''), `${L.pots} pots · rent ${money(L.rentMonth)}/mo, or buy ${money(price)} (tax ${money(price * G.TAX_YEAR / 12)}/mo)${extra ? ' · ' + extra : ''}<br>Up for <span data-live="listing:${k}"></span>`,
-        `<div class="btns col">${rent}${buy}</div>`);
+      h += item(L.name, `${L.pots} pots · crew ${L.crew}${extra ? ' · ' + extra : ''}<br>Rent ${money(L.rentMonth)}/mo · if bought, tax ${money(price * G.TAX_YEAR / 12)}/mo`, `<div class="btns col">${rent}${buy}</div>`);
     });
-    h += '</div>';
+    h += '</div><p class="empty">Renting pays move-in up front (the first month is included). A new place is added to the ones you have; buying swaps rent for property tax (1.5% of the price a year).</p>';
     return h;
   }
+
 
   // ---- Stash: what you've got, what it's worth on the street, what you're selling ----
   const gradeKey = (q) => ({ 'Top shelf': 'top', Good: 'good', Mids: 'mids', Schwag: 'bad' })[G.grade(q)];
@@ -370,7 +386,7 @@
   }
   const prLabel = () => { const why = G.pressBlock(s, prBatch()); return [why === 'Busy' ? 'Busy' : (qin['pr:name'] || '').trim() ? 'Press & save' : 'Press', !why]; };
   function pressView() {
-    if (!s.tools.press) return '<div class="list">' + item('You need a pill press', 'Crush pills from your plug and press them again with fillers: more pills, your own logo and color. Grow › Supplies.', btn('data-goto="grow:supplies"', 'Shop')) + '</div>';
+    if (!s.tools.press) return '<div class="list">' + item('You need a pill press', 'Crush pills from your plug and press them again with fillers: more pills, your own logo and color. The medical supply store on the map has one.', btn('data-goto="maps:med"', 'Map')) + '</div>';
     const drugs = G.PRESS.drugs.filter((r) => G.plugHas(s, r) || s.prod[r] > 0);
     if (!drugs.includes(qin['pr:r'])) qin['pr:r'] = drugs[0] || 'adderall';
     if (qin['pr:base'] === undefined) qin['pr:base'] = 20;
@@ -379,7 +395,7 @@
     let f = `<div class="pad prform">
       <div class="prrow"><span>Pills in</span>${sel('pr:r', drugs.map((d) => [d, `${G.PLUG[d].name} (${Math.floor(s.prod[d] || 0)})`]))}${num('pr:base', 20, 500)}</div>`;
     for (const k in G.FILLERS) if (fillerOk(k)) f += `<div class="prrow"><span>${G.fillerName(k)} <em class="dim">${s.ing[k] || 0}</em><small>${G.FILLERS[k].note}</small></span>${num('pr:f:' + k, 0, 999)}</div>`;
-    if (!Object.keys(G.FILLERS).some(fillerOk)) f += '<div class="sub">No fillers yet: <a data-goto="grow:supplies">Grow › Supplies</a> or your plug.</div>';
+    if (!Object.keys(G.FILLERS).some(fillerOk)) f += '<div class="sub">No fillers yet: <a data-goto="maps:med">the medical supply store</a> or your plug.</div>';
     f += `<div class="prrow design">${sel('pr:stamp', Object.entries(G.PRESS.stamps).map(([v, t]) => [v, s.tools.stamps ? t : 'No logo (stamps)']), !!s.tools.stamps)}
       ${sel('pr:color', G.PRESS.colors.map((c) => [c, s.tools.dyes ? c[0].toUpperCase() + c.slice(1) : 'White (colors)']), !!s.tools.dyes)}
       ${sel('pr:shape', Object.entries(G.PRESS.shapes))}</div>
@@ -397,13 +413,14 @@
     }
     h += fold('press:recipes', 'Recipes', rl + '</div>', true, `<span>${recs.length} saved${recs.filter(G.proven).length ? ` · ${recs.filter(G.proven).length} proven` : ''}</span>`);
     const kit = ['mixer', 'stamps', 'dyes', 'testkit'].filter((t) => s.tools[t]).length;
-    h += fold('press:gear', 'Gear', '<div class="list">' + ['press', 'mixer', 'stamps', 'dyes', 'testkit'].map((t) => item(G.TOOLS[t].name, G.TOOLS[t].desc, s.tools[t] ? '<span class="ok">✓</span>' : btn('data-goto="grow:supplies"', 'Shop', true, 'ghost sm'))).join('') + '</div>', false, `<span>press + ${kit}/4</span>`);
+    h += fold('press:gear', 'Gear', '<div class="list">' + ['press', 'mixer', 'stamps', 'dyes', 'testkit'].map((t) => item(G.TOOLS[t].name, G.TOOLS[t].desc, s.tools[t] ? '<span class="ok">✓</span>' : btn('data-goto="maps:med"', 'Map', true, 'ghost sm'))).join('') + '</div>', false, `<span>press + ${kit}/4</span>`);
     return h;
   }
 
-  // ---- Shop, by what the gear is for ----
+  // ---- Shops on the map, by what the gear is for ----
   // Garage: what you own (who drives it, its bills) and the lot. Real models, roughly real prices.
-  function vehiclesHtml(bare) {
+  // Garage (which = 'owned') and the car dealer on the map (which = 'sale').
+  function vehiclesHtml(which) {
     const mins = (m) => ['docks', 'downtown', 'uptown'].map((d) => Math.round(G.DISTRICTS[d].tripMs * m / 60000)).join(' / ');
     const runners = s.workers.filter((w) => w.role === 'runner'), cars = s.cars || [];
     let b = '<div class="list">';
@@ -415,37 +432,36 @@
       b += item(`${V.icon} ${V.name}`, `${G.carMonth(V) ? `${money(G.carMonth(V))}/mo insurance, registration & upkeep` : 'no monthly costs'}${V.mpg ? ` · ${V.mpg} mpg` : ''} · ${Math.round((V.miles + (car.driven || 0))).toLocaleString()} mi${state ? '<br>' + state : ''}`, `<div class="btns col">${who}${sell}</div>`);
     }
     if (!cars.length) b += `<p class="empty">You deliver on foot: ${mins(G.FOOT.mult)} min there and back. A ride cuts that. Bills come from the bank, then cash; gas is paid each trip. Give a runner a vehicle and their trips speed up too.</p>`;
-    b += '</div>' + label('For sale') + '<div class="list">';
+    if (which === 'owned') return label('Your vehicles', `<span>${cars.length}</span>`) + b + `</div><div class="list">${item('🚘 Need a ride?', 'The car dealer on the map has bikes, scooters, motorcycles and cars.', btn('data-goto="maps:cars"', 'Dealer', true, 'ghost'))}</div>`;
+    b = '<div class="list">';
     for (const id in G.VEHICLES) {
       const V = G.VEHICLES[id], why = G.buyCarBlock(s, id), key = 'buycar' + id;
       b += item(`${V.icon} ${V.name}`, `${money(V.price)} · trips ${mins(V.mult)} min · ${G.carMonth(V) ? `${money(G.carMonth(V))}/mo (insurance ${money(V.ins)}, registration ${money(V.reg)}, upkeep ${money(V.maint)})` : `upkeep ${money(V.maint)}/mo`}${V.mpg ? ` · ${V.mpg} mpg, ~${money(G.gasCost(V, G.tripMiles({ d: 'downtown' })))} gas a Downtown trip` : ''}<br>${V.desc}`,
         btn(`data-buycar="${id}"`, buySel === key ? `Sure? ${money(V.price)}` : why || `Buy ${money(V.price)}`, !why, buySel === key ? 'danger sm' : 'ghost sm'));
     }
-    const me = G.carFor(s, 'me');
-    if (bare) return b + '</div>';
-    return fold('shop:Vehicles', 'Vehicles', b + '</div>', false, `<span>${cars.length ? `${cars.length} owned · ` : ''}${me ? G.VEHICLES[me.model].icon + ' driving' : '🚶 on foot'}</span>`);
+    return b + '</div>';
   }
+  // What each shop on the map sells, by section.
   const SHOP = {
-    grow: [['Essentials', ['pot', 'soil', 'seedsnote', 'can', 'timer']], ['Lights & climate', ['light', 'fan', 'tent', 'ac', 'co2']], ['Plant care', ['hygro', 'ph', 'nutes']]],
-    harvest: [['Cutting', ['scissors', 'trimmer']], ['Drying & curing', ['rack', 'dehum', 'jars', 'sealer']]],
-    dealing: [['Selling', ['scale', 'bags']], ['Stealth', ['filter']], ['Online', ['laptop']]],
-    lab: [['Pressing', ['press', 'mixer', 'stamps', 'dyes', 'testkit']], ['Fillers', ['bulk', 'binder', 'coat', 'fillnote']], ['Lab supplies', ['crop', 'supplies', 'precursors']]],
+    garden: [['Essentials', ['pot', 'soil', 'seedsnote', 'can', 'timer']], ['Lights & climate', ['light', 'fan', 'tent', 'ac', 'co2']], ['Plant care', ['hygro', 'ph', 'nutes']],
+      ['Cutting', ['scissors', 'trimmer']], ['Drying & curing', ['rack', 'dehum', 'jars', 'sealer']], ['Odor control', ['filter']]],
+    med: [['Pressing', ['press', 'mixer', 'stamps', 'dyes', 'testkit']], ['Fillers', ['bulk', 'binder', 'coat', 'fillnote']], ['Lab supplies', ['crop', 'supplies', 'precursors']]],
+    corner: [['Selling', ['scale', 'bags']]],
+    pawn: [['Electronics', ['laptop']]],
   };
 
   const views = {
     phone: () => phoneView(),
     stash: () => stockView() + stashHtml(),
-    maps: () => baseHtml() + propertyView(),
     bank: () => bankHtml(true) + billsHtml() + sideJobHtml(),
-    garage: () => vehiclesHtml(true),
+    garage: () => vehiclesHtml('owned'),
     scanner: () => heatHtml(true) + lawyerHtml(),
     log: () => activityHtml(),
     crew: () => crewView(),
     grow() {
       const press = +s.tools.press > 0 || plugStock() > 0 || (s.task && s.task.kind === 'press');
-      if (!['pots', 'drying', 'press', 'supplies'].includes(sub.grow) || (sub.grow === 'press' && !press)) sub.grow = 'pots';
-      let h = seg('grow', [['pots', `Pots ${s.pots.filter((p) => G.plantStage(p) === 'ready' || p.state === 'dead').length ? '<i class="badge">!</i>' : ''}`], ['drying', `Drying${s.drying.length ? ` <i class="badge">${s.drying.length}</i>` : ''}`], ...(press ? [['press', 'Press']] : []), ['supplies', 'Supplies']]);
-      if (sub.grow === 'supplies') return h + gearHtml(['grow', 'harvest', 'lab']);
+      if (!['pots', 'drying', 'press'].includes(sub.grow) || (sub.grow === 'press' && !press)) sub.grow = 'pots';
+      let h = seg('grow', [['pots', `Pots ${s.pots.filter((p) => G.plantStage(p) === 'ready' || p.state === 'dead').length ? '<i class="badge">!</i>' : ''}`], ['drying', `Drying${s.drying.length ? ` <i class="badge">${s.drying.length}</i>` : ''}`], ...(press ? [['press', 'Press']] : [])]);
       if (sub.grow === 'press') return h + pressView();
       if (sub.grow === 'drying') {
         if (!s.drying.length) return h + `<div class="list">${empty('Nothing drying. Harvest a ready plant (Pots) and the buds hang here for ~1 day, then trim and bag them.')}</div>`;
@@ -460,7 +476,7 @@
       const needs = (p, i) => ['ready', 'dead', 'empty', 'soil'].includes(G.plantStage(p)) || (p.state === 'growing' && p.water < 0.35) || stuck(p, i);
       const order = s.pots.map((p, i) => i), now = order.filter((i) => needs(s.pots[i], i)), fine = order.filter((i) => !needs(s.pots[i], i));
       h += label(`Pots ${s.pots.length}/${G.maxPots(s)}`, `<span>${G.base(s).name} · ~${G.GROW.yieldG} g each</span>`) + '<div class="list">';
-      if (!s.pots.length) h += item('No pots yet', 'Buy pots, soil and a watering can in Supplies; seeds come from your plug', btn('data-goto="grow:supplies"', 'Supplies'));
+      if (!s.pots.length) h += item('No pots yet', 'Buy pots, soil and a watering can at the garden store (Maps); seeds come from your plug', btn('data-goto="maps:garden"', 'Map'));
       else h += `<div class="pad sub">${s.pots.length ? `${now.length} need you · ${fine.length} growing fine · ` : ''}Seeds: ${s.ing.seeds || 0} regular${G.plugHas(s, 'pseeds') || s.ing.pseeds ? ` · ${s.ing.pseeds || 0} premium` : ''}${!(s.ing.seeds || s.ing.pseeds) ? ' · <a data-goto="msgs:@plug">text your plug</a>' : ''}</div>`;
       h += '</div><div class="list potgrid">';
       [...now, ...fine].forEach((i, n) => {
@@ -481,16 +497,15 @@
       if (cooking()) h += cookSection();
       return h;
     },
-    shop() {
-      if (!['dealing', 'upgrades'].includes(sub.shop)) sub.shop = 'dealing';
-      return seg('shop', [['dealing', 'Dealing'], ['upgrades', 'Upgrades']]) + (sub.shop === 'upgrades' ? views.upgrades() : gearHtml(['dealing']));
-    },
+    shop: () => views.upgrades(),
+    maps: () => mapsView(),
+    realty: () => realtorView(),
     msgs: () => msgsView(),
   };
-  // Gear and supplies for sale, grouped by what they're for (Grow › Supplies, Shop › Dealing).
+  // Gear and supplies for sale at a shop on the map, by section.
   function gearHtml(groups) {
       let h = '';
-      if ((s.others || []).length && !groups.includes('dealing')) h += `<p class="empty">Gear and pots go to the place you're at: <b>${G.placeName(s)}</b> (Maps to switch).</p>`;
+      if ((s.others || []).length && (groups.includes('garden') || groups.includes('med'))) h += `<p class="empty">Gear and pots go to the place you're at: <b>${G.placeName(s)}</b> (Maps to switch).</p>`;
       const tool = (id) => {
         const T = G.TOOLS[id], n = +s.tools[id] || 0, max = G.toolMax(s, id);
         if (!G.toolFits(s, id)) return item(T.name, `${money(T.cost)} · ${T.desc}${n ? `<br>${n} in storage` : ''}`, `<span class="dim">Needs ${baseFor(id).name.toLowerCase()}</span>`, 'locked');
@@ -634,16 +649,16 @@
     return [
       sec('help:around', 'Getting around', [
         `Your burner phone's home screen has a <b>Today</b> card (who's waiting, plants ready, bills due) and your apps. Tap an app to open it. The bar at the bottom has back (◀), home (●) and ☰ (settings and help).`,
-        `<b>Messages</b>: clients and your plug. <b>Grow</b>: pots, drying, the pill press and grow supplies. <b>Stash</b>: what you've got, street prices, what you're selling, and the secret stash. <b>Maps</b>: your places, cities, flights and listings.`,
-        `<b>Bank</b>: deposits and monthly bills. <b>Garage</b>: vehicles. <b>Crew</b>: shifts. <b>Scanner</b>: heat, police and your lawyer. <b>Shop</b>: dealing gear and upgrades. <b>Activity</b>: everything that happened. <b>Settings</b>: updates, alerts and the look.`,
+        `<b>Messages</b>: clients and your plug. <b>Grow</b>: pots, drying and the pill press. <b>Stash</b>: what you've got, street prices, what you're selling, and the secret stash. <b>Maps</b>: a map of your city: tap a pin for your places, the shops or the airport (flights, cities). <b>Listings</b>: buildings to rent or buy, in every city you've opened.`,
+        `<b>Bank</b>: deposits and monthly bills. <b>Garage</b>: your vehicles. <b>Crew</b>: shifts. <b>Scanner</b>: heat, police and your lawyer. <b>Upgrades</b>: improvements to your place. <b>Activity</b>: everything that happened. <b>Settings</b>: updates, alerts and the look.`,
         `Tap a section header to fold it open or shut.`]),
       sec('help:grow', 'Growing', [
         `<b>Grow:</b> fill → plant → water (lasts ~1 day) → harvest after ~7 days of watered growth → dry 1 day (a rack and dehumidifier keep quality up) → trim. ~100 g per healthy plant. 1 real hour ≈ 4 days of plant life.`,
         `You do one chore at a time. A dry plant stops growing and dies after ~1 day (never while you're away).`,
         `<b>Weed quality</b> (Schwag, Mids, Good, Top shelf): the seeds' genetics (premium seeds unlock at REP 58), how healthy the plant stayed, and drying (rack, dehumidifier). Better weed sells for more, builds REP and gets talked about; stored weed goes stale without a vacuum sealer.`,
-        `<b>Gear</b> (Grow › Supplies for growing, drying and pressing; Shop › Dealing for scales, bags and the laptop): a light timer is needed to flower. Bulky gear covers a few pots per unit, so bigger grows need more units. Bigger places fit bigger gear.`]),
+        `<b>Gear</b> comes from shops on the map (Maps): the garden store (growing, drying, odor control), the medical supply store (pill press, fillers), the corner store (scale, baggies), the pawn shop (laptop) and the car dealer. Buying is instant: a light timer is needed to flower. Bulky gear covers a few pots per unit, so bigger grows need more units. Bigger places fit bigger gear.`]),
       sec('help:press', 'Pressing pills', [
-        `<b>Press</b> (Grow › Press, needs a pill press from Grow › Supplies): crush pills from your plug and press them again with fillers. Name a batch to save it as a recipe.`,
+        `<b>Press</b> (Grow › Press, needs a pill press from the medical supply store on the map): crush pills from your plug and press them again with fillers. Name a batch to save it as a recipe.`,
         `<b>Fillers:</b> Pressadine and Calvexa make more but weaker pills, Quellex Coat makes them look better, Velorin Base (plug) makes more at full strength, Sorvane (plug) makes them much stronger but can make people sick.`,
         `<b>Strength</b> sets the price, <b>look</b> adds to it (stamps, colors, a mixer, a convincing copy of the real pill). <b>Risk</b> only shows with test kits.`,
         `<b>Sick clients</b> lose you REP and stay away much longer; rarely someone dies (big heat). Recipes track it: 50 sold with nobody sick makes one Proven ✓.`]),
@@ -657,10 +672,10 @@
       sec('help:ops', 'Your operation', [
         `<b>Your base</b> (Maps) sets the limits: pot space, crew, which equipment fits, upgrade caps and lab space. Each place bills rent (or property tax if you own it), power and water together every 30 real days. Power and water only cost money while plants are growing: lights, fans, AC, dehumidifiers and carbon filters at real rates, plus about 4¢ of water per growing plant a day (shown on Home). If you can't pay, you owe it and it comes out of your cash as money comes in; still owing 30 days later gets you evicted from a rented place (from your only place: back to a shack), or gets the power and water cut at a place you own (plants there stop growing until you pay). To get more space, browse listings on your phone (Maps): rent one, or buy it outright for a fortune: no rent there, just property tax (1.5% of the price a year). You can also buy a place you already rent. You keep the places you have, each with its own pots, gear, stash and bills, and you go between them there.`,
         `<b>Crew:</b> saved contacts who've bought ${G.CREW.trustBuys}+ times (★) can be hired. They don't need room at your place. <b>Growers</b> do chores ($${G.CREW.roles.grower.wagePerHour}/h): book them for paid shifts (Crew, up to ${G.CREW.maxShiftH} h, paid up front). <b>Runners</b> are always on call and deliver so you don't have to make every trip: they keep ${Math.round(G.CREW.roles.runner.cut * 100)}% of each sale they make, you get the rest. Crew keep working while you're away.`,
-        `<b>Broke?</b> Work a shift (Bank, while you're nearly broke) or sell gear back for half (Shop).`]),
+        `<b>Broke?</b> Work a shift (Bank, while you're nearly broke) or sell gear back for half (at the shop that sells it).`]),
       sec('help:heat', 'Heat & cops', [
-        `<b>Undercover cops</b> pose as clients (big buyers more often). Each sale to one is riskier than the last, and you notice more 🚩 red flags the more you deal with them. Cut shady clients off. Referrals from good clients are safer.`,
-        `<b>Heat</b> only rises from busts, deaths and REP over 80; more heat means more undercover cops among new clients. A big name (REP over 80) keeps heat at a floor of up to 60 (a Lawyer lowers it). It cools over time; a Lawyer (a monthly retainer, Shop › Upgrades, six tiers) and lying low cool it faster. REP climbs slower the higher it gets.`,
+        `<b>Undercover cops</b> pose as clients (big buyers more often). Each sale to one is riskier than the last. You can't tell at first contact: 🚩 red flags only show up after you've dealt with someone, and sometimes an honest client just seems off. Cut shady clients off. Referrals from good clients are safer.`,
+        `<b>Heat</b> only rises from busts, deaths and REP over 80; more heat means more undercover cops among new clients. A big name (REP over 80) keeps heat at a floor of up to 60 (a Lawyer lowers it). It cools over time; a Lawyer (a monthly retainer, in the Scanner app, six tiers) and lying low cool it faster. REP climbs slower the higher it gets.`,
         `<b>Busts</b> only happen when you sell to an undercover cop: you lose that deal and pay a fine ($200 + the deal, from the cash on you). Nothing at home is touched. A runner who gets caught is arrested instead.`,
         `<b>Raids:</b> while heat is over 50, police build a case on your biggest grow (you'll see signs: a car outside, someone asking about you). If it completes, they raid that place and seize its plants, pots, gear and upgrades, plus all your product and supplies (only half if you have other places). Your secret stash and your Lawyer are safe. Under 50 the case goes cold. <b>Lie low</b> (Scanner) to stop dealing and cool off 3× faster.`,
         `<b>Secret stash</b> (Stash): a hiding spot at your place, measured in liters (bigger places and the Hidden Stash upgrade give more). Drugs and cash in it are safe from busts and raids, but you can't sell or spend them until you take them out.`]),
@@ -712,7 +727,6 @@
       else if (k === 'dry' && s.drying[+i]) el.textContent = secs(s.drying[+i].remaining);
       else if (k === 'hhmm') { const v = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M/i, ''); if (el.textContent !== v) el.textContent = v; }
       else if (k === 'lawyerdue') el.textContent = secs(s.lawyerDue || 0);
-      else if (k === 'listing' && s.listings && s.listings[+i]) el.textContent = secs(s.listings[+i].expires);
       else if (k === 'rentdue') el.textContent = secs(s.rent.due);
       else if (k === 'plugdebt' && s.plug.debt) el.textContent = secs(s.plug.debt.due);
       else if (k === 'plug' && s.plug.orders[+i]) el.textContent = secs(s.plug.orders[+i].eta);
@@ -722,13 +736,54 @@
     });
   }
 
+  // ---- Maps: a drawn map of the city you're in, with a pin for each place you can go ----
+  // x/y are percent of the map. Shops sell instantly once you open them (no trip).
+  const SPOTS = {
+    places:  { icon: '📍', short: 'Home', x: 30, y: 44, hood: 'downtown', desc: () => `${G.allPlaces(s).filter((P) => (P.city || 'columbus') === s.cityId).length} of your places here · bills, base, go between them` },
+    garden:  { icon: '🌱', short: 'Hydro', x: 40, y: 66, hood: 'downtown', name: 'Green Thumb Hydro', desc: () => 'Pots, soil, lights, climate, drying, odor control' },
+    med:     { icon: '💊', short: 'Medical', x: 63, y: 32, hood: 'downtown', name: 'Westside Medical Supply', desc: () => 'Pill press, stamps, dyes, test kits, fillers' },
+    corner:  { icon: '🏪', short: 'Corner', x: 15, y: 62, hood: 'docks', name: 'Corner Mart', desc: () => 'Baggies and scales' },
+    pawn:    { icon: '💰', short: 'Pawn', x: 27, y: 84, hood: 'docks', name: 'Cash & Pawn', desc: () => 'Used laptops' },
+    cars:    { icon: '🚘', short: 'Dealer', x: 83, y: 46, hood: 'uptown', name: 'Auto Sales', desc: () => 'Bikes, scooters, motorcycles and cars' },
+    airport: { icon: '✈️', short: 'Airport', x: 86, y: 84, hood: '', name: 'Airport', desc: () => 'Flights to other cities, your flight bag' },
+  };
+  const cityShort = () => G.city(s).name.split(',')[0];
+  const spotName = (id) => (id === 'places' ? 'Your places' : id === 'cars' ? `${cityShort()} Auto Sales` : id === 'airport' ? `${cityShort()} Airport` : SPOTS[id].name);
+  const spotBadge = (id) => (id === 'places' && (s.rent.owed || (s.others || []).some((P) => P.rent.owed > 0)) ? '!' : '');
+  function mapSvg() {
+    const hood = (d) => G.districtName(s, d);
+    return `<svg class="mapsvg" viewBox="0 0 400 300" preserveAspectRatio="none" aria-hidden="true">
+      <rect width="400" height="300" class="land"/>
+      <path class="water" d="M0 236 C60 222 92 262 150 270 C200 277 240 300 250 300 L0 300 Z"/>
+      <path class="park" d="M300 10 C340 4 392 14 396 44 C398 70 360 84 330 76 C300 70 286 30 300 10 Z"/>
+      <path class="zone z1" d="M6 150 C40 138 120 150 150 186 C170 212 140 250 100 252 C60 254 20 240 8 214 Z"/>
+      <path class="zone z2" d="M96 64 C150 46 250 52 278 92 C300 128 270 196 210 206 C150 214 104 180 94 134 C88 104 84 76 96 64 Z"/>
+      <path class="zone z3" d="M270 70 C310 60 384 80 392 126 C398 170 370 196 330 196 C296 196 276 160 272 128 Z"/>
+      <path class="road big" d="M0 120 C120 118 260 128 400 112"/><path class="road big" d="M180 0 C176 100 196 200 222 300"/>
+      <path class="road" d="M40 300 C80 220 120 180 200 150"/><path class="road" d="M260 300 C290 230 330 200 400 190"/><path class="road" d="M90 0 C110 60 120 90 160 120"/><path class="road" d="M300 120 C320 160 340 230 380 300"/>
+      <text x="80" y="238" class="hl">${hood('docks')}</text><text x="186" y="80" class="hl">${hood('downtown')}</text><text x="334" y="104" class="hl">${hood('uptown')}</text>
+    </svg>`;
+  }
+  function mapsView() {
+    const at = sub.maps in SPOTS ? sub.maps : 'map';
+    if (at === 'places') return baseHtml() + placesView();
+    if (at === 'airport') return airportView();
+    if (at === 'cars') return label('For sale', '<span>real models, about real prices</span>') + vehiclesHtml('sale');
+    if (at !== 'map') return gearHtml([at]);
+    const pin = (id) => { const P = SPOTS[id], bd = spotBadge(id);
+      return `<button class="pin" data-sub="maps:${id}" style="left:${P.x}%;top:${P.y}%"><span class="pi"><span class="e">${P.icon}</span>${bd ? `<i class="bd">${bd}</i>` : ''}</span><b>${P.short}</b></button>`; };
+    let h = `<div class="map">${mapSvg()}${Object.keys(SPOTS).map(pin).join('')}</div>`;
+    h += '<div class="list">' + Object.keys(SPOTS).map((id) => `<div class="chat spot" data-sub="maps:${id}"><span class="av spotic">${SPOTS[id].icon}</span><div class="main"><b>${spotName(id)}${spotBadge(id) ? ' <i class="badge">!</i>' : ''}</b><span class="sub">${SPOTS[id].desc()}</span></div><span class="time">${SPOTS[id].hood ? G.districtName(s, SPOTS[id].hood) : ''}</span></div>`).join('') + '</div>';
+    return h;
+  }
+
   // ---- The phone: a home screen of apps; each app is a screen with its own tabs ----
   const APPS = {
     msgs: ['Messages', '💬', '#3ddc97,#1c8f5d'], grow: ['Grow', '🌿', '#5d9a47,#2b4a1f'], stash: ['Stash', '📦', '#8a6bff,#4b35b8'], maps: ['Maps', '🗺️', '#4da3ff,#1f5fae'],
     bank: ['Bank', '🏦', '#ffb84d,#c07a14'], garage: ['Garage', '🚗', '#6b7385,#3a4050'], crew: ['Crew', '👥', '#ff7a59,#b8432a'], scanner: ['Scanner', '🚨', '#ff5d6c,#a3202e'],
-    shop: ['Shop', '🛒', '#2fd1c5,#148a82'], log: ['Activity', '📰', '#c9a36b,#7a5a2c'], settings: ['Settings', '⚙️', '#9aa3b5,#5a6275'],
+    shop: ['Upgrades', '🛠️', '#2fd1c5,#148a82'], realty: ['Listings', '🏢', '#5fa8ff,#2a5fb0'], log: ['Activity', '📰', '#c9a36b,#7a5a2c'], settings: ['Settings', '⚙️', '#9aa3b5,#5a6275'],
   };
-  const GRID = ['bank', 'garage', 'crew', 'scanner', 'shop', 'log', 'settings'], DOCK = ['msgs', 'grow', 'stash', 'maps'];
+  const GRID = ['bank', 'garage', 'crew', 'scanner', 'realty', 'shop', 'log', 'settings'], DOCK = ['msgs', 'grow', 'stash', 'maps'];
   function appBadge(id) {
     if (id === 'msgs') return G.unreadCount(s) || '';
     if (id === 'grow') return s.pots.filter((p) => G.plantStage(p) === 'ready' || p.state === 'dead').length + s.drying.filter((d) => d.remaining <= 0).length || '';
@@ -787,6 +842,8 @@
   function appTop() {
     if (tab === 'msgs' && chatSel) return '';
     const extra = tab === 'grow' || tab === 'maps' || tab === 'stash' ? `<span class="place">📍 ${G.placeName(s)}</span>` : '';
+    if (tab === 'maps' && sub.maps in SPOTS) // a spot on the map: ‹ goes back to the map
+      return `<div class="apptop"><button class="back" data-sub="maps:map" aria-label="Map">‹</button><h1 class="sm">${SPOTS[sub.maps].icon} ${spotName(sub.maps)}</h1>${SPOTS[sub.maps].hood ? `<span class="place">${G.districtName(s, SPOTS[sub.maps].hood)}</span>` : ''}</div>`;
     return `<div class="apptop"><button class="back" data-home="1" aria-label="Home">‹</button><h1>${APPS[tab][0]}</h1>${extra}</div>`;
   }
   function setTab(next) {
@@ -844,11 +901,12 @@
       return;
     }
     const ap = e.target.closest('[data-app],[data-home]');
-    if (ap) { if (ap.dataset.app) { const r = ap.getBoundingClientRect(), v = $('view').getBoundingClientRect(); $('view').style.transformOrigin = `${Math.round(r.left + r.width / 2 - v.left)}px ${Math.round(r.top + r.height / 2 - v.top)}px`; } setTab(ap.dataset.home ? 'phone' : ap.dataset.app); try { if (window.BurnerHaptics) window.BurnerHaptics.select(); } catch (err) {} render(); save(); return; }
+    if (ap) { if (ap.dataset.app === 'maps') sub.maps = 'map'; if (ap.dataset.app) { const r = ap.getBoundingClientRect(), v = $('view').getBoundingClientRect(); $('view').style.transformOrigin = `${Math.round(r.left + r.width / 2 - v.left)}px ${Math.round(r.top + r.height / 2 - v.top)}px`; } setTab(ap.dataset.home ? 'phone' : ap.dataset.app); try { if (window.BurnerHaptics) window.BurnerHaptics.select(); } catch (err) {} render(); save(); return; }
     const sb = e.target.closest('[data-sub],[data-goto]');
     if (sb) {
       const [key, v] = (sb.dataset.sub || sb.dataset.goto).split(':');
       if (v) sub[key] = v;
+      if (sb.dataset.sub && key === 'maps') $('view').scrollTop = 0; // a pin opens its place from the top
       if (sb.dataset.goto && key === 'menu') { $('menu').hidden = false; renderUpdate(); return; }
       if (sb.dataset.goto && key === 'msgs' && v === '@plug') { sub.msgs = 'chats'; setTab('msgs'); chatSel = PLUG_CHAT; render(); return; }
       if (sb.dataset.goto) { setTab(key); if (sb.dataset.chatgo) { chatSel = sb.dataset.chatgo; infoOpen = false; } }
@@ -901,7 +959,6 @@
     }
     const tv = e.target.closest('[data-travel]'); if (tv) { if (G.travel(s, +tv.dataset.travel, bag())) { qin.bagcash = ''; qin.bagn = ''; } render(); save(); return; }
     const bk = e.target.closest('[data-bank]'); if (bk) { const n = +qin.bankn; if (bk.dataset.bank === 'in') G.deposit(s, Math.min(n, s.cash)); else G.withdraw(s, Math.min(n, s.bank || 0)); render(); save(); return; }
-    const bw = e.target.closest('[data-browse]'); if (bw) { G.startTask(s, 'browse', qin.bcity || s.cityId); render(); save(); return; }
     const lw = e.target.closest('[data-lawyer]'); if (lw) { G.hireLawyer(s, +qin.lawyer); render(); save(); return; }
     if (e.target.closest('[data-readall]')) { G.markAllRead(s); render(); save(); return; }
     const bc = e.target.closest('[data-buycar]'); if (bc) { const k = 'buycar' + bc.dataset.buycar; if (buySel === k) { G.buyCar(s, bc.dataset.buycar); buySel = ''; } else buySel = k; render(); save(); return; }
@@ -1124,6 +1181,7 @@
     if (!$('menu').hidden) { $('menu').hidden = true; return true; }
     if (!$('textpop').hidden) { $('textpop').hidden = true; }
     if (chatSel) { chatSel = ''; infoOpen = false; render(); return true; }
+    if (tab === 'maps' && sub.maps in SPOTS) { navBack = true; sub.maps = 'map'; $('view').scrollTop = 0; render(); return true; } // a shop or place: back to the map
     while (navHist.length) {
       const [t, v] = navHist.pop().split(':');
       if (t === tab || !views[t]) continue;
