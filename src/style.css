@@ -479,3 +479,60 @@ i.tt.t-user{color:#5fb3ff}i.tt.t-regular{color:#a77bff}i.tt.t-dealer{color:#ffb8
 .tile .tv{font-size:13px;color:var(--ok);font-weight:600}
 .tile .ts{font-size:11.5px;color:var(--dim);line-height:1.35;flex:1}
 .tile .chip{margin-top:6px;width:100%}
+
+/* Night map */
+.map{background:#070a12}
+.mapsvg .land{fill:#0a0f1c}
+.mapsvg .blk{fill:#111829}
+.mapsvg .w1{stop-color:#0d2a44}.mapsvg .w2{stop-color:#174a70}
+.mapsvg .water{fill:url(#wat);opacity:.9}
+.mapsvg .park{fill:#0f2a1d;opacity:.9}
+.mapsvg .zone{stroke:rgba(255,255,255,.08);stroke-width:1}
+.mapsvg .z1{fill:rgba(138,107,255,.10)}.mapsvg .z2{fill:rgba(95,168,255,.10)}.mapsvg .z3{fill:rgba(255,184,77,.10)}
+.mapsvg .road{stroke:rgba(255,196,110,.35);stroke-width:2.4}
+.mapsvg .road.big{stroke:rgba(255,206,130,.6);stroke-width:4.5}
+.mapsvg .hl{fill:rgba(255,255,255,.45)}
+.pin.home .pi{border-color:var(--ok)}
+.pin.home .pi::after{content:"";position:absolute;inset:-6px;border-radius:inherit;border:2px solid var(--ok);opacity:0;animation:pinpulse 2s ease-out infinite}
+@keyframes pinpulse{0%{opacity:.8;transform:scale(.8)}100%{opacity:0;transform:scale(1.5)}}
+/* Shop storefront banner */
+.storefront{display:flex;align-items:center;gap:12px;padding:14px;margin-bottom:12px;border-radius:var(--r);background:var(--sg);color:#fff;box-shadow:var(--shadow)}
+.storefront .si{font-size:28px;width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:rgba(0,0,0,.22)}
+.storefront b{display:block;font-size:17px;letter-spacing:.01em}
+.storefront span{font-size:12.5px;opacity:.85}
+
+/* Bank: debit card + deposit bars */
+.bankcard{position:relative;aspect-ratio:1.6;border-radius:18px;padding:18px;color:#fff;display:flex;flex-direction:column;justify-content:space-between;margin-bottom:12px;
+  background:radial-gradient(120% 90% at 100% 0%,rgba(255,255,255,.18),transparent 55%),linear-gradient(135deg,#2b3550,#111624 60%,#1d2a3f);box-shadow:0 10px 30px rgba(0,0,0,.45);overflow:hidden}
+.bankcard::after{content:"";position:absolute;right:-40px;bottom:-60px;width:200px;height:200px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--acc) 35%,transparent),transparent 70%)}
+.bankcard .bc1{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:600;letter-spacing:.04em;opacity:.9}
+.bankcard .chipic{width:34px;height:26px;border-radius:5px;background:linear-gradient(135deg,#e8c873,#a8842e);box-shadow:inset 0 0 0 1px rgba(0,0,0,.2)}
+.bankcard .bc2 small{display:block;font-size:11px;opacity:.7;letter-spacing:.08em;text-transform:uppercase}
+.bankcard .bc2 b{font-size:30px;letter-spacing:.01em}
+.bankcard .bc3{display:flex;justify-content:space-between;font-size:13px;opacity:.8;letter-spacing:.12em;font-variant-numeric:tabular-nums}
+.depchart{padding:10px 12px 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--panel);margin-bottom:12px}
+.depchart .dch{display:flex;justify-content:space-between;font-size:11.5px;color:var(--dim);margin-bottom:8px}
+.depchart .bars{position:relative;display:flex;align-items:flex-end;gap:4px;height:60px}
+.depchart .bars i{flex:1;background:color-mix(in srgb,var(--acc) 70%,transparent);border-radius:3px 3px 0 0;min-height:3px}
+.depchart .bars i.hot{background:var(--bad)}
+.depchart .bars em{position:absolute;left:0;right:0;border-top:1px dashed color-mix(in srgb,var(--bad) 70%,transparent)}
+/* Scanner: heat gauge */
+.gauge{position:relative;display:flex;flex-direction:column;align-items:center;padding:14px 12px 12px;margin-bottom:12px;border:1px solid var(--line);border-radius:var(--r);background:var(--panel)}
+.gauge svg{width:min(260px,80%);height:auto;display:block}
+.gauge .gtrack{fill:none;stroke:color-mix(in srgb,var(--txt) 10%,transparent);stroke-width:14;stroke-linecap:round}
+.gauge .gfill{fill:none;stroke-width:14;stroke-linecap:round}
+.gauge .needle{stroke:var(--txt);stroke-width:3;stroke-linecap:round}
+.gauge .hub{fill:var(--txt)}
+.gauge .gnum{margin-top:-6px;text-align:center}.gauge .gnum b{font-size:28px;display:block;line-height:1}.gauge .gnum span{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.1em}
+.gauge .radio{margin-top:8px;font:600 12px ui-monospace,Menlo,monospace;color:var(--ok);display:flex;align-items:center;gap:6px;background:color-mix(in srgb,var(--txt) 5%,transparent);padding:4px 10px;border-radius:8px}
+.gauge .radio i{width:7px;height:7px;border-radius:50%;background:var(--ok);animation:blink 1.4s infinite}
+@keyframes blink{50%{opacity:.25}}
+/* Activity timeline */
+.tlday{font-size:12px;font-weight:700;color:var(--dim);text-transform:uppercase;letter-spacing:.08em;margin:14px 4px 6px}
+.tlday:first-of-type{margin-top:4px}
+.list.tl .logline .li{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--panel2)}
+.list.tl .c-sale .li{background:color-mix(in srgb,var(--ok) 22%,var(--panel2))}
+.list.tl .c-heat .li{background:color-mix(in srgb,var(--bad) 25%,var(--panel2))}
+.list.tl .c-client .li{background:color-mix(in srgb,var(--acc) 22%,var(--panel2))}
+.list.tl .c-grow .li{background:color-mix(in srgb,#4caf50 22%,var(--panel2))}
+.list.tl .c-crew .li,.list.tl .c-base .li{background:color-mix(in srgb,var(--warn) 20%,var(--panel2))}

@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 100;
+self.BUILD = 101;
 self.NOTES = [
+  {"build": 101, "notes": ["Maps at night: glowing streets, city blocks, and your home pin pulses. Each shop opens with its own storefront sign.", "Bank: your balance on a debit card, plus 14 days of cash deposits (anything over the $10k line gets reported).", "Scanner: heat on a big gauge with a police-radio status.", "Activity: grouped by day like your phone's notification history."]},
   {"build": 100, "notes": ["Grow: each pot shows a ring that fills as the plant grows, with water and health beside it (red when low). Empty pots look like pots now.", "Stash: products as tiles with their own art, what each is worth on the street, and your total at the top."]},
   {"build": 99, "notes": ["Messages: unknown numbers show a silhouette; a colored ring shows the kind of buyer (blue light user, purple heavy user, gold dealer, red wholesale) and a red dot marks a red flag.", "Swipe a chat right to deliver, left to mark it read.", "Chat bubbles have tails, your last text says Delivered, and replies show typing dots first."]},
   {"build": 98, "notes": ["Wallpapers for the home screen (city at night, rain, smoke, glow, plain): Settings › Appearance.", "Incoming texts show as a slim one-line banner that slides away after a few seconds.", "When a sale lands, your cash flashes and the amount floats up.", "Friendlier empty screens for Crew and Garage."]},

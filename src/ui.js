@@ -233,7 +233,13 @@
   const CASE_TXT = ['Quiet', 'Being watched', 'Under investigation', 'Raid coming'];
   function heatHtml(bare) {
     const lv = G.caseLevel(s), hot = s.heat > 50;
-    const b = `<div class="list"><div class="pad"><div class="bar thin heat"><i style="width:${Math.round(s.heat)}%"></i></div>
+    const hv = Math.max(0, Math.min(100, s.heat)), ang = Math.PI * (1 - hv / 100), nx = 100 + 70 * Math.cos(ang), ny = 100 - 70 * Math.sin(ang);
+    const RADIO = ['10-8 · all quiet', '10-6 · asking around', '10-15 · building a case', '10-33 · case is ready'];
+    const gauge = bare ? `<div class="gauge"><svg viewBox="0 0 200 116"><defs><linearGradient id="hg" x1="0" x2="1"><stop offset="0" stop-color="#3ddc97"/><stop offset=".55" stop-color="#ffb84d"/><stop offset="1" stop-color="#ff5d6c"/></linearGradient></defs>
+      <path d="M22 100 A78 78 0 0 1 178 100" class="gtrack"/><path d="M22 100 A78 78 0 0 1 178 100" class="gfill" stroke="url(#hg)" pathLength="100" stroke-dasharray="${hv.toFixed(1)} 100"/>
+      <line x1="100" y1="100" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" class="needle"/><circle cx="100" cy="100" r="6" class="hub"/></svg>
+      <div class="gnum"><b>${Math.round(s.heat)}</b><span>heat</span></div><div class="radio"><i></i>${RADIO[Math.min(3, lv)]}</div></div>` : '';
+    const b = gauge + `<div class="list"><div class="pad">${bare ? '' : `<div class="bar thin heat"><i style="width:${Math.round(s.heat)}%"></i></div>`}
       <span class="sub">Heat ${Math.round(s.heat)}/100 · Police: <b>${CASE_TXT[lv]}</b>${hot ? ' (a case builds while heat is over 50)' : lv ? ' (going cold)' : ''}.<br>
       Busts only cost the deal and a fine. Raids hit your place when a case is complete; your secret stash is never found. Heat comes from busts, deaths, a big name (REP over 80) and big cash deposits; a Lawyer cools it faster.</span></div>
       ${item(s.low ? 'Lying low' : 'Lie low', s.low ? 'No deals at all (you or runners). Heat cools 3× faster. Clients still text; they\'ll wait or move on.' : 'Stop dealing for a while: heat cools 3× faster.', `<button class="chip ${s.low ? 'on' : ''}" data-low="1">${s.low ? '✓ On' : 'Off'}</button>`)}</div>`;
@@ -246,9 +252,17 @@
     return `Cash deposited today: ${money(R.day)}${left ? ` (${money(left)} more before the bank reports it)` : ' (reported)'}.${n > 0 && warn.length ? ` <span class="warn">This deposit ${warn.join(' and ')}.</span>` : ''} Many small deposits or a lot of cash in a month get flagged too.`;
   }
   // Bank: one account for every city. Bills, the lawyer, property and flights come out of it first.
+  // A debit-card style balance card, then 14 days of cash deposits as bars (big days are what get reported).
+  function bankCard() {
+    const DAY = 24 * 3600000, days = Array.from({ length: 14 }, (_, i) => (s.bankLog || []).filter((d) => Math.floor((s.now - d.t) / DAY) === 13 - i).reduce((a, d) => a + d.amt, 0));
+    const max = Math.max(10000, ...days), last4 = String(1000 + (hue(s.plug ? s.plug.name : 'x') * 37) % 9000).slice(-4);
+    const bars = days.map((v, i) => `<i class="${v >= 10000 ? 'hot' : ''}" style="height:${Math.max(3, Math.round(v / max * 100))}%" title="${money(v)}"></i>`).join('');
+    return `<div class="bankcard"><div class="bc1"><span>Riverside Credit Union</span><span class="chipic"></span></div><div class="bc2"><small>Balance</small><b>${money(s.bank || 0)}</b></div><div class="bc3"><span>•••• •••• •••• ${last4}</span><span>DEBIT</span></div></div>
+      <div class="depchart"><div class="dch"><span>Cash deposits · 14 days</span><span>$10k line = reported</span></div><div class="bars">${bars}<em style="bottom:${Math.round(10000 / max * 100)}%"></em></div></div>`;
+  }
   function bankHtml(bare) {
     if (qin.bankn === undefined) qin.bankn = '';
-    const b = `<div class="list"><div class="pad"><span class="sub">Reach it from any city. Bills, your lawyer, property and flights are paid from the bank first, then cash on hand. Cash, product and supplies stay in the city you leave them in.</span>
+    const b = (bare ? bankCard() : '') + `<div class="list"><div class="pad"><span class="sub">Reach it from any city. Bills, your lawyer, property and flights are paid from the bank first, then cash on hand. Cash, product and supplies stay in the city you leave them in.</span>
       <div class="qtyrow offer"><input class="qty" style="min-width:7.5em" type="number" inputmode="decimal" min="1" step="1" value="${qin.bankn}" placeholder="Amount" data-q="bankn">${btn('data-bank="in"', 'Deposit', s.cash > 0, 'ghost')}${btn('data-bank="out"', 'Withdraw', (s.bank || 0) > 0, 'ghost')}</div><span class="sub" id="bankrisk">${bankRisk()}</span></div></div>`;
     if (bare) return b;
     return fold('home:bank', 'Bank', b, false, `<span>${money(s.bank || 0)}</span>`);
@@ -677,7 +691,17 @@
     const groups = { all: null, sale: ['sale'], grow: ['grow'], client: ['client'], other: ['crew', 'heat', 'news', 'base', 'system'] };
     const rows = s.log.filter((l) => !groups[sub.log] || groups[sub.log].includes(l.cat));
     return seg('log', [['all', 'All'], ['sale', '💵'], ['grow', '🌱'], ['client', '💬'], ['other', 'Other']])
-      + '<div class="list">' + (rows.map(logRow).join('') || empty('Nothing here yet.')) + '</div>';
+      + (rows.length ? timeline(rows) : '<div class="list">' + empty('Nothing here yet.') + '</div>');
+  }
+  // Activity grouped by day, like a phone's notification history.
+  function timeline(rows) {
+    let h = '', day = '';
+    for (const l of rows) {
+      const d = dayName(l.t);
+      if (d !== day) { h += (day ? '</div>' : '') + `<div class="tlday">${d}</div><div class="list tl">`; day = d; }
+      h += `<div class="logline c-${l.cat}"><span class="li">${CAT[l.cat] || '•'}</span><span class="lm">${l.msg}</span><span class="lt">${tod(l.t)}</span></div>`;
+    }
+    return h + '</div>';
   }
   function helpHtml() {
     const sec = (k, t, items) => fold(k, t, `<div class="list help"><ul>${items.map((x) => `<li>${x}</li>`).join('')}</ul></div>`, false, `<span>${items.length}</span>`);
@@ -802,25 +826,31 @@
   function mapSvg() {
     const hood = (d) => G.districtName(s, d);
     return `<svg class="mapsvg" viewBox="0 0 400 300" preserveAspectRatio="none" aria-hidden="true">
-      <rect width="400" height="300" class="land"/>
-      <path class="water" d="M0 236 C60 222 92 262 150 270 C200 277 240 300 250 300 L0 300 Z"/>
+      <defs><pattern id="blocks" width="14" height="14" patternUnits="userSpaceOnUse"><rect width="12" height="12" rx="1.5" class="blk"/></pattern>
+        <filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        <linearGradient id="wat" x1="0" x2="1"><stop offset="0" class="w1"/><stop offset=".5" class="w2"/><stop offset="1" class="w1"/></linearGradient></defs>
+      <rect width="400" height="300" class="land"/><rect width="400" height="300" fill="url(#blocks)"/>
+      <path class="water" fill="url(#wat)" d="M0 236 C60 222 92 262 150 270 C200 277 240 300 250 300 L0 300 Z"/>
       <path class="park" d="M300 10 C340 4 392 14 396 44 C398 70 360 84 330 76 C300 70 286 30 300 10 Z"/>
       <path class="zone z1" d="M6 150 C40 138 120 150 150 186 C170 212 140 250 100 252 C60 254 20 240 8 214 Z"/>
       <path class="zone z2" d="M96 64 C150 46 250 52 278 92 C300 128 270 196 210 206 C150 214 104 180 94 134 C88 104 84 76 96 64 Z"/>
       <path class="zone z3" d="M270 70 C310 60 384 80 392 126 C398 170 370 196 330 196 C296 196 276 160 272 128 Z"/>
-      <path class="road big" d="M0 120 C120 118 260 128 400 112"/><path class="road big" d="M180 0 C176 100 196 200 222 300"/>
-      <path class="road" d="M40 300 C80 220 120 180 200 150"/><path class="road" d="M260 300 C290 230 330 200 400 190"/><path class="road" d="M90 0 C110 60 120 90 160 120"/><path class="road" d="M300 120 C320 160 340 230 380 300"/>
+      <g filter="url(#glow)"><path class="road big" d="M0 120 C120 118 260 128 400 112"/><path class="road big" d="M180 0 C176 100 196 200 222 300"/>
+      <path class="road" d="M40 300 C80 220 120 180 200 150"/><path class="road" d="M260 300 C290 230 330 200 400 190"/><path class="road" d="M90 0 C110 60 120 90 160 120"/><path class="road" d="M300 120 C320 160 340 230 380 300"/></g>
       <text x="80" y="238" class="hl">${hood('docks')}</text><text x="186" y="80" class="hl">${hood('downtown')}</text><text x="334" y="104" class="hl">${hood('uptown')}</text>
     </svg>`;
   }
+
   function mapsView() {
     const at = sub.maps in SPOTS ? sub.maps : 'map';
     if (at === 'places') return baseHtml() + placesView();
     if (at === 'airport') return airportView();
-    if (at === 'cars') return label('For sale', '<span>real models, about real prices</span>') + vehiclesHtml('sale');
-    if (at !== 'map') return gearHtml([at]);
+    const STORE = { garden: ['Green Thumb Hydro', 'Indoor gardening · open 9–8', '#2fbf71,#145c38'], med: ['Westside Medical Supply', 'Lab & pharmacy supplies · open 8–6', '#4aa3ff,#1d4f8f'], corner: ['Corner Mart', 'Open 24 hours', '#ffb84d,#a2560f'], pawn: ['Cash & Pawn', 'We buy & sell · open 10–7', '#d4af37,#6b5410'], cars: [spotName('cars'), 'New & used · open 9–9', '#ff6b6b,#8f1f2a'] };
+    const banner = STORE[at] ? `<div class="storefront" style="--sg:linear-gradient(135deg,${STORE[at][2]})"><span class="si">${SPOTS[at].icon}</span><div><b>${STORE[at][0]}</b><span>${STORE[at][1]}</span></div></div>` : '';
+    if (at === 'cars') return banner + label('For sale', '<span>real models, about real prices</span>') + vehiclesHtml('sale');
+    if (at !== 'map') return banner + gearHtml([at]);
     const pin = (id) => { const P = SPOTS[id], bd = spotBadge(id);
-      return `<button class="pin" data-sub="maps:${id}" style="left:${P.x}%;top:${P.y}%"><span class="pi"><span class="e">${P.icon}</span>${bd ? `<i class="bd">${bd}</i>` : ''}</span><b>${P.short}</b></button>`; };
+      return `<button class="pin ${id === 'places' ? 'home' : ''}" data-sub="maps:${id}" style="left:${P.x}%;top:${P.y}%"><span class="pi"><span class="e">${P.icon}</span>${bd ? `<i class="bd">${bd}</i>` : ''}</span><b>${P.short}</b></button>`; };
     let h = `<div class="map">${mapSvg()}${Object.keys(SPOTS).map(pin).join('')}</div>`;
     h += '<div class="list">' + Object.keys(SPOTS).map((id) => `<div class="chat spot" data-sub="maps:${id}"><span class="av spotic">${SPOTS[id].icon}</span><div class="main"><b>${spotName(id)}${spotBadge(id) ? ' <i class="badge">!</i>' : ''}</b><span class="sub">${SPOTS[id].desc()}</span></div><span class="time">${SPOTS[id].hood ? G.districtName(s, SPOTS[id].hood) : ''}</span></div>`).join('') + '</div>';
     return h;
