@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 109;
+self.BUILD = 110;
 self.NOTES = [
+  {"build": 110, "notes": ["Drying: each batch hangs on its own rack. Bigger harvests hang more branches, and the buds turn from green to golden as they dry.", "Pill press: a big preview of the pill you're designing (shape, color, logo) with bars for strength and look."]},
   {"build": 109, "notes": ["Plug chat: a pinned Today's menu card with your trust level and prices; tap an item to put it in the order box.", "Upgrades: cards with level bars and what the next level changes (now → next).", "Settings: an Android-style list; each section opens its own page, with real switches.", "Getting started: swipeable cards, one per step, each with a button that takes you there.", "Wallpapers: set your own photo (Settings › Appearance › Upload photo). The themed ones are gone; Gradient, Plain and Black remain. Picking a photo in the Android app needs this new APK."]},
   {"build": 108, "notes": ["Pots show a drawn plant that grows with each stage: seedling, leafy, flowering, ready (amber buds). Sick plants yellow and dead ones turn brown.", "The dealer and Garage show a drawing of each vehicle.", "Listings show a picture of each building.", "Crew members get ID cards with their stats, what they're doing and their controls."]},
   {"build": 107, "notes": ["New drawn app icons in one matching style.", "Apps zoom out of their icon when you open them, and the icon pops back when you go home.", "Daylight theme: the city wallpaper turns into a daytime skyline and the map switches to a daytime street map."]},

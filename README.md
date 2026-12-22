@@ -287,6 +287,7 @@ Real drug names and crime-story events are fine. **Do not add real synthesis det
 - **Icons/motion (107):** drawn app glyphs (`GLYPH` in ui.js, emoji in `APPS` is the fallback), app zoom-in from the icon, icon pop on return (`leftApp`); light theme has a day map (`html.light .rmap`).
 - **Art (108):** `plantSvg` (pots by stage), `vehArt`/`VCOL` (vehicles), `bldArt` (listing photos), crew `.idcard`.
 - **Cleanup (109):** plug `plugcard` (fold `plug:card`, `data-plugpick`), Upgrades `.upcard`, Settings pages (`sub.menu` = home | look | play | phone | updates | new | help | data; `forceOpen` shows a fold body without its header), Getting started cards (`.obrow`).
+- **Grow art (110):** drying racks (`rackSvg`), pill press preview (`pillSvg`, `prPreview`).
 - `src/wall.js`: home-screen wallpapers, basic only by the owner's request (Gradient = default, Plain, Black) or **Your photo**: Settings › Appearance › Upload photo, shrunk to ≤1280 px JPEG and kept in localStorage `wallimg` (CSS var `--wallimg`, with a light scrim so home text stays readable). Choice in localStorage `wall`; old themed choices fall back to Gradient. The APK's `MainActivity` opens the phone's photo picker for file inputs (`onShowFileChooser`).
 - `src/theme.js`: color themes (6 presets, custom accent and "good" colors; saved per device in localStorage `burner-theme`, set in ☰ › Settings › Appearance).
 - `src/style.css`, `index.html`, `manifest.webmanifest`: the PWA. Icon and logo (a burner flip phone): `icon.svg`, `icon-192.png`, `icon-512.png`, `icon-maskable.png`, `logo.svg` (shown in the ☰ menu); the Android launcher icon is an adaptive icon in `android/app/src/main/res/mipmap-*`.
@@ -307,7 +308,7 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 - The game was renamed from "Back Room" to Burner in build 31. Internal ids keep the old name on purpose: the app id `com.backroom.game` and signing key (so the new APK installs over the old one) and the save key `backroom-save` (so saves carry over).
 
 ## Status / where we left off
-- Current build: **109** (see `NOTES` in `src/version.js` for per-build changes).
+- Current build: **110** (see `NOTES` in `src/version.js` for per-build changes).
 - Tests pass (`node test.js`). Every feature is checked in headless Chromium at Nothing Phone 2 size (412×915) with touch: every app, grow room, clients, the ☰ menu and the update flow, no console errors.
 - The owner has the APK installed. It loads the GitHub Pages site and updates itself (menu / auto-update), so the APK only needs reinstalling for `android/` changes.
 - Not yet played start to finish in real time: the real-clock timings (7-day grow, clients every few days, monthly bills) need real playtesting.

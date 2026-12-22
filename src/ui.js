@@ -44,6 +44,21 @@
     }
     return `<svg class="potsvg plant" viewBox="0 0 40 40" aria-hidden="true">${p}<ellipse cx="20" cy="30" rx="10" ry="2.4" fill="#5a3a22"/><path d="M10 30 L12.5 38 Q20 40 27.5 38 L30 30 Q20 32.6 10 30Z" fill="#3b3f4a"/><path d="M10 30 Q20 32.6 30 30" stroke="#555b68" stroke-width="1.2" fill="none"/></svg>`;
   }
+  // A drying rack: a bar with strings and branches hanging, buds shifting from green to golden as they dry.
+  function rackSvg(wet, prog, k) {
+    const n = Math.max(2, Math.min(7, Math.round(Math.sqrt(wet / 20) + 1))); // ~2 branches for a small batch, up to 7
+    const mix = (a, b) => a.map((v, i) => Math.round(v + (b[i] - v) * prog));
+    const bud = `rgb(${mix([82, 168, 78], [176, 160, 82]).join(',')})`, leaf = `rgb(${mix([58, 140, 70], [128, 118, 66]).join(',')})`, hair = prog > 0.6 ? '#c46a2b' : '#e8e2d0';
+    let g = '';
+    for (let i = 0; i < n; i++) {
+      const x = 12 + (i + 0.5) * (76 / n), len = 26 + ((i * 7 + k * 3) % 9), sway = ((i + k) % 3) - 1;
+      g += `<path d="M${x} 10 V14" stroke="#a9b0bd" stroke-width=".8"/><path d="M${x} 14 Q${x + sway * 2} ${14 + len / 2} ${x + sway} ${14 + len}" stroke="${leaf}" stroke-width="1.4" fill="none"/>`;
+      for (let j = 0; j < 4; j++) { const y = 18 + j * (len / 4.2), side = j % 2 ? 1 : -1;
+        g += `<ellipse cx="${x + side * 2.6}" cy="${y}" rx="2.3" ry="3.2" fill="${bud}"/><circle cx="${x + side * 2.3}" cy="${y - 1}" r=".55" fill="${hair}"/><path d="M${x} ${y - 1} l${side * 4} -3" stroke="${leaf}" stroke-width=".9"/>`; }
+      g += `<ellipse cx="${x + sway}" cy="${14 + len + 1}" rx="2.6" ry="3.6" fill="${bud}"/>`;
+    }
+    return `<svg class="racksvg" viewBox="0 0 100 56" aria-hidden="true"><rect x="6" y="6" width="3" height="50" rx="1" fill="#6b5236"/><rect x="91" y="6" width="3" height="50" rx="1" fill="#6b5236"/><rect x="4" y="8" width="92" height="3" rx="1.5" fill="#8a6a46"/>${g}</svg>`;
+  }
   const PLANT = { empty: '🪴', soil: '🪴', seedling: '🌱', vegetative: '🌿', flowering: '🌿', ready: '🌳', dead: '🥀' };
   // A plain fabric pot (filled with soil or empty) for pots with nothing growing.
   const POT_SVG = (soil) => `<svg class="potsvg" viewBox="0 0 40 40" aria-hidden="true">${soil ? '<ellipse cx="20" cy="15" rx="13" ry="3.2" fill="#5a3a22"/>' : '<ellipse cx="20" cy="15" rx="13" ry="3.2" fill="#1d1f26"/>'}<path d="M7 15 L10 34 Q20 37 30 34 L33 15 Q20 19 7 15Z" fill="#3b3f4a"/><path d="M7 15 Q20 19 33 15" stroke="#555b68" stroke-width="1.6" fill="none"/></svg>`;
@@ -493,11 +508,24 @@
     const fill = {}; for (const f in G.FILLERS) fill[f] = Math.max(0, Math.floor(+qin['pr:f:' + f] || 0));
     return { r: qin['pr:r'] || 'adderall', base: Math.floor(+qin['pr:base'] || 0), fill, stamp: qin['pr:stamp'] || 'plain', color: qin['pr:color'] || 'white', shape: qin['pr:shape'] || 'round' };
   }
+  // A drawn pill: shape, dye, logo pressed in, with a bit of light and shadow so it reads as a tablet.
+  function pillSvg(d, k = 0) {
+    const c = PILL_COLORS[d.color] || PILL_COLORS.white, sh = d.shape || 'round', id = 'pg' + k;
+    const sym = !d.stamp || d.stamp === 'plain' ? '' : d.stamp === 'copy' ? '≡' : (G.PRESS.stamps[d.stamp] || '').split(' ')[0];
+    const body = sh === 'bar' ? '<rect x="4" y="20" width="56" height="24" rx="8"/>' : sh === 'oval' ? '<ellipse cx="32" cy="32" rx="27" ry="17"/>' : '<circle cx="32" cy="32" r="24"/>';
+    const score = sh === 'bar' ? [18, 32, 46].map((x) => `<path d="M${x} 22v20" stroke="rgba(0,0,0,.22)" stroke-width="1.4"/><path d="M${x + 1} 22v20" stroke="rgba(255,255,255,.35)" stroke-width=".8"/>`).join('') : '';
+    const logo = sym ? `<text x="32.6" y="${sh === 'bar' ? 37.6 : 39.6}" class="emb hi">${sym}</text><text x="32" y="${sh === 'bar' ? 37 : 39}" class="emb">${sym}</text>` : '';
+    return `<svg viewBox="0 0 64 64" class="pillsvg" aria-hidden="true"><defs><radialGradient id="${id}" cx=".38" cy=".32" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".28"/></radialGradient></defs>
+      <g transform="translate(1.5 3)" fill="rgba(0,0,0,.35)">${body}</g><g fill="${c}">${body}</g><g fill="url(#${id})">${body}</g>${score}${sh === 'bar' && sym ? '' : logo}</svg>`;
+  }
   function prPreview() {
     const b = prBatch(), P = G.pressPlan(s, b), why = G.pressBlock(s, b);
-    if (!P.out) return 'Put in some pills to see what comes out.';
-    const risk = s.tools.testkit ? `<b class="rk rk-${G.riskWord(P.risk).split(' ')[0].toLowerCase()}">${G.riskWord(P.risk)}</b>` : '<span class="dim">risk unknown (test kits)</span>';
-    return `${pillChip({ ...b, stamp: s.tools.stamps ? b.stamp : 'plain', color: s.tools.dyes ? b.color : 'white' })} <b>${P.out}</b> pills · strength <b>${pc100(P.strength)}</b> · look <b>${pc100(P.look)}</b> · ${risk} · ${secs(P.ms)}${why && why !== 'Busy' ? ` · <span class="warnt">${why}</span>` : ''}`;
+    const look = { ...b, stamp: s.tools.stamps ? b.stamp : 'plain', color: s.tools.dyes ? b.color : 'white' };
+    const art = `<div class="prart"><span class="p2">${pillSvg(look, 2)}</span><span class="p3">${pillSvg(look, 3)}</span><span class="p1">${pillSvg(look, 1)}</span></div>`;
+    if (!P.out) return `<div class="prbig">${art}<div class="prstats"><span class="dim">Put in some pills to see what comes out.</span></div></div>`;
+    const bar = (name, v, cls) => `<div class="prm"><span>${name}</span><div class="mb"><i class="${cls}" style="width:${Math.round(Math.min(1, v) * 100)}%"></i></div><b>${pc100(v)}</b></div>`;
+    const risk = s.tools.testkit ? `<b class="rk rk-${G.riskWord(P.risk).split(' ')[0].toLowerCase()}">${G.riskWord(P.risk)}</b>` : '<span class="dim">unknown (test kits)</span>';
+    return `<div class="prbig">${art}<div class="prstats"><div class="prout"><b>${P.out}</b> pills · ${secs(P.ms)}</div>${bar('Strength', P.strength, 'st')}${bar('Look', P.look, 'lk')}<div class="prm"><span>Risk</span>${risk}</div></div></div>${why && why !== 'Busy' ? `<span class="warnt">${why}</span>` : ''}`;
   }
   const prLabel = () => { const why = G.pressBlock(s, prBatch()); return [why === 'Busy' ? 'Busy' : (qin['pr:name'] || '').trim() ? 'Press & save' : 'Press', !why]; };
   function pressView() {
@@ -599,7 +627,13 @@
         const why = G.taskBlock(s, 'trim', 0);
         const trimmers = s.workers.filter((w) => w.task && w.task.kind === 'trim').map((w) => w.name);
         h += label('Drying' + (trimmers.length ? ` <span class="crewl">👷 ${trimmers.join(', ')} trimming</span>` : ''), btn('data-task="trim:0"', why && why !== 'Busy' ? why : `✂️ Trim ${secs(G.actionMs(s, 'trim'))}`, !why, 'sm')) + '<div class="list">';
-        s.drying.forEach((d, k) => { h += item(`${G.grams(d.wet)} wet <em class="gr g-${gradeKey(d.q || 1)}">${G.grade(d.q || 1)}</em>`, `→ ~${G.grams(d.wet / G.GROW.wetRatio)} dry`, d.remaining > 0 ? `<span class="time" data-live="dry:${k}"></span>` : '<span class="ok">Dry ✓</span>'); });
+        // Each batch hangs on its own rack: more branches for a bigger harvest, green while wet, golden when dry.
+        h += '</div><div class="racks">';
+        s.drying.forEach((d, k) => {
+          const prog = Math.max(0, Math.min(1, 1 - d.remaining / G.GROW.dryMs)), step = Math.round(prog * 10) / 10;
+          h += `<div class="rack ${d.remaining > 0 ? '' : 'dry'}">${rackSvg(d.wet, step, k)}<div class="rinfo"><b>${G.grams(d.wet)} → ~${G.grams(d.wet / G.GROW.wetRatio)}</b><em class="gr g-${gradeKey(d.q || 1)}">${G.grade(d.q || 1)}</em></div>
+            <div class="rbar"><i style="width:${Math.round(prog * 100)}%"></i></div><div class="rtime">${d.remaining > 0 ? `<span class="time" data-live="dry:${k}"></span>` : '<span class="ok">Dry ✓ ready to trim</span>'}</div></div>`;
+        });
         return h + '</div>';
       }
       // Two groups: pots that need you now, then pots that are fine.

@@ -679,3 +679,29 @@ html.light .rmap [fill="url(#vig)"]{opacity:.18}
 .ob small{margin-top:auto;color:var(--acc);font-weight:600}
 .ob .btn{align-self:flex-start;margin-top:auto}
 .obdots{display:inline-flex;gap:3px;align-items:center;margin-right:6px}.obdots i{width:6px;height:6px;border-radius:50%;background:color-mix(in srgb,var(--txt) 20%,transparent)}.obdots i.on{background:var(--ok)}
+/* Drying racks (build 110) */
+.racks{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin-bottom:12px}
+.rack{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:10px;display:flex;flex-direction:column;gap:6px;box-shadow:var(--shadow)}
+.rack .racksvg{width:100%;height:auto;display:block;border-radius:10px;background:linear-gradient(180deg,color-mix(in srgb,var(--txt) 4%,transparent),color-mix(in srgb,var(--txt) 9%,transparent))}
+.rack .rinfo{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:13px}
+.rack .rbar{height:5px;border-radius:3px;background:color-mix(in srgb,var(--txt) 10%,transparent);overflow:hidden}
+.rack .rbar i{display:block;height:100%;background:linear-gradient(90deg,#4caf50,var(--warn))}
+.rack .rtime{font-size:12px;color:var(--dim)}
+.rack.dry{border-color:color-mix(in srgb,var(--ok) 45%,var(--line))}
+.rack .rinfo{flex-wrap:wrap}.rack .rinfo em{white-space:nowrap}
+/* Pill press preview (build 110) */
+.prbig{display:flex;gap:14px;align-items:center}
+.prart{position:relative;flex:none;width:112px;height:96px;border-radius:14px;background:radial-gradient(80% 70% at 50% 40%,color-mix(in srgb,var(--txt) 10%,transparent),color-mix(in srgb,var(--txt) 3%,transparent))}
+.prart span{position:absolute;display:block}.prart .pillsvg{width:100%;height:100%;display:block}
+.prart .p1{width:70px;height:70px;left:22px;top:14px}
+.prart .p2{width:38px;height:38px;left:6px;top:50px;transform:rotate(-25deg);opacity:.9}
+.prart .p3{width:34px;height:34px;left:74px;top:6px;transform:rotate(30deg);opacity:.85}
+.pillsvg .emb{font:700 20px system-ui,sans-serif;text-anchor:middle;fill:rgba(0,0,0,.28)}
+.pillsvg .emb.hi{fill:rgba(255,255,255,.45)}
+.prstats{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.prout{font-size:13px;color:var(--dim)}.prout b{font-size:18px;color:var(--txt)}
+.prm{display:grid;grid-template-columns:58px 1fr auto;gap:8px;align-items:center;font-size:12px;color:var(--dim)}
+.prm .mb{height:6px;border-radius:3px;background:color-mix(in srgb,var(--txt) 10%,transparent);overflow:hidden}
+.prm .mb i{display:block;height:100%;border-radius:3px}.prm .mb i.st{background:var(--ok)}.prm .mb i.lk{background:var(--acc)}
+.prm b{font-size:12.5px;color:var(--txt);font-variant-numeric:tabular-nums}
+.prm .rk,.prm>.dim{grid-column:2/4}
