@@ -2010,11 +2010,12 @@
   // Runs: one trip to a neighborhood covers everyone waiting there; each extra stop adds a few minutes, not a round trip.
   const RUN = { stopMs: 10 * 60000, max: 5 };
   // Who a run to district d would cover (by least time left), as long as your stock stretches. first = a client index to put first.
-  function runStops(s, d, first, runner) {
+  // only = the names you picked (the run planner); without it, everyone waiting there.
+  function runStops(s, d, first, runner, only) {
     const busy = new Set([...s.workers.map((x) => x.task), s.task].filter((t) => t && t.kind === 'deliver').flatMap(stopsOf));
     const left = {}, out = [];
     const need = (c) => (fullOnly(c) ? c.qty * (isWeed(itemOf(c)) && !has(s, 'scale') ? 1.1 : 1) : isWeed(itemOf(c)) ? 0.1 : 1);
-    const cand = s.clients.map((c, k) => [c, k]).filter(([c]) => c.d === d && c.want > 0 && !busy.has(c.name) && !(runner && c.rumor))
+    const cand = s.clients.map((c, k) => [c, k]).filter(([c]) => c.d === d && c.want > 0 && !busy.has(c.name) && !(runner && (c.rumor || (c.flags || []).length)) && (!only || only.includes(c.name)))
       .sort(([a, i], [b, j]) => (i === first ? -1 : j === first ? 1 : a.want - b.want));
     for (const [c, k] of cand) {
       if (out.length >= RUN.max) break;
@@ -2034,9 +2035,15 @@
     return runStops(s, d).length ? '' : 'Nobody to deliver to';
   }
   // Go on a run to district d (first = the client you opened, who goes first).
-  function startRun(s, d, first) {
+  // Who's waiting in d that you could pick for a run (stock is checked when you go).
+  function runCands(s, d) {
+    const busy = new Set([...s.workers.map((x) => x.task), s.task].filter((t) => t && t.kind === 'deliver').flatMap(stopsOf));
+    return s.clients.map((c, k) => [c, k]).filter(([c]) => c.d === d && c.want > 0 && !busy.has(c.name)).sort(([a], [b]) => a.want - b.want).map(([, k]) => k);
+  }
+  function startRun(s, d, first, only) {
     if (runBlock(s, d)) return false;
-    const ks = runStops(s, d, first), cs = ks.map((k) => s.clients[k]);
+    const ks = runStops(s, d, first, false, only), cs = ks.map((k) => s.clients[k]);
+    if (!cs.length) return false;
     const car = tripPlan(s, cs[0], 'me').car, ms = setOff(s, cs[0], 'me') + (cs.length - 1) * RUN.stopMs;
     s.task = { kind: 'deliver', client: cs[0].name, stops: cs.map((c) => c.name), remaining: ms, total: ms, at: null, car: car && !(car.shop > 0) ? car.id : null };
     for (const c of cs) msg(c, true, pick(OMW), s.now);
@@ -2066,7 +2073,7 @@
     if (s.low) return false; // lying low: no deals, runners included
     const busy = new Set([...s.workers.map((x) => x.task), s.task].filter((t) => t && t.kind === 'deliver').map((t) => t.client));
     const stock = (c) => s.prod[itemOf(c)] || 0, need = (c) => (fullOnly(c) ? c.qty * (isWeed(itemOf(c)) && !has(s, 'scale') ? 1.1 : 1) : isWeed(itemOf(c)) ? 0.1 : 1);
-    const c = s.clients.filter((c) => c.want > 0 && !busy.has(c.name) && !c.rumor && !(c.d === 'darkweb' && !has(s, 'laptop')) && stock(c) >= need(c)) /* runners won't go near a rumored cop */.sort((a, b) => a.want - b.want)[0];
+    const c = s.clients.filter((c) => c.want > 0 && !busy.has(c.name) && !c.rumor && !(c.flags || []).length && !(c.d === 'darkweb' && !has(s, 'laptop')) && stock(c) >= need(c)) /* runners won't go near a rumored or red-flagged client: you decide on those */.sort((a, b) => a.want - b.want)[0];
     if (!c) return false;
     const more = DISTRICTS[c.d].tripMs ? runStops(s, c.d, s.clients.indexOf(c), true).map((k) => s.clients[k].name).filter((n) => n !== c.name).slice(0, 2) : []; // up to 2 more stops on the way
     const car = tripPlan(s, c, w.name).car, ms = Math.max(5 * MIN, DISTRICTS[c.d].tripMs ? setOff(s, c, w.name) + more.length * RUN.stopMs : 0); // runners walk unless you gave them a ride; dark web: a quick run to the post office
@@ -2347,7 +2354,7 @@
     s.lastSeen = now; s.now = now;
   }
 
-  const api = { runnerCut, setClosed, RUN, runStops, runMs, runBlock, startRun, stopsOf, unread, markRead, markAllRead, unreadCount, THANKS, RIDES, FOOT, VEHICLES, GAS, CITY_MPH, carMonth, carResale, carOk, carFor, tripMiles, gasCost, tripPlan, setOff, buyCarBlock, buyCar, assignCar, sellCar, carClock, ride, BANK, depositRisk, deposited, STOCK_KEYS, withStock, cityStock, funds, payFrom, deposit, withdraw, CARRY, carryCap, seizeChance, findChance, CITIES, CITY_KEYS, city, cityOpen, districtName, miles, travelMs, ticket, enterCity, travelBlock, travel, tripMs, enRoute, deliverBlock, deliver, TAX_YEAR, propertyTax, WATER_DAY, waterPerDay, placePrice, buyBlock, buyListing, buyPlaceBlock, buyPlace, LAWYERS, lawyerBlock, hireLawyer, lawyerClock, packPlace, withPlace, allPlaces, placeCount, placeName, goBlock, goPlace, settleEvictions, PLACE_JOBS, awake, morning, textIn, HOURS, FILLERS, PRESS, PILL_LOOK, addStock, pressPlan, riskWord, pressBlock, startPress, recipeBatch, proven, sickness, fillerName, pro, sexFor, cancelTask, shiftPaySoFar, STASH_L, stashL, stashCap, stashUsed, stashRoom, canStash, stashPut, stashTake, stashFit, SEEDS, MARKET, plugHas, unlockAt, unlockClock, grade, goods, streetMult, plugMkt, plugMaxFor, marketEvent, marketClock, plugClock, PLUG_REL, plugTrust, plugMood, plugMult, plugUnit, canFront, frontMax, takeFront, payPlug, nextText, awaySummary, upcoming, shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, PLUG_MAX, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, bigMax, slotsUsed, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, bust, BUST, CASE, caseClock, caseLevel, lieLow, copChance, cutOff, clientName, refreshListings, cityListings, moveBlock, moveTo, clientMax, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
+  const api = { runnerCut, setClosed, RUN, runStops, runCands, runMs, runBlock, startRun, stopsOf, unread, markRead, markAllRead, unreadCount, THANKS, RIDES, FOOT, VEHICLES, GAS, CITY_MPH, carMonth, carResale, carOk, carFor, tripMiles, gasCost, tripPlan, setOff, buyCarBlock, buyCar, assignCar, sellCar, carClock, ride, BANK, depositRisk, deposited, STOCK_KEYS, withStock, cityStock, funds, payFrom, deposit, withdraw, CARRY, carryCap, seizeChance, findChance, CITIES, CITY_KEYS, city, cityOpen, districtName, miles, travelMs, ticket, enterCity, travelBlock, travel, tripMs, enRoute, deliverBlock, deliver, TAX_YEAR, propertyTax, WATER_DAY, waterPerDay, placePrice, buyBlock, buyListing, buyPlaceBlock, buyPlace, LAWYERS, lawyerBlock, hireLawyer, lawyerClock, packPlace, withPlace, allPlaces, placeCount, placeName, goBlock, goPlace, settleEvictions, PLACE_JOBS, awake, morning, textIn, HOURS, FILLERS, PRESS, PILL_LOOK, addStock, pressPlan, riskWord, pressBlock, startPress, recipeBatch, proven, sickness, fillerName, pro, sexFor, cancelTask, shiftPaySoFar, STASH_L, stashL, stashCap, stashUsed, stashRoom, canStash, stashPut, stashTake, stashFit, SEEDS, MARKET, plugHas, unlockAt, unlockClock, grade, goods, streetMult, plugMkt, plugMaxFor, marketEvent, marketClock, plugClock, PLUG_REL, plugTrust, plugMood, plugMult, plugUnit, canFront, frontMax, takeFront, payPlug, nextText, awaySummary, upcoming, shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, PLUG_MAX, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, bigMax, slotsUsed, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, bust, BUST, CASE, caseClock, caseLevel, lieLow, copChance, cutOff, clientName, refreshListings, cityListings, moveBlock, moveTo, clientMax, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
     sell, bustChance, productPrice, buyUpgrade, tick, catchUp, batchSize, jobTime, unlocked };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);

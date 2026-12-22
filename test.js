@@ -904,3 +904,13 @@ console.log('ok flights');
   assert(gross > 0 && Math.abs(cut - gross * 0.15) < 0.011 && Math.abs((s.cash - cash0) - (gross - cut)) < 0.011, 'cuts tracked: you keep gross minus the cut');
   console.log('ok runner cuts tracked');
 }
+{ // run planner: only the picked clients go on the run; runners skip red-flagged clients
+  const s = G.newState(); s.prod.weed = 100; const cs = [0, 1, 2].map(() => { const c = G.addClient(s, 'docks'); Object.assign(c, { qty: 2, items: ['weed'], item: 'weed', cop: false, met: true, want: G.HOUR }); return c; });
+  cs[1].flags = ['Asks who your supplier is'];
+  assert.strictEqual(G.runCands(s, 'docks').length, 3);
+  assert(G.startRun(s, 'docks', undefined, [cs[0].name, cs[2].name]) && s.task.stops.length === 2 && !s.task.stops.includes(cs[1].name), 'only picked stops');
+  const s2 = G.newState(); s2.prod.weed = 100; const f = G.addClient(s2, 'docks'); Object.assign(f, { qty: 2, items: ['weed'], item: 'weed', met: true, want: G.HOUR, flags: ['Too many questions'] });
+  assert(!G.runStops(s2, 'docks', undefined, true).length, 'runners skip red flags');
+  assert(!G.startRun(s2, 'docks', undefined, []), 'empty pick: no run');
+  console.log('ok run planner');
+}

@@ -588,9 +588,35 @@
       if (later.length) h += fold('shop:later', 'Needs a bigger place', '<div class="list">' + later.map(tool).join('') + '</div>', false, `<span>${later.length}</span>`);
       return h;
   }
+  // Run planner: pick who you drop off to before you go. Anyone with a red flag or a rumor starts unticked.
+  let plan = null;
+  const flagged = (c) => (c.flags && c.flags.length) || c.rumor;
+  function openPlan(d, k) {
+    const ks = G.runCands(s, d), first = k == null ? '' : (s.clients[k] || {}).name || '';
+    plan = { d, first, sel: ks.map((i) => s.clients[i]).filter((c) => !flagged(c)).map((c) => c.name).slice(0, G.RUN.max) };
+  }
+  function planView() {
+    const ks = G.runCands(s, plan.d), firstK = s.clients.findIndex((c) => c.name === plan.first);
+    plan.sel = plan.sel.filter((n) => ks.some((k) => s.clients[k].name === n)); // gone or taken by a runner: drop it
+    const go = G.runStops(s, plan.d, firstK >= 0 && plan.sel.includes(plan.first) ? firstK : undefined, false, plan.sel), fits = new Set(go.map((k) => s.clients[k].name));
+    const total = go.reduce((a, k) => { const c = s.clients[k], r = G.itemOf(c); return a + G.orderPrice(s, c.d, Math.min(c.qty, s.prod[r] || 0), r); }, 0);
+    let h = `<div class="chathead"><button class="back" data-plan="close">‹</button><div class="main"><b>Plan a run</b><span class="sub">${G.districtName(s, plan.d)} · tick who you'll drop off to</span></div></div><div class="list planlist">`;
+    if (!ks.length) h += empty('Nobody is waiting here anymore.');
+    for (const k of ks) {
+      const c = s.clients[k], on = plan.sel.includes(c.name), r = G.itemOf(c), short = on && !fits.has(c.name);
+      const flags = [...(c.flags || []).map((f) => `🚩 ${f}`), c.rumor ? `🚩 Street says ${G.pro(c).he} talks to cops` : ''].filter(Boolean);
+      h += `<div class="item pick ${on ? 'on' : ''} ${flagged(c) ? 'risky' : ''}" data-rsel="${c.name}"><span class="tick">${on ? '✓' : ''}</span>${avatar(c)}<div class="main"><b>${title(c)} <i class="tt ${c.bought || c.met ? 't-' + (c.tier || 'user') : ''}">${c.bought || c.met ? G.CLIENTS.tiers[c.tier || 'user'].name : 'New'}</i></b>
+        <span class="sub">${G.amount(r, c.qty)} · ~${money(G.orderPrice(s, c.d, c.qty, r))} · <span data-live="client:${k}"></span> left${c.bought ? ` · ${c.bought} buys` : ''}</span>${flags.length ? `<span class="sub flagline">${flags.join(' · ')}</span>` : ''}${short ? '<span class="sub warn">Not enough stock (or over 5 stops): skipped</span>' : ''}</div></div>`;
+    }
+    h += '</div>';
+    const why = G.runBlock(s, plan.d);
+    h += `<div class="chatacts"><div class="acts">${btn('data-rungo="1"', go.length ? `Go · ${go.length} stop${go.length > 1 ? 's' : ''}<small>~${money(total)} · ${G.ride(s).icon} ${Math.round(G.runMs(s, plan.d, go.length) / 60000)} min</small>` : 'Pick at least one', go.length > 0 && (!why || why === 'Nobody to deliver to'), 'big')}${why === 'Busy' ? '<span class="due">Finish what you\'re doing first</span>' : ''}</div></div>`;
+    return h;
+  }
   function msgsView() {
       // A messaging app: chats (your plug pinned on top, then people asking, newest first), contacts, crew.
       const waiting = G.unreadCount(s);
+      if (plan) return planView();
       if (chatSel === PLUG_CHAT) return plugView();
       const open = chatSel && s.clients.find((c) => c.name === chatSel);
       if (open) return chatView(open, s.clients.indexOf(open));
@@ -764,7 +790,7 @@
     // Only rebuild the view when it changed: replacing buttons mid-press drops clicks.
     const html = (tab === 'phone' ? '' : appTop()) + busy() + views[tab]();
     document.body.classList.toggle('onhome', tab === 'phone');
-    document.body.classList.toggle('inchat', tab === 'msgs' && !!chatSel);
+    document.body.classList.toggle('inchat', tab === 'msgs' && (!!chatSel || !!plan));
     const f = document.activeElement, typing = f && f.dataset && f.dataset.q && f.tagName === 'INPUT' && $('view').contains(f);
     if (html !== lastHtml && !typing) { $('view').innerHTML = html; lastHtml = html; }
     trackNav();
@@ -926,6 +952,7 @@
     return `<div class="apptop"><button class="back" data-home="1" aria-label="Home">‹</button><h1>${APPS[tab][0]}</h1>${extra}</div>`;
   }
   function setTab(next) {
+    plan = null;
     if (next === 'settings') { $('menu').hidden = false; renderUpdate(); if (upd.state === 'idle' || upd.state === 'offline') checkForUpdate('manual'); return; }
     if (!views[next]) next = 'phone';
     if (next !== tab) { chatSel = ''; infoOpen = false; }
@@ -1039,6 +1066,9 @@
     const tv = e.target.closest('[data-travel]'); if (tv) { if (G.travel(s, +tv.dataset.travel, bag())) { qin.bagcash = ''; qin.bagn = ''; } render(); save(); return; }
     const bk = e.target.closest('[data-bank]'); if (bk) { const n = +qin.bankn; if (bk.dataset.bank === 'in') G.deposit(s, Math.min(n, s.cash)); else G.withdraw(s, Math.min(n, s.bank || 0)); render(); save(); return; }
     const lw = e.target.closest('[data-lawyer]'); if (lw) { G.hireLawyer(s, +qin.lawyer); render(); save(); return; }
+    const rs = e.target.closest('[data-rsel]'); if (rs && plan) { const n = rs.dataset.rsel; plan.sel = plan.sel.includes(n) ? plan.sel.filter((x) => x !== n) : [...plan.sel, n]; render(); return; }
+    if (e.target.closest('[data-plan]')) { plan = null; render(); return; }
+    if (e.target.closest('[data-rungo]') && plan) { const k = s.clients.findIndex((c) => c.name === plan.first); if (G.startRun(s, plan.d, k >= 0 && plan.sel.includes(plan.first) ? k : undefined, plan.sel)) plan = null; render(); save(); return; }
     if (e.target.closest('[data-readall]')) { G.markAllRead(s); render(); save(); return; }
     if (e.target.closest('[data-closed]')) { G.setClosed(s, !s.closed); render(); save(); return; }
     const bc = e.target.closest('[data-buycar]'); if (bc) { const k = 'buycar' + bc.dataset.buycar; if (buySel === k) { G.buyCar(s, bc.dataset.buycar); buySel = ''; } else buySel = k; render(); save(); return; }
@@ -1063,7 +1093,7 @@
     else if (t.dataset.tool) G.buyTool(s, t.dataset.tool);
     else if (t.dataset.task) { const [k, i] = t.dataset.task.split(':'); G.startTask(s, k, k === 'scout' ? i : +i); }
     else if (t.dataset.client) G.deliver(s, ck(t.dataset.client));
-    else if (t.dataset.run) { const [d, k] = t.dataset.run.split(':'); G.startRun(s, d, k === undefined ? undefined : ck(k)); }
+    else if (t.dataset.run) { const [d, k] = t.dataset.run.split(':'); openPlan(d, k === undefined ? undefined : ck(k)); $('view').scrollTop = 0; }
     render(); save();
   });
 
@@ -1108,7 +1138,7 @@
     const eat = (e) => { e.stopPropagation(); e.preventDefault(); };
     document.addEventListener('pointerdown', (e) => { const row = e.target.closest('.chat.swipe'); if (!row || e.button > 0) return;
       const k = +row.dataset.k, c = s.clients[k]; if (!c) return;
-      sw = { row, k, c, x: e.clientX, y: e.clientY, dx: 0, on: false, can: c.want > 0 && !G.deliverBlock(s, k), read: G.unread(c) }; });
+      sw = { row, k, c, x: e.clientX, y: e.clientY, dx: 0, on: false, can: c.want > 0 && !G.deliverBlock(s, k) && !flagged(c), read: G.unread(c) }; });
     document.addEventListener('pointermove', (e) => { if (!sw) return;
       const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
       if (!sw.on) { if (Math.abs(dy) > 10) { sw = null; return; } if (Math.abs(dx) < 12) return; sw.on = true; sw.row.classList.add('dragging'); }
@@ -1284,6 +1314,7 @@
     if (!$('away').hidden) { s.away = null; save(); render(); return true; }
     if (!$('menu').hidden) { $('menu').hidden = true; return true; }
     if (!$('textpop').hidden) { $('textpop').hidden = true; }
+    if (plan) { plan = null; render(); return true; }
     if (chatSel) { chatSel = ''; infoOpen = false; render(); return true; }
     if (tab === 'maps' && sub.maps in SPOTS) { navBack = true; sub.maps = 'map'; $('view').scrollTop = 0; render(); return true; } // a shop or place: back to the map
     while (navHist.length) {

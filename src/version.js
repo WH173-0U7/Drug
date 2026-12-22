@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 103;
+self.BUILD = 104;
 self.NOTES = [
+  {"build": 104, "notes": ["Run now opens a planner: tick who you drop off to before you go. Anyone with a red flag starts unticked.", "Swiping right no longer delivers to a red-flagged client, and runners skip them: those are your call."]},
   {"build": 103, "notes": ["The cash pop after a sale shows what you actually keep: a runner's cut is taken out first."]},
   {"build": 102, "notes": ["Your plug's menu now opens cheapest first: Xanax from the start, then LSD (REP 55), Adderall (REP 60) and MDMA (REP 65). Anything you already unlocked stays unlocked, and you get Xanax now too."]},
   {"build": 101, "notes": ["Maps at night: glowing streets, city blocks, and your home pin pulses. Each shop opens with its own storefront sign.", "Bank: your balance on a debit card, plus 14 days of cash deposits (anything over the $10k line gets reported).", "Scanner: heat on a big gauge with a police-radio status.", "Activity: grouped by day like your phone's notification history."]},
