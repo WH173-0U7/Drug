@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 105;
+self.BUILD = 106;
 self.NOTES = [
+  {"build": 106, "notes": ["Map roads fixed: main streets run straight along the grid and cross the river on bridges, no more dead-end avenues, and the freeways meet at an interchange."]},
   {"build": 105, "notes": ["New map: a real-looking street map at night with blocks of buildings, avenues and freeways with their real names and numbers, the river with a bridge, parks, a rail line, airport runways, a compass and a scale. Each city has its own streets."]},
   {"build": 104, "notes": ["Run now opens a planner: tick who you drop off to before you go. Anyone with a red flag starts unticked.", "Swiping right no longer delivers to a red-flagged client, and runners skip them: those are your call."]},
   {"build": 103, "notes": ["The cash pop after a sale shows what you actually keep: a runner's cut is taken out first."]},

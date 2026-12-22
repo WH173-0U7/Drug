@@ -568,3 +568,6 @@ i.tt.t-user{color:#5fb3ff}i.tt.t-regular{color:#a77bff}i.tt.t-dealer{color:#ffb8
 .rmap .hl{fill:rgba(220,228,245,.5);font:800 8.5px system-ui,sans-serif;letter-spacing:.18em;text-transform:uppercase;text-anchor:middle;paint-order:stroke;stroke:#0d1320;stroke-width:3px}
 .rmap .cmp circle{fill:rgba(13,19,32,.85);stroke:#3b4660}.rmap .cmp .n{fill:#ff5d6c}.rmap .cmp text{fill:#8d98b0;font:700 6px system-ui;text-anchor:middle}
 .rmap .scl path{fill:none;stroke:#8d98b0;stroke-width:1}.rmap .scl text{fill:#8d98b0;font:600 6px system-ui;dominant-baseline:middle}
+.rmap .brgc{fill:none;stroke:#05080f;stroke-width:7}
+.rmap .brg{fill:none;stroke:#56627e;stroke-width:4.4;stroke-linecap:butt}
+.rmap .ramp{fill:none;stroke:#b98234;stroke-width:2;opacity:.85}

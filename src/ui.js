@@ -873,16 +873,20 @@
     const PARKS = [[300, 8, 96, 56], [128, 150, 30, 24], [20, 254, 60, 40]]; // x y w h
     const inRect = (x, y, [rx, ry, rw, rh], m = 0) => x > rx - m && x < rx + rw + m && y > ry - m && y < ry + rh + m;
     const AIR = [300, 220, 100, 80];
-    const FWY_H = 'M-10 112 C90 104 170 120 240 114 S340 98 410 104', FWY_V = 'M296 -10 C292 60 300 120 296 170 S310 230 330 250';
-    const onFwy = (x, y) => Math.abs(y - (110 + (x > 240 ? -6 : 0))) < 7 || (Math.abs(x - 298) < 7 && y < 200);
+    const FH = [[-10, 113], [120, 112], [240, 113], [297, 110], [410, 104]], FV = [[297, -10], [297, 110], [298, 170], [306, 214], [326, 238]];
+    const smooth = (P) => 'M' + P[0].join(' ') + P.slice(1).map((p, i) => { const q = P[i]; return ` Q${q[0]} ${q[1]} ${(q[0] + p[0]) / 2} ${(q[1] + p[1]) / 2}`; }).join('') + ` L${P[P.length - 1].join(' ')}`;
+    const FWY_H = smooth(FH), FWY_V = smooth(FV);
+    const nearLine = (L, x, y, w) => L.some((p, i) => i && distSeg(x, y, L[i - 1], p) < w), onFwy = (x, y) => nearLine(FH, x, y, 6) || nearLine(FV, x, y, 6);
     const blocked = (x, y) => nearRiver(x, y, 13) || PARKS.some((P) => inRect(x, y, P, 1)) || inRect(x, y, AIR, 2) || onFwy(x, y);
     // street grid: tighter downtown, looser outside
     const xs = [], ys = [];
     for (let x = 6; x < 400; x += (x > 90 && x < 290 ? 17 : 24) + Math.round(rnd() * 4)) xs.push(x);
     for (let y = 6; y < 300; y += (y > 40 && y < 210 ? 16 : 22) + Math.round(rnd() * 4)) ys.push(y);
+    const near = (arr, v) => arr.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a));
+    const AX = [near(xs, 150), near(xs, 70)], AY = [near(ys, 60), near(ys, 168)];
     let streets = '', bld = '', tall = '';
-    for (const x of xs) { let on = false; for (let y = 0; y <= 300; y += 4) { const ok = !nearRiver(x, y, 10) && !inRect(x, y, AIR) && !PARKS.slice(0, 1).some((P) => inRect(x, y, P)); if (ok && !on) { streets += `M${x} ${y}`; on = true; } else if (!ok && on) { streets += `V${y - 4}`; on = false; } } if (on) streets += 'V300'; }
-    for (const y of ys) { let on = false; for (let x = 0; x <= 400; x += 4) { const ok = !nearRiver(x, y, 10) && !inRect(x, y, AIR) && !PARKS.slice(0, 1).some((P) => inRect(x, y, P)); if (ok && !on) { streets += `M${x} ${y}`; on = true; } else if (!ok && on) { streets += `H${x - 4}`; on = false; } } if (on) streets += 'H400'; }
+    for (const x of xs.filter((x) => !AX.includes(x))) { let on = false; for (let y = 0; y <= 300; y += 4) { const ok = !nearRiver(x, y, 10) && !inRect(x, y, AIR) && !PARKS.slice(0, 1).some((P) => inRect(x, y, P)); if (ok && !on) { streets += `M${x} ${y}`; on = true; } else if (!ok && on) { streets += `V${y - 4}`; on = false; } } if (on) streets += 'V300'; }
+    for (const y of ys.filter((y) => !AY.includes(y))) { let on = false; for (let x = 0; x <= 400; x += 4) { const ok = !nearRiver(x, y, 10) && !inRect(x, y, AIR) && !PARKS.slice(0, 1).some((P) => inRect(x, y, P)); if (ok && !on) { streets += `M${x} ${y}`; on = true; } else if (!ok && on) { streets += `H${x - 4}`; on = false; } } if (on) streets += 'H400'; }
     // buildings inside each block
     for (let i = 0; i + 1 < xs.length; i++) for (let j = 0; j + 1 < ys.length; j++) {
       const x0 = xs[i] + 2, x1 = xs[i + 1] - 2, y0 = ys[j] + 2, y1 = ys[j + 1] - 2, core = x0 > 100 && x1 < 290 && y0 > 40 && y1 < 210;
@@ -900,7 +904,10 @@
     let trees = '';
     for (const [px, py, pw, ph] of PARKS) for (let k = 0; k < pw * ph / 60; k++) { const x = px + 3 + rnd() * (pw - 6), y = py + 3 + rnd() * (ph - 6); if (!nearRiver(x, y, 12)) trees += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(1.2 + rnd() * 1.6)}"/>`; }
     const fw = FWYS[cid] || FWYS.columbus, names = STREETS[cid] || STREETS.columbus, river = RIVERS[cid] || 'River';
-    const AV = [['M-10 60 C100 64 200 54 410 66', names[2]], ['M150 -10 C156 80 150 160 166 300', names[1]], ['M-10 168 C80 160 160 176 300 170 S380 160 410 162', names[3]], ['M60 -10 C70 80 64 150 74 206', names[4]], ['M240 -10 C236 70 246 150 236 220', '']];
+    // avenues run the whole map on grid lines; Main St ends at the freeway (the park is beyond it)
+    const AV = [[`M-10 ${AY[0]} H297`, names[2]], [`M${AX[0]} -10 V310`, names[1]], [`M-10 ${AY[1]} H410`, names[3]], [`M${AX[1]} -10 V310`, names[4]]];
+    let bridges = '';
+    for (const x of AX) { let y0 = null; for (let y = 150; y <= 310; y += 1) { const w = nearRiver(x, y, 13); if (w && y0 == null) y0 = y; if (!w && y0 != null) { bridges += `M${x} ${y0 - 2}V${y + 1}`; y0 = null; } } }
     const rw = `<g class="runway"><rect x="314" y="236" width="80" height="7" rx="1" transform="rotate(-12 354 240)"/><rect x="330" y="262" width="62" height="6" rx="1" transform="rotate(-12 361 265)"/><rect x="306" y="226" width="22" height="14" rx="2" class="term"/></g>`;
     return `<svg class="mapsvg rmap" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <defs><radialGradient id="vig" cx=".45" cy=".42" r=".75"><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient>
@@ -915,8 +922,8 @@
       ${rw}
       <path class="rail" d="M-10 196 C80 186 200 206 300 196 S380 180 410 178"/><path class="rail tie" d="M-10 196 C80 186 200 206 300 196 S380 180 410 178"/>
       ${AV.map((a) => `<path class="avc" d="${a[0]}"/>`).join('')}${AV.map((a) => `<path class="av" d="${a[0]}"/>`).join('')}
-      <path class="brg" d="M150 226 L176 252"/>
-      <g filter="url(#glow)"><path class="fwc" d="${FWY_H}"/><path class="fwc" d="${FWY_V}"/><path class="fw" d="${FWY_H}"/><path class="fw" d="${FWY_V}"/></g>
+      <path class="brgc" d="${bridges}"/><path class="brg" d="${bridges}"/>
+      <g filter="url(#glow)"><path class="fwc" d="${FWY_H}"/><path class="fwc" d="${FWY_V}"/><path class="fw" d="${FWY_H}"/><path class="fw" d="${FWY_V}"/><path class="ramp" d="M287 110 C287 100 297 100 297 100 M307 110 C307 120 297 120 297 120 M297 100 C307 100 307 110 307 110 M297 120 C287 120 287 110 287 110"/></g>
       <g class="shield"><rect x="196" y="105" width="16" height="11" rx="3"/><text x="204" y="113.5">${fw[0]}</text><rect x="289" y="40" width="16" height="11" rx="3"/><text x="297" y="48.5">${fw[1]}</text></g>
       ${AV.map((a, i) => (a[1] ? `<text class="sn" dy="-3"><textPath href="#av${i}" startOffset="${i === 1 ? '28%' : '62%'}">${a[1]}</textPath></text>` : '')).join('')}
       <text class="rn"><textPath href="#rvp" startOffset="8%">${river}</textPath></text>
