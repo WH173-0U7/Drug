@@ -1,6 +1,6 @@
 // Game logic (no DOM here, so it can be tested in Node).
 (function (root) {
-  const VERSION = 42; // older saves are migrated, not wiped (see migrate)
+  const VERSION = 43; // older saves are migrated, not wiped (see migrate)
   // Everything runs on the real clock (no in-game days).
   const MIN = 60000, HOUR = 60 * MIN;
   const MARKET_MS = 10 * MIN;            // prices, demand and story events refresh this often
@@ -195,7 +195,7 @@
   };
   // Your cash on hand, product and supplies stay in the city where you left them (STOCK_KEYS); the bank is everywhere.
   const STOCK_KEYS = ['cash', 'ing', 'prod', 'purity', 'taint', 'agents', 'look', 'brand', 'pow'];
-  const CITY_KEYS = ['clients', 'plug', 'heat', 'case', 'market', 'demand', 'walkIn', 'buzz', 'surge', 'low', ...STOCK_KEYS];
+  const CITY_KEYS = ['clients', 'plug', 'heat', 'case', 'market', 'demand', 'walkIn', 'buzz', 'surge', 'low', 'rival', 'service', ...STOCK_KEYS];
   const city = (s) => CITIES[s.cityId || 'columbus'];
   const cityOpen = (s, id) => s.rep >= CITIES[id].rep || id === (s.cityId || 'columbus') || allPlaces(s).some((P) => (P.city || 'columbus') === id);
   const districtName = (s, d) => (d === 'darkweb' ? DISTRICTS.darkweb.name : city(s).hoods[d] || DISTRICTS[d].name);
@@ -570,7 +570,9 @@
 
   // Clients: you can only sell to people you know. Each buys a set amount, then comes back later.
   const CLIENTS = {
-    max: 60, // hard ceiling; the real cap comes from REP (clientMax, bigMax)
+    // No fixed cap (owner's call, build 113): how many clients you can have comes from the market (TURF):
+    // each neighborhood has only so many buyers, rival dealers take their share, and your service decides how
+    // much of it is yours.
     // What kind of buyer someone is never changes: a user stays a user. Bigger fish only show up as your
     // REP grows (and where they hang out). qty = grams per order (3.5 eighth, 28 ounce, 112 QP, 454 pound);
     // returnMs = how long until they text again; patienceMs = how long a request waits for you.
@@ -1152,7 +1154,7 @@
     { id: 'boom', text: 'A celebrity scandal puts your product in demand. Prices jump.',
       run: (s) => { for (const k in s.demand) s.demand[k] = Math.min(1.8, s.demand[k] + 0.3); } },
     // No free money: a shutdown brings buyers (2-3 new clients over the next hour or so, daytime only); you still have to sell.
-    { id: 'shutdown', can: (s) => !(s.surge > 0) && s.clients.length < clientMax(s), text: 'The feds shut down a big dark-web market. Its buyers are looking for a new connect: expect a few new numbers soon.',
+    { id: 'shutdown', can: (s) => !(s.surge > 0) && Object.keys(TURF.pool).some((d) => districtOpen(s, d) && turfFree(s, d) > 0), text: 'The feds shut down a big dark-web market. Its buyers are looking for a new connect: expect a few new numbers soon.',
       run: (s) => { s.surge = (s.surge || 0) + 2 + Math.floor(Math.random() * 2); s.walkIn = Math.min(s.walkIn, rnd(5, 20) * MIN); } },
     { id: 'bribe', can: (s) => s.heat >= 15, text: 'A cop offers to look away, for a price. You pay $100 and heat cools.',
       run: (s) => { if (s.cash >= 100) { s.cash -= 100; s.heat = Math.max(0, s.heat - 20); } else return 'A cop offers to look away for $100. You don\'t have it on you, so nothing changes.'; } },
@@ -1170,6 +1172,7 @@
       v: VERSION, placeId: 1, placeSeq: 1, others: [], cityId: 'columbus', city: 'columbus', cities: {}, cash: 200, bank: 0, bankLog: [], cars: [], carSeq: 0, heat: 0, marketClock: 0, lastSeen: Date.now(), now: Date.now(),
       walkIn: 30 * MIN, // until the next client finds you on their own
       ing: { crop: 0, supplies: 0, precursors: 0, seeds: 0, pseeds: 0, soil: 0, bulk: 0, binder: 0, coat: 0, booster: 0, pbase: 0, solv: 0, wash: 0, cat: 0, paper: 0, caps: 0, prex: 0, prea: 0, prem: 0, prel: 0 },
+      rival: { docks: 0.5, downtown: 0.5, uptown: 0.5, darkweb: 0.5 }, service: 0.6, // turf: rival dealers per neighborhood, how well you serve (see TURF)
       look: {}, brand: {}, recipes: [], recipeId: 0, pow: {}, lab: null, chem: null, // lab powder (doses), the lab batch here, chem contact // pressed pills: pool look, current design per drug, saved recipes
       unlocked: { xanax: true, seeds: true }, market: {}, stash: {}, case: 0, low: false,
       prod: { weed: 5, cocaine: 0, meth: 0, adderall: 0, xanax: 0, mdma: 0, lsd: 0 }, // a little starter stash to sell while your first plants grow
@@ -1391,6 +1394,10 @@
       for (const c in s.cities || {}) { const C = s.cities[c]; C.pow = C.pow || {}; for (const k of ['solv', 'wash', 'cat', 'paper', 'caps', 'prex', 'prea', 'prem', 'prel']) if (C.ing && C.ing[k] == null) C.ing[k] = 0; }
       for (const P of s.others || []) { if (P.lab === undefined) P.lab = null; for (const k of ['reactor', 'mantle', 'vacfilter', 'hood', 'rotovap', 'oven', 'analyzer', 'capper', 'blotter']) if (P.tools && P.tools[k] == null) P.tools[k] = 0; }
       s.v = 42;
+    }
+    if (s.v === 42) { // no client cap: turf (rival dealers per neighborhood, your service), per city
+      for (const C of [s, ...Object.values(s.cities || {})]) { C.rival = C.rival || { docks: 0.5, downtown: 0.5, uptown: 0.5, darkweb: 0.5 }; if (C.service == null) C.service = 0.6; }
+      s.v = 43;
     }
     // Repair: anything a save is missing (a crash mid-write, a field we forgot to migrate) comes from a fresh game.
     if (s.v === VERSION) {
@@ -1673,12 +1680,52 @@
   const dryQuality = (s, k) => Math.round((0.85 + (covered(s, 'rack', k) ? 0.075 : 0) + (covered(s, 'dehum', k) ? 0.075 : 0)) * 1000) / 1000;
   function crewMax() { return CREW.max; } // how many people you can have on call
   // How many regulars word of mouth can bring: set by REP (3 at 0 REP, 13 at 50, 23 at 100).
-  function clientMax(s) { return Math.min(CLIENTS.max, 5 + Math.floor(s.rep / 3)); } // 21 at 50 REP, 38 at 100
-  // Big buyers (dealers, wholesale) don't take up those slots: they get their own, from 40 REP (2 at 50, 7 at 100).
+  // ---- Turf: what limits your client list (no fixed cap) ----
+  // Each neighborhood has a set number of buyers (`pool`, × the city's size). Rival dealers work every one of them
+  // (s.rival[d], 0 weak to 1 strong) and you get a share: from REP, your service (s.service, 0-1: answering in time
+  // vs leaving people hanging) and how strong the rivals are there. pool × share = how many clients you can hold
+  // there (`turfRoom`); new people only find you while there's room, slower as you fill it. If your share drops
+  // below what you have (bad service, a rival moves in), rivals poach clients, loyal ones last. Rivals grow where
+  // you let people down and fade where you serve them well; they drift back toward the middle over a few weeks.
+  const TURF = {
+    pool: { docks: 20, downtown: 30, uptown: 24, darkweb: 30 }, // buyers per neighborhood (× city size)
+    share: { base: 0.15, rep: 0.35, service: 0.3, rival: 0.3 }, // share = base + rep×REP/100 + service×service − rival×rival
+    min: 0.08, max: 0.85,
+    bigShare: 0.15,          // of your room there, at most this much can be dealers and wholesale buyers
+    serviceStart: 0.6, rivalStart: 0.5,
+    serviceUp: 0.04, serviceDown: 0.08, // how fast service moves on a sale / a client giving up
+    rivalUp: 0.04, rivalDown: 0.006, rivalDrift: 0.08, // per gave-up / per sale / pulled back to the start per day
+    poachPerHour: 0.08,      // while you have more clients than room: chance per hour a rival takes one
+  };
   const BIG = ['dealer', 'wholesale'];
   const isBig = (c) => BIG.includes(c.tier);
-  function bigMax(s) { return Math.max(0, Math.floor((s.rep - 30) / 10)); }
-  function slotsUsed(s) { const big = s.clients.filter(isBig).length; return { small: s.clients.length - big, big }; }
+  const citySize = (s) => city(s).rent || 1; // bigger, pricier cities have more buyers
+  const rivalAt = (s, d) => ((s.rival || {})[d] == null ? TURF.rivalStart : s.rival[d]);
+  const serviceOf = (s) => (s.service == null ? TURF.serviceStart : s.service);
+  function turfShare(s, d) {
+    const S = TURF.share;
+    return Math.max(TURF.min, Math.min(TURF.max, S.base + S.rep * s.rep / 100 + S.service * serviceOf(s) - S.rival * rivalAt(s, d)));
+  }
+  const turfPool = (s, d) => Math.round(TURF.pool[d] * citySize(s));
+  const turfRoom = (s, d) => Math.max(1, Math.round(turfPool(s, d) * turfShare(s, d)));
+  const turfHave = (s, d) => s.clients.filter((c) => c.d === d).length;
+  const turfFree = (s, d) => Math.max(0, turfRoom(s, d) - turfHave(s, d));
+  const rivalWord = (x) => (x < 0.3 ? 'Weak' : x < 0.6 ? 'Steady' : x < 0.8 ? 'Strong' : 'Dominant');
+  function serviceBy(s, target, rate) { s.service = serviceOf(s) + (target - serviceOf(s)) * rate; }
+  function rivalBy(s, d, dx) { s.rival = s.rival || {}; s.rival[d] = Math.max(0, Math.min(1, rivalAt(s, d) + dx)); }
+  function turfClock(s, ms) {
+    const days = ms / (24 * HOUR);
+    for (const d in TURF.pool) rivalBy(s, d, (TURF.rivalStart - rivalAt(s, d)) * Math.min(1, TURF.rivalDrift * days));
+    // Over capacity somewhere: rivals pick off a client (newest and least loyal first).
+    for (const d in TURF.pool) {
+      const over = turfHave(s, d) - turfRoom(s, d);
+      if (over <= 0 || !awake(s.now) || Math.random() >= 1 - Math.pow(1 - TURF.poachPerHour, ms / HOUR)) continue;
+      const c = s.clients.filter((x) => x.d === d && !(x.want > 0) && !enRoute(s, x)).sort((a, b) => (a.bought || 0) - (b.bought || 0))[0];
+      if (!c || ((c.bought || 0) >= 10 && Math.random() < 0.7)) continue; // regulars are hard to steal
+      s.clients.splice(s.clients.indexOf(c), 1);
+      say(s, `${who(c)} switched to another dealer in ${districtName(s, d)}.`, 'client');
+    }
+  }
   const tierOf = (c) => CLIENTS.tiers[c.tier || 'user'];
   const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
   const ordersPerDay = (T) => 24 * HOUR / avg(T.returnMs);
@@ -1702,7 +1749,9 @@
   const BUZZ_HALF = 3 * 24 * HOUR;
   const buzzMult = (s) => 0.5 + Math.min(2.5, (s.buzz || 0) / 6);
   function walkInMs(s) {
-    const ms = CLIENTS.walkInMs * (1.5 - s.rep / 100) / buzzMult(s);
+    // Slower as you fill the room the market gives you (half as often at half full, never below a fifth).
+    const ds = Object.keys(TURF.pool).filter((d) => districtOpen(s, d)), room = ds.reduce((a, d) => a + turfRoom(s, d), 0), free = ds.reduce((a, d) => a + turfFree(s, d), 0);
+    const ms = CLIENTS.walkInMs * (1.5 - s.rep / 100) / buzzMult(s) / Math.max(0.2, room ? free / room : 1);
     return s.clients.filter((c) => !isBig(c)).length < CLIENTS.fewClients ? Math.min(ms, CLIENTS.fewWalkInMs) : ms;
   }
   // People keep normal hours: they text from 10:00 to midnight (your phone's clock). A text that would come
@@ -1923,8 +1972,10 @@
   // some chance there (REP and district) and a free slot (REP).
   function openTiers(s, d, item = 'weed') {
     if (!selling(s, item)) return [];
-    const w = tierWeights(s, d), u = slotsUsed(s);
-    return Object.keys(CLIENTS.tiers).filter((k) => w[k] > 0 && (BIG.includes(k) ? u.big < bigMax(s) : u.small < clientMax(s)));
+    const w = tierWeights(s, d);
+    if (!turfFree(s, d)) return [];
+    const bigRoom = Math.floor(turfRoom(s, d) * TURF.bigShare), bigHave = s.clients.filter((c) => c.d === d && isBig(c)).length;
+    return Object.keys(CLIENTS.tiers).filter((k) => w[k] > 0 && (!BIG.includes(k) || bigHave < bigRoom));
   }
   // What new clients in district d could be after (with how popular it is there).
   function openItems(s, d) {
@@ -1970,6 +2021,7 @@
           if (c.want > left) { c.want -= left; break; }
           left -= c.want; c.want = 0; c.missed++;
           c.wait = rnd(...tierOf(c).returnMs);
+          serviceBy(s, 0, TURF.serviceDown); rivalBy(s, c.d, TURF.rivalUp); // they went to someone else this time
           if (c.missed >= CLIENTS.maxMisses) {
             s.clients.splice(s.clients.indexOf(c), 1);
             say(s, `${who(c)} got tired of waiting and found another dealer.`, 'client'); break;
@@ -2003,8 +2055,11 @@
       if (!awake(s.now)) { s.walkIn = morning(s.now) - s.now + rnd(0, 2) * HOUR; break; } // word gets around in the daytime
       if (s.surge > 0) { s.surge--; s.walkIn += rnd(10, 40) * MIN; } // buyers from a shut-down market, one after another
       else s.walkIn += walkInMs(s) * rnd(0.7, 1.3);
-      const open = Object.keys(DISTRICTS).filter((d) => districtOpen(s, d));
-      if (!s.closed && addClient(s, open[Math.floor(Math.random() * open.length)])) say(s, 'Word got around. Someone new reached out.', 'client'); // closed: you don't pick up new numbers
+      // Where they come from: neighborhoods with room, more likely where there's more of it.
+      const open = Object.keys(DISTRICTS).filter((d) => districtOpen(s, d) && turfFree(s, d) > 0);
+      let r = Math.random() * open.reduce((a, d) => a + turfFree(s, d), 0), pickD = open[0];
+      for (const d of open) { r -= turfFree(s, d); pickD = d; if (r <= 0) break; }
+      if (!s.closed && pickD && addClient(s, pickD)) say(s, 'Word got around. Someone new reached out.', 'client'); // closed: you don't pick up new numbers
     }
   }
 
@@ -2024,6 +2079,7 @@
       msg(c, true, `${byRunner ? 'Runner dropped off' : 'Sold'} ${amount(r, qty)} · ${cash(e)}`, s.now);
       if (!byRunner) say(s, `Sold ${amount(r, qty)} to ${who(c)} for ${cash(e)}.`, 'sale'); }, { byRunner }));
     if (!s.clients.includes(c)) return 0; // busted: the cop is gone, and so is the deal
+    serviceBy(s, 0.5 + 0.5 * Math.min(1, c.want / tierOf(c).patienceMs), TURF.serviceUp); rivalBy(s, c.d, -TURF.rivalDown); // quick answers count most
     c.want = 0; c.missed = 0; c.bought = (c.bought || 0) + 1; c.wait = rnd(...tierOf(c).returnMs);
     if (c.sickHold) { c.wait = c.wait * PRESS.sickBack + 24 * HOUR; delete c.sickHold; } // got sick: stays away much longer
     s.buzz = (s.buzz || 0) + 1; // word gets around
@@ -2040,7 +2096,7 @@
       const left = CLIENTS.tells.filter((x) => !c.flags.includes(x) && !(c.vouch && x === CLIENTS.tells[1])), f = left[Math.floor(Math.random() * left.length)];
       if (f) { c.flags.push(f); say(s, `Something seems off about ${who(c)}: ${f.toLowerCase()}.`, 'client'); }
     }
-    if (good && !s.closed && s.clients.includes(c) && Math.random() < CLIENTS.referral) addClient(s, c.d, c) && say(s, `${who(c)} liked the stuff and sent a friend your way.`, 'client');
+    if (good && !s.closed && s.clients.includes(c) && Math.random() < CLIENTS.referral * serviceOf(s) / TURF.serviceStart) addClient(s, c.d, c) && say(s, `${who(c)} liked the stuff and sent a friend your way.`, 'client');
     return earn;
   }
 
@@ -2553,7 +2609,7 @@
     for (const r in PLUG) if (s.prod[r] % 1) s.prod[r] = Math.floor(s.prod[r] + 1e-6); // pills and tabs come whole
     heatClock(s, ms);
     caseClock(s, ms, offline);
-    clientClock(s, ms);
+    clientClock(s, ms); turfClock(s, ms);
     if (s.task) { s.task.remaining -= ms; if (s.task.remaining <= 0) { const t = s.task; s.task = null; finishTask(s, t); } }
     crewClock(s, ms, true);
     growPots(s, ms, offline); labClock(s, ms, false);
@@ -2615,7 +2671,7 @@
     s.lastSeen = now; s.now = now;
   }
 
-  const api = { LAB, CHEM, labOk, labXp, labScale, labOut, labGear, labNeeds, stageUse, stageBlock, labBlock, startLab, labNext, collectLab, dumpLab, powN, addPow, chemCap, chemLeft, chemUnit, chemHas, chemItems, chemOrder, TIERS, STOCK, stockCap, stockLeft, takeIntro, supTier, runnerCut, setClosed, RUN, runStops, runCands, runMs, runBlock, startRun, stopsOf, unread, markRead, markAllRead, unreadCount, THANKS, RIDES, FOOT, VEHICLES, GAS, CITY_MPH, carMonth, carResale, carOk, carFor, tripMiles, gasCost, tripPlan, setOff, buyCarBlock, buyCar, assignCar, sellCar, carClock, ride, BANK, depositRisk, deposited, STOCK_KEYS, withStock, cityStock, funds, payFrom, deposit, withdraw, CARRY, carryCap, seizeChance, findChance, CITIES, CITY_KEYS, city, cityOpen, districtName, miles, travelMs, ticket, enterCity, travelBlock, travel, tripMs, enRoute, deliverBlock, deliver, TAX_YEAR, propertyTax, WATER_DAY, waterPerDay, placePrice, buyBlock, buyListing, buyPlaceBlock, buyPlace, LAWYERS, lawyerBlock, hireLawyer, lawyerClock, packPlace, withPlace, allPlaces, placeCount, placeName, goBlock, goPlace, settleEvictions, PLACE_JOBS, awake, morning, textIn, HOURS, FILLERS, PRESS, PILL_LOOK, addStock, pressPlan, riskWord, pressBlock, startPress, recipeBatch, proven, sickness, fillerName, pro, sexFor, cancelTask, shiftPaySoFar, STASH_L, stashL, stashCap, stashUsed, stashRoom, canStash, stashPut, stashTake, stashFit, SEEDS, MARKET, plugHas, unlockAt, unlockClock, grade, goods, streetMult, plugMkt, plugMaxFor, marketEvent, marketClock, plugClock, PLUG_REL, plugTrust, plugMood, plugMult, plugUnit, canFront, frontMax, takeFront, payPlug, nextText, awaySummary, upcoming, shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, bigMax, slotsUsed, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, bust, BUST, CASE, caseClock, caseLevel, lieLow, copChance, cutOff, clientName, refreshListings, cityListings, moveBlock, moveTo, clientMax, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
+  const api = { TURF, turfShare, turfPool, turfRoom, turfHave, turfFree, rivalAt, serviceOf, rivalWord, LAB, CHEM, labOk, labXp, labScale, labOut, labGear, labNeeds, stageUse, stageBlock, labBlock, startLab, labNext, collectLab, dumpLab, powN, addPow, chemCap, chemLeft, chemUnit, chemHas, chemItems, chemOrder, TIERS, STOCK, stockCap, stockLeft, takeIntro, supTier, runnerCut, setClosed, RUN, runStops, runCands, runMs, runBlock, startRun, stopsOf, unread, markRead, markAllRead, unreadCount, THANKS, RIDES, FOOT, VEHICLES, GAS, CITY_MPH, carMonth, carResale, carOk, carFor, tripMiles, gasCost, tripPlan, setOff, buyCarBlock, buyCar, assignCar, sellCar, carClock, ride, BANK, depositRisk, deposited, STOCK_KEYS, withStock, cityStock, funds, payFrom, deposit, withdraw, CARRY, carryCap, seizeChance, findChance, CITIES, CITY_KEYS, city, cityOpen, districtName, miles, travelMs, ticket, enterCity, travelBlock, travel, tripMs, enRoute, deliverBlock, deliver, TAX_YEAR, propertyTax, WATER_DAY, waterPerDay, placePrice, buyBlock, buyListing, buyPlaceBlock, buyPlace, LAWYERS, lawyerBlock, hireLawyer, lawyerClock, packPlace, withPlace, allPlaces, placeCount, placeName, goBlock, goPlace, settleEvictions, PLACE_JOBS, awake, morning, textIn, HOURS, FILLERS, PRESS, PILL_LOOK, addStock, pressPlan, riskWord, pressBlock, startPress, recipeBatch, proven, sickness, fillerName, pro, sexFor, cancelTask, shiftPaySoFar, STASH_L, stashL, stashCap, stashUsed, stashRoom, canStash, stashPut, stashTake, stashFit, SEEDS, MARKET, plugHas, unlockAt, unlockClock, grade, goods, streetMult, plugMkt, plugMaxFor, marketEvent, marketClock, plugClock, PLUG_REL, plugTrust, plugMood, plugMult, plugUnit, canFront, frontMax, takeFront, payPlug, nextText, awaySummary, upcoming, shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, bust, BUST, CASE, caseClock, caseLevel, lieLow, copChance, cutOff, clientName, refreshListings, cityListings, moveBlock, moveTo, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
     sell, bustChance, productPrice, buyUpgrade, tick, catchUp, batchSize, jobTime, unlocked };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);

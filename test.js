@@ -133,13 +133,13 @@ assert(!k.clients.includes(cl), 'ignored client found another dealer'); assert(/
 const w = supply(G.newState()); w.rep = 50; Math.random = () => 0.5; G.tick(w, 30 * G.MIN); assert.strictEqual(w.clients.length, 1, 'first walk-in after 30 min');
 const lo = supply(G.newState(), 40), hi = supply(G.newState(), 40); lo.rep = 0; hi.rep = 100; lo.walkIn = hi.walkIn = 0;
 for (let h = 0; h < 72; h++) { G.tick(lo, G.HOUR); G.tick(hi, G.HOUR); } assert(hi.clients.length > lo.clients.length, 'REP brings more clients');
-assert(hi.clients.length <= G.clientMax(hi) + G.bigMax(hi), 'slots: small + big buyers');
+for (const d in G.TURF.pool) assert(G.turfHave(hi, d) <= G.turfPool(hi, d), 'never more clients than the neighborhood has buyers');
 // new clients come for what you're selling, capped by REP; buzz from selling brings them faster
 const sd = G.newState(); sd.menu.weed = false; assert(!G.addClient(sd, 'docks'), 'selling nothing: nobody comes'); assert.strictEqual(G.taskBlock(sd, 'scout', 'docks'), 'Sell something first');
 sd.menu.weed = true; assert(G.addClient(sd, 'docks'), 'no stock needed: they come for what you sell');
 const bz = G.newState(), few = G.CLIENTS.fewClients; G.CLIENTS.fewClients = 0; const b0 = G.walkInMs(bz); bz.buzz = 12; assert(G.walkInMs(bz) < b0 / 2, 'selling a lot brings clients faster'); G.CLIENTS.fewClients = few;
 G.tick(bz, 3 * 24 * G.HOUR); assert(Math.abs(bz.buzz - 6) < 0.5, 'buzz fades by half in 3 days');
-const r0 = supply(G.newState(), 40); r0.rep = 0; while (G.addClient(r0, 'docks')); assert.strictEqual(r0.clients.length, 5, 'low REP: few clients');
+const r0 = supply(G.newState(), 40); r0.rep = 0; while (G.addClient(r0, 'docks')); assert.strictEqual(r0.clients.length, G.turfRoom(r0, 'docks'), 'fills to its share'); assert(r0.clients.length <= 5, 'low REP: few clients');
 // clients keep their clocks while the app is closed (beyond 8 hours)
 const away = supply(G.newState()); away.walkIn = 1e12; G.addClient(away, 'docks'); away.clients[0].want = 0; away.clients[0].wait = 20 * G.HOUR;
 away.lastSeen = Date.now() - 21 * G.HOUR; G.catchUp(away, Date.now()); assert(away.clients[0].want > 0, 'texted while you were away');
@@ -585,8 +585,9 @@ console.log('ok flights');
 {
   Math.random = () => 0.999; const sl = G.newState(); sl.rep = 100; sl.stats.earned = 1e6; sl.tools.timer = 200;
   sl.pots = Array.from({ length: 200 }, () => ({ state: 'empty', growth: 0, water: 0, health: 1 }));
-  assert.strictEqual(G.bigMax(sl), 7); let n = 0; while (G.addClient(sl, 'downtown')) n++;
-  const u = G.slotsUsed(sl); assert.strictEqual(u.small, G.clientMax(sl)); assert.strictEqual(u.big, 7, 'big buyers fill their own slots');
+  let n = 0; while (G.addClient(sl, 'downtown')) n++;
+  assert.strictEqual(n, G.turfRoom(sl, 'downtown'), 'downtown fills up to your share of its buyers');
+  assert(sl.clients.filter((c) => ['dealer', 'wholesale'].includes(c.tier)).length <= Math.floor(G.turfRoom(sl, 'downtown') * G.TURF.bigShare), 'only so many big buyers');
   assert.strictEqual(G.taskBlock(sl, 'scout', 'downtown'), 'Need more REP');
   assert(!G.districtOpen(sl, 'darkweb'), 'no laptop, no dark web'); sl.tools.laptop = 1; assert(G.districtOpen(sl, 'darkweb'));
   const dw = { name: 'Z', d: 'darkweb', tier: 'user', qty: 2, want: 1e6, wait: 0, missed: 0, bought: 0, cop: false, flags: [] };
@@ -838,7 +839,7 @@ console.log('ok flights');
   assert(st.clients.includes(d) && d.want > 0 && !d.missed, "still waiting: didn't give up overnight");
   // new clients come every couple of hours while you have only a few, in the daytime
   const w = G.newState(); assert(G.walkInMs(w) <= G.CLIENTS.fewWalkInMs);
-  for (let i = 0; i < 12; i++) G.addClient(w, 'docks'); assert(G.walkInMs(w) > G.CLIENTS.fewWalkInMs, 'normal pace once you have a few');
+  for (let i = 0; i < 12; i++) G.addClient(w, ['docks', 'downtown', 'uptown'][i % 3]); assert(G.walkInMs(w) > G.CLIENTS.fewWalkInMs, 'normal pace once you have a few');
   console.log('ok hours');
 }
 // filler names are made up; Quellex Coat is a coating (barely more pills, better look)
@@ -958,4 +959,23 @@ console.log('ok flights');
   const o = G.newState(); o.v = 41; delete o.pow; delete o.lab; delete o.chem; delete o.ing.solv; delete o.tools.reactor; G.migrate(o);
   assert(o.pow && o.lab === null && o.chem === null && o.ing.solv === 0 && o.tools.reactor === 0, 'old saves get the lab fields');
   console.log('ok lab');
+}
+{ // turf: no fixed cap; the market, rivals and your service decide how many clients you can hold
+  let sd = 7; Math.random = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+  const s = G.newState(); s.rep = 50;
+  const room = (x) => ['docks', 'downtown', 'uptown'].reduce((a, d) => a + G.turfRoom(x, d), 0);
+  const mid = room(s); assert(mid >= 20 && mid <= 35, `mid REP holds a few dozen street clients (${mid})`);
+  const big = G.newState(); big.rep = 100; big.service = 0.95; for (const d in big.rival) big.rival[d] = 0.2; assert(room(big) > mid * 1.5, 'a big name with great service holds far more');
+  const bad = G.newState(); bad.rep = 50; bad.service = 0.1; for (const d in bad.rival) bad.rival[d] = 0.9; assert(room(bad) < mid * 0.6, 'bad service and strong rivals: far fewer');
+  // a client giving up hurts service and feeds the rival there; a quick sale helps
+  const t = G.newState(); t.rep = 50; t.prod.weed = 100; t.tools.scale = 1; t.clients.push({ name: 'Q', d: 'docks', tier: 'user', qty: 2, want: 6 * G.HOUR, wait: 0, missed: 0, bought: 0, cop: false, flags: [], items: ['weed'] });
+  const sv = t.service, rv = t.rival.docks; G.sellToClient(t, 0); assert(t.service > sv && t.rival.docks < rv, 'good service');
+  const sv2 = t.service; t.clients[0].want = 1; t.clients[0].wait = 0; t.now = new Date(2026, 0, 5, 14).getTime(); G.tick(t, G.MIN); assert(t.service < sv2 && t.rival.docks > rv - 0.01, 'left hanging');
+  // over capacity: rivals poach (newest first)
+  const p = G.newState(); p.rep = 50; p.walkIn = 1e12; p.now = new Date(2026, 0, 5, 12).getTime();
+  for (let i = 0; i < 25; i++) p.clients.push({ name: 'P' + i, d: 'docks', tier: 'user', qty: 2, want: 0, wait: 1e12, missed: 0, bought: i, cop: false, flags: [], items: ['weed'] });
+  for (let h = 0; h < 72; h++) { p.now = new Date(2026, 0, 5 + Math.floor(h / 12), 10 + (h % 12)).getTime(); G.tick(p, G.HOUR); }
+  assert(p.clients.length < 25 && p.clients.some((c) => c.name === 'P24'), 'rivals take the newest, not the regulars');
+  const o = G.newState(); o.v = 42; delete o.rival; delete o.service; G.migrate(o); assert(o.rival.docks === 0.5 && o.service === 0.6);
+  console.log('ok turf');
 }

@@ -721,3 +721,10 @@ html.light .rmap [fill="url(#vig)"]{opacity:.18}
 .lneeds{display:grid;grid-template-columns:1fr 1fr;gap:6px}.lneed{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:7px 9px;border-radius:10px;background:var(--panel2);font-size:12px}
 .lneed span{display:flex;flex-direction:column;min-width:0}.lneed small{color:var(--dim);font-size:10px}.lneed.short b{color:var(--bad)}.lneed.ok b{color:var(--ok,#3ddc97)}
 .av.chem{border-radius:10px}
+/* Your market (build 113) */
+.turf{display:flex;flex-direction:column;gap:10px}.turf .mb{height:6px;border-radius:3px;background:color-mix(in srgb,var(--txt) 10%,transparent);overflow:hidden;flex:1}
+.turf .mb i{display:block;height:100%;border-radius:3px;background:var(--acc)}.turf .mb i.over{background:var(--bad)}
+.turf .svc{display:flex;align-items:center;gap:10px;font-size:13px}.turf .svc span{color:var(--dim)}
+.turfrow{display:flex;flex-direction:column;gap:4px}.turfrow .tn{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:13px}.turfrow small{color:var(--dim);font-size:11px}
+.turfrow .tb{display:flex;align-items:center;gap:10px;font-size:12px}.turfrow .tb span{min-width:52px;text-align:right}
+.rv{font-style:normal;font-weight:600}.rv-weak{color:var(--ok,#3ddc97)}.rv-steady{color:var(--txt)}.rv-strong{color:#f2a65a}.rv-dominant{color:var(--bad)}

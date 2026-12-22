@@ -847,6 +847,7 @@
           h += `<div class="chat swipe ${G.unread(c) ? 'unread' : ''}" data-chat="${c.name}" data-k="${k}">${avatar(c)}<div class="main"><b>${title(c)} <i class="tt ${c.bought || c.met ? 't-' + (c.tier || 'user') : ''}">${c.bought || c.met ? G.CLIENTS.tiers[c.tier || 'user'].name : 'New'}</i></b><span class="sub">${m ? (m.me ? 'You: ' : '') + m.text : ''}</span></div>${right}</div>`;
         }
       } else if (sub.msgs === 'contacts') {
+        h += '</div>' + turfHtml() + '<div class="list">';
         const saved = s.clients.filter((c) => c.saved).sort((a, b) => a.name.localeCompare(b.name)), unknown = s.clients.filter((c) => !c.saved);
         if (!s.clients.length) h += empty('No contacts yet.');
         let letter = '';
@@ -859,9 +860,21 @@
           h += '</div>' + fold('contacts:unknown', 'Unknown numbers', '', false, `<span>${unknown.length}</span>`) + '<div class="list">';
           if (isOpen('contacts:unknown', false)) for (const c of unknown) h += `<div class="chat" data-chat="${c.name}">${avatar(c)}<div class="main"><b>${c.phone}</b><span class="sub">${c.met ? `Says ${G.pro(c).he}'s ${c.name} · save to add` : 'Never dealt with'} · ${G.districtName(s, c.d)}</span></div></div>`;
         }
-        if (s.clients.length) h += `<p class="empty">Save a number once you've dealt with them and trust they're legit. Only saved contacts with ${G.CREW.trustBuys}+ buys (★) can be hired.<br>New people find you by word of mouth: about every ${G.dur(G.walkInMs(s)).replace(/ \d+s$/, '')} right now, sooner the more you sell and the higher your REP, and happy clients send friends. Room for ${G.clientMax(s)} clients + ${G.bigMax(s)} big buyers (REP).<br>🚩 Some numbers are undercover cops: watch for red flags and block them.</p>`;
+        if (s.clients.length) h += `<p class="empty">Save a number once you've dealt with them and trust they're legit. Only saved contacts with ${G.CREW.trustBuys}+ buys (★) can be hired.<br>New people find you by word of mouth: about every ${G.dur(G.walkInMs(s)).replace(/ \d+s$/, '')} right now, sooner the more you sell and the higher your REP, and happy clients send friends. How many you can hold depends on your market (top of Contacts).<br>🚩 Some numbers are undercover cops: watch for red flags and block them.</p>`;
       }
       return h + '</div>';
+  }
+  // Your market: no fixed cap. Each neighborhood's buyers, your share against rival dealers, your service.
+  function turfHtml() {
+    const ds = Object.keys(G.TURF.pool).filter((d) => G.districtOpen(s, d)), sv = G.serviceOf(s);
+    const svWord = sv >= 0.8 ? 'Great' : sv >= 0.6 ? 'Good' : sv >= 0.4 ? 'Slow' : 'Bad';
+    const have = ds.reduce((a, d) => a + G.turfHave(s, d), 0), room = ds.reduce((a, d) => a + G.turfRoom(s, d), 0);
+    const rows = ds.map((d) => { const h = G.turfHave(s, d), r = G.turfRoom(s, d), rv = G.rivalAt(s, d), over = h > r;
+      return `<div class="turfrow"><div class="tn"><b>${G.districtName(s, d)}</b><small>${G.turfPool(s, d)} buyers · rivals <em class="rv rv-${G.rivalWord(rv).toLowerCase()}">${G.rivalWord(rv)}</em></small></div>
+        <div class="tb"><div class="mb"><i style="width:${Math.min(100, Math.round((h / Math.max(1, r)) * 100))}%" class="${over ? 'over' : ''}"></i></div><span>${h}/${r}${over ? ' · <b class="warnt">losing clients</b>' : ''}</span></div></div>`; }).join('');
+    const body = `<div class="pad turf"><div class="svc"><span>Your service</span><div class="mb"><i style="width:${Math.round(sv * 100)}%"></i></div><b>${svWord}</b></div>${rows}
+      <p class="sub">Each neighborhood only has so many buyers, and rival dealers want them too. Answer fast and deliver to grow your share; leave people hanging and rivals take them. Higher REP grows it too.</p></div>`;
+    return fold('msgs:turf', 'Your market', body, false, `<span>${have}/${room} clients · service ${svWord.toLowerCase()}</span>`);
   }
   // Crew app: who works for you, their shifts.
   function crewView() {
