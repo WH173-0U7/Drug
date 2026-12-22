@@ -1,6 +1,6 @@
 // Game logic (no DOM here, so it can be tested in Node).
 (function (root) {
-  const VERSION = 39; // older saves are migrated, not wiped (see migrate)
+  const VERSION = 40; // older saves are migrated, not wiped (see migrate)
   // Everything runs on the real clock (no in-game days).
   const MIN = 60000, HOUR = 60 * MIN;
   const MARKET_MS = 10 * MIN;            // prices, demand and story events refresh this often
@@ -661,13 +661,13 @@
   const PLUG_MAX = 1000; // biggest single order
   const PLUG_MS = [2 * 3600000, 4 * 3600000];                  // delivery time
   const PLUG = {
-    adderall: { name: 'Adderall', rep: 0, unit: 'pill', cost: 4, price: 8, cop: 0.8, desc: 'Prescription stimulant. Students call it a study drug.',
+    adderall: { name: 'Adderall', rep: 60, unit: 'pill', cost: 4, price: 8, cop: 0.8, desc: 'Prescription stimulant. Students call it a study drug.',
       qty: { user: [2, 5, 10], regular: [10, 20, 30], dealer: [100, 200], wholesale: [500, 1000] }, bias: { docks: 0.6, downtown: 1.6, uptown: 1, darkweb: 1.2 } },
-    xanax:    { name: 'Xanax',    rep: 55, unit: 'bar',  cost: 2.25, price: 4.5, cop: 1,   desc: 'Prescription sedative, sold as bars.',
+    xanax:    { name: 'Xanax',    rep: 0,  unit: 'bar',  cost: 2.25, price: 4.5, cop: 1,   desc: 'Prescription sedative, sold as bars.',
       qty: { user: [2, 5, 10], regular: [10, 20, 30], dealer: [100, 200], wholesale: [500, 1000] }, bias: { docks: 1.4, downtown: 1.1, uptown: 0.8, darkweb: 1.2 } },
     mdma:     { name: 'MDMA',     rep: 65, unit: 'pill', cost: 6, price: 14, cop: 1.3, desc: 'Molly / ecstasy. Big on weekends and in clubs.',
       qty: { user: [1, 2, 3], regular: [5, 10], dealer: [50, 100], wholesale: [500] }, bias: { docks: 0.4, downtown: 1, uptown: 2.5, darkweb: 1.3 } },
-    lsd:      { name: 'LSD',      rep: 60, unit: 'tab',  cost: 3, price: 7, cop: 1.2, desc: 'Acid, on blotter tabs.',
+    lsd:      { name: 'LSD',      rep: 55, unit: 'tab',  cost: 3, price: 7, cop: 1.2, desc: 'Acid, on blotter tabs.',
       qty: { user: [1, 2, 5], regular: [5, 10, 20], dealer: [50, 100], wholesale: [500, 1000] }, bias: { docks: 0.5, downtown: 0.8, uptown: 1.5, darkweb: 1.5 } },
   };
   const itemOf = (c) => c.item || 'weed';
@@ -681,7 +681,7 @@
     booster: { name: 'Sorvane',      slang: 'sorv', cost: 6, rep: 57, max: 40, filler: true, desc: 'A little makes pills hit much harder. Nobody knows what is really in it.' },
     pbase:   { name: 'Velorin Base', slang: 'velorin', cost: 3, rep: 62, max: 60, filler: true, desc: 'Clean, hard to find and pricey. More pills, as strong as the real thing.' },
   };
-  // What the plug will sell you: Adderall and seeds from the start; more as your REP (your name) grows.
+  // What the plug will sell you, cheapest on the street first: Xanax and seeds from the start, then LSD, Adderall, MDMA as your REP grows.
   const plugHas = (s, r) => (!!PLUG[r] || !!SEEDS[r]) && !!(s.unlocked || {})[r];
   const unlockAt = (r) => (PLUG[r] || SEEDS[r]).rep;
   function unlockClock(s) {
@@ -1100,7 +1100,7 @@
       walkIn: 30 * MIN, // until the next client finds you on their own
       ing: { crop: 0, supplies: 0, precursors: 0, seeds: 0, pseeds: 0, soil: 0, bulk: 0, binder: 0, coat: 0, booster: 0, pbase: 0 },
       look: {}, brand: {}, recipes: [], recipeId: 0, // pressed pills: pool look, current design per drug, saved recipes
-      unlocked: { adderall: true, seeds: true }, market: {}, stash: {}, case: 0, low: false,
+      unlocked: { xanax: true, seeds: true }, market: {}, stash: {}, case: 0, low: false,
       prod: { weed: 5, cocaine: 0, meth: 0, adderall: 0, xanax: 0, mdma: 0, lsd: 0 }, // a little starter stash to sell while your first plants grow
       purity: { weed: 0.875, cocaine: 1, meth: 1, adderall: 1, xanax: 1, mdma: 1, lsd: 1 },
       taint: { weed: 0, cocaine: 0, meth: 0, adderall: 0, xanax: 0, mdma: 0, lsd: 0 },
@@ -1305,6 +1305,10 @@
     if (s.v === 38) { // listings are a fixed set of nearby buildings now: no browsing, no expiry
       if (s.task && s.task.kind === 'browse') s.task = null;
       s.v = 39;
+    }
+    if (s.v === 39) { // the plug's menu opens cheapest first now: Xanax from the start (anything you'd unlocked stays unlocked)
+      s.unlocked = Object.assign(s.unlocked || {}, { xanax: true });
+      s.v = 40;
     }
     // Repair: anything a save is missing (a crash mid-write, a field we forgot to migrate) comes from a fresh game.
     if (s.v === VERSION) {

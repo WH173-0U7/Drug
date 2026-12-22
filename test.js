@@ -597,7 +597,7 @@ console.log('ok flights');
 // the plug: order pills/tabs, they arrive hours later; then clients who want them show up
 {
   Math.random = () => 0.5;
-  const p = G.newState(); p.cash = 1000; p.prod.weed = 0; p.walkIn = 1e12; G.setMenu(p, 'weed', false);
+  const p = G.newState(); p.unlocked.adderall = true; p.cash = 1000; p.prod.weed = 0; p.walkIn = 1e12; G.setMenu(p, 'weed', false);
   assert(!G.openItems(p, 'downtown').length, 'selling nothing, nobody to find');
   assert.strictEqual(G.plugCost(p, 'adderall', 10), 40); assert.strictEqual(G.plugCost(p, 'adderall', 100), 320, 'bulk is cheaper');
   assert(G.plugOrder(p, 'adderall', 50)); assert.strictEqual(p.cash, 820); assert.strictEqual(p.prod.adderall, 0, 'not here yet');
@@ -657,7 +657,7 @@ console.log('ok flights');
 // the plug is a named contact you text
 {
   Math.random = () => 0.4;
-  const p = G.newState(); p.cash = 20;
+  const p = G.newState(); p.unlocked.adderall = true; p.cash = 20;
   assert(p.plug.name && p.plug.phone && p.plug.msgs.length === 1, 'plug says hi');
   assert(G.plugAsk(p, 'menu') && /addy \$4\.00/.test(p.plug.msgs[p.plug.msgs.length - 2].text));
   assert(G.plugAsk(p, 'deals') && /50\+ 10% off/.test(p.plug.msgs[p.plug.msgs.length - 2].text));
@@ -669,7 +669,7 @@ console.log('ok flights');
   console.log('ok plug chat');
 }
 // phone notifications: what's coming up while the app is closed
-{ const st = G.newState(); st.cash = 1e5; const u0 = G.upcoming(st); assert(u0.length === 1 && u0[0].id === 6100 && u0[0].kind === 'client', 'only: someone new will reach out');
+{ const st = G.newState(); st.unlocked.adderall = true; st.cash = 1e5; const u0 = G.upcoming(st); assert(u0.length === 1 && u0[0].id === 6100 && u0[0].kind === 'client', 'only: someone new will reach out');
   st.menu.weed = false; assert(!G.upcoming(st).some((e) => e.id === 6100), 'selling nothing: nobody new'); st.menu.weed = true;
   G.plugOrder(st, 'adderall', 50); st.task = { kind: 'shift', remaining: 3 * G.HOUR, total: 4 * G.HOUR };
   st.pots = [{ state: 'growing', growth: 0.5, water: 1, health: 1 }]; st.drying = [{ wet: 100, remaining: G.HOUR, q: 1 }];
@@ -685,7 +685,7 @@ console.log('ok flights');
   assert.strictEqual(G.upcoming(st).filter((e) => e.kind === 'grow').length, 0, 'grower on shift handles it');
   console.log('ok notifications'); }
 // plug relationship: trust, prices, fronts, debts
-{ const st = G.newState(), P = st.plug, D = 24 * G.HOUR;
+{ const st = G.newState(), P = st.plug, D = 24 * G.HOUR; st.unlocked.adderall = true;
   assert.strictEqual(G.plugTrust(st), G.PLUG_REL.start); assert.strictEqual(G.plugMult(st), 1);
   st.cash = 0; assert(!G.plugOrder(st, 'adderall', 10)); assert(G.plugTrust(st) < G.PLUG_REL.start, 'wasting their time costs trust'); assert(!P.front, 'no front for a new plug');
   P.trust = 10; assert(G.plugMult(st) > 1, 'cold plug charges more'); P.trust = 100; assert(G.plugMult(st) < 1, 'tight plug gives a break');
@@ -712,10 +712,12 @@ console.log('ok flights');
   console.log('ok away'); }
 // REP unlocks, seeds from the plug, weed quality, market droughts and floods
 { const st = G.newState(); st.cash = 1e4;
-  assert(G.plugHas(st, 'adderall') && G.plugHas(st, 'seeds') && !G.plugHas(st, 'xanax') && !G.plugHas(st, 'pseeds'), 'start: one pill and seeds');
-  assert(!G.plugOrder(st, 'xanax', 10), 'locked'); assert(!G.setMenu(st, 'xanax', true), "can't advertise locked");
-  st.rep = 56; G.tick(st, 1000); assert(G.plugHas(st, 'xanax') && !G.plugHas(st, 'lsd')); assert(st.plug.msgs.slice(-3).some((m) => /bars/.test(m.text)));
-  st.rep = 40; G.tick(st, 1000); assert(G.plugHas(st, 'xanax'), 'unlocks stay');
+  assert(G.plugHas(st, 'xanax') && G.plugHas(st, 'seeds') && !G.plugHas(st, 'adderall') && !G.plugHas(st, 'lsd') && !G.plugHas(st, 'pseeds'), 'start: the cheapest pill and seeds');
+  assert(!G.plugOrder(st, 'lsd', 10), 'locked'); assert(!G.setMenu(st, 'lsd', true), "can't advertise locked");
+  st.rep = 56; G.tick(st, 1000); assert(G.plugHas(st, 'lsd') && !G.plugHas(st, 'adderall')); assert(st.plug.msgs.slice(-3).some((m) => /tabs/.test(m.text)));
+  st.rep = 61; G.tick(st, 1000); assert(G.plugHas(st, 'adderall') && !G.plugHas(st, 'mdma'), 'cheapest first: xanax, lsd, adderall, then mdma');
+  st.rep = 40; G.tick(st, 1000); assert(G.plugHas(st, 'lsd') && G.plugHas(st, 'adderall'), 'unlocks stay');
+  { const o = G.newState(); o.v = 39; delete o.unlocked.xanax; o.unlocked.adderall = true; G.migrate(o); assert(o.unlocked.xanax && o.unlocked.adderall, 'old saves keep adderall and get xanax'); }
   assert(!G.plugOrder(st, 'seeds', 51), 'seed max'); assert(G.plugOrder(st, 'seeds', 4)); G.tick(st, 5 * G.HOUR); assert.strictEqual(st.ing.seeds, 4); assert(!st.menu.seeds);
   st.rep = 60; G.tick(st, 1000); assert(G.plugOrder(st, 'pseeds', 2)); G.tick(st, 5 * G.HOUR); assert.strictEqual(st.ing.pseeds, 2);
   st.tools.can = 1; st.pots = [{ state: 'soil', growth: 0, water: 0, health: 1 }]; assert(G.startTask(st, 'plant', 0)); G.tick(st, G.ACTIONS.plant.ms);
@@ -726,7 +728,7 @@ console.log('ok flights');
   const m = G.newState(), base = G.productPrice(m, 'weed', 'docks'), pc = G.plugCost(m, 'adderall', 10);
   m.market.weed = { kind: 'drought', left: G.HOUR }; m.market.adderall = { kind: 'drought', left: G.HOUR };
   assert(G.productPrice(m, 'weed', 'docks') > base * 1.3 && G.plugCost(m, 'adderall', 10) > pc * 1.5);
-  m.cash = 1e5; assert(!G.plugOrder(m, 'adderall', 200), 'drought caps a drop'); assert(G.plugOrder(m, 'adderall', 100));
+  m.cash = 1e5; m.unlocked.adderall = true; assert(!G.plugOrder(m, 'adderall', 200), 'drought caps a drop'); assert(G.plugOrder(m, 'adderall', 100));
   G.tick(m, 2 * G.HOUR); assert(!m.market.weed && !m.market.adderall, 'events end');
   m.market.weed = { kind: 'flood', left: G.HOUR }; assert(G.productPrice(m, 'weed', 'docks') < base);
   Math.random = () => 0.001; const e = G.newState(); G.marketEvent(e); assert(Object.keys(e.market).length === 1); Math.random = Math.random;

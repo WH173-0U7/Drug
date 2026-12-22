@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 101;
+self.BUILD = 102;
 self.NOTES = [
+  {"build": 102, "notes": ["Your plug's menu now opens cheapest first: Xanax from the start, then LSD (REP 55), Adderall (REP 60) and MDMA (REP 65). Anything you already unlocked stays unlocked, and you get Xanax now too."]},
   {"build": 101, "notes": ["Maps at night: glowing streets, city blocks, and your home pin pulses. Each shop opens with its own storefront sign.", "Bank: your balance on a debit card, plus 14 days of cash deposits (anything over the $10k line gets reported).", "Scanner: heat on a big gauge with a police-radio status.", "Activity: grouped by day like your phone's notification history."]},
   {"build": 100, "notes": ["Grow: each pot shows a ring that fills as the plant grows, with water and health beside it (red when low). Empty pots look like pots now.", "Stash: products as tiles with their own art, what each is worth on the street, and your total at the top."]},
   {"build": 99, "notes": ["Messages: unknown numbers show a silhouette; a colored ring shows the kind of buyer (blue light user, purple heavy user, gold dealer, red wholesale) and a red dot marks a red flag.", "Swipe a chat right to deliver, left to mark it read.", "Chat bubbles have tails, your last text says Delivered, and replies show typing dots first."]},
