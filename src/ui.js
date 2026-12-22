@@ -849,21 +849,81 @@
   const cityShort = () => G.city(s).name.split(',')[0];
   const spotName = (id) => (id === 'places' ? 'Your places' : id === 'cars' ? `${cityShort()} Auto Sales` : id === 'airport' ? `${cityShort()} Airport` : SPOTS[id].name);
   const spotBadge = (id) => (id === 'places' && (s.rent.owed || (s.others || []).some((P) => P.rent.owed > 0)) ? '!' : '');
+  // A realistic night street map, drawn once per city (seeded, so each city keeps its own layout):
+  // river with banks and a bridge, parks with trees, a street grid with building footprints,
+  // avenues and freeways with casings, a rail line, airport runways, street names, compass and scale.
+  const MAPC = {}, RIVERS = { columbus: 'Scioto River', atlanta: 'Chattahoochee', chicago: 'Chicago River', miami: 'Miami River', la: 'LA River', nyc: 'East River' };
+  const FWYS = { columbus: [70, 71], atlanta: [20, 75], chicago: [90, 94], miami: [395, 95], la: [10, 110], nyc: [78, 278] };
+  const STREETS = { columbus: ['Broad St', 'High St', 'Main St', 'Long St', '5th Ave'], atlanta: ['Peachtree St', 'Ponce de Leon', 'North Ave', 'Spring St', 'Edgewood Ave'], chicago: ['Madison St', 'State St', 'Lake St', 'Halsted St', 'Grand Ave'], miami: ['Flagler St', 'Biscayne Blvd', 'SW 8th St', 'NW 2nd Ave', 'Coral Way'], la: ['Sunset Blvd', 'Broadway', 'Olympic Blvd', 'Figueroa St', 'Wilshire Blvd'], nyc: ['Canal St', 'Broadway', 'Houston St', 'Bowery', 'Delancey St'] };
   function mapSvg() {
+    const cid = s.cityId || 'columbus';
+    if (!MAPC[cid]) MAPC[cid] = buildMap(cid);
     const hood = (d) => G.districtName(s, d);
-    return `<svg class="mapsvg" viewBox="0 0 400 300" preserveAspectRatio="none" aria-hidden="true">
-      <defs><pattern id="blocks" width="14" height="14" patternUnits="userSpaceOnUse"><rect width="12" height="12" rx="1.5" class="blk"/></pattern>
-        <filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-        <linearGradient id="wat" x1="0" x2="1"><stop offset="0" class="w1"/><stop offset=".5" class="w2"/><stop offset="1" class="w1"/></linearGradient></defs>
-      <rect width="400" height="300" class="land"/><rect width="400" height="300" fill="url(#blocks)"/>
-      <path class="water" fill="url(#wat)" d="M0 236 C60 222 92 262 150 270 C200 277 240 300 250 300 L0 300 Z"/>
-      <path class="park" d="M300 10 C340 4 392 14 396 44 C398 70 360 84 330 76 C300 70 286 30 300 10 Z"/>
-      <path class="zone z1" d="M6 150 C40 138 120 150 150 186 C170 212 140 250 100 252 C60 254 20 240 8 214 Z"/>
-      <path class="zone z2" d="M96 64 C150 46 250 52 278 92 C300 128 270 196 210 206 C150 214 104 180 94 134 C88 104 84 76 96 64 Z"/>
-      <path class="zone z3" d="M270 70 C310 60 384 80 392 126 C398 170 370 196 330 196 C296 196 276 160 272 128 Z"/>
-      <g filter="url(#glow)"><path class="road big" d="M0 120 C120 118 260 128 400 112"/><path class="road big" d="M180 0 C176 100 196 200 222 300"/>
-      <path class="road" d="M40 300 C80 220 120 180 200 150"/><path class="road" d="M260 300 C290 230 330 200 400 190"/><path class="road" d="M90 0 C110 60 120 90 160 120"/><path class="road" d="M300 120 C320 160 340 230 380 300"/></g>
-      <text x="80" y="238" class="hl">${hood('docks')}</text><text x="186" y="80" class="hl">${hood('downtown')}</text><text x="334" y="104" class="hl">${hood('uptown')}</text>
+    return MAPC[cid].replace('%D1', hood('docks')).replace('%D2', hood('downtown')).replace('%D3', hood('uptown'));
+  }
+  function buildMap(cid) {
+    let seed = [...cid].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) >>> 0;
+    const rnd = () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 4294967296);
+    const f = (n) => Math.round(n * 10) / 10;
+    // river: centre line from the left edge, under the Riverfront, out the bottom
+    const RV = [[-10, 214], [40, 212], [90, 226], [140, 238], [180, 262], [206, 300], [214, 320]];
+    const riverD = 'M' + RV.map((p) => p.join(' ')).join(' L');
+    const distSeg = (x, y, [ax, ay], [bx, by]) => { const dx = bx - ax, dy = by - ay, u = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))); return Math.hypot(x - ax - u * dx, y - ay - u * dy); };
+    const nearRiver = (x, y, w) => RV.some((p, i) => i && distSeg(x, y, RV[i - 1], p) < w);
+    const PARKS = [[300, 8, 96, 56], [128, 150, 30, 24], [20, 254, 60, 40]]; // x y w h
+    const inRect = (x, y, [rx, ry, rw, rh], m = 0) => x > rx - m && x < rx + rw + m && y > ry - m && y < ry + rh + m;
+    const AIR = [300, 220, 100, 80];
+    const FWY_H = 'M-10 112 C90 104 170 120 240 114 S340 98 410 104', FWY_V = 'M296 -10 C292 60 300 120 296 170 S310 230 330 250';
+    const onFwy = (x, y) => Math.abs(y - (110 + (x > 240 ? -6 : 0))) < 7 || (Math.abs(x - 298) < 7 && y < 200);
+    const blocked = (x, y) => nearRiver(x, y, 13) || PARKS.some((P) => inRect(x, y, P, 1)) || inRect(x, y, AIR, 2) || onFwy(x, y);
+    // street grid: tighter downtown, looser outside
+    const xs = [], ys = [];
+    for (let x = 6; x < 400; x += (x > 90 && x < 290 ? 17 : 24) + Math.round(rnd() * 4)) xs.push(x);
+    for (let y = 6; y < 300; y += (y > 40 && y < 210 ? 16 : 22) + Math.round(rnd() * 4)) ys.push(y);
+    let streets = '', bld = '', tall = '';
+    for (const x of xs) { let on = false; for (let y = 0; y <= 300; y += 4) { const ok = !nearRiver(x, y, 10) && !inRect(x, y, AIR) && !PARKS.slice(0, 1).some((P) => inRect(x, y, P)); if (ok && !on) { streets += `M${x} ${y}`; on = true; } else if (!ok && on) { streets += `V${y - 4}`; on = false; } } if (on) streets += 'V300'; }
+    for (const y of ys) { let on = false; for (let x = 0; x <= 400; x += 4) { const ok = !nearRiver(x, y, 10) && !inRect(x, y, AIR) && !PARKS.slice(0, 1).some((P) => inRect(x, y, P)); if (ok && !on) { streets += `M${x} ${y}`; on = true; } else if (!ok && on) { streets += `H${x - 4}`; on = false; } } if (on) streets += 'H400'; }
+    // buildings inside each block
+    for (let i = 0; i + 1 < xs.length; i++) for (let j = 0; j + 1 < ys.length; j++) {
+      const x0 = xs[i] + 2, x1 = xs[i + 1] - 2, y0 = ys[j] + 2, y1 = ys[j + 1] - 2, core = x0 > 100 && x1 < 290 && y0 > 40 && y1 < 210;
+      if (x1 - x0 < 5 || y1 - y0 < 5) continue;
+      const n = core ? 2 + Math.floor(rnd() * 3) : 1 + Math.floor(rnd() * 3);
+      for (let k = 0; k < n; k++) {
+        const w = Math.min(x1 - x0, 3 + rnd() * (core ? 9 : 7)), h = Math.min(y1 - y0, 3 + rnd() * (core ? 8 : 6));
+        const bx = x0 + rnd() * (x1 - x0 - w), by = y0 + rnd() * (y1 - y0 - h);
+        if (blocked(bx + w / 2, by + h / 2) || blocked(bx, by) || blocked(bx + w, by + h)) continue;
+        const d = `M${f(bx)} ${f(by)}h${f(w)}v${f(h)}h${f(-w)}z`;
+        if (core && rnd() < 0.45) tall += d; else bld += d;
+      }
+    }
+    // trees in parks
+    let trees = '';
+    for (const [px, py, pw, ph] of PARKS) for (let k = 0; k < pw * ph / 60; k++) { const x = px + 3 + rnd() * (pw - 6), y = py + 3 + rnd() * (ph - 6); if (!nearRiver(x, y, 12)) trees += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(1.2 + rnd() * 1.6)}"/>`; }
+    const fw = FWYS[cid] || FWYS.columbus, names = STREETS[cid] || STREETS.columbus, river = RIVERS[cid] || 'River';
+    const AV = [['M-10 60 C100 64 200 54 410 66', names[2]], ['M150 -10 C156 80 150 160 166 300', names[1]], ['M-10 168 C80 160 160 176 300 170 S380 160 410 162', names[3]], ['M60 -10 C70 80 64 150 74 206', names[4]], ['M240 -10 C236 70 246 150 236 220', '']];
+    const rw = `<g class="runway"><rect x="314" y="236" width="80" height="7" rx="1" transform="rotate(-12 354 240)"/><rect x="330" y="262" width="62" height="6" rx="1" transform="rotate(-12 361 265)"/><rect x="306" y="226" width="22" height="14" rx="2" class="term"/></g>`;
+    return `<svg class="mapsvg rmap" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs><radialGradient id="vig" cx=".45" cy=".42" r=".75"><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient>
+        <filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        ${AV.map((a, i) => `<path id="av${i}" d="${a[0]}"/>`).join('')}<path id="rvp" d="${riverD}"/></defs>
+      <rect width="400" height="300" class="land"/>
+      <rect x="${AIR[0]}" y="${AIR[1]}" width="${AIR[2]}" height="${AIR[3]}" class="apt"/>
+      ${PARKS.map(([x, y, w, h]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="5" class="park"/>`).join('')}<g class="tree">${trees}</g>
+      <path class="bank" d="${riverD}"/><path class="river" d="${riverD}"/>
+      <path class="st" d="${streets}"/>
+      <path class="bld" d="${bld}"/><path class="bld tall" d="${tall}"/>
+      ${rw}
+      <path class="rail" d="M-10 196 C80 186 200 206 300 196 S380 180 410 178"/><path class="rail tie" d="M-10 196 C80 186 200 206 300 196 S380 180 410 178"/>
+      ${AV.map((a) => `<path class="avc" d="${a[0]}"/>`).join('')}${AV.map((a) => `<path class="av" d="${a[0]}"/>`).join('')}
+      <path class="brg" d="M150 226 L176 252"/>
+      <g filter="url(#glow)"><path class="fwc" d="${FWY_H}"/><path class="fwc" d="${FWY_V}"/><path class="fw" d="${FWY_H}"/><path class="fw" d="${FWY_V}"/></g>
+      <g class="shield"><rect x="196" y="105" width="16" height="11" rx="3"/><text x="204" y="113.5">${fw[0]}</text><rect x="289" y="40" width="16" height="11" rx="3"/><text x="297" y="48.5">${fw[1]}</text></g>
+      ${AV.map((a, i) => (a[1] ? `<text class="sn" dy="-3"><textPath href="#av${i}" startOffset="${i === 1 ? '28%' : '62%'}">${a[1]}</textPath></text>` : '')).join('')}
+      <text class="rn"><textPath href="#rvp" startOffset="8%">${river}</textPath></text>
+      <text x="118" y="292" class="hl">%D1</text><text x="200" y="86" class="hl">%D2</text><text x="394" y="80" class="hl" style="text-anchor:end">%D3</text>
+      <rect width="400" height="300" fill="url(#vig)" pointer-events="none"/>
+      <g class="cmp" transform="translate(384 18)"><circle r="9"/><path d="M0 -7 L3 1 L0 -1 L-3 1Z" class="n"/><text y="17">N</text></g>
+      <g class="scl" transform="translate(10 290)"><path d="M0 -3V0H40V-3"/><text x="44" y="0">½ mi</text></g>
     </svg>`;
   }
 

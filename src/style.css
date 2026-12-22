@@ -543,3 +543,28 @@ i.tt.t-user{color:#5fb3ff}i.tt.t-regular{color:#a77bff}i.tt.t-dealer{color:#ffb8
 .planlist .item.risky{background:color-mix(in srgb,var(--bad) 7%,var(--panel))}
 .planlist .flagline{color:var(--bad);font-weight:600}
 .planlist .sub.warn{color:var(--warn)}
+/* Realistic night street map (build 105) */
+
+.rmap .land{fill:#0d1320}
+.rmap .apt{fill:#121a29}
+.rmap .park{fill:#0e2419}
+.rmap .tree circle{fill:#173a27}
+.rmap .bank{fill:none;stroke:#1a3550;stroke-width:24;stroke-linejoin:round;stroke-linecap:round}
+.rmap .river{fill:none;stroke:#0f2c47;stroke-width:20;stroke-linejoin:round;stroke-linecap:round}
+.rmap .st{fill:none;stroke:#1d2638;stroke-width:2.2}
+.rmap .bld{fill:#182133;stroke:#1f2a40;stroke-width:.4}
+.rmap .bld.tall{fill:#222d44;stroke:#2c3a56}
+.rmap .runway rect{fill:#2a3246}.rmap .runway .term{fill:#28324a}
+.rmap .rail{fill:none;stroke:#3a4256;stroke-width:1.6}
+.rmap .rail.tie{stroke:#0d1320;stroke-width:1.6;stroke-dasharray:3 3}
+.rmap .avc{fill:none;stroke:#0a0f1a;stroke-width:5.4;stroke-linecap:round}
+.rmap .av{fill:none;stroke:#3b4660;stroke-width:3.4;stroke-linecap:round}
+.rmap .brg{stroke:#4a5672;stroke-width:4;stroke-linecap:round}
+.rmap .fwc{fill:none;stroke:#3c2a10;stroke-width:7.5;stroke-linecap:round}
+.rmap .fw{fill:none;stroke:#d79a3e;stroke-width:4.2;stroke-linecap:round;opacity:.9}
+.rmap .shield rect{fill:#1f4fae;stroke:#fff;stroke-width:.8}.rmap .shield text{fill:#fff;font:800 7px system-ui;text-anchor:middle}
+.rmap .sn{fill:#8d98b0;font:600 6.5px system-ui,sans-serif;letter-spacing:.03em;paint-order:stroke;stroke:#0d1320;stroke-width:2px}
+.rmap .rn{fill:#4f86b8;font:italic 600 7px system-ui,sans-serif;letter-spacing:.12em}
+.rmap .hl{fill:rgba(220,228,245,.5);font:800 8.5px system-ui,sans-serif;letter-spacing:.18em;text-transform:uppercase;text-anchor:middle;paint-order:stroke;stroke:#0d1320;stroke-width:3px}
+.rmap .cmp circle{fill:rgba(13,19,32,.85);stroke:#3b4660}.rmap .cmp .n{fill:#ff5d6c}.rmap .cmp text{fill:#8d98b0;font:700 6px system-ui;text-anchor:middle}
+.rmap .scl path{fill:none;stroke:#8d98b0;stroke-width:1}.rmap .scl text{fill:#8d98b0;font:600 6px system-ui;dominant-baseline:middle}
