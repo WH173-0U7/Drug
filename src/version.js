@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 99;
+self.BUILD = 100;
 self.NOTES = [
+  {"build": 100, "notes": ["Grow: each pot shows a ring that fills as the plant grows, with water and health beside it (red when low). Empty pots look like pots now.", "Stash: products as tiles with their own art, what each is worth on the street, and your total at the top."]},
   {"build": 99, "notes": ["Messages: unknown numbers show a silhouette; a colored ring shows the kind of buyer (blue light user, purple heavy user, gold dealer, red wholesale) and a red dot marks a red flag.", "Swipe a chat right to deliver, left to mark it read.", "Chat bubbles have tails, your last text says Delivered, and replies show typing dots first."]},
   {"build": 98, "notes": ["Wallpapers for the home screen (city at night, rain, smoke, glow, plain): Settings › Appearance.", "Incoming texts show as a slim one-line banner that slides away after a few seconds.", "When a sale lands, your cash flashes and the amount floats up.", "Friendlier empty screens for Crew and Garage."]},
   {"build": 97, "notes": ["Runs: when several people wait in the same neighborhood, one trip covers them all (each extra stop adds 10 min, up to 5). Tap Run in Messages or in a chat. Runners take up to 3 stops a trip.", "Swamped? Tap 🟢 New clients in Messages to stop taking new numbers for a while.", "Clients wait longer for you: light users about 6 h, heavy users 9 h, dealers 16 h."]},

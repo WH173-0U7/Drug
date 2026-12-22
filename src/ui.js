@@ -22,6 +22,8 @@
   const hm = (ms) => { const m = Math.round(ms / 60000), h = Math.floor(m / 60); return h ? `${h}h${m % 60 ? ` ${m % 60}m` : ''}` : `${m}m`; }; // 3h 30m // 45s, 12m 05s, 2h 05m 30s
   const STAGE = { empty: 'Empty', soil: 'Soil ready', seedling: 'Seedling', vegetative: 'Vegetative', flowering: 'Flowering', ready: 'Ready', dead: 'Dead' };
   const PLANT = { empty: '🪴', soil: '🪴', seedling: '🌱', vegetative: '🌿', flowering: '🌿', ready: '🌳', dead: '🥀' };
+  // A plain fabric pot (filled with soil or empty) for pots with nothing growing.
+  const POT_SVG = (soil) => `<svg class="potsvg" viewBox="0 0 40 40" aria-hidden="true">${soil ? '<ellipse cx="20" cy="15" rx="13" ry="3.2" fill="#5a3a22"/>' : '<ellipse cx="20" cy="15" rx="13" ry="3.2" fill="#1d1f26"/>'}<path d="M7 15 L10 34 Q20 37 30 34 L33 15 Q20 19 7 15Z" fill="#3b3f4a"/><path d="M7 15 Q20 19 33 15" stroke="#555b68" stroke-width="1.6" fill="none"/></svg>`;
   const NEXT = { empty: 'fill', soil: 'plant', seedling: 'water', vegetative: 'water', flowering: 'water', ready: 'harvest', dead: 'clear' };
   const ICON = { press: '💊', fill: '🪴', plant: '🌱', water: '💧', harvest: '✂️', trim: '✂️', clear: '🗑️', scout: '🔎', deliver: '🚶', browse: '📱', shift: '💼', travel: '✈️' };
   const VERB = { press: 'Press', fill: 'Fill', plant: 'Plant', water: 'Water', harvest: 'Harvest', trim: 'Trim', clear: 'Clear', scout: 'Find', browse: 'Browse', shift: 'Work' };
@@ -351,17 +353,31 @@
   // Street price: the average across districts you can sell in.
   const street = (r) => { const ds = Object.keys(G.DISTRICTS).filter((d) => G.districtOpen(s, d)); return ds.reduce((a, d) => a + G.productPrice(s, r, d), 0) / ds.length; };
   const sellBtn = (r) => `<button class="chip ${G.selling(s, r) ? 'on' : ''}" data-selling="${r}">${G.selling(s, r) ? '✓ Selling' : 'Not selling'}</button>`;
+  // Small drawn product art (no image files).
+  const ART = {
+    weed: '<svg viewBox="0 0 40 40"><path d="M20 4c3 6 3 12 0 18-3-6-3-12 0-18z" fill="#4caf50"/><path d="M20 22c6-6 12-7 16-6-3 5-9 8-16 6zM20 22c-6-6-12-7-16-6 3 5 9 8 16 6z" fill="#43a047"/><path d="M20 22c4-2 9-1 12 2-4 2-9 1-12-2zM20 22c-4-2-9-1-12 2 4 2 9 1 12-2z" fill="#66bb6a"/><path d="M20 22v13" stroke="#2e7d32" stroke-width="2"/></svg>',
+    adderall: '<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="12" fill="#ff9a3c"/><circle cx="20" cy="20" r="12" fill="none" stroke="#c96a16" stroke-width="2"/><path d="M12 20h16" stroke="#c96a16" stroke-width="1.6"/><text x="20" y="17" font-size="6" text-anchor="middle" fill="#7a3d06" font-family="sans-serif" font-weight="700">dp</text></svg>',
+    xanax: '<svg viewBox="0 0 40 40"><rect x="5" y="15" width="30" height="10" rx="4" fill="#eef1f6" stroke="#b9c0cc" stroke-width="1.4"/><path d="M12.5 15v10M20 15v10M27.5 15v10" stroke="#b9c0cc" stroke-width="1.2"/></svg>',
+    mdma: '<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="12" fill="#ff7ac8"/><circle cx="20" cy="20" r="12" fill="none" stroke="#c4448d" stroke-width="2"/><path d="M14 22c2-6 10-6 12 0" stroke="#c4448d" stroke-width="2" fill="none"/><circle cx="16" cy="17" r="1.4" fill="#c4448d"/><circle cx="24" cy="17" r="1.4" fill="#c4448d"/></svg>',
+    lsd: '<svg viewBox="0 0 40 40"><rect x="7" y="7" width="26" height="26" rx="2" fill="#f4e7c6"/><path d="M7 15.7h26M7 24.3h26M15.7 7v26M24.3 7v26" stroke="#c9b48a" stroke-width="1" stroke-dasharray="1.5 1.5"/><circle cx="20" cy="20" r="6" fill="#ffcf4a"/><circle cx="20" cy="20" r="2.4" fill="#ff6b6b"/></svg>',
+    seeds: '<svg viewBox="0 0 40 40"><ellipse cx="15" cy="20" rx="5" ry="7.5" fill="#8a6a45" transform="rotate(-20 15 20)"/><ellipse cx="26" cy="22" rx="5" ry="7.5" fill="#6f5233" transform="rotate(25 26 22)"/><path d="M15 13v14M26 15v14" stroke="#4d3920" stroke-width="1" transform="rotate(-20 15 20)"/></svg>',
+  };
+  const art = (r) => `<span class="art">${ART[r] || ART.adderall}</span>`;
   function stockView() {
-    let h = '<div class="list">';
+    const worth = (r) => (s.prod[r] || 0) * street(r);
+    const shown = ['weed', ...Object.keys(G.PLUG).filter((r) => G.plugHas(s, r) || s.prod[r] > 0)];
+    const total = shown.reduce((a, r) => a + worth(r), 0);
+    let h = `<div class="stashtotal"><span>Worth on the street</span><b>~${money(total)}</b></div><div class="tiles">`;
+    const tile = (r, name, qty, sub, extra = '') => `<div class="tile ${G.selling(s, r) ? 'on' : ''} ${(s.prod[r] || 0) > 0 ? '' : 'none'}">${art(r)}<div class="tn"><b>${name}</b><em>${qty}</em></div><div class="tv">~${money(worth(r))}</div><div class="ts">${sub}${extra}</div>${sellBtn(r)}</div>`;
     const q = s.purity.weed;
-    h += item(`Weed <em>${G.grams(s.prod.weed)}</em> <em class="gr g-${gradeKey(q)}">${G.grade(q)}</em>${mtag('weed')}`, `Street ~${money(street('weed'))}/g · quality ${Math.round(q * 100)}%`, sellBtn('weed'));
+    h += tile('weed', `Weed${mtag('weed')}`, G.grams(s.prod.weed), `~${money(street('weed'))}/g · <em class="gr g-${gradeKey(q)}">${G.grade(q)}</em> ${Math.round(q * 100)}%`);
     const locked = [];
     for (const r in G.PLUG) {
       if (!G.plugHas(s, r) && !(s.prod[r] > 0)) { locked.push(r); continue; }
       const P = G.PLUG[r];
       const br = (s.brand || {})[r], lk = (s.look || {})[r];
-      const pressed = br && s.prod[r] > 0 ? `<br>${pillChip(br)} strength ${Math.round(s.purity[r] * 100)}% · look ${Math.round((lk == null ? G.PILL_LOOK : lk) * 100)}%${s.tools.testkit ? ` · ${G.riskWord(s.taint[r] || 0)}` : ''}` : '';
-      h += item(`${P.name} <em>${Math.floor(s.prod[r] || 0)}</em>${mtag(r)}`, `Street ~${money(street(r))} a ${P.unit} · plug ${money(G.plugUnit(s, r))}${pressed}`, sellBtn(r));
+      const pressed = br && s.prod[r] > 0 ? `<br>${pillChip(br)} ${Math.round(s.purity[r] * 100)}% · look ${Math.round((lk == null ? G.PILL_LOOK : lk) * 100)}%${s.tools.testkit ? ` · ${G.riskWord(s.taint[r] || 0)}` : ''}` : '';
+      h += tile(r, `${P.name}${mtag(r)}`, `${Math.floor(s.prod[r] || 0)}`, `~${money(street(r))} a ${P.unit} · plug ${money(G.plugUnit(s, r))}`, pressed);
     }
     h += '</div>';
     const stock = h;
@@ -370,7 +386,7 @@
     for (const r in G.SEEDS) {
       const S = G.SEEDS[r];
       if (S.filler) continue;
-      sd += G.plugHas(s, r) || s.ing[r] ? item(`${S.name} <em>${s.ing[r] || 0}</em>`, `${S.desc} Plug ${money(G.plugUnit(s, r))} each.`, '')
+      sd += G.plugHas(s, r) || s.ing[r] ? item(`${art('seeds')}${S.name} <em>${s.ing[r] || 0}</em>`, `${S.desc} Plug ${money(G.plugUnit(s, r))} each.`, '')
         : item(`🔒 ${S.name}`, `${S.desc} Your plug gets them at REP ${S.rep} (you: ${Math.round(s.rep)}).`, '', 'locked');
     }
     h += fold('stock:seeds', 'Seeds', sd + '</div>', true, `<span>${(s.ing.seeds || 0) + (s.ing.pseeds || 0)} on hand</span> ` + btn('data-goto="msgs:@plug"', 'Text plug', true, 'ghost sm'));
@@ -500,14 +516,16 @@
         if (now.length && n >= now.length && !isOpen('pots:fine', false)) return; // folded
         const st = G.plantStage(p), kind = NEXT[st], why = G.taskBlock(s, kind, i);
         const txt = why && why !== 'Busy' && why !== 'Not thirsty' ? why : `${ICON[kind]} ${VERB[kind]} ${secs(G.ACTIONS[kind].ms)}`;
-        const bars = p.state === 'growing' ? `<div class="minis"><i class="mini"><i data-live="growth:${i}"></i></i><i class="mini water"><i data-live="water:${i}"></i></i><i class="mini health"><i data-live="health:${i}"></i></i></div>` : '';
+        // A ring around the plant fills as it grows; water and health as two small readings beside it.
+        const bars = p.state === 'growing' ? `<div class="pstats"><span class="pst w" data-live="wpct:${i}"></span><span class="pst h" data-live="hpct:${i}"></span></div>` : '';
         const w = crewOn(i);
         const tag = (stuck(p, i) ? '<em class="st-dead">Needs a light timer</em>' : `<em class="st-${st}">${STAGE[st]}</em>${p.warned && p.water < 0.15 ? ' <em class="warnt">getting dry</em>' : ''}`) + (p.state === 'growing' && p.gen >= 0.9 ? ' <em class="gr g-top">Premium</em>' : '');
-        const plant = `<span class="plant ${st === 'empty' || st === 'soil' ? 'dim' : ''}">${PLANT[st]}</span>`;
-        h += item(`Pot ${i + 1} ${tag}`, plant + bars, w >= 0 ? crewTag(w) : btn(`data-task="${kind}:${i}"`, txt, !why), n < now.length && !['empty', 'soil'].includes(st) ? 'need' : '');
+        const plant = p.state === 'growing' ? `<span class="gring s-${st}" data-live="gring:${i}" style="--g:${Math.round(p.growth * 360)}deg"><span>${PLANT[st]}</span></span>`
+          : `<span class="gring off s-${st}">${st === 'dead' ? '<span>🥀</span>' : POT_SVG(st === 'soil')}</span>`;
+        h += item(`Pot ${i + 1} ${tag}`, `<div class="potvis">${plant}${bars}</div>`, w >= 0 ? crewTag(w) : btn(`data-task="${kind}:${i}"`, txt, !why), n < now.length && !['empty', 'soil'].includes(st) ? 'need' : '');
       });
       h += '</div>';
-      if (s.pots.some((p) => p.state === 'growing')) h += '<p class="legend"><i class="dot"></i>growth <i class="dot water"></i>water <i class="dot health"></i>health</p>';
+      if (s.pots.some((p) => p.state === 'growing')) h += '<p class="legend">Ring: growth · 💧 water · ❤️ health</p>';
       if (s.drying.length) h += `<p class="legend">${s.drying.length} batch${s.drying.length === 1 ? '' : 'es'} drying: see Drying.</p>`;
       if (cooking()) h += cookSection();
       return h;
@@ -750,6 +768,8 @@
       if (k === 'jobtime' && s.job) el.textContent = secs(s.job.remaining) + ' left';
       else if (k === 'jobbar' && s.job) el.style.width = pct(1 - s.job.remaining / G.jobTime(s, s.job.recipe));
       else if (k === 'tasktime' && s.task) el.textContent = secs(s.task.remaining);
+      else if (k === 'gring' && p) el.style.setProperty('--g', Math.round(Math.min(1, p.growth) * 360) + 'deg');
+      else if ((k === 'wpct' || k === 'hpct') && p) { const v = k === 'wpct' ? p.water : p.health, txt = `${k === 'wpct' ? '💧' : '❤️'} ${Math.round(v * 100)}%`; if (el.textContent !== txt) el.textContent = txt; el.classList.toggle('low', v < (k === 'wpct' ? 0.25 : 0.6)); }
       else if (k === 'taskbar' && s.task) el.style.width = pct(1 - s.task.remaining / s.task.total);
       else if (k === 'wtask' && s.workers[+i] && s.workers[+i].task) el.textContent = secs(s.workers[+i].task.remaining);
       else if (k === 'client' && s.clients[+i]) el.textContent = secs(s.clients[+i].want);
