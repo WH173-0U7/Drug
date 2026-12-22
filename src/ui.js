@@ -742,10 +742,10 @@
   }
 
 
-  // Money pop: when a sale lands, the cash flashes and a "+$35.00" floats up from it.
+  // Money pop: when a sale lands, the cash flashes and what you actually keep (after any runner's cut) floats up.
   let lastEarned = null;
   function moneyPop() {
-    const e = (s.stats && s.stats.earned) || 0;
+    const e = ((s.stats && s.stats.earned) || 0) - ((s.stats && s.stats.cuts) || 0); // your share of sales so far
     if (lastEarned !== null && e > lastEarned + 0.004 && !document.hidden) {
       const el = document.createElement('i'); el.className = 'mpop'; el.textContent = '+' + money(e - lastEarned);
       const box = $('cash').parentNode; box.appendChild(el); setTimeout(() => el.remove(), 1300);

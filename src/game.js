@@ -2083,7 +2083,7 @@
     const raids = s.stats.raids, earn = sellToClient(s, k, true);
     if (s.stats.raids > raids) { s.workers.splice(s.workers.indexOf(w), 1); dropKeys(s, w.name); say(s, `${w.name} got arrested on a delivery.`, 'heat'); return; }
     else if (earn) {
-      const cut = c2(earn * runnerCut(s, w)); s.cash = c2(s.cash - cut); w.runs = (w.runs || 0) + 1; w.earned = c2((w.earned || 0) + cut);
+      const cut = c2(earn * runnerCut(s, w)); s.cash = c2(s.cash - cut); w.runs = (w.runs || 0) + 1; w.earned = c2((w.earned || 0) + cut); s.stats.cuts = c2((s.stats.cuts || 0) + cut); // what runners kept (the cash pop shows your share)
       say(s, `${w.name} delivered to ${s.clients[k] ? who(s.clients[k]) : 'a client'}: ${cash(earn)} (${pro(w).his} cut ${cash(cut)}, you keep ${cash(earn - cut)}).`, 'sale');
     }
     }

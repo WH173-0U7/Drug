@@ -894,3 +894,13 @@ console.log('ok flights');
   s.closed = true; s.walkIn = 0; const n = s.clients.length; for (let i = 0; i < 48; i++) G.tick(s, G.HOUR); assert.strictEqual(s.clients.length, n, 'closed: nobody new');
   console.log('ok runs');
 }
+{ // runner cuts are tracked so the cash pop can show your share
+  const R = Math.random; Math.random = () => 0.99; const s = G.newState(); s.prod.weed = 100; s.rep = 60;
+  const c = G.addClient(s, 'docks'); Object.assign(c, { tier: 'user', qty: 2, items: ['weed'], item: 'weed', cop: false, met: true, saved: true, bought: 5 });
+  const h = G.addClient(s, 'docks'); Object.assign(h, { met: true, saved: true, bought: 5, cop: false, want: 0 }); G.hire(s, s.clients.indexOf(h), 'runner');
+  c.want = G.HOUR; const e0 = s.stats.earned, cash0 = s.cash;
+  for (let i = 0; i < 200 && c.want > 0; i++) G.tick(s, G.MIN); Math.random = R;
+  const gross = s.stats.earned - e0, cut = s.stats.cuts || 0;
+  assert(gross > 0 && Math.abs(cut - gross * 0.15) < 0.011 && Math.abs((s.cash - cash0) - (gross - cut)) < 0.011, 'cuts tracked: you keep gross minus the cut');
+  console.log('ok runner cuts tracked');
+}
