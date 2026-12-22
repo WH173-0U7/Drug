@@ -606,3 +606,22 @@ html.light .rmap .rn{fill:#3f7fb8}
 html.light .rmap .hl{fill:rgba(40,50,70,.55);stroke:#eceff3}
 html.light .rmap .cmp circle{fill:rgba(255,255,255,.9);stroke:#c3cad6}html.light .rmap .cmp text,html.light .rmap .scl text{fill:#5d6778}html.light .rmap .scl path{stroke:#5d6778}
 html.light .rmap [fill="url(#vig)"]{opacity:.18}
+.gring>svg.plant{padding:2px;overflow:visible}
+.gring.s-dead>svg{filter:none}
+/* Vehicle drawings (build 108) */
+.vart{flex:none;width:76px;height:44px;border-radius:12px;background:linear-gradient(180deg,color-mix(in srgb,var(--txt) 4%,transparent),color-mix(in srgb,var(--txt) 9%,transparent));display:grid;place-items:center;align-self:flex-start;margin-top:2px}
+.vart svg{width:68px;height:34px}
+.bart{flex:none;width:84px;height:63px;border-radius:10px;overflow:hidden;align-self:flex-start;margin-top:2px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.bart svg{width:100%;height:100%;display:block}
+/* Crew ID cards (build 108) */
+.idcard{border-radius:16px;overflow:hidden;margin-bottom:12px;background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow)}
+.idcard .idstrip{display:flex;justify-content:space-between;padding:6px 12px;font:800 10.5px system-ui,sans-serif;letter-spacing:.14em;color:#fff;background:linear-gradient(90deg,#c0592f,#ff7a59)}
+.idcard.r-grower .idstrip{background:linear-gradient(90deg,#2b7a3f,#4caf50)}
+.idcard .idbody{display:flex;gap:12px;align-items:center;padding:12px 12px 6px}
+.idcard .idbody .av{width:52px;height:52px;font-size:18px;border-radius:12px}
+.idcard .idmain{min-width:0;display:flex;flex-direction:column;gap:2px}.idcard .idmain b{font-size:16px}
+.idcard .idstats{display:grid;grid-template-columns:repeat(3,1fr);margin:6px 12px;border:1px solid var(--line);border-radius:10px}
+.idcard .idstats div{padding:6px 4px;text-align:center;display:flex;flex-direction:column}.idcard .idstats div+div{border-left:1px solid var(--line)}
+.idcard .idstats b{font-size:14px;font-variant-numeric:tabular-nums}.idcard .idstats div>span{font-size:10.5px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em}
+.idcard .idctl{display:flex;gap:8px;align-items:center;justify-content:flex-end;padding:4px 12px 12px;flex-wrap:wrap}
+.idcard .idctl .qtyrow{flex:1;margin:0}

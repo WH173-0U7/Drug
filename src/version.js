@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 107;
+self.BUILD = 108;
 self.NOTES = [
+  {"build": 108, "notes": ["Pots show a drawn plant that grows with each stage: seedling, leafy, flowering, ready (amber buds). Sick plants yellow and dead ones turn brown.", "The dealer and Garage show a drawing of each vehicle.", "Listings show a picture of each building.", "Crew members get ID cards with their stats, what they're doing and their controls."]},
   {"build": 107, "notes": ["New drawn app icons in one matching style.", "Apps zoom out of their icon when you open them, and the icon pops back when you go home.", "Daylight theme: the city wallpaper turns into a daytime skyline and the map switches to a daytime street map."]},
   {"build": 106, "notes": ["Map roads fixed: main streets run straight along the grid and cross the river on bridges, no more dead-end avenues, and the freeways meet at an interchange."]},
   {"build": 105, "notes": ["New map: a real-looking street map at night with blocks of buildings, avenues and freeways with their real names and numbers, the river with a bridge, parks, a rail line, airport runways, a compass and a scale. Each city has its own streets."]},

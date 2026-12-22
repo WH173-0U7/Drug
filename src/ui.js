@@ -21,6 +21,29 @@
   const secs = G.dur;
   const hm = (ms) => { const m = Math.round(ms / 60000), h = Math.floor(m / 60); return h ? `${h}h${m % 60 ? ` ${m % 60}m` : ''}` : `${m}m`; }; // 3h 30m // 45s, 12m 05s, 2h 05m 30s
   const STAGE = { empty: 'Empty', soil: 'Soil ready', seedling: 'Seedling', vegetative: 'Vegetative', flowering: 'Flowering', ready: 'Ready', dead: 'Dead' };
+  // Drawn plant in its pot, by stage: seedling, leafy veg, flowering with buds, ready (amber buds), dead (brown, drooping).
+  // g = growth 0..1 sets the height; sick plants yellow. Steps are rounded so the HTML doesn't change every tick.
+  function plantSvg(st, g, health) {
+    const sz = st === 'seedling' ? 0.35 : st === 'vegetative' ? 0.55 + Math.round(g * 10) / 25 : st === 'flowering' ? 0.85 + Math.round(g * 10) / 60 : 1;
+    const sick = health != null && health < 0.5, dead = st === 'dead';
+    const leafC = dead ? '#7a5a34' : sick ? '#a8b545' : '#3fae55', leafD = dead ? '#5e4428' : sick ? '#8a9636' : '#2c8a43';
+    const leaf = (x, y, ang, len, c) => { let d = ''; for (const [a, k] of [[0, 1], [-30, 0.8], [30, 0.8], [-60, 0.55], [60, 0.55]]) d += `<ellipse cx="${x}" cy="${y - (len * k) / 2}" rx="${(len * k * 0.13).toFixed(2)}" ry="${((len * k) / 2).toFixed(2)}" transform="rotate(${ang + a} ${x} ${y})" fill="${c}"/>`; return d; };
+    const H = 26 * sz, top = 30 - H; let p = '';
+    if (st === 'seedling') p = `<path d="M20 30V24" stroke="${leafD}" stroke-width="1.4"/><ellipse cx="17" cy="23.5" rx="3.2" ry="1.6" transform="rotate(-25 17 23.5)" fill="${leafC}"/><ellipse cx="23" cy="23.5" rx="3.2" ry="1.6" transform="rotate(25 23 23.5)" fill="${leafC}"/>`;
+    else {
+      const droop = dead ? 40 : 0;
+      p = `<path d="M20 30V${top.toFixed(1)}" stroke="${leafD}" stroke-width="1.6"/>`;
+      const tiers = st === 'vegetative' ? 3 : 4;
+      for (let k = 0; k < tiers; k++) { const y = 30 - (H * (k + 0.5)) / (tiers + 0.3), len = 14 * sz * (1 - k * 0.2), a = 74 - k * 8; p += leaf(20, y, -a - droop, len, k % 2 ? leafD : leafC) + leaf(20, y, a + droop, len, k % 2 ? leafC : leafD); }
+      p += leaf(20, top + 2, 0 + (dead ? 70 : 0), 7 * sz, leafC);
+      if (st === 'flowering' || st === 'ready') {
+        const bud = st === 'ready' ? '#e0b25a' : '#e8ecd8', hair = st === 'ready' ? '#c46a2b' : '#f2f2f2';
+        for (let k = 1; k < tiers; k++) { const y = 30 - (H * (k + 0.5)) / (tiers + 0.3) - 1.5; for (const dx of [-2.6, 2.6]) p += `<ellipse cx="${20 + dx}" cy="${y}" rx="1.3" ry="1.9" fill="${bud}"/><circle cx="${20 + dx}" cy="${y - 1}" r=".5" fill="${hair}"/>`; }
+        p += `<ellipse cx="20" cy="${top + 1}" rx="2.4" ry="3.6" fill="${bud}"/><circle cx="19.4" cy="${top}" r=".7" fill="${hair}"/><circle cx="20.8" cy="${top + 1.4}" r=".6" fill="${hair}"/>`;
+      }
+    }
+    return `<svg class="potsvg plant" viewBox="0 0 40 40" aria-hidden="true">${p}<ellipse cx="20" cy="30" rx="10" ry="2.4" fill="#5a3a22"/><path d="M10 30 L12.5 38 Q20 40 27.5 38 L30 30 Q20 32.6 10 30Z" fill="#3b3f4a"/><path d="M10 30 Q20 32.6 30 30" stroke="#555b68" stroke-width="1.2" fill="none"/></svg>`;
+  }
   const PLANT = { empty: '🪴', soil: '🪴', seedling: '🌱', vegetative: '🌿', flowering: '🌿', ready: '🌳', dead: '🥀' };
   // A plain fabric pot (filled with soil or empty) for pots with nothing growing.
   const POT_SVG = (soil) => `<svg class="potsvg" viewBox="0 0 40 40" aria-hidden="true">${soil ? '<ellipse cx="20" cy="15" rx="13" ry="3.2" fill="#5a3a22"/>' : '<ellipse cx="20" cy="15" rx="13" ry="3.2" fill="#1d1f26"/>'}<path d="M7 15 L10 34 Q20 37 30 34 L33 15 Q20 19 7 15Z" fill="#3b3f4a"/><path d="M7 15 Q20 19 33 15" stroke="#555b68" stroke-width="1.6" fill="none"/></svg>`;
@@ -340,6 +363,35 @@
     return h;
   }
   // The Listings app: buildings to rent or buy (the only place listings show up).
+  // A drawn "listing photo" per building type (shack, apartment, house, warehouse, farmhouse), varied by the listing id.
+  function bldArt(type, id) {
+    let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    const gid = 'sk' + String(id).replace(/\W/g, '_');
+    const R = () => ((h = (h * 1103515245 + 12345) >>> 0) / 4294967296), pick = (a) => a[Math.floor(R() * a.length)];
+    const sky = pick([['#7fb2e5', '#cfe3f5'], ['#f0a96b', '#f7d9b8'], ['#5d7fb8', '#b9c9e6']]), win = '#ffe7a3', glass = '#9fc3e6';
+    let d = `<rect width="88" height="66" fill="url(#${gid})"/><rect y="54" width="88" height="12" fill="#6a8f4e"/><rect y="56" width="88" height="10" fill="#5b7d43"/><rect x="0" y="57" width="88" height="3" fill="#8a8f99"/>`;
+    const tree = (x, y, r) => `<rect x="${x - 1}" y="${y}" width="2" height="${r + 2}" fill="#5c4127"/><circle cx="${x}" cy="${y}" r="${r}" fill="#3f8a4a"/><circle cx="${x - r / 2}" cy="${y + 1}" r="${r * 0.7}" fill="#357a40"/>`;
+    if (type === 1) { // apartment block
+      const c = pick(['#a4553f', '#8d6e5a', '#c9b79a', '#7d8794']); d += `<rect x="18" y="10" width="52" height="47" fill="${c}"/><rect x="16" y="8" width="56" height="3" fill="#4a4f5a"/>`;
+      for (let r = 0; r < 4; r++) for (let k = 0; k < 5; k++) d += `<rect x="${22 + k * 9.6}" y="${14 + r * 9.5}" width="5" height="6" fill="${R() < 0.35 ? win : glass}"/>`;
+      d += `<rect x="40" y="48" width="8" height="9" fill="#3b2a1e"/>` + tree(9, 44, 5) + tree(79, 46, 4);
+    } else if (type === 2) { // house
+      const c = pick(['#e8e2d0', '#b9cde0', '#d9c27a', '#9fb39a', '#d2a48a']);
+      d += `<path d="M14 34 L44 14 L74 34 Z" fill="${pick(['#5a4038', '#3d4350', '#6b3b33'])}"/><rect x="18" y="33" width="52" height="24" fill="${c}"/><rect x="40" y="41" width="8" height="16" fill="${pick(['#7a2f2f', '#2f4a7a', '#3b2a1e'])}"/>`;
+      d += `<rect x="24" y="39" width="10" height="9" fill="${glass}"/><rect x="54" y="39" width="10" height="9" fill="${R() < 0.5 ? win : glass}"/><path d="M29 39v9M24 43.5h10M59 39v9M54 43.5h10" stroke="#fff" stroke-width=".8"/><rect x="58" y="18" width="5" height="10" fill="#5a4038"/>` + tree(80, 44, 6);
+    } else if (type === 3) { // warehouse unit
+      d += `<rect x="6" y="26" width="76" height="31" fill="${pick(['#8e98a6', '#a7a18f', '#6f7c8c'])}"/><path d="M4 27 L44 19 L84 27 Z" fill="#596270"/>`;
+      for (let x = 8; x < 82; x += 3) d += `<path d="M${x} 27v30" stroke="rgba(0,0,0,.12)" stroke-width=".8"/>`;
+      d += [14, 36, 58].map((x) => `<rect x="${x}" y="38" width="16" height="19" fill="#c9cdd4"/>${[0, 1, 2, 3, 4, 5].map((k) => `<path d="M${x} ${40 + k * 3}h16" stroke="#9aa1ad" stroke-width=".7"/>`).join('')}`).join('') + `<rect x="10" y="30" width="22" height="4" fill="${win}" opacity=".8"/>`;
+    } else if (type === 4) { // farmhouse with a barn
+      d += `<rect y="46" width="88" height="20" fill="#9bb35a"/>` + [0, 1, 2, 3].map((k) => `<path d="M0 ${50 + k * 4} Q44 ${47 + k * 4} 88 ${50 + k * 4}" stroke="#86a04a" stroke-width="1.2" fill="none"/>`).join('');
+      d += `<path d="M6 32 L22 20 L38 32 Z" fill="#5a4038"/><rect x="9" y="31" width="26" height="18" fill="#efe9da"/><rect x="19" y="38" width="6" height="11" fill="#3b2a1e"/><rect x="12" y="35" width="5" height="5" fill="${glass}"/><rect x="27" y="35" width="5" height="5" fill="${win}"/>`;
+      d += `<path d="M48 30 L52 20 L74 20 L78 30 Z" fill="#7a2a24"/><rect x="48" y="29" width="30" height="20" fill="#a33a2f"/><rect x="57" y="35" width="12" height="14" fill="#efe9da"/><path d="M57 35 L69 49 M69 35 L57 49" stroke="#a33a2f" stroke-width="1.2"/><rect x="80" y="22" width="5" height="27" rx="2.5" fill="#b9bec6"/>`;
+    } else { // shack
+      d += `<path d="M24 36 L44 26 L66 34 L64 37 L26 39 Z" fill="#6b6f78"/><rect x="28" y="37" width="34" height="20" fill="#8a6a4a"/>${[0, 1, 2, 3, 4, 5].map((k) => `<path d="M${30 + k * 6} 37v20" stroke="rgba(0,0,0,.2)"/>`).join('')}<rect x="34" y="43" width="7" height="14" fill="#3b2a1e"/><rect x="48" y="42" width="8" height="6" fill="${glass}"/>` + tree(14, 44, 6);
+    }
+    return `<span class="bart"><svg viewBox="0 0 88 66" aria-hidden="true"><defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky[0]}"/><stop offset="1" stop-color="${sky[1]}"/></linearGradient></defs>${d}</svg></span>`;
+  }
   function realtorView() {
     let h = '';
     G.refreshListings(s);
@@ -354,7 +406,7 @@
       const extra = [T.lab ? 'lab space' : '', T.tools ? '' : 'fits all equipment'].filter(Boolean).join(' · ');
       const rent = btn(`data-move="${k}"`, why && why !== 'Need ' + money(L.cost) ? why : `Rent ${money(L.cost)}`, !why, 'sm');
       const buy = btn(`data-buylist="${k}"`, buySel === key ? `Sure? ${money(price)}` : `Buy ${money(price)}`, !bw, buySel === key ? 'danger sm' : 'ghost sm');
-      h += item(L.name, `${L.pots} pots · crew ${L.crew}${extra ? ' · ' + extra : ''}<br>Rent ${money(L.rentMonth)}/mo · if bought, tax ${money(price * G.TAX_YEAR / 12)}/mo`, `<div class="btns col">${rent}${buy}</div>`);
+      h += item(L.name, `${L.pots} pots · crew ${L.crew}${extra ? ' · ' + extra : ''}<br>Rent ${money(L.rentMonth)}/mo · if bought, tax ${money(price * G.TAX_YEAR / 12)}/mo`, `<div class="btns col">${rent}${buy}</div>`).replace('<div class="main">', bldArt(L.type, L.id) + '<div class="main">');
     });
     h += '</div><p class="empty">Renting pays move-in up front (the first month is included). A new place is added to the ones you have; buying swaps rent for property tax (1.5% of the price a year).</p>';
     return h;
@@ -465,6 +517,22 @@
   // ---- Shops on the map, by what the gear is for ----
   // Garage: what you own (who drives it, its bills) and the lot. Real models, roughly real prices.
   // Garage (which = 'owned') and the car dealer on the map (which = 'sale').
+  // Side-view drawings of each vehicle, in a color per model.
+  const VCOL = { bike: '#3d8bff', ebike: '#2fbf71', scooter: '#e8e2d0', rebel: '#8b1e2b', civic: '#b8bec9', f150: '#c0392b', camry: '#f2f3f5', rav4: '#4f6d8a', bmw: '#1d2c4d' };
+  function vehArt(id) {
+    const c = VCOL[id] || '#8a93a6', wheel = (x, r) => `<circle cx="${x}" cy="${30 - r}" r="${r}" fill="#101318" stroke="#4a5163" stroke-width=".9"/><circle cx="${x}" cy="${30 - r}" r="${(r * 0.5).toFixed(1)}" fill="#b4bccb"/>`;
+    const thin = (x, r) => `<circle cx="${x}" cy="${30 - r}" r="${r}" fill="none" stroke="#5a6274" stroke-width="1.8"/><circle cx="${x}" cy="${30 - r}" r="1" fill="#9aa3b5"/>`;
+    const glass = '#9fc3e6', shade = 'rgba(0,0,0,.18)';
+    let d = '';
+    if (id === 'bike' || id === 'ebike') d = thin(14, 8) + thin(50, 8) + `<path d="M14 22 L26 22 L36 12 L23 12 Z M36 12 L50 22 M23 12 L21 8 M36 12 L37 8 L42 8" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><path d="M18 8h6" stroke="#15181f" stroke-width="2" stroke-linecap="round"/>` + (id === 'ebike' ? '<rect x="26" y="13.5" width="8" height="4" rx="1" transform="rotate(-40 30 15.5)" fill="#15181f"/>' : '');
+    else if (id === 'scooter') d = `<path d="M7 24 Q7 13 19 13 L27 13 Q29 13 29 16 L29 21 L40 21 L44 7 L47 7 L46 14 Q48 20 55 22 L55 24 Z" fill="${c}"/><path d="M13 13 Q19 9.5 27 11 L27 13 L13 13 Z" fill="#2b2f38"/><path d="M45 7 L43 3 M41 3 L48 3" stroke="#9aa3b5" stroke-width="1.6" stroke-linecap="round"/><circle cx="47.5" cy="10" r="1.3" fill="#ffe7a3"/>` + wheel(14, 5) + wheel(50, 5);
+    else if (id === 'rebel') d = `<path d="M6 19 Q9 13 17 15" stroke="#4a505e" stroke-width="2.4" fill="none"/>` + wheel(13, 7) + wheel(51, 7) + `<path d="M13 23 L28 21 M43 12 L51 23" stroke="#b4bccb" stroke-width="1.8" stroke-linecap="round"/><rect x="27" y="16.5" width="11" height="7" rx="1.5" fill="#6b7385"/><path d="M18 25 L42 23.5" stroke="#b4bccb" stroke-width="1.6" stroke-linecap="round"/><path d="M27 15 Q33 9 42 12 L40 17 L28 17 Z" fill="${c}"/><path d="M30 12.5 Q34 10.6 38 11.4" stroke="rgba(255,255,255,.45)" stroke-width="1" fill="none"/><path d="M14 16.5 Q20 13 28 14.5 L28 17.5 L15 18.5 Z" fill="#101318"/><path d="M42 12 L44 6 L49 6" stroke="#b4bccb" stroke-width="1.6" fill="none" stroke-linecap="round"/><circle cx="46" cy="11" r="1.6" fill="#ffe7a3"/>`;
+    else if (id === 'f150') d = `<path d="M3 24 L3 15 L30 15 L33 7 L46 7 L52 15 L61 16 L61 24 Z" fill="${c}"/><path d="M35 9 L45 9 L49 15 L34 15 Z" fill="${glass}"/><path d="M3 15h27v2H3z" fill="${shade}"/>` + wheel(14, 6) + wheel(50, 6);
+    else if (id === 'rav4') d = `<path d="M3 24 L3 14 Q4 8 12 7 L40 7 Q46 7 52 13 L60 15 L61 24 Z" fill="${c}"/><path d="M8 9 L22 9 L22 14 L6 14 Z M25 9 L39 9 Q44 9 48 14 L25 14 Z" fill="${glass}"/>` + wheel(14, 6) + wheel(50, 6);
+    else { const low = id === 'bmw'; d = `<path d="M2 24 L2 18 Q3 14 10 14 L18 13 Q24 ${low ? 7 : 6} 32 ${low ? 7 : 6} L42 ${low ? 7 : 6} Q48 ${low ? 8 : 7} 52 14 L60 15 Q62 17 62 24 Z" fill="${c}"/><path d="M20 13.5 Q25 8.5 31 8.5 L34 8.5 L34 13.5 Z M37 8.5 L42 8.5 Q46 9 49 13.5 L37 13.5 Z" fill="${glass}"/><path d="M2 19h60" stroke="${shade}" stroke-width="1"/>` + wheel(15, 5.5) + wheel(50, 5.5); }
+    return `<span class="vart"><svg viewBox="0 0 64 32" aria-hidden="true"><ellipse cx="32" cy="30.5" rx="29" ry="1.6" fill="rgba(0,0,0,.25)"/>${d}</svg></span>`;
+  }
+  const withArt = (html, id) => html.replace('<div class="main">', vehArt(id) + '<div class="main">');
   function vehiclesHtml(which) {
     const mins = (m) => ['docks', 'downtown', 'uptown'].map((d) => Math.round(G.DISTRICTS[d].tripMs * m / 60000)).join(' / ');
     const runners = s.workers.filter((w) => w.role === 'runner'), cars = s.cars || [];
@@ -474,15 +542,15 @@
       const state = car.owed > 0 ? `<span class="warn">Off the road: owes ${money(car.owed)}</span>` : car.shop > 0 ? `<span class="warn">In the shop · ${hm(car.shop)}</span>` : '';
       const who = here ? `<select class="pick" data-cardrv="${car.id}"><option value="">Parked</option><option value="me" ${car.driver === 'me' ? 'selected' : ''}>You drive</option>${runners.map((w) => `<option value="${w.name}" ${car.driver === w.name ? 'selected' : ''}>${w.name} drives</option>`).join('')}</select>` : `<span class="dim">In ${G.CITIES[car.city].name}</span>`;
       const sell = here ? btn(`data-sellcar="${car.id}"`, sellSel === key ? `Sure? ${money(G.carResale(car))}` : `Sell ${money(G.carResale(car))}`, true, sellSel === key ? 'danger sm' : 'ghost sm') : '';
-      b += item(`${V.icon} ${V.name}`, `${G.carMonth(V) ? `${money(G.carMonth(V))}/mo insurance, registration & upkeep` : 'no monthly costs'}${V.mpg ? ` · ${V.mpg} mpg` : ''} · ${Math.round((V.miles + (car.driven || 0))).toLocaleString()} mi${state ? '<br>' + state : ''}`, `<div class="btns col">${who}${sell}</div>`);
+      b += withArt(item(`${V.name}`, `${G.carMonth(V) ? `${money(G.carMonth(V))}/mo insurance, registration & upkeep` : 'no monthly costs'}${V.mpg ? ` · ${V.mpg} mpg` : ''} · ${Math.round((V.miles + (car.driven || 0))).toLocaleString()} mi${state ? '<br>' + state : ''}`, `<div class="btns col">${who}${sell}</div>`), car.model);
     }
     if (which === 'owned' && !cars.length) return hero('🚶', 'On foot for now', `Trips take ${mins(G.FOOT.mult)} min there and back. A ride cuts that (gas each trip, plus insurance and upkeep), and a runner you hand it to gets faster too.`, btn('data-goto="maps:cars"', '🚘 Car dealer'));
     if (which === 'owned') return label('Your vehicles', `<span>${cars.length}</span>`) + b + `</div><div class="list">${item('🚘 Need a ride?', 'The car dealer on the map has bikes, scooters, motorcycles and cars.', btn('data-goto="maps:cars"', 'Dealer', true, 'ghost'))}</div>`;
     b = '<div class="list">';
     for (const id in G.VEHICLES) {
       const V = G.VEHICLES[id], why = G.buyCarBlock(s, id), key = 'buycar' + id;
-      b += item(`${V.icon} ${V.name}`, `${money(V.price)} · trips ${mins(V.mult)} min · ${G.carMonth(V) ? `${money(G.carMonth(V))}/mo (insurance ${money(V.ins)}, registration ${money(V.reg)}, upkeep ${money(V.maint)})` : `upkeep ${money(V.maint)}/mo`}${V.mpg ? ` · ${V.mpg} mpg, ~${money(G.gasCost(V, G.tripMiles({ d: 'downtown' })))} gas a Downtown trip` : ''}<br>${V.desc}`,
-        btn(`data-buycar="${id}"`, buySel === key ? `Sure? ${money(V.price)}` : why || `Buy ${money(V.price)}`, !why, buySel === key ? 'danger sm' : 'ghost sm'));
+      b += withArt(item(`${V.name}`, `${money(V.price)} · trips ${mins(V.mult)} min · ${G.carMonth(V) ? `${money(G.carMonth(V))}/mo (insurance ${money(V.ins)}, registration ${money(V.reg)}, upkeep ${money(V.maint)})` : `upkeep ${money(V.maint)}/mo`}${V.mpg ? ` · ${V.mpg} mpg, ~${money(G.gasCost(V, G.tripMiles({ d: 'downtown' })))} gas a Downtown trip` : ''}<br>${V.desc}`,
+        btn(`data-buycar="${id}"`, buySel === key ? `Sure? ${money(V.price)}` : why || `Buy ${money(V.price)}`, !why, buySel === key ? 'danger sm' : 'ghost sm')), id);
     }
     return b + '</div>';
   }
@@ -534,8 +602,8 @@
         const bars = p.state === 'growing' ? `<div class="pstats"><span class="pst w" data-live="wpct:${i}"></span><span class="pst h" data-live="hpct:${i}"></span></div>` : '';
         const w = crewOn(i);
         const tag = (stuck(p, i) ? '<em class="st-dead">Needs a light timer</em>' : `<em class="st-${st}">${STAGE[st]}</em>${p.warned && p.water < 0.15 ? ' <em class="warnt">getting dry</em>' : ''}`) + (p.state === 'growing' && p.gen >= 0.9 ? ' <em class="gr g-top">Premium</em>' : '');
-        const plant = p.state === 'growing' ? `<span class="gring s-${st}" data-live="gring:${i}" style="--g:${Math.round(p.growth * 360)}deg"><span>${PLANT[st]}</span></span>`
-          : `<span class="gring off s-${st}">${st === 'dead' ? '<span>🥀</span>' : POT_SVG(st === 'soil')}</span>`;
+        const plant = p.state === 'growing' ? `<span class="gring s-${st}" data-live="gring:${i}" style="--g:${Math.round(p.growth * 360)}deg">${plantSvg(st, p.growth, p.health)}</span>`
+          : `<span class="gring off s-${st}">${st === 'dead' ? plantSvg('dead', 1, 0) : POT_SVG(st === 'soil')}</span>`;
         h += item(`Pot ${i + 1} ${tag}`, `<div class="potvis">${plant}${bars}</div>`, w >= 0 ? crewTag(w) : btn(`data-task="${kind}:${i}"`, txt, !why), n < now.length && !['empty', 'soil'].includes(st) ? 'need' : '');
       });
       h += '</div>';
@@ -668,10 +736,14 @@
       const doing = w.task ? `${ICON[w.task.kind]} ${w.task.kind === 'deliver' ? 'Delivering to ' + (cl ? G.who(cl) : w.task.client) + (G.stopsOf(w.task).length > 1 ? ` +${G.stopsOf(w.task).length - 1} more` : '') : G.ACTIONS[w.task.kind].name} · <span data-live="wtask:${k}"></span>` : runner ? (s.low ? 'Lying low with you' : 'Waiting for a client') : w.shift > 0 ? 'Waiting for work' : 'Off';
       const pay = runner ? `${Math.round(G.runnerCut(s, w) * 100)}% cut <em>${w.runs || 0} deliveries · earned ${money(w.earned || 0)}</em>` : `${money(R.grower.wagePerHour)}/h <em>${R.grower.desc}</em>`;
       const where = !runner && (s.others || []).length ? ` · ${G.placeName(G.allPlaces(s).find((P) => P.placeId === (w.at || s.placeId)) || s)}${w.shift > 0 ? '' : ' (books where you are)'}` : '';
-      const body = `<div class="list"><div class="pad crewrow"><div class="row"><b>${pay}</b>${btn(`data-fire="${k}"`, fireSel === w.name ? 'Sure?' : 'Let go', true, fireSel === w.name ? 'danger' : 'ghost sm')}</div>
-        <span class="sub">${!runner && w.shift > 0 ? `On shift · <span data-live="shift:${k}"></span> left · ` : ''}${doing}${where}</span>${runner ? '' : qtyRow(`shift:${k}:${w.name}`, 4, 1, G.CREW.maxShiftH, 1)}</div></div>`;
-      const sum = runner ? (w.task ? '<span>Out on a run</span>' : '<span>On call</span>') : w.shift > 0 ? `<span>On shift · <span data-live="shift:${k}"></span></span>` : '<span>Off</span>';
-      h += '</div>' + fold(`crew:${w.name}`, `${w.name} · ${R[w.role].name}`, body, false, sum) + '<div class="list">';
+      // An ID card per crew member: role strip, photo, stats, what they're doing, then their controls.
+      const st = runner ? [[w.runs || 0, 'deliveries'], [money(w.earned || 0), 'earned'], [`${Math.round(G.runnerCut(s, w) * 100)}%`, 'cut']]
+        : [[money(R.grower.wagePerHour), 'per hour'], [w.shift > 0 ? `<span data-live="shift:${k}"></span>` : 'Off', 'shift left'], [w.task ? 'Working' : 'Idle', 'status']];
+      const ctl = `${runner ? '' : qtyRow(`shift:${k}:${w.name}`, 4, 1, G.CREW.maxShiftH, 1)}${btn(`data-fire="${k}"`, fireSel === w.name ? 'Sure? Let go' : 'Let go', true, fireSel === w.name ? 'danger sm' : 'ghost sm')}`;
+      const no = String(1000 + ((w.name.length * 7919 + k * 131) % 9000));
+      h += `</div><div class="idcard r-${w.role}"><div class="idstrip"><span>CREW ID</span><span>${R[w.role].name.toUpperCase()} · #${no}</span></div>
+        <div class="idbody">${avatar({ name: w.name, saved: true, met: true, tier: (s.clients.find((c) => c.name === w.name) || {}).tier || 'regular' })}<div class="idmain"><b>${w.name}</b><span class="sub">${!runner && w.shift > 0 ? 'On shift · ' : ''}${doing}${where}</span></div></div>
+        <div class="idstats">${st.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('')}</div><div class="idctl">${ctl}</div></div><div class="list">`;
     });
     if (s.workers.some((w) => w.role === 'grower')) h += '<p class="empty">Growers: type hours and book, paid up front. They finish the job in hand when the shift ends.</p>';
     if (s.workers.some((w) => w.role === 'runner')) h += `<p class="empty">Runners take the client who's waiting longest (plus up to 2 more in the same neighborhood) and keep ${pc}% of each sale; you get the rest. They stop while you lie low.</p>`;
