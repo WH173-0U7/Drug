@@ -200,7 +200,7 @@
     const key = name + '|' + (kind || ''); if (FACES[key]) return FACES[key];
     let h = 7; for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
     const R = () => ((h = (h * 1103515245 + 12345) >>> 0) / 4294967296), pick = (a) => a[Math.floor(R() * a.length)];
-    const hu = hue(name), skin = pick(SKIN), hair = pick(HAIR), cloth = pick(CLOTH), style = Math.floor(R() * 8), id = 'f' + (h % 1e6);
+    const hu = hue(name), skin = pick(SKIN), hair = pick(HAIR), cloth = pick(CLOTH), style = Math.floor(R() * 8), id = 'f' + Object.keys(FACES).length;
     const glasses = kind === 'chem' || R() < 0.18, beard = R() < 0.2, hoodie = R() < 0.25, earring = R() < 0.15, smile = R() < 0.5, headR = 11.5 + R() * 1.5;
     const shade = 'rgba(0,0,0,.14)';
     let back = '', front = '';
