@@ -62,7 +62,7 @@ A supplier you text: a named contact with their own number (names are retired li
 
 **Weed quality** (`s.purity.weed`, 0–1; graded Schwag < 0.66 ≤ Mids < 0.76 ≤ Good < 0.88 ≤ Top shelf): a batch = seed genetics × (0.75 + 0.25 × plant health) × drying (0.85, +0.075 rack, +0.075 dehumidifier). Batches mix into your stock's average; it goes stale toward 0.7 without a vacuum sealer. Weed price × (0.3 + 0.8 × quality); REP per sale (quality − 0.5) × 2. Clients react: top shelf sometimes gets talked about (extra buzz, they come back sooner); mids and schwag can get complaints (they wait longer). New games start with 5 g of Good (0.875).
 
-**Market** (`MARKET`): every 10-minute market tick there's a 1-in-120 chance (about once per 20 hours of play) that one of the drugs you deal right now (weed, and what your plug sells you) hits a **drought** (street ×1.35, plug ×1.6, 100 max a drop) or a **flood** (street ×0.75, plug ×0.8) for 2–5 real days. The plug texts about pill events; weed events go in the news. Shown in Drugs › Stock.
+**Market** (`MARKET`): every 10-minute market tick there's a 1-in-120 chance (about once per 20 hours of play) that one of the drugs you deal right now (weed, and what your plug sells you) hits a **drought** (street ×1.35, plug ×1.6, and the plug loses half of what's left of it this month: `droughtCut`; no per-order cap, build 125) or a **flood** (street ×0.75, plug ×0.8) for 2–5 real days. The plug texts about pill events; weed events go in the news. Shown in Drugs › Stock.
 
 **Relationship** (`PLUG_REL`): trust 0–100 (starts 25), shown in the chat header as Cold / New / Solid / Tight. Each paid order builds it (+2, more for big orders); texting an order you can't pay for costs 2; going quiet over 14 days slowly drifts it down to 20. Cold (under 15) means prices 15% up; above 40 prices come down, to 10% off at 100. At 50+ the plug offers to **front** you when you're short (up to trust × $20, one front at a time): take it and you owe the full price in 3 days (**Pay back** in the chat, partial payments OK). Paying on time +5. Late: a text a day, −10 then −5 a day, and after a week they cut you off (trust 0, no orders) until you pay. No heat from any of this.
 
@@ -314,7 +314,7 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 - The game was renamed from "Back Room" to Burner in build 31. Internal ids keep the old name on purpose: the app id `com.backroom.game` and signing key (so the new APK installs over the old one) and the save key `backroom-save` (so saves carry over).
 
 ## Status / where we left off
-- Current build: **124** (see `NOTES` in `src/version.js` for per-build changes).
+- Current build: **125** (see `NOTES` in `src/version.js` for per-build changes).
 - Tests pass (`node test.js`). Every feature is checked in headless Chromium at Nothing Phone 2 size (412×915) with touch: every app, grow room, clients, the ☰ menu and the update flow, no console errors.
 - The owner has the APK installed. It loads the GitHub Pages site and updates itself (menu / auto-update), so the APK only needs reinstalling for `android/` changes.
 - Not yet played start to finish in real time: the real-clock timings (7-day grow, clients every few days, monthly bills) need real playtesting.

@@ -307,7 +307,7 @@
     const locked = Object.keys(G.PLUG).filter((r) => !G.plugHas(s, r)).map((r) => `${G.PLUG[r].name} at REP ${G.PLUG[r].rep}`);
     const card = `<div class="plugcard"><div class="pctier"><b>${G.supTier(s).name}</b><span>${G.supTier(s).min > 1 ? `${G.supTier(s).min}+ per order · ` : ''}refills in ${Math.max(1, Math.ceil((P.restockAt - s.now) / (24 * G.HOUR)))} days</span></div><div class="pcrow"><div class="pctrust"><span>Trust</span><div class="tbar"><i style="width:${tr}%"></i></div><b>${tr}</b></div><span class="mood m-${G.plugMood(s).toLowerCase()}">${G.plugMood(s)}</span></div>
       <div class="pmenu">${menu}</div>${locked.length ? `<span class="sub pclock">🔒 ${locked.join(' · ')}</span>` : ''}</div>`;
-    h += fold('plug:card', "Today's menu", card, true, `<span>${goodsList.length} items · trust ${tr}</span>`);
+    h += fold('plug:card', "Today's menu", card, false, `<span>${goodsList.length} items · trust ${tr}</span>`);
     h += threadHtml(P.msgs, PLUG_CHAT);
     const acts = [];
     P.orders.forEach((o, k) => acts.push(`<span class="due">📦 ${G.goods(o.item, o.qty)} · <span data-live="plug:${k}"></span></span>`));
@@ -593,7 +593,7 @@
       const extra = [T.lab ? 'lab space' : '', T.tools ? '' : 'fits all equipment'].filter(Boolean).join(' · ');
       const rent = btn(`data-move="${k}"`, why && why !== 'Need ' + money(L.cost) ? why : `Rent ${bmoney(L.cost)}`, !why, 'sm');
       const buy = btn(`data-buylist="${k}"`, buySel === key ? `Sure? ${bmoney(price)}` : `Buy ${bmoney(price)}`, !bw, buySel === key ? 'danger sm' : 'ghost sm');
-      h += item(L.name, `${L.pots} pots · crew ${L.crew}${extra ? ' · ' + extra : ''}<br>Rent ${money(L.rentMonth)}/mo · if bought, tax ${money(price * G.TAX_YEAR / 12)}/mo`, `<div class="btns col">${rent}${buy}</div>`).replace('<div class="main">', bldArt(L.type, L.id) + '<div class="main">');
+      h += item(L.name, `${L.pots} pots · crew ${L.crew}${extra ? ' · ' + extra : ''}<br>Rent ${bmoney(L.rentMonth)}/mo · or buy (tax ${bmoney(price * G.TAX_YEAR / 12)}/mo)<div class="rowctl">${rent}${buy}</div>`, '').replace('<div class="main">', bldArt(L.type, L.id) + '<div class="main">');
     });
     h += '</div><p class="empty">Renting pays move-in up front (the first month is included). A new place is added to the ones you have; buying swaps rent for property tax (1.5% of the price a year).</p>';
     return h;
@@ -721,7 +721,7 @@
       const P = G.PLUG[r];
       const br = (s.brand || {})[r], lk = (s.look || {})[r];
       const pressed = br && s.prod[r] > 0 ? `<br>${pillChip(br)} ${Math.round(s.purity[r] * 100)}% · look ${Math.round((lk == null ? G.PILL_LOOK : lk) * 100)}%${s.tools.testkit ? ` · ${G.riskWord(s.taint[r] || 0)}` : ''}` : '';
-      h += tile(r, `${P.name}${mtag(r)}`, `${Math.floor(s.prod[r] || 0)}`, `~${money(street(r))} a ${P.unit} · plug ${money(G.plugUnit(s, r))}`, pressed);
+      h += tile(r, `${P.name}${mtag(r)}`, `${Math.floor(s.prod[r] || 0)}`, `<span class="nw">~${money(street(r))} a ${P.unit}</span> · <span class="nw">plug ${money(G.plugUnit(s, r))}</span>`, pressed);
     }
     h += '</div>';
     const stock = h;
@@ -890,7 +890,7 @@
     const locked = Object.keys(G.CHEM.stock).filter((k) => !G.chemHas(s, k)).map((k) => `${G.INGREDIENTS[k].name} once you sell ${G.PLUG[G.INGREDIENTS[k].for].name}`);
     const card = `<div class="plugcard"><div class="pctier"><b>Lab supplier</b><span>paid up front · refills in ${Math.max(1, Math.ceil((C.restockAt - s.now) / (24 * G.HOUR)))} days</span></div><div class="pcrow"><div class="pctrust"><span>Trust</span><div class="tbar"><i style="width:${tr}%"></i></div><b>${tr}</b></div></div>
       <div class="pmenu">${menu || '<span class="sub">Nothing you can use yet.</span>'}</div>${locked.length ? `<span class="sub pclock">🔒 ${locked.join(' · ')}</span>` : ''}</div>`;
-    h += fold('chem:card', 'Precursors', card, true, `<span>${items.length} items · trust ${tr}</span>`);
+    h += fold('chem:card', 'Precursors', card, false, `<span>${items.length} items · trust ${tr}</span>`);
     h += threadHtml(C.msgs, CHEM_CHAT);
     const acts = [];
     C.orders.forEach((o) => acts.push(`<span class="due">📦 ${o.qty} ${G.INGREDIENTS[o.item].name} · ~${Math.max(1, Math.round(o.eta / G.HOUR))}h</span>`));
@@ -973,8 +973,8 @@
     b = '<div class="list">';
     for (const id in G.VEHICLES) {
       const V = G.VEHICLES[id], why = G.buyCarBlock(s, id), key = 'buycar' + id;
-      b += withArt(item(`${V.name}`, `${money(V.price)} · trips ${mins(V.mult)} min · ${G.carMonth(V) ? `${money(G.carMonth(V))}/mo (insurance ${money(V.ins)}, registration ${money(V.reg)}, upkeep ${money(V.maint)})` : `upkeep ${money(V.maint)}/mo`}${V.mpg ? ` · ${V.mpg} mpg, ~${money(G.gasCost(V, G.tripMiles({ d: 'downtown' })))} gas a Downtown trip` : ''}<br>${V.desc}`,
-        btn(`data-buycar="${id}"`, buySel === key ? `Sure? ${bmoney(V.price)}` : why || `Buy ${bmoney(V.price)}`, !why, buySel === key ? 'danger sm' : 'ghost sm')), id);
+      const costs = G.carMonth(V) ? `${bmoney(G.carMonth(V))}/mo` : `${bmoney(V.maint)}/mo`;
+      b += withArt(item(`${V.name}`, `<span class="vfacts">⏱ ${mins(V.mult)} min · ${costs}${V.mpg ? ` · ${V.mpg} mpg` : ''}</span>${V.desc}<div class="rowctl">${btn(`data-buycar="${id}"`, buySel === key ? `Sure? ${bmoney(V.price)}` : why || `Buy ${bmoney(V.price)}`, !why, buySel === key ? 'danger sm' : 'sm')}</div>`, ''), id);
     }
     return b + '</div>';
   }
@@ -1127,7 +1127,7 @@
       const runnerFor = (name) => s.workers.findIndex((w) => w.task && w.task.kind === 'deliver' && G.stopsOf(w.task).includes(name));
       h += '<div class="list">';
       if (sub.msgs === 'chats') {
-        h += `<div class="pad selling"><span class="sub">Selling: ${['weed', ...Object.keys(G.PLUG)].filter((r) => G.selling(s, r)).map((r) => (r === 'weed' ? 'Weed' : G.PLUG[r].name)).join(', ') || 'nothing'} · <a data-goto="stash">change</a></span><span class="chips"><button class="chip ${s.closed ? 'on' : ''}" data-closed="1">${s.closed ? '🔒 No new clients' : '🟢 New clients'}</button>${waiting ? '<button class="chip" data-readall="1">✓ Read all</button>' : ''}</span></div></div><div class="list">`;
+        h += `<div class="pad selling"><span class="sub">${sellingLine()} · <a data-goto="stash">change</a></span><span class="chips"><button class="chip ${s.closed ? 'on' : ''}" data-closed="1">${s.closed ? '🔒 No new clients' : '🟢 New clients'}</button>${waiting ? '<button class="chip" data-readall="1">✓ Read all</button>' : ''}</span></div></div><div class="list">`;
         const last = (c) => (c.msgs && c.msgs.length ? c.msgs[c.msgs.length - 1] : null);
         { const P = s.plug, m = last(P), o = P.orders.length;
           h += `<div class="chat pinned ${P.unread ? 'unread' : ''}" data-chat="${PLUG_CHAT}">${plugAvatar()}<div class="main"><b>${P.name} <em>Plug</em></b><span class="sub">${m ? (m.me ? 'You: ' : '') + m.text : ''}</span></div>${o ? `<span class="due">📦 <span data-live="plug:0"></span></span>` : `<span class="time">${m ? ago(m.t) : ''}</span>`}</div>`; }
@@ -1224,7 +1224,7 @@
     const L = G.LAWYERS, cur = s.up.lawyer || 0;
     if (qin.lawyer == null || +qin.lawyer === cur) qin.lawyer = String(cur ? Math.min(cur + 1, L.length - 1) : 1);
     const t = +qin.lawyer, why = G.lawyerBlock(s, t);
-    const opts = L.map((x, k) => `<option value="${k}" ${k === t ? 'selected' : ''}>${k ? `${x.name} · ${bmoney(x.month)}/mo` : 'No lawyer'}${k === cur ? ' ✓' : ''}</option>`).join('');
+    const opts = L.map((x, k) => `<option value="${k}" ${k === t ? 'selected' : ''}>${k ? `${x.name} · $${Math.round(x.month).toLocaleString('en-US')}/mo` : 'No lawyer'}${k === cur ? ' ✓' : ''}</option>`).join('');
     const go = t === 0 ? 'Let go' : cur ? (t > cur ? 'Upgrade' : 'Switch') : 'Hire';
     const b = `<div class="list">${cur ? item(L[cur].name, `${L[cur].desc} ${money(L[cur].month)}/mo · next bill in <span data-live="lawyerdue"></span>`, '').replace('<div class="main">', `<span class="av face lawyer">${faceSvg(L[cur].name + ' Esq', 'lawyer')}</span><div class="main">`) : ''}
       <div class="pad"><span class="sub">Each tier cools heat 2/h faster and lowers a big name's heat floor by 5. Billed every 30 days from the bank, then cash; first month paid when you hire. Can't pay and they drop you.</span><div class="qtyrow offer"><select data-q="lawyer">${opts}</select>${btn('data-lawyer="1"', why && !/^Need/.test(why) ? why : t ? `${go} ${money(L[t].month)}` : go, !why, t ? '' : 'ghost')}</div></div></div>`;
@@ -1232,6 +1232,11 @@
   }
 
   // Menu sections.
+  // "Selling: Weed, Xanax", or a count once the list would wrap.
+  function sellingLine() {
+    const on = ['weed', ...Object.keys(G.PLUG)].filter((r) => G.selling(s, r)).map((r) => (r === 'weed' ? 'Weed' : G.PLUG[r].name));
+    return !on.length ? 'Selling nothing' : on.length > 3 ? `Selling ${on.length} products` : 'Selling: ' + on.join(', ');
+  }
   function activityHtml() {
     const groups = { all: null, sale: ['sale'], grow: ['grow'], client: ['client'], other: ['crew', 'heat', 'news', 'base', 'system'] };
     const rows = s.log.filter((l) => !groups[sub.log] || groups[sub.log].includes(l.cat));
@@ -1240,11 +1245,15 @@
   }
   // Activity grouped by day, like a phone's notification history.
   function timeline(rows) {
-    let h = '', day = '';
+    // The same line more than once in a day shows once (the latest), with a count.
+    const count = {};
+    for (const l of rows) { const key = dayName(l.t) + '|' + l.msg; count[key] = (count[key] || 0) + 1; }
+    let h = '', day = ''; const shown = new Set();
     for (const l of rows) {
-      const d = dayName(l.t);
+      const d = dayName(l.t), key = d + '|' + l.msg;
+      if (shown.has(key)) continue; shown.add(key);
       if (d !== day) { h += (day ? '</div>' : '') + `<div class="tlday">${d}</div><div class="list tl">`; day = d; }
-      h += `<div class="logline c-${l.cat}"><span class="li">${CAT[l.cat] || '•'}</span><span class="lm">${l.msg}</span><span class="lt">${tod(l.t)}</span></div>`;
+      h += `<div class="logline c-${l.cat}"><span class="li">${CAT[l.cat] || '•'}</span><span class="lm">${l.msg}${count[key] > 1 ? ` <em class="xn">×${count[key]}</em>` : ''}</span><span class="lt">${tod(l.t)}</span></div>`;
     }
     return h + '</div>';
   }
@@ -1252,37 +1261,42 @@
     const sec = (k, t, items) => fold(k, t, `<div class="list help"><ul>${items.map((x) => `<li>${x}</li>`).join('')}</ul></div>`, false, `<span>${items.length}</span>`);
     return [
       sec('help:around', 'Getting around', [
-        `Your burner phone's home screen has a <b>Today</b> card (who's waiting, plants ready, bills due) and your apps. Tap an app to open it. The bar at the bottom has back (◀), home (●) and ☰ (settings and help).`,
-        `<b>Messages</b>: clients and your plug (swipe a chat right to deliver, left to mark it read; rings show the kind of buyer, a red dot a red flag). <b>Grow</b>: pots, drying and the pill press. <b>Stash</b>: what you've got, street prices, what you're selling, and the secret stash. <b>Maps</b>: a map of your city: tap a pin for your places, the shops or the airport (flights, cities). <b>Listings</b>: buildings to rent or buy, in every city you've opened.`,
-        `<b>Bank</b>: deposits and monthly bills. <b>Garage</b>: your vehicles. <b>Crew</b>: shifts. <b>Scanner</b>: heat, police and your lawyer. <b>Upgrades</b>: improvements to your place. <b>Activity</b>: everything that happened. <b>Settings</b>: updates, alerts and the look.`,
-        `Tap a section header to fold it open or shut.`]),
+        `<b>Home</b>: the Today card shows who's waiting, plants that need you and bills due. The bar at the bottom is back ◀, home ● and ☰ (settings, help).`,
+        `<b>Messages</b>: clients, your plug and your chem contact. Swipe a chat right to deliver, left to mark it read.`,
+        `<b>Grow</b>: pots, drying, the pill press and the Lab. <b>Stash</b>: what you have, street prices, what you're selling, the secret stash.`,
+        `<b>Maps</b>: your places, the shops and the airport. <b>Listings</b>: buildings to rent or buy.`,
+        `<b>Bank</b>, <b>Garage</b>, <b>Crew</b>, <b>Scanner</b> (heat, police, lawyer), <b>Upgrades</b>, <b>Activity</b>. Tap a section header to fold it.`]),
       sec('help:grow', 'Growing', [
-        `<b>Grow:</b> fill → plant → water (lasts ~1 day) → harvest after ~7 days of watered growth → dry 1 day (a rack and dehumidifier keep quality up) → trim. ~100 g per healthy plant. 1 real hour ≈ 4 days of plant life.`,
-        `You do one chore at a time. A dry plant stops growing and dies after ~1 day (never while you're away).`,
-        `<b>Weed quality</b> (Schwag, Mids, Good, Top shelf): the seeds' genetics (premium seeds unlock at REP 58), how healthy the plant stayed, and drying (rack, dehumidifier). Better weed sells for more, builds REP and gets talked about; stored weed goes stale without a vacuum sealer.`,
-        `<b>Gear</b> comes from shops on the map (Maps): the garden store (growing, drying, odor control), the medical supply store (pill press, fillers), the corner store (scale, baggies), the pawn shop (laptop), Apex Scientific Supply (lab gear and reagents for Grow › Lab, which needs a warehouse or farmhouse) and the car dealer. Buying is instant: a light timer is needed to flower. Bulky gear covers a few pots per unit, so bigger grows need more units. Bigger places fit bigger gear.`]),
-      sec('help:press', 'Pressing pills', [
-        `<b>Press</b> (Grow › Press, needs a pill press from the medical supply store on the map): crush pills from your plug and press them again with fillers. Name a batch to save it as a recipe.`,
-        `<b>Fillers:</b> Pressadine and Calvexa make more but weaker pills, Quellex Coat makes them look better, Velorin Base (plug) makes more at full strength, Sorvane (plug) makes them much stronger but can make people sick.`,
-        `<b>Strength</b> sets the price, <b>look</b> adds to it (stamps, colors, a mixer, a convincing copy of the real pill). <b>Risk</b> only shows with test kits.`,
-        `<b>Sick clients</b> lose you REP and stay away much longer; rarely someone dies (big heat). Recipes track it: 50 sold with nobody sick makes one Proven ✓.`]),
+        `<b>Steps</b>: fill a pot, plant, water (lasts ~1 day), harvest after ~7 watered days, dry 1 day, trim. About 100 g a healthy plant. 1 real hour ≈ 4 plant days.`,
+        `<b>Watering</b>: a dry plant stops growing and dies after ~1 day (never while you're away). You do one chore at a time.`,
+        `<b>Quality</b> (Schwag, Mids, Good, Top shelf) comes from seed genetics, plant health and drying gear. Better weed sells for more and builds REP.`,
+        `<b>Gear</b> comes from the shops on the map. A light timer is needed to flower; bulky gear covers a few pots each, and bigger places fit more.`]),
+      sec('help:lab', 'Pressing & the Lab', [
+        `<b>Press</b> (pill press from the medical supply store): crush plug pills or Lab powder and press them with fillers into your own pills. Name a batch to save the recipe.`,
+        `<b>Fillers</b>: more pills but weaker (Pressadine, Calvexa), better looking (Quellex Coat), full strength (Velorin Base) or much stronger but risky (Sorvane).`,
+        `<b>Lab</b> (Grow › Lab, needs a warehouse or farmhouse): gear from Apex Scientific Supply, controlled precursors from your chem contact. Each stage runs on the real clock and adds a little heat.`,
+        `<b>Batches</b> can fail or come out toxic; a fume hood and better gear help. Xanax and Adderall come out as powder to press; MDMA, LSD, meth and cocaine are ready to sell.`,
+        `<b>Sick clients</b> cost REP and stay away longer; rarely someone dies (big heat). Test kits show the risk.`]),
       sec('help:sell', 'Selling', [
-        `<b>Plug</b> (pinned in Messages): your supplier, a contact you text. Ask what they've got and about deals, then text an order (cheapest first: Xanax and seeds at first; LSD at REP 55, Adderall at 60, MDMA at 65); you pay up front and it's dropped off in 2–4 h. Your first order of something adds it to what you're selling. Something to sell while your weed grows.`,
-        `<b>Clients:</b> they text when they want something, between 10 am and midnight (light users every 6 h to a day, heavy users every day or two, big buyers every few days) and wait for your answer: light users about 6 h, heavy users 9 h, dealers 16 h, wholesale a day. Most only want one product, and they only ask for what you're selling (switch it in Stash). Out of it? Tell them, or offer something else: they'll check back later. New numbers are unknown until you deal with them; then you can save the contact (only saved contacts can be hired). Tap <b>i</b> in a chat for their profile. Ignore 3 times and they leave. New people reach out faster the more you sell and the higher your REP; REP caps how many you can have.`,
-        `<b>Delivering</b> takes your time: you go there and back on foot (40, 60 or 80 min depending on the neighborhood: walking and the odd bus). A vehicle (the car dealer on the map) cuts that; it costs gas each trip plus monthly insurance, registration and upkeep, and older ones break down. The sale happens when you arrive. One trip at a time and no chores meanwhile; they wait for you once you're on the way. <b>Runs:</b> when several people wait in the same neighborhood, one trip covers them all (each extra stop adds 10 min, up to 5 stops): tap Run in Messages or in a chat. Dark web orders ship instantly. Runners make trips for you (on foot, unless you hand them a vehicle) and take up to 3 stops a trip. Swamped? Tap 🟢 New clients in Messages to stop taking new numbers for a while (word of mouth and referrals pause; your clients can still text).`,
-        `<b>Cities</b>: you start in Columbus. More real cities open with REP (Maps › Cities). Each has its own neighborhoods, clients, plug, police heat, street prices and rent. You can rent or buy places in any open city from anywhere, then fly there (a few hours and a ticket). Your cash, product and supplies stay in the city you leave them in: pack a little in the Flight bag (cash over $10k can get seized at the airport, and packed product can get you busted), or move money through the <b>Bank</b> (Home), which works in every city and pays your bills. Crew and REP come with you; clients and heat in other cities wait until you're back.`,
-        `<b>Buyers</b> are light users (1–3.5 g), heavy users (3.5–14 g), dealers or wholesale: how much and how often they buy, not how long you've known them. It never changes; ★ marks the ones you trust. Dealers come from 40 REP and wholesale from 70 REP (more on the dark web, which needs a laptop), and only if you can supply them. Big buyers get their own slots. Bigger orders, lower price per gram.`,
-        `<b>Market:</b> sometimes a drug dries up in town (drought: street price up, your plug charges more and caps orders) or floods in (cheap everywhere). Lasts 2–5 days; shown in Stash.`]),
+        `<b>Plug</b> (pinned in Messages): text an order, pay up front, it's dropped off in 2–4 h. Unlocks with REP, cheapest first: Xanax, LSD 55, Adderall 60, MDMA 65, meth 68, cocaine 72.`,
+        `<b>Clients</b> text between 10 am and midnight and wait a few hours to a day. They only ask for what you're selling (switch it in Stash). Ignore them 3 times and they leave.`,
+        `<b>Buyers</b>: light users, heavy users, dealers (REP 40) and wholesale (REP 70). Bigger orders pay less per gram. ★ marks the ones you trust.`,
+        `<b>How many</b> you can keep depends on your market (Messages › Contacts): each neighborhood has so many buyers and rival dealers want them too. Answer fast to grow your share.`,
+        `<b>Delivering</b> takes 40–80 min on foot there and back; a vehicle is faster but costs gas and monthly bills. <b>Runs</b> cover several people in one neighborhood (up to 5 stops).`,
+        `<b>Runners</b> deliver for you for ${Math.round(G.CREW.roles.runner.cut * 100)}% of each sale. Swamped? Tap 🟢 New clients to pause new numbers.`,
+        `<b>Market</b>: droughts push prices up, floods push them down, for 2–5 days (shown in Stash).`]),
       sec('help:ops', 'Your operation', [
-        `<b>Your base</b> (Maps) sets the limits: pot space, crew, which equipment fits, upgrade caps and lab space. Each place bills rent (or property tax if you own it), power and water together every 30 real days. Power and water only cost money while plants are growing: lights, fans, AC, dehumidifiers and carbon filters at real rates, plus about 4¢ of water per growing plant a day (shown on Home). If you can't pay, you owe it and it comes out of your cash as money comes in; still owing 30 days later gets you evicted from a rented place (from your only place: back to a shack), or gets the power and water cut at a place you own (plants there stop growing until you pay). To get more space, browse listings on your phone (Maps): rent one, or buy it outright for a fortune: no rent there, just property tax (1.5% of the price a year). You can also buy a place you already rent. You keep the places you have, each with its own pots, gear, stash and bills, and you go between them there.`,
-        `<b>Crew:</b> saved contacts who've bought ${G.CREW.trustBuys}+ times (★) can be hired. They don't need room at your place. <b>Growers</b> do chores ($${G.CREW.roles.grower.wagePerHour}/h): book them for paid shifts (Crew, up to ${G.CREW.maxShiftH} h, paid up front). <b>Runners</b> are always on call and deliver so you don't have to make every trip: they keep ${Math.round(G.CREW.roles.runner.cut * 100)}% of each sale they make, you get the rest. Crew keep working while you're away.`,
-        `<b>Broke?</b> Work a shift (Bank, while you're nearly broke) or sell gear back for half (at the shop that sells it).`]),
+        `<b>Places</b>: each one sets pot space, crew, what gear fits and lab space, and bills rent (or property tax if owned), power and water every 30 days.`,
+        `<b>Unpaid bills</b> come out of new cash; 30 days late gets you evicted from a rental, or the power cut at a place you own.`,
+        `<b>Cities</b>: more open with REP. Cash, product and supplies stay in the city you leave them in; the Bank and the Flight bag move them. Crew and REP come with you.`,
+        `<b>Crew</b>: saved contacts with ${G.CREW.trustBuys}+ buys (★) can be hired. Growers do chores for $${G.CREW.roles.grower.wagePerHour}/h; runners deliver for a cut.`,
+        `<b>Broke?</b> Work a shift (Bank) or sell gear back for half.`]),
       sec('help:heat', 'Heat & cops', [
-        `<b>Undercover cops</b> pose as clients (big buyers more often). Each sale to one is riskier than the last. You can't tell at first contact: 🚩 red flags only show up after you've dealt with someone, and sometimes an honest client just seems off. Cut shady clients off. Referrals from good clients are safer.`,
-        `<b>Heat</b> only rises from busts, deaths and REP over 80; more heat means more undercover cops among new clients. A big name (REP over 80) keeps heat at a floor of up to 60 (a Lawyer lowers it). It cools over time; a Lawyer (a monthly retainer, in the Scanner app, six tiers) and lying low cool it faster. REP climbs slower the higher it gets.`,
-        `<b>Busts</b> only happen when you sell to an undercover cop: you lose that deal and pay a fine ($200 + the deal, from the cash on you). Nothing at home is touched. A runner who gets caught is arrested instead.`,
-        `<b>Raids:</b> while heat is over 50, police build a case on your biggest grow (you'll see signs: a car outside, someone asking about you). If it completes, they raid that place and seize its plants, pots, gear and upgrades, plus all your product and supplies (only half if you have other places). Your secret stash and your Lawyer are safe. Under 50 the case goes cold. <b>Lie low</b> (Scanner) to stop dealing and cool off 3× faster.`,
-        `<b>Secret stash</b> (Stash): a hiding spot at your place, measured in liters (bigger places and the Hidden Stash upgrade give more). Drugs and cash in it are safe from busts and raids, but you can't sell or spend them until you take them out.`]),
+        `<b>Heat</b> comes only from busts, deaths, a big name (REP over 80), big cash deposits and Lab stages. More heat means more undercover cops among new clients.`,
+        `<b>Undercover cops</b> pose as clients. You can't tell at first: 🚩 red flags only show after you've dealt with someone. Cut shady people off; referrals are safer.`,
+        `<b>Busts</b>: selling to a cop costs that deal and a fine. A runner who gets caught is arrested instead.`,
+        `<b>Raids</b>: over 50 heat, police build a case on your biggest place. If it completes, they seize its plants, gear and product. The secret stash is never found.`,
+        `<b>Cooling off</b>: heat drops over time, faster with a Lawyer (monthly retainer) and 3× faster while you lie low (Scanner).`]),
     ].join('');
   }
 

@@ -876,11 +876,11 @@
   // Now and then a product dries up in town (street price up, the plug charges more and has less) or
   // floods in (cheap everywhere). Each lasts 2-5 real days.
   const MARKET = { chance: 1 / 120, minMs: 2 * 24 * HOUR, maxMs: 5 * 24 * HOUR,
-    street: { drought: 1.35, flood: 0.75 }, plug: { drought: 1.6, flood: 0.8 }, droughtMax: 100 };
+    street: { drought: 1.35, flood: 0.75 }, plug: { drought: 1.6, flood: 0.8 }, droughtCut: 0.5 }; // a drought halves what the plug has left of it this month
   const mkt = (s, r) => (s.market || {})[r];
   const streetMult = (s, r) => mkt(s, r) ? MARKET.street[mkt(s, r).kind] : 1;
   const plugMkt = (s, r) => PLUG[r] && mkt(s, r) ? MARKET.plug[mkt(s, r).kind] : 1;
-  const plugMaxFor = (s, r) => SEEDS[r] ? SEEDS[r].max : Math.min(mkt(s, r) && mkt(s, r).kind === 'drought' ? MARKET.droughtMax : supTier(s).max, stockLeft(s, r));
+  const plugMaxFor = (s, r) => SEEDS[r] ? SEEDS[r].max : Math.min(supTier(s).max, stockLeft(s, r));
   function marketClock(s, ms) {
     s.market = s.market || {};
     for (const r in s.market) {
@@ -898,7 +898,10 @@
     s.market[r] = { kind, left: rnd(MARKET.minMs, MARKET.maxMs) };
     if (r === 'weed') say(s, kind === 'drought' ? 'Weed is dry all over town. Street prices are up.' : 'Town is flooded with cheap weed. Street prices are down.', 'news');
     else if (plugHas(s, r)) {
-      plugSays(s, kind === 'drought' ? `heads up. ${SLANG[r]} dried up. costing me more, ${MARKET.droughtMax} max a drop till it passes` : `${SLANG[r]} everywhere right now. cheap. everybody's got em`);
+      // A drought: the plug pays more and gets less, so half of what's left this month is gone (no per-order cap).
+      const lost = kind === 'drought' && STOCK[r] ? Math.floor(stockLeft(s, r) * MARKET.droughtCut) : 0;
+      if (lost) { s.plug.stock = s.plug.stock || {}; s.plug.stock[r] = (s.plug.stock[r] || 0) + lost; }
+      plugSays(s, kind === 'drought' ? `heads up. ${SLANG[r]} dried up. costing me more and I only got ${stockLeft(s, r).toLocaleString('en-US')} left this month` : `${SLANG[r]} everywhere right now. cheap. everybody's got em`);
       say(s, `${PLUG[r].name} ${kind === 'drought' ? 'drought: hard to get, street price up' : 'flood: cheap everywhere, street price down'}.`, 'news');
     }
   }
@@ -1137,10 +1140,10 @@
 
   // Story events loosely inspired by real cases. Each returns a log line.
   const EVENTS = [
-    { id: 'informant', can: (s) => s.clients.length > 0, text: 'Word is someone on the street is talking to the cops.',
+    { id: 'informant', can: (s) => s.clients.some((c) => !c.rumor), // each person is named once text: 'Word is someone on the street is talking to the cops.',
       // Names a client: usually right if there's a cop among them, sometimes just a rumor.
       run: (s) => {
-        const cops = s.clients.filter((c) => c.cop), pool = cops.length && Math.random() < 0.7 ? cops : s.clients;
+        const fresh = s.clients.filter((c) => !c.rumor), cops = fresh.filter((c) => c.cop), pool = cops.length && Math.random() < 0.7 ? cops : fresh;
         if (!pool.length) return '';
         const c = pool[Math.floor(Math.random() * pool.length)]; c.rumor = true;
         return `Word on the street: ${who(c)} has been talking to the cops.`;

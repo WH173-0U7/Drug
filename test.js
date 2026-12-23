@@ -715,7 +715,14 @@ console.log('ok flights');
   const m = G.newState(), base = G.productPrice(m, 'weed', 'docks'), pc = G.plugCost(m, 'adderall', 10);
   m.market.weed = { kind: 'drought', left: G.HOUR }; m.market.adderall = { kind: 'drought', left: G.HOUR };
   assert(G.productPrice(m, 'weed', 'docks') > base * 1.3 && G.plugCost(m, 'adderall', 10) > pc * 1.5);
-  m.cash = 1e5; m.unlocked.adderall = true; assert(!G.plugOrder(m, 'adderall', 200), 'drought caps a drop'); assert(G.plugOrder(m, 'adderall', 100));
+  m.cash = 1e5; m.unlocked.adderall = true; assert(G.plugOrder(m, 'adderall', 200), 'no per-drop cap in a drought, only what the plug has left');
+  { // a drought starting halves what the plug has left of that drug this month
+    const d = G.newState(); d.market.weed = { kind: 'flood', left: 1e9 }; // weed is taken, so the event lands on a plug drug
+    const r = ['weed', ...Object.keys(G.PLUG)].filter((x) => x !== 'weed' && G.plugHas(d, x))[0], before = G.stockLeft(d, r), rr = Math.random;
+    Math.random = () => 0; G.marketEvent(d); Math.random = rr;
+    assert(d.market[r] && d.market[r].kind === 'drought'); assert.strictEqual(G.stockLeft(d, r), before - Math.floor(before * 0.5), 'drought halves the stock left');
+    assert(/left this month/.test(d.plug.msgs[d.plug.msgs.length - 1].text));
+  }
   G.tick(m, 2 * G.HOUR); assert(!m.market.weed && !m.market.adderall, 'events end');
   m.market.weed = { kind: 'flood', left: G.HOUR }; assert(G.productPrice(m, 'weed', 'docks') < base);
   Math.random = () => 0.001; const e = G.newState(); G.marketEvent(e); assert(Object.keys(e.market).length === 1); Math.random = Math.random;
@@ -958,7 +965,7 @@ console.log('ok flights');
   const sv = t.service, rv = t.rival.docks; G.sellToClient(t, 0); assert(t.service > sv && t.rival.docks < rv, 'good service');
   const sv2 = t.service; t.clients[0].want = 1; t.clients[0].wait = 0; t.now = new Date(2026, 0, 5, 14).getTime(); G.tick(t, G.MIN); assert(t.service < sv2 && t.rival.docks > rv - 0.01, 'left hanging');
   // over capacity: rivals poach (newest first)
-  const p = G.newState(); p.rep = 50; p.walkIn = 1e12; p.now = new Date(2026, 0, 5, 12).getTime();
+  const p = G.newState(); p.rep = 50; p.walkIn = 1e12; p.closed = true; p.now = new Date(2026, 0, 5, 12).getTime(); // closed: no new numbers, so only poaching changes the count
   for (let i = 0; i < 25; i++) p.clients.push({ name: 'P' + i, d: 'docks', tier: 'user', qty: 2, want: 0, wait: 1e12, missed: 0, bought: i, cop: false, flags: [], items: ['weed'] });
   for (let h = 0; h < 72; h++) { p.now = new Date(2026, 0, 5 + Math.floor(h / 12), 10 + (h % 12)).getTime(); G.tick(p, G.HOUR); }
   assert(p.clients.length < 25 && p.clients.some((c) => c.name === 'P24'), 'rivals take the newest, not the regulars');
