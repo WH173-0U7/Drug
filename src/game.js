@@ -1,6 +1,6 @@
 // Game logic (no DOM here, so it can be tested in Node).
 (function (root) {
-  const VERSION = 43; // older saves are migrated, not wiped (see migrate)
+  const VERSION = 44; // older saves are migrated, not wiped (see migrate)
   // Everything runs on the real clock (no in-game days).
   const MIN = 60000, HOUR = 60 * MIN;
   const MARKET_MS = 10 * MIN;            // prices, demand and story events refresh this often
@@ -8,9 +8,6 @@
 
   // Real drug names for flavor, but production is abstract: generic inputs, no real chemistry.
   const INGREDIENTS = {
-    crop:       { name: 'Raw Crop',     base: 8 },
-    supplies:   { name: 'Lab Supplies', base: 14 },
-    precursors: { name: 'Precursors',   base: 25 },
     // Grow supplies: real retail prices, fixed (store prices don't swing).
     seeds:      { name: 'Seed',             base: 12, grow: true, fixed: true, plug: true }, // from the plug now (see SEEDS)
     soil:       { name: 'Potting soil bag', base: 18, grow: true, fixed: true }, // 50 L bag, fills 2 pots
@@ -31,6 +28,8 @@
     prea:       { name: 'Phenoryl-A',  base: 300,  fixed: true, lab: 'chem', unit: 'tin', for: 'adderall' },
     prem:       { name: 'Lumeryl-M',   base: 500,  fixed: true, lab: 'chem', unit: 'tin', for: 'mdma' },
     prel:       { name: 'Calixine-L',  base: 2500, fixed: true, lab: 'chem', unit: 'vial', for: 'lsd' },
+    prec:       { name: 'Andeva Base', base: 1800, fixed: true, lab: 'chem', unit: 'brick', for: 'cocaine' },
+    prmt:       { name: 'Ferrocyl-T',  base: 400,  fixed: true, lab: 'chem', unit: 'tin', for: 'meth' },
   };
 
   // Grow room (weed). Hands-on actions take real time and you can only do one at a time.
@@ -194,7 +193,7 @@
     nyc:      { name: 'New York, NY',    lat: 40.71, lon: -74.0,   rep: 75, rent: 2.4,  house: 3.5, weed: 1.2,  pills: 1.35, risk: 1.35, hoods: { docks: 'The Waterfront', downtown: 'Midtown', uptown: 'Lower East Side' } },
   };
   // Your cash on hand, product and supplies stay in the city where you left them (STOCK_KEYS); the bank is everywhere.
-  const STOCK_KEYS = ['cash', 'ing', 'prod', 'purity', 'taint', 'agents', 'look', 'brand', 'pow'];
+  const STOCK_KEYS = ['cash', 'ing', 'prod', 'purity', 'taint', 'look', 'brand', 'pow'];
   const CITY_KEYS = ['clients', 'plug', 'heat', 'case', 'market', 'demand', 'walkIn', 'buzz', 'surge', 'low', 'rival', 'service', ...STOCK_KEYS];
   const city = (s) => CITIES[s.cityId || 'columbus'];
   const cityOpen = (s, id) => s.rep >= CITIES[id].rep || id === (s.cityId || 'columbus') || allPlaces(s).some((P) => (P.city || 'columbus') === id);
@@ -218,7 +217,7 @@
   function emptyStock(C) { // nothing of yours there yet
     const n = newState();
     C.cash = 0; C.look = {}; C.brand = {}; C.pow = {}; C.purity = n.purity; C.taint = n.taint;
-    C.ing = Object.fromEntries(Object.keys(n.ing).map((k) => [k, 0])); C.prod = Object.fromEntries(Object.keys(n.prod).map((k) => [k, 0])); C.agents = Object.fromEntries(Object.keys(n.agents).map((k) => [k, 0]));
+    C.ing = Object.fromEntries(Object.keys(n.ing).map((k) => [k, 0])); C.prod = Object.fromEntries(Object.keys(n.prod).map((k) => [k, 0]));
     return C;
   }
   // Run fn with another city's cash and stock swapped in (a place there growing, billing, being evicted).
@@ -672,9 +671,6 @@
 
   const RECIPES = {
     weed:    { name: 'Weed',    grown: true, noCut: true, grams: true,             base: 10,  unlock: 0 }, // $/gram; nobody cuts weed
-    // locked: true = not in the game yet (we're focusing on weed). Flip it to bring a drug back.
-    cocaine: { name: 'Cocaine', needs: { crop: 3, precursors: 1 },     time: 14000, base: 140, unlock: 500, locked: true },
-    meth:    { name: 'Meth',    needs: { supplies: 2, precursors: 2 }, time: 22000, base: 300, unlock: 3000, locked: true },
   };
 
   // ---- The plug: products you buy and resell (nothing to grow or make) ----
@@ -693,7 +689,13 @@
       qty: { user: [1, 2, 3], regular: [5, 10], dealer: [50, 100], wholesale: [500] }, bias: { docks: 0.4, downtown: 1, uptown: 2.5, darkweb: 1.3 } },
     lsd:      { name: 'LSD',      rep: 55, unit: 'tab',  cost: 3, price: 7, cop: 1.2, desc: 'Acid, on blotter tabs.',
       qty: { user: [1, 2, 5], regular: [5, 10, 20], dealer: [50, 100], wholesale: [500, 1000] }, bias: { docks: 0.5, downtown: 0.8, uptown: 1.5, darkweb: 1.5 } },
+    // Sold by the gram (unit 'gram'): about $80-100 a gram of coke and $40-60 of meth on US streets; a plug sells 10 g for less.
+    meth:     { name: 'Meth',     rep: 68, unit: 'gram', cost: 22, price: 40, cop: 1.2, desc: 'Crystal meth, ice. Cheap high that lasts all day; rough neighborhoods buy the most.',
+      qty: { user: [1, 2], regular: [3, 7], dealer: [28, 56], wholesale: [250, 500] }, bias: { docks: 1.8, downtown: 0.8, uptown: 0.3, darkweb: 1 } },
+    cocaine:  { name: 'Cocaine',  rep: 72, unit: 'gram', cost: 55, price: 80, cop: 1.4, desc: 'Coke, blow. Expensive, and big with people who have money.',
+      qty: { user: [1, 2], regular: [3, 7], dealer: [28, 56], wholesale: [250, 500] }, bias: { docks: 0.6, downtown: 1.2, uptown: 2, darkweb: 1.1 } },
   };
+  const byGram = (r) => !!PLUG[r] && PLUG[r].unit === 'gram';
   const itemOf = (c) => c.item || 'weed';
   const isWeed = (r) => r === 'weed';
   // "3.5 g" for weed, "10 Adderall pills" for the rest.
@@ -901,7 +903,7 @@
     }
   }
 
-  function amount(r, q) { if (isWeed(r)) return grams(q); const P = PLUG[r]; return `${q} ${P.name} ${P.unit}${q === 1 ? '' : 's'}`; }
+  function amount(r, q) { if (isWeed(r)) return grams(q); const P = PLUG[r]; return byGram(r) ? `${q} g of ${P.name.toLowerCase()}` : `${q} ${P.name} ${P.unit}${q === 1 ? '' : 's'}`; }
   // Bulk discount for pills and tabs (weed uses bulk()).
   function bulkUnits(n) { return n <= 5 ? 1 : n <= 20 ? 0.9 : n <= 100 ? 0.75 : 0.6; }
   const packMult = (n) => (PACKS.slice().reverse().find(([u]) => n >= u) || PACKS[0])[1];
@@ -910,7 +912,7 @@
   // Suppliers: your plug only gets so much a month (STOCK, units per product, times the tier and your trust).
   // Buy it out and you wait for the refill. At REP milestones they put you on with bigger people (TIERS):
   // more stock and cheaper, but a minimum order. Seeds and supplies aren't limited.
-  const STOCK = { xanax: 600, lsd: 400, adderall: 500, mdma: 300 }, RESTOCK_MS = 30 * 24 * HOUR;
+  const STOCK = { xanax: 600, lsd: 400, adderall: 500, mdma: 300, meth: 400, cocaine: 250 }, RESTOCK_MS = 30 * 24 * HOUR;
   const TIERS = [
     { name: 'Street plug', rep: 0, stock: 1, price: 1, min: 1, max: 1000 },
     { name: 'Connect', rep: 70, stock: 3, price: 0.85, min: 100, max: 3000 },
@@ -959,7 +961,7 @@
   function canFront(s, cost) { return !s.plug.debt && !s.plug.cut && cost <= frontMax(s); }
   // Your plug is a contact you text. One plug at a time; if this one ever gets burned, you'd need a new
   // one (newPlug), with a new name and number.
-  const SLANG = { adderall: 'addy', xanax: 'bars', mdma: 'molly', lsd: 'tabs', seeds: 'seeds', pseeds: 'fem seeds', booster: 'sorv', pbase: 'velorin' };
+  const SLANG = { adderall: 'addy', xanax: 'bars', mdma: 'molly', lsd: 'tabs', meth: 'ice', cocaine: 'coke', seeds: 'seeds', pseeds: 'fem seeds', booster: 'sorv', pbase: 'velorin' };
   function newPlug(s) {
     const id = clientName(s);
     Object.assign(s.plug, { name: id.name, nick: id.nick, sex: id.sex, phone: id.phone, msgs: [], unread: true, since: s.now || Date.now(), trust: PLUG_REL.start, idle: 0, debt: null, cut: false, front: null });
@@ -972,7 +974,7 @@
     if (what === 'menu') {
       plugMsg(s, true, pick(['what you got?', 'what you working with', "what's on the menu", 'what you holding these days?', 'menu?', 'anything new?', 'what can you get me']));
       const has = [...Object.keys(PLUG), ...Object.keys(SEEDS)].filter((r) => plugHas(s, r));
-      plugSays(s, 'got ' + has.map((r) => `${SLANG[r]} ${cash(plugUnit(s, r))}`).join(', ') + ' each' + (plugMult(s) > 1 ? '. prices went up for you' : ''));
+      plugSays(s, 'got ' + has.map((r) => `${SLANG[r]} ${cash(plugUnit(s, r))}${byGram(r) ? ' a g' : ''}`).join(', ') + (has.some((r) => !byGram(r)) ? ' each' : '') + (plugMult(s) > 1 ? '. prices went up for you' : ''));
       const next = Object.keys(PLUG).filter((r) => !plugHas(s, r)).sort((a, b) => PLUG[a].rep - PLUG[b].rep)[0];
       if (next) plugSays(s, `can't get you ${SLANG[next]} yet. need to know you're legit first`);
     } else if (what === 'deals') {
@@ -987,7 +989,8 @@
   function plugOrder(s, r, n) {
     if (!(PLUG[r] || SEEDS[r]) || !Number.isInteger(n) || n < 1 || n > TIERS[TIERS.length - 1].max) return false;
     const cost = plugCost(s, r, n);
-    plugMsg(s, true, pick([`need ${n} ${SLANG[r]}`, `can you do ${n} ${SLANG[r]}?`, `${n} ${SLANG[r]}`, `${n} ${SLANG[r]} when you can`, `looking for ${n} ${SLANG[r]}`, `put me down for ${n} ${SLANG[r]}`]));
+    const q = byGram(r) ? `${n} g of ${SLANG[r]}` : `${n} ${SLANG[r]}`;
+    plugMsg(s, true, pick([`need ${q}`, `can you do ${q}?`, `${q}`, `${q} when you can`, `looking for ${q}`, `put me down for ${q}`]));
     if (!plugHas(s, r)) { plugSays(s, `can't get you ${SLANG[r]}. not yet`); return false; }
     if (PLUG[r] && stockLeft(s, r) <= 0) { plugSays(s, `I'm tapped on ${SLANG[r]}. re-up in ${Math.max(1, Math.ceil((s.plug.restockAt - (s.now || Date.now())) / (24 * HOUR)))} days`); return false; }
     if (PLUG[r] && n < supTier(s).min && stockLeft(s, r) >= supTier(s).min) { plugSays(s, `I don't do small. ${supTier(s).min} minimum`); return false; }
@@ -1122,14 +1125,6 @@
     return out.filter((e) => e.ms > 0 && e.ms <= MAX_OFFLINE_MS);
   }
 
-  // Cutting agents: arbitrary game balance. danger = chance weight of an "incident" per sale.
-  // Hidden cutting (cocaine/meth, not in the game yet). Made-up names only (content rule); ids are old save keys.
-  const AGENTS = {
-    babypowder: { name: 'Cutrite',      cost: 3, danger: 0.00, blurb: 'Cheap and harmless filler' },
-    bakingsoda: { name: 'Fizzbase',     cost: 4, danger: 0.02, blurb: 'Common household filler' },
-    creatine:   { name: 'Powerline',   cost: 9, danger: 0.01, blurb: 'Pricier, customers rarely notice' },
-    sketchy:    { name: 'Street Mix', cost: 1, danger: 0.35, blurb: 'Dirt cheap. Dangerous. Bad idea.' },
-  };
 
   const DISTRICTS = {
     // risk = share of new clients here who are undercover cops (before heat)
@@ -1161,8 +1156,6 @@
   ];
 
   const UPGRADES = {
-    speed:  { cook: true, name: 'Faster Gear',   desc: 'Cooking finishes 15% faster', cost: (l) => Math.round(150 * Math.pow(1.8, l)), max: 8 },
-    batch:  { cook: true, name: 'Bigger Batches', desc: '+2 units per cook',         cost: (l) => Math.round(200 * Math.pow(2.0, l)), max: 8 },
     stash:  { name: 'Hidden Stash',   desc: 'A bigger secret hiding spot: adds your place\'s stash space again',      cost: (l) => Math.round(250 * Math.pow(2.0, l)), max: 5 },
     drip:   { name: 'Drip Irrigation', desc: 'Plants stay watered 50% longer', cost: (l) => Math.round(180 * Math.pow(2.2, l)), max: 4 },
   };
@@ -1171,22 +1164,20 @@
     const st = {
       v: VERSION, placeId: 1, placeSeq: 1, others: [], cityId: 'columbus', city: 'columbus', cities: {}, cash: 200, bank: 0, bankLog: [], cars: [], carSeq: 0, heat: 0, marketClock: 0, lastSeen: Date.now(), now: Date.now(),
       walkIn: 30 * MIN, // until the next client finds you on their own
-      ing: { crop: 0, supplies: 0, precursors: 0, seeds: 0, pseeds: 0, soil: 0, bulk: 0, binder: 0, coat: 0, booster: 0, pbase: 0, solv: 0, wash: 0, cat: 0, paper: 0, caps: 0, prex: 0, prea: 0, prem: 0, prel: 0 },
+      ing: { seeds: 0, pseeds: 0, soil: 0, bulk: 0, binder: 0, coat: 0, booster: 0, pbase: 0, solv: 0, wash: 0, cat: 0, paper: 0, caps: 0, prex: 0, prea: 0, prem: 0, prel: 0, prec: 0, prmt: 0 },
       rival: { docks: 0.5, downtown: 0.5, uptown: 0.5, darkweb: 0.5 }, service: 0.6, // turf: rival dealers per neighborhood, how well you serve (see TURF)
       look: {}, brand: {}, recipes: [], recipeId: 0, pow: {}, lab: null, chem: null, // lab powder (doses), the lab batch here, chem contact // pressed pills: pool look, current design per drug, saved recipes
       unlocked: { xanax: true, seeds: true }, market: {}, stash: {}, case: 0, low: false,
       prod: { weed: 5, cocaine: 0, meth: 0, adderall: 0, xanax: 0, mdma: 0, lsd: 0 }, // a little starter stash to sell while your first plants grow
       purity: { weed: 0.875, cocaine: 1, meth: 1, adderall: 1, xanax: 1, mdma: 1, lsd: 1 },
       taint: { weed: 0, cocaine: 0, meth: 0, adderall: 0, xanax: 0, mdma: 0, lsd: 0 },
-      agents: { babypowder: 0, bakingsoda: 0, creatine: 0, sketchy: 0 },
       rep: 50,
-      prices: { crop: 8, supplies: 14, precursors: 25, seeds: 12, soil: 18, bulk: INGREDIENTS.bulk.base, binder: INGREDIENTS.binder.base, coat: INGREDIENTS.coat.base, solv: INGREDIENTS.solv.base, wash: INGREDIENTS.wash.base, cat: INGREDIENTS.cat.base, paper: INGREDIENTS.paper.base, caps: INGREDIENTS.caps.base },
+      prices: { seeds: 12, soil: 18, bulk: INGREDIENTS.bulk.base, binder: INGREDIENTS.binder.base, coat: INGREDIENTS.coat.base, solv: INGREDIENTS.solv.base, wash: INGREDIENTS.wash.base, cat: INGREDIENTS.cat.base, paper: INGREDIENTS.paper.base, caps: INGREDIENTS.caps.base },
       demand: { weed: 1, cocaine: 1, meth: 1, adderall: 1, xanax: 1, mdma: 1, lsd: 1 },
-      menu: { weed: true, adderall: false, xanax: false, mdma: false, lsd: false }, // what you're selling (clients only ask for these)
+      menu: { weed: true, adderall: false, xanax: false, mdma: false, lsd: false, meth: false, cocaine: false }, // what you're selling (clients only ask for these)
       buzz: 0, // recent sales: word of mouth (fades over a few days)
-      plug: { tier: 0, stock: {}, restockAt: 0, intro: 0, trust: PLUG_REL.start, idle: 0, debt: null, cut: false, front: null, orders: [], seen: {}, prices: { adderall: PLUG.adderall.cost, xanax: PLUG.xanax.cost, mdma: PLUG.mdma.cost, lsd: PLUG.lsd.cost, seeds: SEEDS.seeds.cost, pseeds: SEEDS.pseeds.cost, booster: SEEDS.booster.cost, pbase: SEEDS.pbase.cost } }, // orders: [{ item, qty, eta }]; seen = biggest order per item
-      job: null, // { recipe, remaining }
-      up: { speed: 0, batch: 0, lawyer: 0, stash: 0, drip: 0 }, lawyerDue: 0,
+      plug: { tier: 0, stock: {}, restockAt: 0, intro: 0, trust: PLUG_REL.start, idle: 0, debt: null, cut: false, front: null, orders: [], seen: {}, prices: { adderall: PLUG.adderall.cost, xanax: PLUG.xanax.cost, mdma: PLUG.mdma.cost, lsd: PLUG.lsd.cost, meth: PLUG.meth.cost, cocaine: PLUG.cocaine.cost, seeds: SEEDS.seeds.cost, pseeds: SEEDS.pseeds.cost, booster: SEEDS.booster.cost, pbase: SEEDS.pbase.cost } }, // orders: [{ item, qty, eta }]; seen = biggest order per item
+      up: { lawyer: 0, stash: 0, drip: 0 }, lawyerDue: 0,
       pots: [], tools: Object.fromEntries(Object.keys(TOOLS).map((k) => [k, 0])),
       workers: [], // [{ name, d, role, task }]
       base: 0,     // index into BASES (the type of place)
@@ -1215,7 +1206,7 @@
     }
     if (s.v === 4) {
       s.clients = [];
-      if (s.job && !unlocked(s, s.job.recipe)) s.job = null; // cooking is locked for now
+      s.job = null; // the old cooking is gone
       s.v = 5;
     }
     if (s.v === 5) { // real clock replaces in-game days; clients get request timers
@@ -1399,6 +1390,18 @@
       for (const C of [s, ...Object.values(s.cities || {})]) { C.rival = C.rival || { docks: 0.5, downtown: 0.5, uptown: 0.5, darkweb: 0.5 }; if (C.service == null) C.service = 0.6; }
       s.v = 43;
     }
+    if (s.v === 43) { // cocaine and meth come back through the plug and the lab (sold by the gram); the old cooking and cutting are gone
+      for (const C of [s, ...Object.values(s.cities || {})]) {
+        delete C.agents; delete C.job;
+        if (C.ing) { for (const k of ['crop', 'supplies', 'precursors']) delete C.ing[k]; C.ing.prec = C.ing.prec || 0; C.ing.prmt = C.ing.prmt || 0; }
+        if (C.prices) for (const k of ['crop', 'supplies', 'precursors']) delete C.prices[k];
+        if (C.plug && C.plug.prices) for (const r of ['meth', 'cocaine']) if (C.plug.prices[r] == null) C.plug.prices[r] = PLUG[r].cost;
+        if (C.menu) for (const r of ['meth', 'cocaine']) C.menu[r] = !!C.menu[r];
+        for (const k of ['prod', 'purity', 'taint', 'demand']) if (C[k]) for (const r of ['meth', 'cocaine']) if (C[k][r] == null) C[k][r] = k === 'prod' || k === 'taint' ? 0 : 1;
+      }
+      if (s.up) { delete s.up.speed; delete s.up.batch; }
+      s.v = 44;
+    }
     // Repair: anything a save is missing (a crash mid-write, a field we forgot to migrate) comes from a fresh game.
     if (s.v === VERSION) {
       for (const k in n) {
@@ -1436,9 +1439,6 @@
   function say(s, msg, cat = 'news') { s.log.unshift({ t: s.now || Date.now(), cat, msg }); if (s.log.length > 100) s.log.pop(); if (s._away) s._away.push({ cat, msg }); }
   const rnd = (a, b) => a + Math.random() * (b - a);
 
-  function batchSize(s) { return 4 + 2 * s.up.batch; }
-  function jobTime(s, r) { return RECIPES[r].time * Math.pow(0.85, s.up.speed); }
-  function unlocked(s, r) { return !RECIPES[r].locked && s.stats.earned >= RECIPES[r].unlock; }
   function districtOpen(s, d) { return s.stats.earned >= DISTRICTS[d].unlock && (!DISTRICTS[d].laptop || has(s, 'laptop')); }
 
   function buy(s, id, qty) {
@@ -1446,38 +1446,6 @@
     const cost = c2(s.prices[id] * qty);
     if (cost > s.cash) return false;
     s.cash = c2(s.cash - cost); s.ing[id] += qty; return true;
-  }
-
-  function buyAgent(s, id, qty) {
-    const cost = AGENTS[id].cost * qty;
-    if (cost > s.cash) return false;
-    s.cash -= cost; s.agents[id] += qty; return true;
-  }
-
-  // Add `qty` units of filler to existing product: more units, lower purity.
-  function cut(s, r, id, qty) {
-    if (RECIPES[r].noCut) return 0;
-    qty = Math.min(qty, s.prod[r], s.agents[id]);
-    if (qty <= 0) return 0;
-    const total = s.prod[r] + qty;
-    s.purity[r] = (s.prod[r] * s.purity[r]) / total;
-    s.taint[r] = (s.prod[r] * s.taint[r] + qty * AGENTS[id].danger) / total;
-    s.prod[r] = total; s.agents[id] -= qty;
-    return qty;
-  }
-
-  function canBrew(s, r) {
-    if (s.job || !unlocked(s, r) || RECIPES[r].grown) return false;
-    const need = RECIPES[r].needs;
-    return Object.keys(need).every((k) => s.ing[k] >= need[k]);
-  }
-
-  function brew(s, r) {
-    if (!canBrew(s, r)) return false;
-    const need = RECIPES[r].needs;
-    for (const k in need) s.ing[k] -= need[k];
-    s.job = { recipe: r, remaining: jobTime(s, r) };
-    return true;
   }
 
   // ---- Lab (Grow › Lab) ----
@@ -1518,6 +1486,18 @@
         { name: 'React', ms: 10 * HOUR, use: { cat: 1, solv: 1 }, gear: ['mantle'] },
         { name: 'Wash', ms: 3 * HOUR, use: { wash: 1 }, gear: ['vacfilter'] },
         { name: 'Dose blotter', ms: 2 * HOUR, use: { paper: 50 }, gear: ['blotter'] },
+      ] },
+      meth: { out: 'prod', yield: 450, risk: 0.12, heat: 10, stages: [ // volatile and it smells: the riskiest cook
+        { name: 'Prep', ms: 1 * HOUR, use: { prmt: 3, solv: 3 } },
+        { name: 'React', ms: 8 * HOUR, use: { cat: 2, solv: 3 }, gear: ['mantle'] },
+        { name: 'Wash', ms: 2 * HOUR, use: { wash: 2 }, gear: ['vacfilter'] },
+        { name: 'Crystallize', ms: 6 * HOUR, use: {}, dry: true },
+      ] },
+      cocaine: { out: 'prod', yield: 300, risk: 0.07, heat: 7, stages: [
+        { name: 'Prep', ms: 2 * HOUR, use: { prec: 2, solv: 3 } },
+        { name: 'React', ms: 6 * HOUR, use: { cat: 1, solv: 2 }, gear: ['mantle'] },
+        { name: 'Wash', ms: 3 * HOUR, use: { wash: 3 }, gear: ['vacfilter'] },
+        { name: 'Dry', ms: 5 * HOUR, use: {}, dry: true },
       ] },
     },
   };
@@ -1598,7 +1578,7 @@
     const D = LAB.drugs[L.r], n = labOut(L), taint = L.toxic ? L.tox : 0;
     if (D.out === 'powder') addPow(s, L.r, n, L.purity, taint); else addStock(s, L.r, n, L.purity, taint, D.look);
     s.stats.labs = (s.stats.labs || 0) + 1;
-    say(s, `Collected ${n.toLocaleString('en-US')} ${D.out === 'powder' ? `doses of ${PLUG[L.r].name} powder (press it in Grow › Press)` : `${PLUG[L.r].name} ${PLUG[L.r].unit}s`}.`, 'grow');
+    say(s, `Collected ${n.toLocaleString('en-US')} ${D.out === 'powder' ? `doses of ${PLUG[L.r].name} powder (press it in Grow › Press)` : `${byGram(L.r) ? `g of ${PLUG[L.r].name.toLowerCase()}` : `${PLUG[L.r].name} ${PLUG[L.r].unit}s`}`}.`, 'grow');
     return true;
   }
   // Throw a batch away (a toxic one the analyzer caught, or one you want to stop). Inputs already used are gone.
@@ -1609,7 +1589,7 @@
   // front, shipped in a plain box. They reach out (through your plug) once you have lab space and REP 60.
   const CHEM = {
     rep: 60, start: 20,
-    stock: { prex: 12, prea: 12, prem: 10, prel: 3 }, // a month, × (0.6 + trust/100)
+    stock: { prex: 12, prea: 12, prem: 10, prel: 3, prmt: 10, prec: 4 }, // a month, × (0.6 + trust/100)
     ms: [10 * HOUR, 20 * HOUR],
   };
   const chemCap = (s, k) => Math.max(1, Math.round(CHEM.stock[k] * (0.6 + s.chem.trust / 100)));
@@ -2116,7 +2096,7 @@
   }
   // Offer something else you have instead. They might take it (likely if it's something they use,
   // better odds if it's close to it); if not, they back off like you were out. One offer per request.
-  const GROUP = { adderall: 'pills', xanax: 'pills', mdma: 'party', lsd: 'party' };
+  const GROUP = { adderall: 'pills', xanax: 'pills', mdma: 'party', lsd: 'party', cocaine: 'party', meth: 'stim' };
   function offerAmount(c, r) {
     if (c.usual && c.usual[r]) return c.usual[r];
     return (isWeed(r) ? CLIENTS.tiers[c.tier || 'user'].qty : PLUG[r].qty[c.tier || 'user'])[0];
@@ -2432,7 +2412,7 @@
 
   // Price per unit (per gram for weed), before bulk discount.
   function productPrice(s, r, d) {
-    const quality = r === 'weed' ? 0.3 + 0.8 * s.purity.weed : (0.4 + 0.6 * s.purity[r]) * (PLUG[r] ? 1 + 0.25 * (((s.look || {})[r] == null ? PILL_LOOK : s.look[r]) - PILL_LOOK) : 1); // weed: top shelf ~1.05x, mids ~0.85x; pills: strength and looks
+    const quality = r === 'weed' ? 0.3 + 0.8 * s.purity.weed : (0.4 + 0.6 * s.purity[r]) * (PLUG[r] && !byGram(r) ? 1 + 0.25 * (((s.look || {})[r] == null ? PILL_LOOK : s.look[r]) - PILL_LOOK) : 1); // weed: top shelf ~1.05x, mids ~0.85x; pills: strength and looks
     const repMult = 0.7 + 0.6 * (s.rep / 100);
     const p = (RECIPES[r] ? RECIPES[r].base : PLUG[r].price) * s.demand[r] * DISTRICTS[d].demand * (r === 'weed' ? city(s).weed : city(s).pills) * quality * repMult * (r === 'weed' ? 1 + 0.1 * coverage(s, 'jars') : 1) * streetMult(s, r);
     return c2(p);
@@ -2515,7 +2495,7 @@
     const keep = allPlaces(s).filter((P) => (P.city || 'columbus') === (s.city || 'columbus')).length > 1 ? 0.5 : 0; // the rest is at your other places in town
     s.prod = Object.fromEntries(Object.keys(s.prod).map((k) => [k, PLUG[k] ? Math.floor(s.prod[k] * keep) : g1(s.prod[k] * keep)]));
     for (const k in s.prod) cleanPool(s, k);
-    s.drying = []; s.pots = []; s.job = null;
+    s.drying = []; s.pots = [];
     if (s.task && !['scout', 'shift', 'deliver', 'travel'].includes(s.task.kind) && (s.task.at == null || s.task.at === s.placeId)) s.task = null;
     for (const k in s.ing) s.ing[k] = Math.floor(s.ing[k] * keep);
     for (const k in s.tools) s.tools[k] = 0;
@@ -2613,17 +2593,6 @@
     if (s.task) { s.task.remaining -= ms; if (s.task.remaining <= 0) { const t = s.task; s.task = null; finishTask(s, t); } }
     crewClock(s, ms, true);
     growPots(s, ms, offline); labClock(s, ms, false);
-    if (s.job) {
-      s.job.remaining -= ms;
-      if (s.job.remaining <= 0) {
-        const n = batchSize(s), r = s.job.recipe;
-        const tot = s.prod[r] + n;
-        s.purity[r] = (s.prod[r] * s.purity[r] + n) / tot;
-        s.taint[r] = (s.prod[r] * s.taint[r]) / tot;
-        s.prod[r] = tot; s.job = null;
-        say(s, `Batch done: ${n} ${RECIPES[r].name}.`, 'grow');
-      }
-    }
   }
 
   function tick(s, ms) {
@@ -2671,7 +2640,7 @@
     s.lastSeen = now; s.now = now;
   }
 
-  const api = { TURF, turfShare, turfPool, turfRoom, turfHave, turfFree, rivalAt, serviceOf, rivalWord, LAB, CHEM, labOk, labXp, labScale, labOut, labGear, labNeeds, stageUse, stageBlock, labBlock, startLab, labNext, collectLab, dumpLab, powN, addPow, chemCap, chemLeft, chemUnit, chemHas, chemItems, chemOrder, TIERS, STOCK, stockCap, stockLeft, takeIntro, supTier, runnerCut, setClosed, RUN, runStops, runCands, runMs, runBlock, startRun, stopsOf, unread, markRead, markAllRead, unreadCount, THANKS, RIDES, FOOT, VEHICLES, GAS, CITY_MPH, carMonth, carResale, carOk, carFor, tripMiles, gasCost, tripPlan, setOff, buyCarBlock, buyCar, assignCar, sellCar, carClock, ride, BANK, depositRisk, deposited, STOCK_KEYS, withStock, cityStock, funds, payFrom, deposit, withdraw, CARRY, carryCap, seizeChance, findChance, CITIES, CITY_KEYS, city, cityOpen, districtName, miles, travelMs, ticket, enterCity, travelBlock, travel, tripMs, enRoute, deliverBlock, deliver, TAX_YEAR, propertyTax, WATER_DAY, waterPerDay, placePrice, buyBlock, buyListing, buyPlaceBlock, buyPlace, LAWYERS, lawyerBlock, hireLawyer, lawyerClock, packPlace, withPlace, allPlaces, placeCount, placeName, goBlock, goPlace, settleEvictions, PLACE_JOBS, awake, morning, textIn, HOURS, FILLERS, PRESS, PILL_LOOK, addStock, pressPlan, riskWord, pressBlock, startPress, recipeBatch, proven, sickness, fillerName, pro, sexFor, cancelTask, shiftPaySoFar, STASH_L, stashL, stashCap, stashUsed, stashRoom, canStash, stashPut, stashTake, stashFit, SEEDS, MARKET, plugHas, unlockAt, unlockClock, grade, goods, streetMult, plugMkt, plugMaxFor, marketEvent, marketClock, plugClock, PLUG_REL, plugTrust, plugMood, plugMult, plugUnit, canFront, frontMax, takeFront, payPlug, nextText, awaySummary, upcoming, shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, bust, BUST, CASE, caseClock, caseLevel, lieLow, copChance, cutOff, clientName, refreshListings, cityListings, moveBlock, moveTo, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, AGENTS, buyAgent, cut, districtOpen, newState, buy, brew, canBrew,
-    sell, bustChance, productPrice, buyUpgrade, tick, catchUp, batchSize, jobTime, unlocked };
+  const api = { TURF, turfShare, turfPool, turfRoom, turfHave, turfFree, rivalAt, serviceOf, rivalWord, LAB, CHEM, labOk, labXp, labScale, labOut, labGear, labNeeds, stageUse, stageBlock, labBlock, startLab, labNext, collectLab, dumpLab, powN, addPow, chemCap, chemLeft, chemUnit, chemHas, chemItems, chemOrder, TIERS, STOCK, stockCap, stockLeft, takeIntro, supTier, runnerCut, setClosed, RUN, runStops, runCands, runMs, runBlock, startRun, stopsOf, unread, markRead, markAllRead, unreadCount, THANKS, RIDES, FOOT, VEHICLES, GAS, CITY_MPH, carMonth, carResale, carOk, carFor, tripMiles, gasCost, tripPlan, setOff, buyCarBlock, buyCar, assignCar, sellCar, carClock, ride, BANK, depositRisk, deposited, STOCK_KEYS, withStock, cityStock, funds, payFrom, deposit, withdraw, CARRY, carryCap, seizeChance, findChance, CITIES, CITY_KEYS, city, cityOpen, districtName, miles, travelMs, ticket, enterCity, travelBlock, travel, tripMs, enRoute, deliverBlock, deliver, TAX_YEAR, propertyTax, WATER_DAY, waterPerDay, placePrice, buyBlock, buyListing, buyPlaceBlock, buyPlace, LAWYERS, lawyerBlock, hireLawyer, lawyerClock, packPlace, withPlace, allPlaces, placeCount, placeName, goBlock, goPlace, settleEvictions, PLACE_JOBS, awake, morning, textIn, HOURS, FILLERS, PRESS, PILL_LOOK, addStock, pressPlan, riskWord, pressBlock, startPress, recipeBatch, proven, sickness, fillerName, pro, sexFor, cancelTask, shiftPaySoFar, STASH_L, stashL, stashCap, stashUsed, stashRoom, canStash, stashPut, stashTake, stashFit, SEEDS, MARKET, plugHas, unlockAt, unlockClock, grade, goods, streetMult, plugMkt, plugMaxFor, marketEvent, marketClock, plugClock, PLUG_REL, plugTrust, plugMood, plugMult, plugUnit, canFront, frontMax, takeFront, payPlug, nextText, awaySummary, upcoming, shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, bust, BUST, CASE, caseClock, caseLevel, lieLow, copChance, cutOff, clientName, refreshListings, cityListings, moveBlock, moveTo, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, districtOpen, newState, buy, byGram,
+    sell, bustChance, productPrice, buyUpgrade, tick, catchUp };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);

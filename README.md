@@ -10,7 +10,7 @@ Offline-first mobile tycoon game about running a drug business. Real drug names 
 - **Locally:** `python3 -m http.server`, then open `http://localhost:8000`. Tests: `node test.js`.
 
 ## What's in the game (progress so far)
-**Current focus: weed only.** Cocaine and meth are locked for now.
+You grow weed, buy pills, tabs and powder from your plug, and later make your own in the Lab.
 
 The loop: **buy gear and supplies (shops on the map in Maps) → grow weed (Grow) → sell to clients (Messages) → buy upgrades (Upgrades app).** **Everything runs on the real clock** (there are no in-game days). You start with **$200.00, a shack with room for 2 pots, 5 g of weed to sell while your first plants grow, and no gear** (50 REP, 0 heat). Money shows cents and weights show decimals. The header shows cash, bagged weed, REP and heat, plus the ☰ menu (**Settings**, **Help**). The **Activity** log (times, icons, filters) is Activity. Every log entry is timestamped and tagged (💵 sale, 🌱 grow, 💬 client, 👷 crew, 🚨 heat, 📰 news, 🏠 base). A strip at the top of every screen shows the chore you're doing. Timers show hours, minutes and seconds (e.g. `2h 05m 30s`).
 
@@ -37,7 +37,6 @@ The game is laid out like a burner phone (`src/ui.js`: `APPS`, `phoneView`, `app
 | **Upgrades** (`shop`) | Upgrades to your place. |
 | **Activity** | The full log with filters. |
 
-Hidden for now: **Store** (cutting), only useful for cocaine/meth.
 
 ### Products
 | Product | Needs | Cook time | Base price | Unlocks at |
@@ -47,15 +46,17 @@ Hidden for now: **Store** (cutting), only useful for cocaine/meth.
 | LSD | the plug | 2–4 h delivery | ~$7 a tab (costs ~$3) | REP 55 |
 | Adderall | the plug | 2–4 h delivery | ~$8 a pill (costs ~$4) | REP 60 |
 | MDMA | the plug | 2–4 h delivery | ~$14 a pill (costs ~$6) | REP 65 |
-| Cocaine | 3 Raw Crop, 1 Precursors | 14s | $140 | **locked for now** |
-| Meth | 2 Lab Supplies, 2 Precursors | 22s | $300 | **locked for now** |
+| Meth | the plug or the Lab | 2–4 h delivery | ~$40–78 a gram by area and REP (costs ~$22) | REP 68 |
+| Cocaine | the plug or the Lab | 2–4 h delivery | ~$80–156 a gram by area and REP (costs ~$55) | REP 72 |
+
+**Sold by the gram (build 123, save v44):** cocaine and meth are `PLUG` entries with `unit: 'gram'` (`byGram(r)`): whole grams, "3 g of cocaine" (`amount`), no pill looks in the price. Clients: users 1–2 g, heavy users 3–7 g, dealers 28–56 g, wholesale 250–500 g. Meth sells best at the Docks, cocaine Uptown (`bias`). The old cook system (`RECIPES` cooking, Raw Crop / Lab Supplies / Precursors, cutting agents, Faster Gear / Bigger Batches) was removed; v43 saves drop those fields.
 
 ### The plug (pinned in Messages)
-**Supply limits and tiers (build 111, save v41):** each plug gets a monthly amount per drug (`STOCK`: Xanax 600, LSD 400, Adderall 500, MDMA 300 units, × tier × (0.6 + trust/100)); orders count against it (`plug.stock`), and it refills every 30 days (`restockAt`, `restockClock`). Seeds and fillers aren't limited. `TIERS`: Street plug → Connect (REP 70: 3× stock, 15% off, 100 min, 3,000 max a drop) → Source (REP 85: 8×, 30% off, 500 min, 8,000 max). At the next tier's REP the plug offers an intro (`plug.intro`, `tierClock`); `takeIntro(s, yes)` swaps in a new contact (orders in transit carry over; debt must be paid first); no = asked again in 7 days. No heat from any of it.
+**Supply limits and tiers (build 111, save v41):** each plug gets a monthly amount per drug (`STOCK`: Xanax 600, LSD 400, Adderall 500, MDMA 300 units, meth 400 g, cocaine 250 g, × tier × (0.6 + trust/100)); orders count against it (`plug.stock`), and it refills every 30 days (`restockAt`, `restockClock`). Seeds and fillers aren't limited. `TIERS`: Street plug → Connect (REP 70: 3× stock, 15% off, 100 min, 3,000 max a drop) → Source (REP 85: 8×, 30% off, 500 min, 8,000 max). At the next tier's REP the plug offers an intro (`plug.intro`, `tierClock`); `takeIntro(s, yes)` swaps in a new contact (orders in transit carry over; debt must be paid first); no = asked again in 7 days. No heat from any of it.
 
 A supplier you text: a named contact with their own number (names are retired like everyone else's). The thread works like texting: **What you got?** (they reply with today's price per unit) and **Any deals?** (they reply with the bulk discounts: 10% off 50+, 20% off 100+, 30% off 500+, 1,000 max a drop). To order, pick the product, type how many and tap Send; they reply with the total, or tell you you're short. You pay up front and it's dropped off 2–4 real hours later (works while the app is closed; they text when it's dropped). Plug prices drift a little over time. Your first order of a product puts it on what you're selling (you can turn it off in Chats). Pills carry a bit less cop risk than weed for Adderall (0.8×); MDMA (1.3×) and LSD (1.2×) carry more. Settings live in `PLUG` / `PACKS` in `src/game.js`. Only one plug at a time; `newPlug()` makes a fresh one (name, number, empty thread), ready for a future "your plug got burned, find a new one" feature.
 
-**What the plug sells grows with your REP, cheapest on the street first (owner's request):** Xanax and regular seeds from the start; LSD at REP 55, premium seeds at 58, Adderall at 60, MDMA at 65 (`PLUG[r].rep`, `SEEDS[r].rep`). Once reached it stays unlocked (`s.unlocked`), and the plug texts you. Locked items can't be ordered or put on your selling menu.
+**What the plug sells grows with your REP, cheapest on the street first (owner's request):** Xanax and regular seeds from the start; LSD at REP 55, premium seeds at 58, Adderall at 60, MDMA at 65, meth at 68, cocaine at 72 (`PLUG[r].rep`, `SEEDS[r].rep`). Once reached it stays unlocked (`s.unlocked`), and the plug texts you. Locked items can't be ordered or put on your selling menu.
 
 **Seeds come from the plug** (illegal, so not in any shop): regular ($8, genetics 0.8, 50 max a drop) and premium ($15, genetics 0.95). Planting uses premium first.
 
@@ -65,7 +66,6 @@ A supplier you text: a named contact with their own number (names are retired li
 
 **Relationship** (`PLUG_REL`): trust 0–100 (starts 25), shown in the chat header as Cold / New / Solid / Tight. Each paid order builds it (+2, more for big orders); texting an order you can't pay for costs 2; going quiet over 14 days slowly drifts it down to 20. Cold (under 15) means prices 15% up; above 40 prices come down, to 10% off at 100. At 50+ the plug offers to **front** you when you're short (up to trust × $20, one front at a time): take it and you owe the full price in 3 days (**Pay back** in the chat, partial payments OK). Paying on time +5. Late: a text a day, −10 then −5 a day, and after a week they cut you off (trust 0, no orders) until you pay. No heat from any of this.
 
-Cocaine and meth are kept in the code with `locked: true` in `RECIPES` (src/game.js); remove that flag to bring one back (it previously unlocked at $500 / $3,000 earned). Each cook makes 4 units (+2 per Bigger Batches level). Ingredients: Raw Crop (~$8), Lab Supplies (~$14), Precursors (~$25), with price swings of 0.6× to 1.6× every 10 minutes. Recipes are deliberately abstract.
 
 ### Grow room (weed)
 Weed is grown, not cooked, and works like a real (time-compressed) grow:
@@ -103,7 +103,7 @@ Your base sets the limits and drives progression. **Bills run on the real clock:
 | Warehouse unit | $120,000 | $4,500 | 24 (+4 per tent, 4 tents) | 4 | all (+ CO2) | yes | Drip 4, Stash 5 |
 | Rural farmhouse | $500,000 | $3,000 | 50 (+4 per tent, 6 tents) | 6 | all | yes | none |
 
-Lab space is for cooking later (cocaine/meth are locked for now). Old saves were placed in the smallest base that fits their pots and crew.
+Lab space is where the Lab goes (Grow › Lab). Old saves were placed in the smallest base that fits their pots and crew.
 
 ### Gear (shops on the map, real retail prices)
 Bulky gear **covers a set number of pots per unit**, so a bigger grow needs more units (the shop shows how many of your pots are covered; units cover pots in order). Small items are one per operation. Gear that doesn't fit your place goes into storage.
@@ -226,22 +226,11 @@ Crush pills from the plug (Adderall or Xanax) and press them again with fillers.
 ### Lab (Grow › Lab, build 112, save v42)
 Make your own drugs as an abstract system; nothing is a real process. All data lives in `LAB` (game.js):
 - **Where:** only a place with lab space (warehouse unit, farmhouse); `s.lab` is the batch at the place you're at (in `PLACE_KEYS`, so each place has its own). Lab gear (`TOOLS` cat `lab`, real kinds of lab equipment at rough real prices) only fits those places.
-- **Inputs:** invented reagents in `INGREDIENTS` with `lab:`. `'shop'` ones (Dravex Solvent, Kelmor Wash, Tirocene Catalyst, blotter sheets, capsules) are sold at **Apex Scientific Supply** on the map; `'chem'` precursors (Pyrazene-B → Xanax, Phenoryl-A → Adderall, Lumeryl-M → MDMA, Calixine-L → LSD) only from the **chem contact** (`CHEM`, `s.chem`, pinned in Messages): they reach out through your plug at REP 60 once you have lab space; paid up front, ships in 10–20 h, monthly amount per item × (0.6 + trust/100), price 15% over list when new down to 10% under at full trust. A precursor shows once its drug is unlocked.
+- **Inputs:** invented reagents in `INGREDIENTS` with `lab:`. `'shop'` ones (Dravex Solvent, Kelmor Wash, Tirocene Catalyst, blotter sheets, capsules) are sold at **Apex Scientific Supply** on the map; `'chem'` precursors (Pyrazene-B → Xanax, Phenoryl-A → Adderall, Lumeryl-M → MDMA, Calixine-L → LSD, Ferrocyl-T → meth, Andeva Base → cocaine) only from the **chem contact** (`CHEM`, `s.chem`, pinned in Messages): they reach out through your plug at REP 60 once you have lab space; paid up front, ships in 10–20 h, monthly amount per item × (0.6 + trust/100), price 15% over list when new down to 10% under at full trust. A precursor shows once its drug is unlocked.
 - **Batches:** `LAB.drugs[r]` = stages `{ name, ms, use, gear, dry }`, `yield` per reactor (1–3 reactors), `risk` per stage, `heat` per stage, `out`. You start each stage (`labNext`; its inputs go in then) and it runs on the real clock, also offline and at your other places (`labClock`); a phone alert fires when it's done. Xanax ~13 h → 3,000 doses, Adderall ~12 h → 2,000, MDMA ~19 h → 1,500 capsules, LSD ~17 h → 5,000 tabs.
 - **Risk:** a stage can fail and ruin the batch (`risk` × 0.8 with a hood, × 0.3 on drying with a vacuum oven, × skill); a batch can be toxic (18%, 6% with a hood, × skill), which carries its risk per unit into what you sell (the existing sickness system; test kits show it on pressed pills, the Lab Analyzer shows purity and toxic on the batch so you can dump it). Skill = 5% better per finished batch, up to 12 (`s.stats.labs`).
-- **Output:** `out: 'powder'` (Xanax, Adderall) goes to `s.pow[r]` `{ n, purity, taint }` (per city, in `STOCK_KEYS`) and you press it in Grow › Press with "From: Lab powder"; `out: 'prod'` (MDMA capsules, LSD blotter) goes straight to stock. Purity 0.72 base, +0.10 rotary evaporator, +0.05 oven, + skill, ±0.05.
+- **Output:** `out: 'powder'` (Xanax, Adderall) goes to `s.pow[r]` `{ n, purity, taint }` (per city, in `STOCK_KEYS`) and you press it in Grow › Press with "From: Lab powder"; `out: 'prod'` (MDMA capsules, LSD blotter, meth and cocaine in grams) goes straight to stock. Meth: 450 g a batch, heat 10, risk 0.12; cocaine: 300 g, heat 7, risk 0.07. Purity 0.72 base, +0.10 rotary evaporator, +0.05 oven, + skill, ±0.05.
 - **Adding a drug:** a `PLUG` entry (so it sells), a precursor in `INGREDIENTS` (`lab: 'chem', for: id`) plus `CHEM.stock`, and a `LAB.drugs` entry.
-
-### Cutting (hidden for now)
-**Weed can't be cut** (people don't really do that). Cutting only applies to cocaine and meth, so the Store tab is hidden while they're locked. The code is still there. Each unit of filler adds one unit of product and lowers purity (cutting 1:1 halves purity, which is still more total money).
-| Agent | Cost | Danger |
-|---|---|---|
-| Cutrite | $3 | none |
-| Fizzbase | $4 | low |
-| Powerline | $9 | very low |
-| Street Mix | $1 | high |
-
-Dangerous filler can cause a **customer death** when you sell (see heat).
 
 ### Cancelling
 Your current chore shows at the top with **Cancel** (**Leave early** for the day job): `cancelTask` returns unused soil or the seed, and a day job pays $15 for each full hour worked. Crew chores and plug orders can't be cancelled (the plug is already on the way).
@@ -260,15 +249,13 @@ A hiding spot at your place, measured in liters: shack 2 L, apartment 5 L, house
 2. **High reputation:** above 80 REP, a big name keeps heat at a floor of (REP − 80) × 3, max 60, minus 5 per Lawyer level. Heat creeps up to that floor at (REP − 80) × 0.6 per real hour and cools back down to it, never below. REP alone can't push heat past 60, so base raids need busts on top of a big name.
 3. **Deaths** from bad filler: +35 heat and −10 REP. (Can't happen right now, since weed can't be cut.)
 4. **Bank reports** (Bank): cash deposits over $10k in a day (CTR) or suspicious patterns (SAR). See Cities › Bank.
-5. **Lab stages** (build 112, owner-approved): each stage you start adds the drug's `heat` (4–7), halved by a Fume Hood.
+5. **Lab stages** (build 112, owner-approved): each stage you start adds the drug's `heat` (4–10), halved by a Fume Hood.
 
 Selling volume adds no heat. Heat cools by 3 per real hour (+2 per Lawyer level) down to the REP floor, three times as fast while **lying low** (Scanner: no deals by you or runners until you switch it off). The bribe event also cools it.
 
 ### Upgrades (Upgrades app)
 | Upgrade | Effect | Max level | First cost |
 |---|---|---|---|
-| Faster Gear | Cooking 15% faster per level (hidden while cooking is locked) | 8 | $150 |
-| Bigger Batches | +2 units per cook (hidden while cooking is locked) | 8 | $200 |
 | Hidden Stash | Adds your place's stash space again per level (cap set by the place) | 5 | $250 |
 | Drip Irrigation | Plants stay watered 50% longer | 4 | $180 |
 
@@ -290,7 +277,7 @@ Auto-saves on the device. While the game is closed, up to 7 days of real time co
 Seed strains, eras, achievements, more products and districts, sound, phone notifications, a proper balance pass. See *Next ideas* below.
 
 ## Content rule (important)
-Real drug names and crime-story events are fine. **Do not add real synthesis details** (real chemicals, quantities, steps) or real-world guidance on which substances cut which drugs or in what amounts. Recipes use generic inputs (Raw Crop, Lab Supplies, Precursors). Cutting-agent numbers are arbitrary game balance.
+Real drug names and crime-story events are fine. **Do not add real synthesis details** (real chemicals, quantities, steps) or real-world guidance on which substances cut which drugs or in what amounts. Lab recipes use invented reagents and generic stage names (Prep, React, Wash, Dry, Crystallize); none stands for a real chemical or step. There is no cutting of powders.
 
 ## Files
 - `src/game.js`: all game logic and balance constants, no DOM (testable in Node).
@@ -327,7 +314,7 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 - The game was renamed from "Back Room" to Burner in build 31. Internal ids keep the old name on purpose: the app id `com.backroom.game` and signing key (so the new APK installs over the old one) and the save key `backroom-save` (so saves carry over).
 
 ## Status / where we left off
-- Current build: **122** (see `NOTES` in `src/version.js` for per-build changes).
+- Current build: **123** (see `NOTES` in `src/version.js` for per-build changes).
 - Tests pass (`node test.js`). Every feature is checked in headless Chromium at Nothing Phone 2 size (412×915) with touch: every app, grow room, clients, the ☰ menu and the update flow, no console errors.
 - The owner has the APK installed. It loads the GitHub Pages site and updates itself (menu / auto-update), so the APK only needs reinstalling for `android/` changes.
 - Not yet played start to finish in real time: the real-clock timings (7-day grow, clients every few days, monthly bills) need real playtesting.

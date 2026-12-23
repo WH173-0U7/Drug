@@ -7,30 +7,16 @@ const assert = require('assert');
 { const st = G.newState(); assert.strictEqual(st.prod.weed, 5); assert.strictEqual(st.cash, 200); assert(G.addClient(st, 'docks'), 'starter stash brings a first client'); }
 // the rest of the tests start from an empty stash
 const realNewState = G.newState; G.newState = () => { const x = realNewState(); x.prod.weed = 0; return x; };
-const s = G.newState(); s.stats.earned = 1e6; s.cash = 1000;
-assert(!G.brew(s, 'weed'), 'weed is grown, not cooked');
-assert(!G.unlocked(s, 'cocaine') && !G.unlocked(s, 'meth'), 'other drugs locked for now');
-G.RECIPES.cocaine.locked = false; // cooking code still works for when they come back
-assert(G.buy(s, 'crop', 3) && G.buy(s, 'precursors', 1));
-assert(G.brew(s, 'cocaine'));
-G.tick(s, 15000);
-assert.strictEqual(s.prod.cocaine, 4);
-const before = s.cash;
-Math.random = () => 0.99; // no raid
-assert(G.sell(s, 'cocaine', 'docks', 4) > 0 && s.cash > before);
-G.RECIPES.cocaine.locked = true;
-assert(!G.canBrew(s, 'meth'), 'meth locked');
-const t = G.newState(); t.lastSeen = Date.now() - 3600e3; G.catchUp(t, Date.now());
-assert(/away 1h 00m/.test(t.log[0].msg), t.log[0].msg);
-// cutting: more units, lower purity, still profitable
-const c = G.newState(); c.cash = 1000; c.prod.weed = 10; c.prod.cocaine = 10; Math.random = () => 0.99;
-assert(G.buyAgent(c, 'babypowder', 20));
-assert.strictEqual(G.cut(c, 'weed', 'babypowder', 10), 0, 'weed cannot be cut');
-const base = G.productPrice(c, 'cocaine', 'docks') * 10;
-assert.strictEqual(G.cut(c, 'cocaine', 'babypowder', 10), 10);
-assert.strictEqual(c.prod.cocaine, 20);
-assert(Math.abs(c.purity.cocaine - 0.5) < 1e-9);
-assert(G.productPrice(c, 'cocaine', 'docks') * 20 > base, 'cutting is profitable');
+// cocaine and meth: plug products sold by the gram (the old cooking and cutting are gone)
+{ const s = G.newState(); s.cash = 5000;
+  assert(G.byGram('cocaine') && G.byGram('meth') && !G.byGram('mdma'));
+  assert.strictEqual(G.amount('cocaine', 3), '3 g of cocaine'); assert.strictEqual(G.amount('meth', 1), '1 g of meth');
+  assert(G.PLUG.meth.rep < G.PLUG.cocaine.rep && G.PLUG.mdma.rep < G.PLUG.meth.rep, 'meth, then cocaine, after MDMA');
+  assert(!('brew' in G) && !('cut' in G) && !('crop' in G.INGREDIENTS), 'old cooking removed');
+  s.prod.cocaine = 10; s.purity.cocaine = 1; const p = G.productPrice(s, 'cocaine', 'downtown'); assert(p > 50 && p < 150, 'about $80 a gram: ' + p);
+  Math.random = () => 0.99; const before = s.cash; assert(G.sell(s, 'cocaine', 'docks', 4) > 0 && s.cash > before && s.prod.cocaine === 6);
+  const t = G.newState(); t.lastSeen = Date.now() - 3600e3; G.catchUp(t, Date.now());
+  assert(/away 1h 00m/.test(t.log[0].msg), t.log[0].msg); }
 console.log('ok');
 // heat sources: selling alone adds none; busts, deaths and high rep add some
 const h = G.newState(); h.prod.weed = 10; Math.random = () => 0.99;
@@ -82,7 +68,7 @@ G.catchUp(o, Date.now()); assert.strictEqual(o.pots[0].state, 'growing'); assert
 // old saves migrate instead of wiping
 const old = G.newState(); old.v = 3; delete old.pots; delete old.tools; delete old.drying; delete old.clients; delete old.ing.seeds; delete old.up.drip; old.cash = 777;
 old.job = { recipe: 'meth', remaining: 100 };
-G.migrate(old); assert.strictEqual(old.v, G.VERSION); assert.strictEqual(old.cash, 777); assert.strictEqual(old.ing.seeds, 0); assert(Array.isArray(old.pots)); assert(Array.isArray(old.clients)); assert.strictEqual(old.job, null);
+G.migrate(old); assert.strictEqual(old.v, G.VERSION); assert.strictEqual(old.cash, 777); assert.strictEqual(old.ing.seeds, 0); assert(Array.isArray(old.pots)); assert(Array.isArray(old.clients)); assert(!old.job);
 console.log('ok grow');
 // busts happen only on sales: no amount of idle time or heat triggers one
 Math.random = () => 0; // every random event fires, every roll "fails"
@@ -978,4 +964,27 @@ console.log('ok flights');
   assert(p.clients.length < 25 && p.clients.some((c) => c.name === 'P24'), 'rivals take the newest, not the regulars');
   const o = G.newState(); o.v = 42; delete o.rival; delete o.service; G.migrate(o); assert(o.rival.docks === 0.5 && o.service === 0.6);
   console.log('ok turf');
+}
+{ // cocaine and meth in the lab: chem precursors unlock with the drug, batches come out as grams ready to sell
+  const realRandom = Math.random;
+  const s = G.newState(); s.cash = 1e6; s.rep = 74; s.introHidden = true; s.base = 3; s.prop = null; G.tick(s, 1000);
+  assert(s.unlocked.meth && s.unlocked.cocaine && s.chem, 'REP 74: both unlocked, chem contact reached out');
+  for (const t of ['reactor', 'mantle', 'vacfilter']) assert(G.buyTool(s, t));
+  assert(G.chemItems(s).includes('prec') && G.chemItems(s).includes('prmt'));
+  assert(G.chemOrder(s, 'prec', 2) && G.chemOrder(s, 'prmt', 3));
+  assert(G.buy(s, 'solv', 20) && G.buy(s, 'wash', 10) && G.buy(s, 'cat', 6));
+  G.tick(s, 21 * G.HOUR); assert(s.ing.prec === 2 && s.ing.prmt === 3, 'shipped');
+  for (const r of ['cocaine', 'meth']) {
+    Math.random = () => 0.99; s.task = null;
+    assert(G.startLab(s, r), r + ': ' + G.labBlock(s, r));
+    for (let i = 0; i < 8 && !s.lab.done; i++) { G.tick(s, 9 * G.HOUR); if (!s.lab.done) assert(G.labNext(s)); }
+    assert(s.lab.done, r + ' done'); const before = s.prod[r] || 0; assert(G.collectLab(s));
+    assert.strictEqual(s.prod[r] - before, G.LAB.drugs[r].yield, r + ' grams'); assert(s.purity[r] > 0.6 && s.purity[r] <= 1);
+    assert(/ g of /.test(s.log.find((l) => /Collected/.test(l.msg)).msg));
+  }
+  Math.random = realRandom;
+  const o = G.newState(); o.v = 43; o.agents = { babypowder: 3 }; o.job = { recipe: 'meth', remaining: 5 }; o.ing.crop = 2; delete o.ing.prec; delete o.plug.prices.cocaine; delete o.menu.meth; o.up.speed = 2;
+  G.migrate(o);
+  assert(o.v === G.VERSION && !o.agents && !o.job && !('crop' in o.ing) && o.ing.prec === 0 && o.plug.prices.cocaine === G.PLUG.cocaine.cost && o.menu.meth === false && !('speed' in o.up));
+  console.log('ok coke meth');
 }

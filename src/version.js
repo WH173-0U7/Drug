@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 122;
+self.BUILD = 123;
 self.NOTES = [
+  {"build": 123, "notes": ["Cocaine and meth are in the game, sold by the gram. Your plug carries meth at REP 68 and cocaine at REP 72 (about $40-78 and $80-156 a gram on the street, depending on the neighborhood and your REP). Meth sells best at the Docks, cocaine Uptown.", "You can also make both in the Lab: your chem contact ships Ferrocyl-T (meth) and Andeva Base (cocaine). A meth batch makes 450 g but is the riskiest and hottest cook; a cocaine batch makes 300 g.", "The old unused cooking and cutting code is gone; saves upgrade automatically.", "Polish: buttons in the same row are the same height, price tiles and stat boxes no longer spill past their borders, big prices on buttons are shorter ($1.67M, $9,500), and dropdowns get more room."]},
   {"build": 122, "notes": ["Fix: two different contacts could in rare cases show each other's portrait background."]},
   {"build": 121, "notes": ["Home and system polish: the Today card shows each client's, plug's and chem contact's portrait, with colored icons for plants, water, bills, heat and crew. Activity, its filter tabs and Settings now use drawn icons matching the app icons instead of emoji, and empty screens get a soft glowing badge."]},
   {"build": 120, "notes": ["Bank and Scanner, redrawn in more detail. The debit card has a security pattern, a real chip, a tap-to-pay mark and an expiry date. The Scanner looks like an actual police scanner: a status light (red and blinking when a case is building), a speaker grille, a dial with tick marks and zones, and a green LCD showing the channel and radio code. Your lawyer now has a portrait too."]},

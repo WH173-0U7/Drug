@@ -14,6 +14,9 @@
   let tab = 'phone', lastHtml = '';
   const $ = (id) => document.getElementById(id);
   const money = G.cash; // $1,234.56
+  // Money on a button: whole dollars from $1,000 ($9,500), millions short ($1.67M), so price buttons stay narrow.
+  const plural = (u) => (/(x|s|ch|sh)$/.test(u) ? u + 'es' : u + 's');
+  const bmoney = (n) => n >= 1e6 ? '$' + (Math.round(n / 1e4) / 100).toLocaleString('en-US') + 'M' : n >= 1000 ? '$' + Math.round(n).toLocaleString('en-US') : money(n);
   let wiped = false, eraseSel = false;
   const save = () => { if (wiped) return; s.lastSeen = Math.min(Date.now(), s.now || Date.now()); // how far the game has actually run, so a paused app catches up later
     try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} };
@@ -104,7 +107,6 @@
   const NEXT = { empty: 'fill', soil: 'plant', seedling: 'water', vegetative: 'water', flowering: 'water', ready: 'harvest', dead: 'clear' };
   const ICON = { press: '💊', fill: '🪴', plant: '🌱', water: '💧', harvest: '✂️', trim: '✂️', clear: '🗑️', scout: '🔎', deliver: '🚶', browse: '📱', shift: '💼', travel: '✈️' };
   const VERB = { press: 'Press', fill: 'Fill', plant: 'Plant', water: 'Water', harvest: 'Harvest', trim: 'Trim', clear: 'Clear', scout: 'Find', browse: 'Browse', shift: 'Work' };
-  const cooking = () => Object.keys(G.RECIPES).some((r) => !G.RECIPES[r].grown && G.unlocked(s, r));
   const sub = { msgs: 'chats', shop: 'dealing', menu: 'home', log: 'all', grow: 'pots', maps: 'map' }; // sub-tab per screen
   let hireSel = '', fireSel = '', cutSel = '', sellSel = '', buySel = '', delSel = 0; // open Hire options / pending 'Let go' confirm (no browser dialogs: the Android app can't show them)
   // Which crew member (index) is working on pot i, if any.
@@ -367,7 +369,7 @@
     const B = G.base(s), next = G.BASES[(s.base || 0) + 1];
     let h = fold('home:base', 'Your base', `<div class="list"><div class="pad"><b>🏠 ${B.name}</b><span class="sub">${B.desc}</span>
       <div class="stats"><div><b>${s.pots.length}/${G.maxPots(s)}</b><span>pots</span></div><div><b>${s.workers.length}</b><span>crew</span></div>
-      <div><b>${money(G.powerPerDay(s) * 30 + G.waterPerDay(s) * 30)}</b><span>power + water / mo</span></div><div><b>${money(s.owned ? G.propertyTax(s) : B.rentMonth)}</b><span>${s.owned ? 'property tax / mo' : 'rent / mo'}</span></div></div>
+      <div><b>${bmoney(G.powerPerDay(s) * 30 + G.waterPerDay(s) * 30)}</b><span>utilities/mo</span></div><div><b>${bmoney(s.owned ? G.propertyTax(s) : B.rentMonth)}</b><span>${s.owned ? 'property tax / mo' : 'rent / mo'}</span></div></div>
       <div class="rentline ${s.rent.owed ? 'late' : ''}">${s.rent.owed ? `⚠️ You owe <b>${money(s.rent.owed)}</b> in bills. Paid from the bank or cash as it comes in. ${s.rent.off ? '<b>Power and water are shut off</b> until it is.' : `${s.owned ? 'Power and water cut' : 'Evicted'} in <span data-live="evict"></span> if it isn't.`}`
         : `${(s.others || []).some((P) => P.rent.owed > 0) ? '⚠️ One of your other places owes bills (Maps).<br>' : ''}Bills are monthly (real clock). Next: <b>${money(s.owned ? G.propertyTax(s) : B.rentMonth)}</b> ${s.owned ? 'property tax' : 'rent'} + <b>${money(s.rent.power)}</b> power + <b>${money(s.rent.water || 0)}</b> water so far, due in <span data-live="rentdue"></span>`}</div></div></div>`, !!s.rent.owed || (s.others || []).some((P) => P.rent.owed > 0), `<span>${G.city(s).name.split(',')[0]} · ${B.name}${(s.others || []).length ? ` · ${s.others.length + 1} places` : ''}${s.rent.owed || (s.others || []).some((P) => P.rent.owed > 0) ? ' · ⚠️ bills owed' : ''}</span>`);
     return h;
@@ -475,7 +477,7 @@
       const bits = [`${P.pots.length}/${info.max} pots`, grow ? `${grow} growing${ready ? ` (${ready} ready)` : ''}` : '', P.drying.length ? `${P.drying.length} drying` : '', crew ? `${crew} crew` : '', P.owned ? `<b>Owned</b> · tax ${money(G.propertyTax(P))}/mo` : `rent ${money(info.rent)}/mo`].filter(Boolean).join(' · ');
       const warn = P.rent.off ? `<br><span class="warn">⚠️ Power and water shut off: owes ${money(P.rent.owed)}</span>` : P.rent.owed ? `<br><span class="warn">⚠️ owes ${money(P.rent.owed)} in bills</span>` : '';
       const bw = G.buyPlaceBlock(s, P.placeId), key = 'own' + P.placeId;
-      const buy = P.owned || bw === 'Pay what you owe first' ? '' : btn(`data-buyplace="${P.placeId}"`, buySel === key ? `Sure? ${money(G.placePrice(P))}` : `Buy ${money(G.placePrice(P))}`, !bw, buySel === key ? 'danger sm' : 'ghost sm');
+      const buy = P.owned || bw === 'Pay what you owe first' ? '' : btn(`data-buyplace="${P.placeId}"`, buySel === key ? `Sure? ${bmoney(G.placePrice(P))}` : `Buy ${bmoney(G.placePrice(P))}`, !bw, buySel === key ? 'danger sm' : 'ghost sm');
       const far = (P.city || 'columbus') !== s.cityId, tw = far ? G.travelBlock(s, P.placeId, bag()) : '';
       const go = here ? '<span class="ok">Here</span>' : far ? btn(`data-travel="${P.placeId}"`, tw && tw !== 'Need ' + money(G.ticket(s.cityId, P.city)) ? tw : `✈️ ${hm(G.travelMs(s.cityId, P.city))} · ${money(G.ticket(s.cityId, P.city))}`, !tw, 'ghost') : btn(`data-goplace="${P.placeId}"`, why || 'Go', !why, 'ghost');
       h += item(`${here ? '📍 ' : ''}${G.placeName(P)}`, (multiCity ? `${G.CITIES[P.city || 'columbus'].name} · ` : '') + bits + warn, buy ? `<div class="btns col">${go}${buy}</div>` : go).replace('<div class="main">', bldArt(P.base || 0, (P.prop && P.prop.lid) || 'p' + P.placeId) + '<div class="main">');
@@ -589,8 +591,8 @@
     list.forEach(([L, k]) => {
       const T = G.BASES[L.type], why = G.moveBlock(s, k), bw = G.buyBlock(s, k), price = L.price || T.price, key = 'L' + k;
       const extra = [T.lab ? 'lab space' : '', T.tools ? '' : 'fits all equipment'].filter(Boolean).join(' · ');
-      const rent = btn(`data-move="${k}"`, why && why !== 'Need ' + money(L.cost) ? why : `Rent ${money(L.cost)}`, !why, 'sm');
-      const buy = btn(`data-buylist="${k}"`, buySel === key ? `Sure? ${money(price)}` : `Buy ${money(price)}`, !bw, buySel === key ? 'danger sm' : 'ghost sm');
+      const rent = btn(`data-move="${k}"`, why && why !== 'Need ' + money(L.cost) ? why : `Rent ${bmoney(L.cost)}`, !why, 'sm');
+      const buy = btn(`data-buylist="${k}"`, buySel === key ? `Sure? ${bmoney(price)}` : `Buy ${bmoney(price)}`, !bw, buySel === key ? 'danger sm' : 'ghost sm');
       h += item(L.name, `${L.pots} pots · crew ${L.crew}${extra ? ' · ' + extra : ''}<br>Rent ${money(L.rentMonth)}/mo · if bought, tax ${money(price * G.TAX_YEAR / 12)}/mo`, `<div class="btns col">${rent}${buy}</div>`).replace('<div class="main">', bldArt(L.type, L.id) + '<div class="main">');
     });
     h += '</div><p class="empty">Renting pays move-in up front (the first month is included). A new place is added to the ones you have; buying swaps rent for property tax (1.5% of the price a year).</p>';
@@ -648,6 +650,10 @@
         <circle cx="32" cy="32" r="7" fill="#ffe680"/><circle cx="32" cy="32" r="3" fill="#3a1d6e"/>
         <path d="M20.5 9v46M32 9v46M43.5 9v46M9 20.5h46M9 32h46M9 43.5h46" stroke="rgba(255,255,255,.75)" stroke-width=".7" stroke-dasharray="1.2 1.2"/>
         <path d="M43.5 43.5h11.5v11.5H43.5z" fill="#1b1f2a" opacity=".85"/><path d="M43.5 43.5v11.5M43.5 43.5h11.5" stroke="#f4ead0" stroke-width=".8" stroke-dasharray="1 1.5"/></g>`),
+    cocaine: svg64(`<defs><linearGradient id="ack" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#e9cd8e"/><stop offset="1" stop-color="#b08a45"/></linearGradient></defs>${SH}
+      <g transform="rotate(-12 26 32)"><rect x="6" y="20" width="36" height="24" rx="3" fill="url(#ack)"/><path d="M6 27h36M6 37h36M15 20v24M30 20v24" stroke="rgba(120,85,30,.35)" stroke-width="1.6"/><path d="M24 26.5l1.8 3.6 4 .5-2.9 2.8.7 4-3.6-1.9-3.6 1.9.7-4-2.9-2.8 4-.5z" fill="#8a2a24" opacity=".75"/><path d="M8 22h32" stroke="rgba(255,255,255,.45)" stroke-width="1.2"/></g>
+      <path d="M32 26h20l1.5 28H30.5z" fill="rgba(220,232,245,.3)" stroke="rgba(255,255,255,.75)" stroke-width="1"/><path d="M32 29.5h20" stroke="#e04a4a" stroke-width="1.4"/><path d="M31 54l1-10q5-4 10-2t11-1l1 13z" fill="#fbfbfd"/><path d="M33 46q5-3 10-1t9-1" stroke="rgba(0,0,0,.08)" fill="none"/><g fill="#fff"><circle cx="38" cy="48" r=".7"/><circle cx="46" cy="50" r=".6"/></g>${glassHi(35, 32, 18)}`),
+    meth: svg64(`${SH}<path d="M16 14h32l1.5 40H14.5z" fill="rgba(220,232,245,.3)" stroke="rgba(255,255,255,.75)" stroke-width="1"/><path d="M16 17.5h32" stroke="#e04a4a" stroke-width="1.4"/>${[[22,46,7,-10],[31,43,8,15],[40,47,7,30],[26,38,6,40],[36,37,6,-25],[44,40,5,10],[21,51,5,60],[33,51,6,-40],[42,52,5,20]].map(([x, y, r, a]) => `<g transform="translate(${x} ${y}) rotate(${a})"><path d="M0 ${-r}L${r * 0.55} ${-r * 0.2}L${r * 0.4} ${r * 0.8}L${-r * 0.45} ${r * 0.6}L${-r * 0.6} ${-r * 0.3}Z" fill="#cfeaf5" stroke="#8fc4da" stroke-width=".6"/><path d="M0 ${-r}L${r * 0.1} ${r * 0.3}L${-r * 0.45} ${r * 0.6}" fill="rgba(255,255,255,.55)"/></g>`).join('')}${glassHi(20, 20, 30)}`),
     seeds: svg64(`<defs><radialGradient id="as1" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#c9a679"/><stop offset=".6" stop-color="#7d5a36"/><stop offset="1" stop-color="#4a3220"/></radialGradient></defs>${SH}
       ${[[22, 34, -25], [38, 30, 20], [31, 44, 80]].map(([x, y, r]) => `<g transform="translate(${x} ${y}) rotate(${r})"><ellipse rx="7" ry="10" fill="url(#as1)"/><path d="M0 -10v20" stroke="#3a2614" stroke-width=".8"/><path d="M-4 -5q2 2 0 4M3 -2q-2 2 0 4M-3 3q2 2 0 4M4 -7q-1 2 0 3" stroke="#3a2614" stroke-width=".7" fill="none" opacity=".7"/><ellipse cx="-2.5" cy="-4" rx="1.6" ry="3" fill="#fff" opacity=".45"/></g>`).join('')}`),
     pseeds: svg64(`<defs><radialGradient id="ap1" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#f3d98a"/><stop offset=".6" stop-color="#a7802f"/><stop offset="1" stop-color="#5e4416"/></radialGradient></defs>${SH}
@@ -656,7 +662,7 @@
     soil: svg64(`${SH}<path d="M14 16q18-6 36 0l3 38q-21 5-42 0z" fill="#6b4a2e"/><path d="M14 16q18-6 36 0l-1 6q-17-5-34 0z" fill="#56391f"/><path d="M20 30h24v14H20z" fill="#e9dfc7" rx="2"/><path d="M32 33c4 2 5 6 0 9-5-3-4-7 0-9z" fill="#4caf50"/><path d="M32 42v-7" stroke="#2e7d32" stroke-width="1"/><path d="M17 20q2 16 0 32" stroke="rgba(255,255,255,.12)" stroke-width="2"/>`),
   };
   // Lab powder in a zip baggie (tinted by drug).
-  const POW_COL = { xanax: '#f4f6fa', adderall: '#ffd9ae', mdma: '#efe1c8', lsd: '#efe6ff' };
+  const POW_COL = { xanax: '#f4f6fa', adderall: '#ffd9ae', mdma: '#efe1c8', lsd: '#efe6ff', meth: '#dff1f8', cocaine: '#fbfbfd' };
   function powArt(r) {
     const c = POW_COL[r] || '#f2f2f2';
     return svg64(`${SH}<path d="M14 14h36l2 40H12z" fill="rgba(220,232,245,.35)" stroke="rgba(255,255,255,.7)" stroke-width="1"/><path d="M14 14h36v4H14z" fill="rgba(255,255,255,.35)"/><path d="M14 18h36" stroke="#e04a4a" stroke-width="1.6"/>
@@ -681,17 +687,21 @@
       <path d="M16 30h32v12H16z" fill="${band}"/><path d="M32 31.5l4.5 4.5-4.5 4.5-4.5-4.5z" fill="#ffb02e" stroke="#1d2230" stroke-width=".7"/><text x="22" y="38.6" font-size="4.6" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" fill="#fff">${name}</text><text x="43" y="38.6" font-size="4.6" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" fill="#fff">${name}</text>`),
     vial: () => svg64(`${SH}<path d="M24 16h16v36a4 4 0 0 1-4 4h-8a4 4 0 0 1-4-4z" fill="rgba(220,232,245,.35)" stroke="rgba(255,255,255,.75)" stroke-width="1"/><path d="M25 34h14v18a3 3 0 0 1-3 3h-8a3 3 0 0 1-3-3z" fill="#9b7bff" opacity=".85"/>
       <path d="M23 9h18v8H23z" fill="#b9c0cc"/><path d="M23 12h18" stroke="#8a93a6" stroke-width="1"/>${tag(26, 22, 12, 8, '#f3f0ff', 'C-L')}${glassHi(27, 20, 32)}`),
+    brick: () => svg64(`${SH}<defs><linearGradient id="abr" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#7d8a6b"/><stop offset="1" stop-color="#4f5a42"/></linearGradient></defs>
+      <path d="M10 26l22-9 22 9v20l-22 9-22-9z" fill="url(#abr)"/><path d="M10 26l22 9 22-9M32 35v20" stroke="rgba(0,0,0,.3)" stroke-width="1" fill="none"/><path d="M10 26l22-9 22 9-22 9z" fill="rgba(255,255,255,.12)"/>
+      <path d="M21 21.5l22 9M21 39.5v-9" stroke="#d9c27a" stroke-width="3" opacity=".85"/>${tag(36, 38, 15, 7, '#f3e6c8', 'ANDEVA')}<path d="M14 30l14 6" stroke="rgba(255,255,255,.35)" stroke-width="1.4"/>`),
     paper: () => svg64(`${SH}${[0, 1, 2].map((i) => `<rect x="${12 + i * 2}" y="${30 - i * 7}" width="38" height="24" fill="${i === 2 ? '#fbf6e8' : '#eee5cf'}" stroke="#d8cdb0" stroke-width=".6" transform="rotate(${-8 + i * 4} 32 40)"/>`).join('')}
       <path d="M22 18v24M30 17v24M38 16v24M16 26h36M16 34h36" stroke="#d1c39d" stroke-width=".6" stroke-dasharray="1 1.4" transform="rotate(0 32 40)"/>`),
     caps: () => svg64(`${SH}<path d="M12 30h40v24H12z" fill="#e9edf3"/><path d="M12 30h40l-4-8H16z" fill="#f6f8fb"/>${tag(16, 40, 32, 9, '#7b5cff', '100 CAPS', '#fff')}${capsule(20, 22, -18, '#ff7a59', 'ac1')}${capsule(30, 26, 12, '#7b5cff', 'ac2')}`),
   };
-  const PRE = { prex: ['#2f6fd0', 'P-B'], prea: ['#d0632f', 'P-A'], prem: ['#b2368a', 'L-M'] };
+  const PRE = { prex: ['#2f6fd0', 'P-B'], prea: ['#d0632f', 'P-A'], prem: ['#b2368a', 'L-M'], prmt: ['#2e8a6a', 'F-T'] };
   function artSvg(r) {
     if (ART[r]) return ART[r];
     if (String(r).startsWith('pow:')) return powArt(r.slice(4));
     if (FILL_COL[r]) return tubArt(r);
     if (PRE[r]) return LAB_ART.tin(...PRE[r]);
     if (r === 'prel') return LAB_ART.vial();
+    if (r === 'prec') return LAB_ART.brick();
     if (LAB_ART[r]) return LAB_ART[r]();
     return '';
   }
@@ -800,7 +810,7 @@
   const LAB_GEAR = ['reactor', 'mantle', 'vacfilter', 'hood', 'rotovap', 'oven', 'analyzer', 'capper', 'blotter'];
   const LAB_SUP = ['solv', 'wash', 'cat', 'paper', 'caps', 'prex', 'prea', 'prem', 'prel'];
   // A drawn glass reactor: liquid level and color by drug, bubbling while a stage runs.
-  const LAB_COL = { xanax: '#cfd8e6', adderall: '#f2a65a', mdma: '#d9c3a0', lsd: '#b39ddb' };
+  const LAB_COL = { xanax: '#cfd8e6', adderall: '#f2a65a', mdma: '#d9c3a0', lsd: '#b39ddb', meth: '#a9dcef', cocaine: '#eef0f4' };
   function reactorSvg(L) {
     // A lab bench: steel stand with clamps, a jacketed glass vessel in a heating mantle (glows while a stage runs),
     // an overhead stirrer, a coil condenser with tubing, and a dial. Liquid fills by stage, tinted by drug.
@@ -829,7 +839,7 @@
     if (!G.labOk(s)) return '<div class="list">' + item('You need lab space', 'A lab only fits a warehouse unit or a farmhouse (Listings). Lab gear and basic supplies come from the lab supply store on the map; controlled precursors only from your chem contact.', `<div class="btns col">${btn('data-goto="realty"', 'Listings')}${btn('data-goto="maps:lab"', 'Store', true, 'ghost sm')}</div>`) + '</div>';
     let h = '';
     const L = s.lab, nm = (r) => G.PLUG[r].name, rot = s.tools.rotovap ? 0.8 : 1, xp = G.labXp(s);
-    const outWord = (r, n) => `${n.toLocaleString('en-US')} ${G.LAB.drugs[r].out === 'powder' ? 'doses of powder' : G.PLUG[r].unit + 's'}`;
+    const outWord = (r, n) => `${n.toLocaleString('en-US')} ${G.LAB.drugs[r].out === 'powder' ? 'doses of powder' : plural(G.PLUG[r].unit)}`;
     const dump = btn('data-labdump="1"', dumpSel ? 'Sure? Dump it' : 'Dump', true, dumpSel ? 'danger sm' : 'ghost sm');
     if (L) {
       const D = G.LAB.drugs[L.r];
@@ -853,7 +863,7 @@
       const rows = Object.entries(need).map(([k, q]) => { const have = s.ing[k] || 0, I = G.INGREDIENTS[k]; return `<div class="lneed ${have >= q ? 'ok' : 'short'}">${art(k)}<span>${I.name}<small>${I.lab === 'chem' ? 'chem contact' : 'lab supply store'}</small></span><b>${have}/${q}</b></div>`; }).join('');
       const total = D.stages.reduce((a, st) => a + st.ms, 0) * rot;
       const f = `<div class="pad prform"><div class="prrow"><span>Make</span><select data-q="lab:r">${drugs.map((d) => `<option value="${d}" ${d === r ? 'selected' : ''}>${nm(d)}</option>`).join('')}</select><select data-q="lab:n">${Array.from({ length: max }, (_, i) => i + 1).map((k) => `<option value="${k}" ${k === n ? 'selected' : ''}>${k} reactor${k > 1 ? 's' : ''}</option>`).join('')}</select></div>
-        <div class="sub">→ ${outWord(r, D.yield * n)}${D.out === 'powder' ? ` (press into ${G.PLUG[r].unit}s)` : ', ready to sell'} · ${D.stages.length} stages, ~${hm(total)} · each stage adds heat${s.tools.hood ? ' (halved by the hood)' : ''}</div>
+        <div class="sub">→ ${outWord(r, D.yield * n)}${D.out === 'powder' ? ` (press into ${plural(G.PLUG[r].unit)})` : ', ready to sell'} · ${D.stages.length} stages, ~${hm(total)} · each stage adds heat${s.tools.hood ? ' (halved by the hood)' : ''}</div>
         <div class="lneeds">${rows}</div>${miss.length ? `<div class="sub warnt">Missing gear: ${miss.map((g) => G.TOOLS[g].name).join(', ')}</div>` : ''}
         <div class="btns">${btn('data-labgo="1"', why || 'Start batch', !why)}</div></div>`;
       h += fold('lab:new', 'New batch', f, true, `<span>${nm(r)} · ${batchWord(xp)}</span>`);
@@ -861,7 +871,7 @@
     const pw = Object.keys(G.LAB.drugs).filter((d) => G.powN(s, d) > 0);
     if (pw.length) h += fold('lab:pow', 'Powder', '<div class="list">' + pw.map((d) => item(`${art('pow:' + d)}${nm(d)} powder <em>${Math.floor(G.powN(s, d)).toLocaleString('en-US')}</em>`, `doses · ${s.tools.analyzer ? `${Math.round(s.pow[d].purity * 100)}% pure${s.pow[d].taint ? ' · <span class="warnt">toxic</span>' : ''}` : 'untested'}`, btn('data-goto="grow:press"', 'Press', true, 'ghost sm'))).join('') + '</div>', true, `<span>${pw.map((d) => nm(d)).join(', ')}</span>`);
     const sup = LAB_SUP.filter((k) => s.ing[k] > 0 || G.INGREDIENTS[k].lab === 'shop' || G.chemHas(s, k));
-    h += fold('lab:sup', 'Supplies', '<div class="list">' + sup.map((k) => { const I = G.INGREDIENTS[k]; return item(`${art(k)}${I.name} <em>${s.ing[k] || 0}</em>`, `${I.unit}s · ${I.lab === 'chem' ? `controlled, for ${nm(I.for)}` : 'lab supply store'}`, I.lab === 'chem' ? (s.chem ? btn('data-goto="msgs:@chem"', 'Text', true, 'ghost sm') : '') : btn('data-goto="maps:lab"', 'Store', true, 'ghost sm')); }).join('')
+    h += fold('lab:sup', 'Supplies', '<div class="list">' + sup.map((k) => { const I = G.INGREDIENTS[k]; return item(`${art(k)}${I.name} <em>${s.ing[k] || 0}</em>`, `${plural(I.unit)} · ${I.lab === 'chem' ? `controlled, for ${nm(I.for)}` : 'lab supply store'}`, I.lab === 'chem' ? (s.chem ? btn('data-goto="msgs:@chem"', 'Text', true, 'ghost sm') : '') : btn('data-goto="maps:lab"', 'Store', true, 'ghost sm')); }).join('')
       + (s.chem ? '' : item('Precursors', `Controlled: only from a chem contact, who reaches out once you have lab space and REP ${G.CHEM.rep}.`, '', 'locked')) + '</div>', false, `<span>${sup.filter((k) => s.ing[k] > 0).length} kinds on hand</span>`);
     h += fold('lab:gear', 'Gear', '<div class="list">' + LAB_GEAR.map((t) => item(`${G.TOOLS[t].name}${t === 'reactor' && s.tools.reactor ? ` <em>${s.tools.reactor}/${G.LAB.maxReactors}</em>` : ''}`, G.TOOLS[t].desc, s.tools[t] && t !== 'reactor' ? '<span class="ok">✓</span>' : btn('data-goto="maps:lab"', 'Store', true, 'ghost sm'))).join('') + '</div>', false, `<span>${LAB_GEAR.filter((t) => s.tools[t]).length}/${LAB_GEAR.length}</span>`);
     return h;
@@ -955,7 +965,7 @@
       const V = G.VEHICLES[car.model], here = car.city === s.cityId, key = 'car' + car.id;
       const state = car.owed > 0 ? `<span class="warn">Off the road: owes ${money(car.owed)}</span>` : car.shop > 0 ? `<span class="warn">In the shop · ${hm(car.shop)}</span>` : '';
       const who = here ? `<select class="pick" data-cardrv="${car.id}"><option value="">Parked</option><option value="me" ${car.driver === 'me' ? 'selected' : ''}>You drive</option>${runners.map((w) => `<option value="${w.name}" ${car.driver === w.name ? 'selected' : ''}>${w.name} drives</option>`).join('')}</select>` : `<span class="dim">In ${G.CITIES[car.city].name}</span>`;
-      const sell = here ? btn(`data-sellcar="${car.id}"`, sellSel === key ? `Sure? ${money(G.carResale(car))}` : `Sell ${money(G.carResale(car))}`, true, sellSel === key ? 'danger sm' : 'ghost sm') : '';
+      const sell = here ? btn(`data-sellcar="${car.id}"`, sellSel === key ? `Sure? ${bmoney(G.carResale(car))}` : `Sell ${bmoney(G.carResale(car))}`, true, sellSel === key ? 'danger sm' : 'ghost sm') : '';
       b += withArt(item(`${V.name}`, `${G.carMonth(V) ? `${money(G.carMonth(V))}/mo insurance, registration & upkeep` : 'no monthly costs'}${V.mpg ? ` · ${V.mpg} mpg` : ''} · ${Math.round((V.miles + (car.driven || 0))).toLocaleString()} mi${state ? '<br>' + state : ''}`, `<div class="btns col">${who}${sell}</div>`), car.model);
     }
     if (which === 'owned' && !cars.length) return hero('🚶', 'On foot for now', `Trips take ${mins(G.FOOT.mult)} min there and back. A ride cuts that (gas each trip, plus insurance and upkeep), and a runner you hand it to gets faster too.`, btn('data-goto="maps:cars"', '🚘 Car dealer'));
@@ -964,7 +974,7 @@
     for (const id in G.VEHICLES) {
       const V = G.VEHICLES[id], why = G.buyCarBlock(s, id), key = 'buycar' + id;
       b += withArt(item(`${V.name}`, `${money(V.price)} · trips ${mins(V.mult)} min · ${G.carMonth(V) ? `${money(G.carMonth(V))}/mo (insurance ${money(V.ins)}, registration ${money(V.reg)}, upkeep ${money(V.maint)})` : `upkeep ${money(V.maint)}/mo`}${V.mpg ? ` · ${V.mpg} mpg, ~${money(G.gasCost(V, G.tripMiles({ d: 'downtown' })))} gas a Downtown trip` : ''}<br>${V.desc}`,
-        btn(`data-buycar="${id}"`, buySel === key ? `Sure? ${money(V.price)}` : why || `Buy ${money(V.price)}`, !why, buySel === key ? 'danger sm' : 'ghost sm')), id);
+        btn(`data-buycar="${id}"`, buySel === key ? `Sure? ${bmoney(V.price)}` : why || `Buy ${bmoney(V.price)}`, !why, buySel === key ? 'danger sm' : 'ghost sm')), id);
     }
     return b + '</div>';
   }
@@ -972,7 +982,7 @@
   const SHOP = {
     garden: [['Essentials', ['pot', 'soil', 'seedsnote', 'can', 'timer']], ['Lights & climate', ['light', 'fan', 'tent', 'ac', 'co2']], ['Plant care', ['hygro', 'ph', 'nutes']],
       ['Cutting', ['scissors', 'trimmer']], ['Drying & curing', ['rack', 'dehum', 'jars', 'sealer']], ['Odor control', ['filter']]],
-    med: [['Pressing', ['press', 'mixer', 'stamps', 'dyes', 'testkit']], ['Fillers', ['bulk', 'binder', 'coat', 'fillnote']], ['Lab supplies', ['crop', 'supplies', 'precursors']]],
+    med: [['Pressing', ['press', 'mixer', 'stamps', 'dyes', 'testkit']], ['Fillers', ['bulk', 'binder', 'coat', 'fillnote']]],
     corner: [['Selling', ['scale', 'bags']]],
     pawn: [['Electronics', ['laptop']]],
     lab: [['Lab gear', ['reactor', 'mantle', 'vacfilter', 'hood', 'rotovap', 'oven', 'analyzer']], ['Finishing', ['capper', 'blotter', 'paper', 'caps']], ['Reagents', ['solv', 'wash', 'cat', 'chemnote']]],
@@ -1031,7 +1041,6 @@
       h += '</div>';
       if (s.pots.some((p) => p.state === 'growing')) h += '<p class="legend">Ring: growth · 💧 water · ❤️ health</p>';
       if (s.drying.length) h += `<p class="legend">${s.drying.length} batch${s.drying.length === 1 ? '' : 'es'} drying: see Drying.</p>`;
-      if (cooking()) h += cookSection();
       return h;
     },
     shop: () => views.upgrades(),
@@ -1047,7 +1056,7 @@
         const T = G.TOOLS[id], n = +s.tools[id] || 0, max = G.toolMax(s, id);
         if (!G.toolFits(s, id)) return item(T.name, `${money(T.cost)} · ${T.desc}${n ? `<br>${n} in storage` : ''}`, `<span class="dim">Needs ${baseFor(id).name.toLowerCase()}</span>`, 'locked');
         // Sell back used (half price), two taps.
-        const sellB = n ? btn(`data-sellgear="${id}"`, sellSel === id ? 'Sure?' : `Sell ${money(T.cost / 2)}`, true, sellSel === id ? 'danger sm' : 'ghost sm') : '';
+        const sellB = n ? btn(`data-sellgear="${id}"`, sellSel === id ? 'Sure?' : `Sell ${bmoney(T.cost / 2)}`, true, sellSel === id ? 'danger sm' : 'ghost sm') : '';
         if (!T.covers && id !== 'tent') return item(T.name, `${money(T.cost)} · ${T.desc}`, n ? `<div class="btns col"><span class="ok">Owned ✓</span>${sellB}</div>` : btn(`data-tool="${id}"`, 'Buy', s.cash >= T.cost));
         const cov = T.covers ? `<br>Each covers ${T.covers} pots${T.power ? ` · power ${money(T.power)}/day while running` : ''} · ${Math.min(s.pots.length, n * T.covers)}/${s.pots.length} of your pots covered` : `<br>${n}/${max} tents fit here`;
         return item(`${T.name} <em>${n}${T.covers ? '' : '/' + max}</em>`, `${money(T.cost)} each · ${T.desc}${cov}`, `<div class="btns col">${n >= max ? '<span class="ok">Enough ✓</span>' : btn(`data-tool="${id}"`, '+1', s.cash >= T.cost)}${sellB}</div>`);
@@ -1060,7 +1069,7 @@
       const row = (id) => {
         if (id === 'pot') {
           const full = s.pots.length >= G.maxPots(s);
-          const potSell = G.canSellPot(s) ? btn('data-sellgear="pot"', sellSel === 'pot' ? 'Sure?' : `Sell ${money(G.GROW.potCost / 2)}`, true, sellSel === 'pot' ? 'danger sm' : 'ghost sm') : '';
+          const potSell = G.canSellPot(s) ? btn('data-sellgear="pot"', sellSel === 'pot' ? 'Sure?' : `Sell ${bmoney(G.GROW.potCost / 2)}`, true, sellSel === 'pot' ? 'danger sm' : 'ghost sm') : '';
           return item(`Pot <em>${s.pots.length}/${G.maxPots(s)}</em>`, `${money(G.GROW.potCost)} · 5-gallon fabric pot`, `<div class="btns col">${full ? '<span class="ok">Full</span>' : btn('data-pot="1"', '+1', s.cash >= G.GROW.potCost)}${potSell}</div>`);
         }
         if (id === 'seedsnote') return item('Seeds', "Illegal, so not sold here: your plug has them", btn('data-goto="msgs:@plug"', 'Text plug', true, 'ghost'));
@@ -1070,7 +1079,7 @@
         return tool(id);
       };
       const later = [];
-      groups.flatMap((g) => SHOP[g]).filter(([name]) => name !== 'Lab supplies' || cooking()).forEach(([name, ids], n) => {
+      groups.flatMap((g) => SHOP[g]).forEach(([name, ids], n) => {
         const fit = ids.filter((id) => !(id in G.TOOLS) || G.toolFits(s, id));
         later.push(...ids.filter((id) => !fit.includes(id)));
         const gear = fit.filter((id) => id in G.TOOLS), owned = gear.filter((id) => +s.tools[id] > 0).length;
@@ -1190,19 +1199,16 @@
   }
   // Upgrades: one card each with level pips (filled = owned, hollow = this place allows, dim = needs a bigger place)
   // and what the next level changes, now → next.
-  const UPIC = { stash: '🗄️', drip: '💧', speed: '⚡', batch: '🧪' };
+  const UPIC = { stash: '🗄️', drip: '💧' };
   views.upgrades = function () {
     let h = '';
     for (const id in G.UPGRADES) {
-      if (G.UPGRADES[id].cook && !cooking()) continue;
       const u = G.UPGRADES[id], l = s.up[id] || 0, cap = G.upgradeCap(s, id), c = u.cost(l);
       const pips = Array.from({ length: u.max }, (_, k) => `<i class="${k < l ? 'on' : k < cap ? '' : 'lock'}"></i>`).join('');
       let now = '', next = '';
       if (id === 'stash') { const per = G.stashCap(s) / (1 + l); now = `${Math.round(G.stashCap(s) * 10) / 10} L`; next = `${Math.round(per * (2 + l) * 10) / 10} L`; }
       else if (id === 'drip') { const w = G.GROW.waterMs / G.HOUR; now = `${Math.round(w * Math.pow(1.5, l))} h`; next = `${Math.round(w * Math.pow(1.5, l + 1))} h`; }
-      else if (id === 'speed') { now = `${Math.round(100 * Math.pow(0.85, l))}%`; next = `${Math.round(100 * Math.pow(0.85, l + 1))}%`; }
-      else if (id === 'batch') { now = `+${2 * l}`; next = `+${2 * (l + 1)}`; }
-      const what = { stash: 'Hidden space', drip: 'Water lasts', speed: 'Cook time', batch: 'Extra units' }[id] || '';
+      const what = { stash: 'Hidden space', drip: 'Water lasts' }[id] || '';
       const right = l >= u.max ? '<span class="maxed">Max</span>' : l >= cap ? '<span class="dim sm">Needs a bigger place</span>' : btn(`data-up="${id}"`, `Upgrade · ${money(c)}`, s.cash >= c, 'sm');
       h += `<div class="upcard"><div class="uphead"><span class="upic">${UPIC[id] || '🛠️'}</span><div class="main"><b>${u.name}</b><span class="sub">${u.desc}</span></div></div>
         <div class="uprow"><div class="pips">${pips}<span>${l}/${u.max}</span></div>${l < u.max ? `<div class="nn"><span>${what}</span><b>${now}</b><em>→</em><b class="ok">${next}</b></div>` : `<div class="nn"><span>${what}</span><b class="ok">${now}</b></div>`}</div>
@@ -1221,18 +1227,6 @@
     const b = `<div class="list">${cur ? item(L[cur].name, `${L[cur].desc} ${money(L[cur].month)}/mo · next bill in <span data-live="lawyerdue"></span>`, '').replace('<div class="main">', `<span class="av face lawyer">${faceSvg(L[cur].name + ' Esq', 'lawyer')}</span><div class="main">`) : ''}
       <div class="pad"><span class="sub">Each tier cools heat 2/h faster and lowers a big name's heat floor by 5. Billed every 30 days from the bank, then cash; first month paid when you hire. Can't pay and they drop you.</span><div class="qtyrow offer"><select data-q="lawyer">${opts}</select>${btn('data-lawyer="1"', why && !/^Need/.test(why) ? why : t ? `${go} ${money(L[t].month)}` : go, !why, t ? '' : 'ghost')}</div></div></div>`;
     return fold('home:lawyer', 'Lawyer', b, true, `<span>${cur ? `${L[cur].name} · ${money(L[cur].month)}/mo` : 'None'}</span>`);
-  }
-
-  // Cocaine/meth cooking (only shown once unlocked again).
-  function cookSection() {
-    let h = label('Cook') + '<div class="list">';
-    if (s.job) h += item(`Cooking ${G.RECIPES[s.job.recipe].name}`, '<div class="bar thin"><i data-live="jobbar"></i></div>', '<span class="time" data-live="jobtime"></span>');
-    for (const id in G.RECIPES) {
-      const r = G.RECIPES[id];
-      if (r.grown || !G.unlocked(s, id)) continue;
-      h += item(`${r.name} <em>x${s.prod[id]}</em>`, Object.entries(r.needs).map(([k, v]) => `${v} ${G.INGREDIENTS[k].name}`).join(', '), btn(`data-brew="${id}"`, 'Cook', G.canBrew(s, id)));
-    }
-    return h + '</div>';
   }
 
   // Menu sections.
@@ -1338,9 +1332,7 @@
   function updateLive() {
     document.querySelectorAll('[data-live]').forEach((el) => {
       const [k, i] = el.dataset.live.split(':'), p = s.pots[+i];
-      if (k === 'jobtime' && s.job) el.textContent = secs(s.job.remaining) + ' left';
-      else if (k === 'jobbar' && s.job) el.style.width = pct(1 - s.job.remaining / G.jobTime(s, s.job.recipe));
-      else if (k === 'tasktime' && s.task) el.textContent = secs(s.task.remaining);
+      if (k === 'tasktime' && s.task) el.textContent = secs(s.task.remaining);
       else if (k === 'lab' && s.lab) el.textContent = secs(s.lab.remaining);
       else if (k === 'labbar' && s.lab && s.lab.total) el.style.width = pct(1 - s.lab.remaining / s.lab.total);
       else if (k === 'gring' && p) el.style.setProperty('--g', Math.round(Math.min(1, p.growth) * 360) + 'deg');
@@ -1701,16 +1693,14 @@
       if (buySel === k) { if (pl != null) G.buyPlace(s, +pl); else G.buyListing(s, +bp.dataset.buylist); buySel = ''; } else buySel = k; render(); save(); return; }
     const gp = e.target.closest('[data-goplace]'); if (gp) { G.goPlace(s, +gp.dataset.goplace); render(); save(); return; }
     const mv = e.target.closest('[data-move]'); if (mv) { G.moveTo(s, +mv.dataset.move); render(); save(); return; }
-    const t = e.target.closest('[data-tab],[data-brew],[data-buy],[data-sell],[data-up],[data-abuy],[data-cut],[data-pot],[data-tool],[data-task],[data-client],[data-run]');
+    const t = e.target.closest('[data-tab],[data-buy],[data-sell],[data-up],[data-pot],[data-tool],[data-task],[data-client],[data-run]');
     if (!t) return;
     if (t.dataset.tab) setTab(t.dataset.tab);
-    else if (t.dataset.brew) G.brew(s, t.dataset.brew);
     else if (t.dataset.buy) { const [i, q] = t.dataset.buy.split(':'); G.buy(s, i, +q); }
     else if (t.dataset.sell) {
       const [r, d, q] = t.dataset.sell.split(':');
       G.sell(s, r, d, q === 'all' ? s.prod[r] : +q);
-    } else if (t.dataset.abuy) { const [i, q] = t.dataset.abuy.split(':'); G.buyAgent(s, i, +q); }
-    else if (t.dataset.cut) { const [r, a] = t.dataset.cut.split(':'); G.cut(s, r, a, Math.min(s.prod[r], s.agents[a])); }
+    }
     else if (t.dataset.up) G.buyUpgrade(s, t.dataset.up);
     else if (t.dataset.pot) G.buyPot(s);
     else if (t.dataset.tool) G.buyTool(s, t.dataset.tool);
@@ -1833,7 +1823,7 @@
       play: ['game', '#2fbf71', 'Gameplay', `Confirm before buying: ${confirmOn() ? 'on' : 'off'}`, () => confirmRow],
       phone: ['phone', '#ff7a59', 'Phone', 'Vibration and notifications', () => page(phoneHtml())],
       updates: ['update', '#4da3ff', 'Updates', status + (upd.state === 'ready' ? ' •' : ''), () => `<div class="list"><div class="pad"><b>Build ${self.BUILD}</b><span class="sub">${status}</span>
-        <div class="btns" style="margin-top:10px">${upd.state === 'ready' ? btn('data-menu="update"', 'Update now') : ''}${btn('data-menu="check"', 'Check', true, upd.state === 'ready' ? 'ghost' : '')}</div>
+        <div class="btns" style="margin:10px 0 12px">${upd.state === 'ready' ? btn('data-menu="update"', 'Update now') : ''}${btn('data-menu="check"', 'Check', true, upd.state === 'ready' ? 'ghost' : '')}</div>
         <label class="toggle sw"><input type="checkbox" data-menu="auto" ${autoOn() ? 'checked' : ''}><span>Update automatically<small>When you open the app</small></span></label></div></div>${upd.state === 'ready' ? label('Coming next') + `<div class="list"><div class="pad">${notesHtml(upd.notes, self.BUILD, upd.live) || 'No notes.'}</div></div>` : ''}`],
       new: ['star', '#ffb84d', "What's new", `Build ${self.BUILD}`, () => `<div class="list"><div class="pad">${notesHtml(self.NOTES || [], 0, self.BUILD)}</div></div>`],
       help: ['help', '#5fa8ff', 'Help', 'How the game works', () => helpHtml()],
