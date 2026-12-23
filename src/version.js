@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 114;
+self.BUILD = 115;
 self.NOTES = [
+  {"build": 115, "notes": ["New, more detailed art for every product and supply: weed buds, Xanax bars, Adderall tablets, MDMA pills and capsules, LSD blotter, lab powder, seeds, fillers and every lab supply. It shows in Stash, your plug's and chem contact's menus, the Lab, the press and the shops."]},
   {"build": 114, "notes": ["Your chem contact's texts now pop up at the top like everyone else's and show on the home screen, and Read all clears them too."]},
   {"build": 113, "notes": ["No more client cap. Each neighborhood has only so many buyers, rival dealers want them too, and your service decides your share: answer fast and deliver to grow it, leave people hanging and rivals take them. Higher REP grows it too.", "See it in Messages › Contacts › Your market: your service, and for each neighborhood your clients, your room and how strong the rivals are."]},
   {"build": 112, "notes": ["The lab: with a warehouse unit or farmhouse you can make your own Xanax, Adderall, MDMA and LSD (Grow › Lab). Buy lab gear and basic reagents at Apex Scientific Supply on the map.", "A chem contact reaches out at REP 60 once you have lab space: the only source of precursors, with a monthly limit like your plug.", "Batches run in stages you start yourself. Stages can fail, batches can come out toxic, and cooking adds heat (a fume hood halves it). Xanax and Adderall come out as powder you press into pills (Press › From: Lab powder)."]},

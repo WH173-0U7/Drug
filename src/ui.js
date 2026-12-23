@@ -192,7 +192,7 @@
     if (!goodsList.includes(qin.plugr)) qin.plugr = goodsList[0];
     const have = (r) => (G.SEEDS[r] ? s.ing[r] : s.prod[r]) || 0, nm = (r) => (G.PLUG[r] || G.SEEDS[r]).name, tr = Math.round(G.plugTrust(s));
     const unitOf = (r) => (G.PLUG[r] ? G.PLUG[r].unit : G.SEEDS[r] && G.SEEDS[r].filler ? 'unit' : 'seed');
-    const menu = goodsList.map((r) => { const m = (s.market || {})[r]; return `<button class="pm ${qin.plugr === r ? 'on' : ''}" data-plugpick="${r}"><b>${nm(r)}</b><span>${money(G.plugCost(s, r, 1))}<small>/${unitOf(r)}</small>${m ? ` <em class="mk ${m.kind}">${m.kind === 'drought' ? '↑' : '↓'}</em>` : ''}</span><small>${G.STOCK[r] ? (G.stockLeft(s, r) > 0 ? `${G.stockLeft(s, r)} left this month` : '<b class="out">out till refill</b>') : `you have ${have(r)}`}</small></button>`; }).join('');
+    const menu = goodsList.map((r) => { const m = (s.market || {})[r]; return `<button class="pm ${qin.plugr === r ? 'on' : ''}" data-plugpick="${r}"><b>${art(r)}${nm(r)}</b><span>${money(G.plugCost(s, r, 1))}<small>/${unitOf(r)}</small>${m ? ` <em class="mk ${m.kind}">${m.kind === 'drought' ? '↑' : '↓'}</em>` : ''}</span><small>${G.STOCK[r] ? (G.stockLeft(s, r) > 0 ? `${G.stockLeft(s, r)} left this month` : '<b class="out">out till refill</b>') : `you have ${have(r)}`}</small></button>`; }).join('');
     const locked = Object.keys(G.PLUG).filter((r) => !G.plugHas(s, r)).map((r) => `${G.PLUG[r].name} at REP ${G.PLUG[r].rep}`);
     const card = `<div class="plugcard"><div class="pctier"><b>${G.supTier(s).name}</b><span>${G.supTier(s).min > 1 ? `${G.supTier(s).min}+ per order · ` : ''}refills in ${Math.max(1, Math.ceil((P.restockAt - s.now) / (24 * G.HOUR)))} days</span></div><div class="pcrow"><div class="pctrust"><span>Trust</span><div class="tbar"><i style="width:${tr}%"></i></div><b>${tr}</b></div><span class="mood m-${G.plugMood(s).toLowerCase()}">${G.plugMood(s)}</span></div>
       <div class="pmenu">${menu}</div>${locked.length ? `<span class="sub pclock">🔒 ${locked.join(' · ')}</span>` : ''}</div>`;
@@ -455,15 +455,98 @@
   const street = (r) => { const ds = Object.keys(G.DISTRICTS).filter((d) => G.districtOpen(s, d)); return ds.reduce((a, d) => a + G.productPrice(s, r, d), 0) / ds.length; };
   const sellBtn = (r) => `<button class="chip ${G.selling(s, r) ? 'on' : ''}" data-selling="${r}">${G.selling(s, r) ? '✓ Selling' : 'Not selling'}</button>`;
   // Small drawn product art (no image files).
+  // Product and supply art: drawn SVGs (64×64) with shading, highlights and texture. art(key) wraps one.
+  // Keys: products (weed, xanax, adderall, mdma, lsd), seeds/pseeds, lab powder ('pow:xanax'), fillers, soil,
+  // lab reagents (made-up names, generic containers: jug, wash bottle, jar, tin, vial) and finishing supplies.
+  const SH = '<ellipse cx="32" cy="57" rx="19" ry="3.2" fill="rgba(0,0,0,.28)"/>'; // ground shadow
+  const svg64 = (body) => `<svg viewBox="0 0 64 64" aria-hidden="true">${body}</svg>`;
+  // A round tablet seen at an angle: rim, face with light, score line, imprint.
+  function tablet(cx, cy, r, face, rim, mark, id, score = true) {
+    const ry = r * 0.62;
+    return `<defs><radialGradient id="${id}" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".35" stop-color="${face}"/><stop offset="1" stop-color="${rim}"/></radialGradient></defs>
+      <ellipse cx="${cx}" cy="${cy + 3}" rx="${r}" ry="${ry}" fill="${rim}"/><rect x="${cx - r}" y="${cy}" width="${2 * r}" height="3" fill="${rim}"/>
+      <ellipse cx="${cx}" cy="${cy}" rx="${r}" ry="${ry}" fill="url(#${id})"/><ellipse cx="${cx}" cy="${cy}" rx="${r - 1}" ry="${ry - 0.8}" fill="none" stroke="rgba(255,255,255,.35)" stroke-width=".7"/>
+      ${score ? `<path d="M${cx - r + 3} ${cy}h${2 * r - 6}" stroke="rgba(0,0,0,.25)" stroke-width="1"/><path d="M${cx - r + 3} ${cy + 0.9}h${2 * r - 6}" stroke="rgba(255,255,255,.3)" stroke-width=".6"/>` : ''}
+      ${mark ? `<text x="${cx}" y="${cy - 2}" font-size="${r * 0.42}" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" fill="rgba(0,0,0,.28)">${mark}</text>` : ''}`;
+  }
+  // A capsule: two halves, one clear with powder showing.
+  const capsule = (x, y, rot, a, id) => `<g transform="translate(${x} ${y}) rotate(${rot})"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".7"/><stop offset=".4" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".18"/></linearGradient></defs>
+    <path d="M0 -6h10v12H0a6 6 0 0 1 0-12z" fill="${a}"/><path d="M10 -6h8a6 6 0 0 1 0 12h-8z" fill="rgba(235,240,248,.55)" stroke="rgba(255,255,255,.6)" stroke-width=".6"/><path d="M11 -3.5h7a3.5 3.5 0 0 1 0 7h-7z" fill="#f3ead8"/>
+    <rect x="-6" y="-6" width="30" height="12" rx="6" fill="url(#${id})"/><path d="M10 -6v12" stroke="rgba(0,0,0,.2)" stroke-width=".8"/></g>`;
+  // A container label band.
+  const tag = (x, y, w, h, bg, txt, fg = '#1d2230') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1.5" fill="${bg}"/><text x="${x + w / 2}" y="${y + h / 2 + 2}" font-size="${Math.min(5.5, h * 0.55, (w - 2) / (String(txt).length * 0.68)).toFixed(2)}" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" fill="${fg}">${txt}</text>`;
+  const glassHi = (x, y, h) => `<path d="M${x} ${y}v${h}" stroke="rgba(255,255,255,.55)" stroke-width="2" stroke-linecap="round"/>`;
   const ART = {
-    weed: '<svg viewBox="0 0 40 40"><path d="M20 4c3 6 3 12 0 18-3-6-3-12 0-18z" fill="#4caf50"/><path d="M20 22c6-6 12-7 16-6-3 5-9 8-16 6zM20 22c-6-6-12-7-16-6 3 5 9 8 16 6z" fill="#43a047"/><path d="M20 22c4-2 9-1 12 2-4 2-9 1-12-2zM20 22c-4-2-9-1-12 2 4 2 9 1 12-2z" fill="#66bb6a"/><path d="M20 22v13" stroke="#2e7d32" stroke-width="2"/></svg>',
-    adderall: '<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="12" fill="#ff9a3c"/><circle cx="20" cy="20" r="12" fill="none" stroke="#c96a16" stroke-width="2"/><path d="M12 20h16" stroke="#c96a16" stroke-width="1.6"/><text x="20" y="17" font-size="6" text-anchor="middle" fill="#7a3d06" font-family="sans-serif" font-weight="700">dp</text></svg>',
-    xanax: '<svg viewBox="0 0 40 40"><rect x="5" y="15" width="30" height="10" rx="4" fill="#eef1f6" stroke="#b9c0cc" stroke-width="1.4"/><path d="M12.5 15v10M20 15v10M27.5 15v10" stroke="#b9c0cc" stroke-width="1.2"/></svg>',
-    mdma: '<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="12" fill="#ff7ac8"/><circle cx="20" cy="20" r="12" fill="none" stroke="#c4448d" stroke-width="2"/><path d="M14 22c2-6 10-6 12 0" stroke="#c4448d" stroke-width="2" fill="none"/><circle cx="16" cy="17" r="1.4" fill="#c4448d"/><circle cx="24" cy="17" r="1.4" fill="#c4448d"/></svg>',
-    lsd: '<svg viewBox="0 0 40 40"><rect x="7" y="7" width="26" height="26" rx="2" fill="#f4e7c6"/><path d="M7 15.7h26M7 24.3h26M15.7 7v26M24.3 7v26" stroke="#c9b48a" stroke-width="1" stroke-dasharray="1.5 1.5"/><circle cx="20" cy="20" r="6" fill="#ffcf4a"/><circle cx="20" cy="20" r="2.4" fill="#ff6b6b"/></svg>',
-    seeds: '<svg viewBox="0 0 40 40"><ellipse cx="15" cy="20" rx="5" ry="7.5" fill="#8a6a45" transform="rotate(-20 15 20)"/><ellipse cx="26" cy="22" rx="5" ry="7.5" fill="#6f5233" transform="rotate(25 26 22)"/><path d="M15 13v14M26 15v14" stroke="#4d3920" stroke-width="1" transform="rotate(-20 15 20)"/></svg>',
+    weed: svg64(`<defs><radialGradient id="aw1" cx=".4" cy=".3" r=".75"><stop offset="0" stop-color="#c6e27a"/><stop offset=".55" stop-color="#78ad3f"/><stop offset="1" stop-color="#3b6a22"/></radialGradient></defs>${SH}
+      <path d="M19 42 8 35l6-1-7-7 8 2-2-8 8 10zM45 42l11-7-6-1 7-7-8 2 2-8-8 10z" fill="#2f6b2a"/><path d="M19 42 10 33M45 42l9-9" stroke="#3f8a37" stroke-width=".8"/>
+      <g fill="url(#aw1)"><ellipse cx="32" cy="39" rx="13" ry="15"/><circle cx="24.5" cy="31" r="8"/><circle cx="39.5" cy="31" r="8"/><circle cx="32" cy="21" r="8.5"/><circle cx="26.5" cy="46" r="7"/><circle cx="37.5" cy="46" r="7"/><circle cx="32" cy="12.5" r="5.5"/></g>
+      <g fill="none" stroke="#365f1f" stroke-width=".8" opacity=".55"><path d="M19 31q5-4 11 0M34 31q5-4 11 0M26 21q6-4 12 0M21 46q5-3 10 0M33 46q5-3 10 0M27 38q5-3 10 0M28 13q4-3 8 0"/></g>
+      <path d="M26 24c-3-3-3-6-1-8M38 26c3-2 5-1 6 1M23 40c-3 0-5 2-5 4" fill="none" stroke="#4e8a2c" stroke-width="1.6" stroke-linecap="round"/>
+      <g fill="none" stroke="#e8893a" stroke-width="1.1" stroke-linecap="round"><path d="M24 27q-2-3 0-5M41 25q2-3 0-5M31 15q-1-3 1-5M36 37q3-1 4 1M22 38q-3 0-4 2M30 31q0-3 2-4M42 43q2 1 2 3M27 50q-2 1-2 3M35 19q2-2 4-1M28 33q-2-2-1-4"/></g>
+      <g fill="#fff" opacity=".8"><circle cx="28" cy="25" r=".8"/><circle cx="35" cy="28" r=".7"/><circle cx="31" cy="35" r=".9"/><circle cx="38" cy="38" r=".7"/><circle cx="25" cy="43" r=".7"/><circle cx="33" cy="45" r=".8"/><circle cx="30" cy="18" r=".7"/><circle cx="41" cy="33" r=".6"/><circle cx="22" cy="33" r=".6"/><circle cx="36" cy="50" r=".6"/></g>
+      <path d="M32 53v5" stroke="#6b8f3a" stroke-width="2.4" stroke-linecap="round"/>`),
+    xanax: svg64(`<defs><linearGradient id="ax1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#dde2ea"/></linearGradient></defs>${SH}
+      ${[[-16, 22], [7, 38]].map(([rot, y]) => `<g transform="rotate(${rot} 32 ${y})"><rect x="7" y="${y - 4}" width="50" height="13" rx="5.5" fill="#b9c0cc"/><rect x="7" y="${y - 7}" width="50" height="12.5" rx="5.5" fill="url(#ax1)" stroke="#c4cad4" stroke-width=".6"/>
+        ${[19.5, 32, 44.5].map((x) => `<path d="M${x} ${y - 6.5}v11.5" stroke="#aab2bf" stroke-width="1.2"/><path d="M${x + 0.9} ${y - 6.5}v11.5" stroke="#fff" stroke-width=".6"/>`).join('')}
+        <text x="13.2" y="${y + 1}" font-size="3.6" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" fill="#b6bdc8">XA</text><text x="25.7" y="${y + 1}" font-size="3.6" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" fill="#b6bdc8">NA</text><text x="38.2" y="${y + 1}" font-size="3.6" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" fill="#b6bdc8">X</text><text x="50.7" y="${y + 1}" font-size="3.6" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" fill="#b6bdc8">2</text>
+        <path d="M11 ${y - 5.5}h42" stroke="#fff" stroke-width="1.2" stroke-linecap="round" opacity=".9"/></g>`).join('')}`),
+    adderall: svg64(`${SH}${tablet(23, 30, 13, '#ff9d45', '#b85d12', 'dp', 'aa1')}${tablet(40, 41, 13, '#ffa14c', '#b85d12', '30', 'aa2')}`),
+    mdma: svg64(`${SH}${tablet(27, 33, 15, '#ff86cc', '#b23d81', '', 'am1', false)}<path d="M27 25l2.4 4.9 5.4.6-4 3.6 1.1 5.3-4.9-2.7-4.9 2.7 1.1-5.3-4-3.6 5.4-.6z" fill="rgba(120,20,80,.28)" transform="translate(0 -1) scale(1 .7) translate(0 13)"/>${capsule(36, 48, -22, '#7b5cff', 'am2')}`),
+    lsd: svg64(`<defs><radialGradient id="al1" cx=".5" cy=".5" r=".6"><stop offset="0" stop-color="#ffe17a"/><stop offset=".45" stop-color="#ff8a3d"/><stop offset=".8" stop-color="#c3368a"/><stop offset="1" stop-color="#4a2a8a"/></radialGradient></defs>${SH}
+      <clipPath id="alc"><rect x="9" y="9" width="46" height="46"/></clipPath><g transform="rotate(-8 32 32)"><path d="M9 9h46v46H22l-13-0z" fill="#f4ead0"/><rect x="9" y="9" width="46" height="46" fill="url(#al1)" opacity=".9"/>
+        <g fill="none" stroke="#fff3c0" stroke-width="1.2" opacity=".8" clip-path="url(#alc)">${Array.from({ length: 12 }, (_, i) => { const a = (i * Math.PI) / 6; return `<path d="M32 32L${(32 + Math.cos(a) * 30).toFixed(1)} ${(32 + Math.sin(a) * 30).toFixed(1)}"/>`; }).join('')}</g>
+        <circle cx="32" cy="32" r="7" fill="#ffe680"/><circle cx="32" cy="32" r="3" fill="#3a1d6e"/>
+        <path d="M20.5 9v46M32 9v46M43.5 9v46M9 20.5h46M9 32h46M9 43.5h46" stroke="rgba(255,255,255,.75)" stroke-width=".7" stroke-dasharray="1.2 1.2"/>
+        <path d="M43.5 43.5h11.5v11.5H43.5z" fill="#1b1f2a" opacity=".85"/><path d="M43.5 43.5v11.5M43.5 43.5h11.5" stroke="#f4ead0" stroke-width=".8" stroke-dasharray="1 1.5"/></g>`),
+    seeds: svg64(`<defs><radialGradient id="as1" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#c9a679"/><stop offset=".6" stop-color="#7d5a36"/><stop offset="1" stop-color="#4a3220"/></radialGradient></defs>${SH}
+      ${[[22, 34, -25], [38, 30, 20], [31, 44, 80]].map(([x, y, r]) => `<g transform="translate(${x} ${y}) rotate(${r})"><ellipse rx="7" ry="10" fill="url(#as1)"/><path d="M0 -10v20" stroke="#3a2614" stroke-width=".8"/><path d="M-4 -5q2 2 0 4M3 -2q-2 2 0 4M-3 3q2 2 0 4M4 -7q-1 2 0 3" stroke="#3a2614" stroke-width=".7" fill="none" opacity=".7"/><ellipse cx="-2.5" cy="-4" rx="1.6" ry="3" fill="#fff" opacity=".45"/></g>`).join('')}`),
+    pseeds: svg64(`<defs><radialGradient id="ap1" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#f3d98a"/><stop offset=".6" stop-color="#a7802f"/><stop offset="1" stop-color="#5e4416"/></radialGradient></defs>${SH}
+      ${[[24, 34, -25], [40, 32, 22]].map(([x, y, r]) => `<g transform="translate(${x} ${y}) rotate(${r})"><ellipse rx="7.5" ry="11" fill="url(#ap1)"/><path d="M0 -11v22" stroke="#4a3410" stroke-width=".8"/><path d="M-4 -5q2 2 0 4M3 -2q-2 2 0 4M-3 3q2 2 0 4" stroke="#4a3410" stroke-width=".7" fill="none" opacity=".7"/><ellipse cx="-2.5" cy="-4" rx="1.8" ry="3.4" fill="#fff" opacity=".5"/></g>`).join('')}
+      <path d="M47 14l1.5 3.5 3.5 1.5-3.5 1.5-1.5 3.5-1.5-3.5-3.5-1.5 3.5-1.5z" fill="#ffe27a"/>`),
+    soil: svg64(`${SH}<path d="M14 16q18-6 36 0l3 38q-21 5-42 0z" fill="#6b4a2e"/><path d="M14 16q18-6 36 0l-1 6q-17-5-34 0z" fill="#56391f"/><path d="M20 30h24v14H20z" fill="#e9dfc7" rx="2"/><path d="M32 33c4 2 5 6 0 9-5-3-4-7 0-9z" fill="#4caf50"/><path d="M32 42v-7" stroke="#2e7d32" stroke-width="1"/><path d="M17 20q2 16 0 32" stroke="rgba(255,255,255,.12)" stroke-width="2"/>`),
   };
-  const art = (r) => `<span class="art">${ART[r] || ART.adderall}</span>`;
+  // Lab powder in a zip baggie (tinted by drug).
+  const POW_COL = { xanax: '#f4f6fa', adderall: '#ffd9ae', mdma: '#efe1c8', lsd: '#efe6ff' };
+  function powArt(r) {
+    const c = POW_COL[r] || '#f2f2f2';
+    return svg64(`${SH}<path d="M14 14h36l2 40H12z" fill="rgba(220,232,245,.35)" stroke="rgba(255,255,255,.7)" stroke-width="1"/><path d="M14 14h36v4H14z" fill="rgba(255,255,255,.35)"/><path d="M14 18h36" stroke="#e04a4a" stroke-width="1.6"/>
+      <path d="M13 54l2-16q8-6 17-3t18-1l2 20z" fill="${c}"/><path d="M15 42q8-5 17-2t18-1" stroke="rgba(0,0,0,.08)" stroke-width="1.2" fill="none"/>${glassHi(18, 22, 26)}`);
+  }
+  // Fillers: a tub with a scoop, colored by what it is.
+  const FILL_COL = { bulk: ['#e8e2d4', 'Pressadine'], binder: ['#cfe3f7', 'Calvexa'], coat: ['#f7d6ea', 'Quellex'], booster: ['#ffcf6e', 'Sorvane'], pbase: ['#d9f2df', 'Velorin'] };
+  function tubArt(k) {
+    const [c, n] = FILL_COL[k];
+    return svg64(`${SH}<path d="M13 24h38l-3 30H16z" fill="#f2f4f8"/><path d="M13 24h38l-.6 6H13.6z" fill="#dfe3ea"/><ellipse cx="32" cy="24" rx="19" ry="5" fill="${c}"/><ellipse cx="32" cy="24" rx="19" ry="5" fill="none" stroke="#c9ced8" stroke-width="1"/>
+      <path d="M38 22l10-12" stroke="#9aa3b5" stroke-width="2" stroke-linecap="round"/><ellipse cx="36" cy="23" rx="4" ry="2" fill="#c9ced8"/>${tag(17, 36, 30, 10, c, n.toUpperCase())}<path d="M17 28l2 24" stroke="rgba(255,255,255,.7)" stroke-width="2"/>`);
+  }
+  // Lab reagents and supplies: generic containers, invented names.
+  const LAB_ART = {
+    solv: () => svg64(`${SH}<path d="M18 18h20l2-6h8l1 6h3v36H15V22z" fill="#eef2f6"/><path d="M40 12h8v6h-8z" fill="#2f6fd0"/><path d="M15 22c0-3 2-4 3-4h7v8H15z" fill="#d4dbe4"/><path d="M19 22h8v-4" stroke="#c4ccd7" stroke-width="2" fill="none"/>
+      <path d="M15 30h37v24H15z" fill="rgba(120,170,230,.18)"/>${tag(19, 34, 28, 11, '#2f6fd0', 'DRAVEX', '#fff')}${glassHi(19, 24, 26)}`),
+    wash: () => svg64(`${SH}<path d="M22 22h20v32H22z" rx="3" fill="#f6f8fb"/><path d="M22 36h20v18H22z" fill="rgba(120,200,190,.35)"/><path d="M26 16h12v6H26z" fill="#e05a4a"/><path d="M32 16V8l12-3" stroke="#e8edf3" stroke-width="2.4" fill="none" stroke-linecap="round"/>${tag(24, 27, 16, 8, '#18a999', 'KELMOR', '#fff')}${glassHi(25, 24, 28)}`),
+    cat: () => svg64(`${SH}<path d="M18 22h28v32H18z" fill="#8a4a12"/><path d="M18 22h28v32H18z" fill="url(#acj)"/><defs><linearGradient id="acj" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".25"/><stop offset=".3" stop-color="#fff" stop-opacity=".15"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient></defs>
+      <path d="M20 12h24v10H20z" fill="#1d2230"/><path d="M20 15h24M20 18h24" stroke="#3a4050" stroke-width=".8"/>${tag(21, 32, 22, 12, '#f3e6c8', 'TIROCENE')}<path d="M23 25v26" stroke="rgba(255,255,255,.35)" stroke-width="2"/>`),
+    tin: (band, name) => svg64(`${SH}<defs><linearGradient id="at${name}" x1="0" x2="1"><stop offset="0" stop-color="#7d8696"/><stop offset=".35" stop-color="#e6e9ef"/><stop offset=".6" stop-color="#b9c0cc"/><stop offset="1" stop-color="#6b7385"/></linearGradient></defs>
+      <path d="M16 18h32v34a16 4 0 0 1-32 0z" fill="url(#at${name})"/><ellipse cx="32" cy="18" rx="16" ry="4" fill="#cfd5de"/><ellipse cx="32" cy="18" rx="12" ry="2.8" fill="#9aa3b5"/>
+      <path d="M16 30h32v12H16z" fill="${band}"/><path d="M32 31.5l4.5 4.5-4.5 4.5-4.5-4.5z" fill="#ffb02e" stroke="#1d2230" stroke-width=".7"/><text x="22" y="38.6" font-size="4.6" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" fill="#fff">${name}</text><text x="43" y="38.6" font-size="4.6" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" fill="#fff">${name}</text>`),
+    vial: () => svg64(`${SH}<path d="M24 16h16v36a4 4 0 0 1-4 4h-8a4 4 0 0 1-4-4z" fill="rgba(220,232,245,.35)" stroke="rgba(255,255,255,.75)" stroke-width="1"/><path d="M25 34h14v18a3 3 0 0 1-3 3h-8a3 3 0 0 1-3-3z" fill="#9b7bff" opacity=".85"/>
+      <path d="M23 9h18v8H23z" fill="#b9c0cc"/><path d="M23 12h18" stroke="#8a93a6" stroke-width="1"/>${tag(26, 22, 12, 8, '#f3f0ff', 'C-L')}${glassHi(27, 20, 32)}`),
+    paper: () => svg64(`${SH}${[0, 1, 2].map((i) => `<rect x="${12 + i * 2}" y="${30 - i * 7}" width="38" height="24" fill="${i === 2 ? '#fbf6e8' : '#eee5cf'}" stroke="#d8cdb0" stroke-width=".6" transform="rotate(${-8 + i * 4} 32 40)"/>`).join('')}
+      <path d="M22 18v24M30 17v24M38 16v24M16 26h36M16 34h36" stroke="#d1c39d" stroke-width=".6" stroke-dasharray="1 1.4" transform="rotate(0 32 40)"/>`),
+    caps: () => svg64(`${SH}<path d="M12 30h40v24H12z" fill="#e9edf3"/><path d="M12 30h40l-4-8H16z" fill="#f6f8fb"/>${tag(16, 40, 32, 9, '#7b5cff', '100 CAPS', '#fff')}${capsule(20, 22, -18, '#ff7a59', 'ac1')}${capsule(30, 26, 12, '#7b5cff', 'ac2')}`),
+  };
+  const PRE = { prex: ['#2f6fd0', 'P-B'], prea: ['#d0632f', 'P-A'], prem: ['#b2368a', 'L-M'] };
+  function artSvg(r) {
+    if (ART[r]) return ART[r];
+    if (String(r).startsWith('pow:')) return powArt(r.slice(4));
+    if (FILL_COL[r]) return tubArt(r);
+    if (PRE[r]) return LAB_ART.tin(...PRE[r]);
+    if (r === 'prel') return LAB_ART.vial();
+    if (LAB_ART[r]) return LAB_ART[r]();
+    return '';
+  }
+  const ARTC = {};
+  const art = (r) => { const h = ARTC[r] || (ARTC[r] = artSvg(r)); return h ? `<span class="art">${h}</span>` : ''; };
   function stockView() {
     const worth = (r) => (s.prod[r] || 0) * street(r);
     const shown = ['weed', ...Object.keys(G.PLUG).filter((r) => G.plugHas(s, r) || s.prod[r] > 0)];
@@ -487,7 +570,7 @@
     for (const r in G.SEEDS) {
       const S = G.SEEDS[r];
       if (S.filler) continue;
-      sd += G.plugHas(s, r) || s.ing[r] ? item(`${art('seeds')}${S.name} <em>${s.ing[r] || 0}</em>`, `${S.desc} Plug ${money(G.plugUnit(s, r))} each.`, '')
+      sd += G.plugHas(s, r) || s.ing[r] ? item(`${art(r)}${S.name} <em>${s.ing[r] || 0}</em>`, `${S.desc} Plug ${money(G.plugUnit(s, r))} each.`, '')
         : item(`🔒 ${S.name}`, `${S.desc} Your plug gets them at REP ${S.rep} (you: ${Math.round(s.rep)}).`, '', 'locked');
     }
     h += fold('stock:seeds', 'Seeds', sd + '</div>', true, `<span>${(s.ing.seeds || 0) + (s.ing.pseeds || 0)} on hand</span> ` + btn('data-goto="msgs:@plug"', 'Text plug', true, 'ghost sm'));
@@ -540,7 +623,7 @@
     let f = `<div class="pad prform">
       ${G.powN(s, r) > 0 || qin['pr:src'] === 'pow' ? `<div class="prrow"><span>From</span>${sel('pr:src', [['pills', `${G.PLUG[r].unit[0].toUpperCase() + G.PLUG[r].unit.slice(1)}s from your plug (${Math.floor(s.prod[r] || 0)})`], ['pow', `Lab powder (${Math.floor(G.powN(s, r))})`]])}</div>` : ''}
       <div class="prrow"><span>${qin['pr:src'] === 'pow' ? 'Doses in' : 'Pills in'}</span>${sel('pr:r', drugs.map((d) => [d, `${G.PLUG[d].name} (${Math.floor(qin['pr:src'] === 'pow' ? G.powN(s, d) : s.prod[d] || 0)})`]))}${num('pr:base', 20, 500)}</div>`;
-    for (const k in G.FILLERS) if (fillerOk(k)) f += `<div class="prrow"><span>${G.fillerName(k)} <em class="dim">${s.ing[k] || 0}</em><small>${G.FILLERS[k].note}</small></span>${num('pr:f:' + k, 0, 999)}</div>`;
+    for (const k in G.FILLERS) if (fillerOk(k)) f += `<div class="prrow"><span>${art(k)}${G.fillerName(k)} <em class="dim">${s.ing[k] || 0}</em><small>${G.FILLERS[k].note}</small></span>${num('pr:f:' + k, 0, 999)}</div>`;
     if (!Object.keys(G.FILLERS).some(fillerOk)) f += '<div class="sub">No fillers yet: <a data-goto="maps:med">the medical supply store</a> or your plug.</div>';
     f += `<div class="prrow design">${sel('pr:stamp', Object.entries(G.PRESS.stamps).map(([v, t]) => [v, s.tools.stamps ? t : 'No logo (stamps)']), !!s.tools.stamps)}
       ${sel('pr:color', G.PRESS.colors.map((c) => [c, s.tools.dyes ? c[0].toUpperCase() + c.slice(1) : 'White (colors)']), !!s.tools.dyes)}
@@ -601,7 +684,7 @@
     const r = qin['lab:r'], max = G.labScale(s), n = Math.min(max, Math.max(1, Math.floor(+qin['lab:n'] || max)));
     if (r && !L) {
       const D = G.LAB.drugs[r], need = G.labNeeds(r, n), miss = G.labGear(s, r), why = G.labBlock(s, r, n);
-      const rows = Object.entries(need).map(([k, q]) => { const have = s.ing[k] || 0, I = G.INGREDIENTS[k]; return `<div class="lneed ${have >= q ? 'ok' : 'short'}"><span>${I.name}<small>${I.lab === 'chem' ? 'chem contact' : 'lab supply store'}</small></span><b>${have}/${q}</b></div>`; }).join('');
+      const rows = Object.entries(need).map(([k, q]) => { const have = s.ing[k] || 0, I = G.INGREDIENTS[k]; return `<div class="lneed ${have >= q ? 'ok' : 'short'}">${art(k)}<span>${I.name}<small>${I.lab === 'chem' ? 'chem contact' : 'lab supply store'}</small></span><b>${have}/${q}</b></div>`; }).join('');
       const total = D.stages.reduce((a, st) => a + st.ms, 0) * rot;
       const f = `<div class="pad prform"><div class="prrow"><span>Make</span><select data-q="lab:r">${drugs.map((d) => `<option value="${d}" ${d === r ? 'selected' : ''}>${nm(d)}</option>`).join('')}</select><select data-q="lab:n">${Array.from({ length: max }, (_, i) => i + 1).map((k) => `<option value="${k}" ${k === n ? 'selected' : ''}>${k} reactor${k > 1 ? 's' : ''}</option>`).join('')}</select></div>
         <div class="sub">→ ${outWord(r, D.yield * n)}${D.out === 'powder' ? ` (press into ${G.PLUG[r].unit}s)` : ', ready to sell'} · ${D.stages.length} stages, ~${hm(total)} · each stage adds heat${s.tools.hood ? ' (halved by the hood)' : ''}</div>
@@ -610,9 +693,9 @@
       h += fold('lab:new', 'New batch', f, true, `<span>${nm(r)} · ${batchWord(xp)}</span>`);
     }
     const pw = Object.keys(G.LAB.drugs).filter((d) => G.powN(s, d) > 0);
-    if (pw.length) h += fold('lab:pow', 'Powder', '<div class="list">' + pw.map((d) => item(`${nm(d)} powder <em>${Math.floor(G.powN(s, d)).toLocaleString('en-US')}</em>`, `doses · ${s.tools.analyzer ? `${Math.round(s.pow[d].purity * 100)}% pure${s.pow[d].taint ? ' · <span class="warnt">toxic</span>' : ''}` : 'untested'}`, btn('data-goto="grow:press"', 'Press', true, 'ghost sm'))).join('') + '</div>', true, `<span>${pw.map((d) => nm(d)).join(', ')}</span>`);
+    if (pw.length) h += fold('lab:pow', 'Powder', '<div class="list">' + pw.map((d) => item(`${art('pow:' + d)}${nm(d)} powder <em>${Math.floor(G.powN(s, d)).toLocaleString('en-US')}</em>`, `doses · ${s.tools.analyzer ? `${Math.round(s.pow[d].purity * 100)}% pure${s.pow[d].taint ? ' · <span class="warnt">toxic</span>' : ''}` : 'untested'}`, btn('data-goto="grow:press"', 'Press', true, 'ghost sm'))).join('') + '</div>', true, `<span>${pw.map((d) => nm(d)).join(', ')}</span>`);
     const sup = LAB_SUP.filter((k) => s.ing[k] > 0 || G.INGREDIENTS[k].lab === 'shop' || G.chemHas(s, k));
-    h += fold('lab:sup', 'Supplies', '<div class="list">' + sup.map((k) => { const I = G.INGREDIENTS[k]; return item(`${I.name} <em>${s.ing[k] || 0}</em>`, `${I.unit}s · ${I.lab === 'chem' ? `controlled, for ${nm(I.for)}` : 'lab supply store'}`, I.lab === 'chem' ? (s.chem ? btn('data-goto="msgs:@chem"', 'Text', true, 'ghost sm') : '') : btn('data-goto="maps:lab"', 'Store', true, 'ghost sm')); }).join('')
+    h += fold('lab:sup', 'Supplies', '<div class="list">' + sup.map((k) => { const I = G.INGREDIENTS[k]; return item(`${art(k)}${I.name} <em>${s.ing[k] || 0}</em>`, `${I.unit}s · ${I.lab === 'chem' ? `controlled, for ${nm(I.for)}` : 'lab supply store'}`, I.lab === 'chem' ? (s.chem ? btn('data-goto="msgs:@chem"', 'Text', true, 'ghost sm') : '') : btn('data-goto="maps:lab"', 'Store', true, 'ghost sm')); }).join('')
       + (s.chem ? '' : item('Precursors', `Controlled: only from a chem contact, who reaches out once you have lab space and REP ${G.CHEM.rep}.`, '', 'locked')) + '</div>', false, `<span>${sup.filter((k) => s.ing[k] > 0).length} kinds on hand</span>`);
     h += fold('lab:gear', 'Gear', '<div class="list">' + LAB_GEAR.map((t) => item(`${G.TOOLS[t].name}${t === 'reactor' && s.tools.reactor ? ` <em>${s.tools.reactor}/${G.LAB.maxReactors}</em>` : ''}`, G.TOOLS[t].desc, s.tools[t] && t !== 'reactor' ? '<span class="ok">✓</span>' : btn('data-goto="maps:lab"', 'Store', true, 'ghost sm'))).join('') + '</div>', false, `<span>${LAB_GEAR.filter((t) => s.tools[t]).length}/${LAB_GEAR.length}</span>`);
     return h;
@@ -627,7 +710,7 @@
     let h = `<div class="chathead"><button class="back" data-chat="">‹</button>${chemAvatar()}<div class="main"><b>${C.name}</b><span class="sub">${C.phone} · <span class="tier">Chem</span></span></div></div>`;
     const items = G.chemItems(s), tr = Math.round(C.trust);
     if (!items.includes(qin.chemr)) qin.chemr = items[0];
-    const menu = items.map((k) => { const I = G.INGREDIENTS[k], left = G.chemLeft(s, k); return `<button class="pm ${qin.chemr === k ? 'on' : ''}" data-chempick="${k}"><b>${I.name}</b><span>${money(G.chemUnit(s, k))}<small>/${I.unit}</small></span><small>for ${G.PLUG[I.for].name} · ${left > 0 ? `${left} left this month` : '<b class="out">out till refill</b>'}</small></button>`; }).join('');
+    const menu = items.map((k) => { const I = G.INGREDIENTS[k], left = G.chemLeft(s, k); return `<button class="pm ${qin.chemr === k ? 'on' : ''}" data-chempick="${k}"><b>${art(k)}${I.name}</b><span>${money(G.chemUnit(s, k))}<small>/${I.unit}</small></span><small>for ${G.PLUG[I.for].name} · ${left > 0 ? `${left} left this month` : '<b class="out">out till refill</b>'}</small></button>`; }).join('');
     const locked = Object.keys(G.CHEM.stock).filter((k) => !G.chemHas(s, k)).map((k) => `${G.INGREDIENTS[k].name} once you sell ${G.PLUG[G.INGREDIENTS[k].for].name}`);
     const card = `<div class="plugcard"><div class="pctier"><b>Lab supplier</b><span>paid up front · refills in ${Math.max(1, Math.ceil((C.restockAt - s.now) / (24 * G.HOUR)))} days</span></div><div class="pcrow"><div class="pctrust"><span>Trust</span><div class="tbar"><i style="width:${tr}%"></i></div><b>${tr}</b></div></div>
       <div class="pmenu">${menu || '<span class="sub">Nothing you can use yet.</span>'}</div>${locked.length ? `<span class="sub pclock">🔒 ${locked.join(' · ')}</span>` : ''}</div>`;
@@ -766,7 +849,7 @@
       const supply = (id) => {
         const I = G.INGREDIENTS[id], p = s.prices[id];
         const have = I.unit ? `a ${I.unit} · have ${s.ing[id] || 0}` : id in G.FILLERS ? `have ${s.ing[id] || 0} scoops · ${G.FILLERS[id].note}` : id === 'soil' ? `${s.ing.soil} bag${s.ing.soil === 1 ? '' : 's'} · fills 2 pots` : `have ${s.ing[id]}`;
-        return item(I.name, `${money(p)}${id in G.FILLERS ? ' a scoop' : ''} · ${have}`, id in G.FILLERS ? qtyRow(`buy:${id}`, 50, 1, 999, 1) : qtyRow(`buy:${id}`, 1, 1, 99, 1));
+        return item(`${art(id)}${I.name}`, `${money(p)}${id in G.FILLERS ? ' a scoop' : ''} · ${have}`, id in G.FILLERS ? qtyRow(`buy:${id}`, 50, 1, 999, 1) : qtyRow(`buy:${id}`, 1, 1, 99, 1));
       };
       const row = (id) => {
         if (id === 'pot') {
