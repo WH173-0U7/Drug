@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 113;
+self.BUILD = 114;
 self.NOTES = [
+  {"build": 114, "notes": ["Your chem contact's texts now pop up at the top like everyone else's and show on the home screen, and Read all clears them too."]},
   {"build": 113, "notes": ["No more client cap. Each neighborhood has only so many buyers, rival dealers want them too, and your service decides your share: answer fast and deliver to grow it, leave people hanging and rivals take them. Higher REP grows it too.", "See it in Messages › Contacts › Your market: your service, and for each neighborhood your clients, your room and how strong the rivals are."]},
   {"build": 112, "notes": ["The lab: with a warehouse unit or farmhouse you can make your own Xanax, Adderall, MDMA and LSD (Grow › Lab). Buy lab gear and basic reagents at Apex Scientific Supply on the map.", "A chem contact reaches out at REP 60 once you have lab space: the only source of precursors, with a monthly limit like your plug.", "Batches run in stages you start yourself. Stages can fail, batches can come out toxic, and cooking adds heat (a fume hood halves it). Xanax and Adderall come out as powder you press into pills (Press › From: Lab powder)."]},
   {"build": 111, "notes": ["Fewer clients: people reorder about half as often (light users every 12 h to 2 days, heavy users every 2-5 days, dealers 5-10, wholesale 10-20) and new ones find you about half as often.", "Your plug only gets so much a month. The menu shows what's left of each drug and when they refill.", "At REP 70 your plug offers to put you on with a connect (3× the stock, 15% cheaper, 100+ per order), and at REP 85 with a source (8×, 30% cheaper, 500+). Saying yes swaps your plug for them; say not yet and they ask again in a week."]},

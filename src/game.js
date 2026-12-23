@@ -1930,7 +1930,7 @@
   // Read or not: a chat is unread when their last text came after you last opened it.
   const unread = (c) => { const m = (c.msgs || [])[(c.msgs || []).length - 1]; return !!m && !m.me && m.t > (c.readAt || 0); };
   function markRead(s, name) { const c = s.clients.find((x) => x.name === name); if (!c) return false; c.readAt = s.now || Date.now(); return true; }
-  function markAllRead(s) { for (const c of s.clients) c.readAt = s.now || Date.now(); s.plug.unread = false; return true; }
+  function markAllRead(s) { for (const c of s.clients) c.readAt = s.now || Date.now(); s.plug.unread = false; if (s.chem) s.chem.unread = false; return true; }
   const unreadCount = (s) => s.clients.filter(unread).length + (s.plug.unread ? 1 : 0) + (s.chem && s.chem.unread ? 1 : 0);
   const ASK = ['you around? need {a}', 'can I grab {a} today?', 'yo. {a}?', 'need {a} if you got it', 'you good for {a}?', 'hey, {a} when you get a sec', 'same as usual? {a}', 'u up? looking for {a}',
     'you holding? {a}', 'any chance I can get {a}?', 'hey stranger. {a}?', 'running low. {a}', 'got time today? {a}', 'need to re-up. {a}', 'can you do {a} later?', '{a}. same spot?',

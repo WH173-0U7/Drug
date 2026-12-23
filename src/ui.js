@@ -1226,6 +1226,7 @@
     want.slice(0, 3).forEach(([c, k]) => rows.push(row('💬', `${c.saved ? c.name : c.phone} wants ${G.amount(G.itemOf(c), c.qty)}`, `${G.districtName(s, c.d)} · gives up in <span data-live="client:${k}"></span>`, go('msgs:chats', 'Reply', false, `data-chatgo="${c.name}"`))));
     if (want.length > 3) rows.push(row('💬', `${want.length - 3} more waiting`, 'in Messages', go('msgs:chats', 'Open', true)));
     if (s.plug.unread) rows.push(row('🔌', `${s.plug.name} texted`, 'your plug', go('msgs:@plug', 'Read', true)));
+    if (s.chem && s.chem.unread) rows.push(row('🧪', `${s.chem.name} texted`, 'your chem contact', go('msgs:@chem', 'Read', true)));
     const ready = s.pots.filter((p) => G.plantStage(p) === 'ready').length, dead = s.pots.filter((p) => p.state === 'dead').length;
     const thirsty = s.pots.filter((p) => p.state === 'growing' && p.water < 0.35).length, trim = s.drying.filter((d) => d.remaining <= 0).length, pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
     if (ready) rows.push(row('🌿', `${pl(ready, 'plant')} ready`, G.placeName(s), go('grow:pots', 'Harvest')));
@@ -1446,13 +1447,13 @@
   function textPop() {
     const fresh = [];
     const scan = (c, id) => { const ms = c.msgs || []; for (let i = ms.length - 1; i >= 0 && ms[i].t > seenText; i--) if (!ms[i].me) fresh.push({ id, c, m: ms[i] }); };
-    s.clients.forEach((c) => scan(c, c.name)); if (s.plug) scan(s.plug, PLUG_CHAT);
+    s.clients.forEach((c) => scan(c, c.name)); if (s.plug) scan(s.plug, PLUG_CHAT); if (s.chem) scan(s.chem, CHEM_CHAT);
     if (!fresh.length) return;
     seenText = Math.min(s.now, Math.max(seenText, ...fresh.map((f) => f.m.t))); // never ahead of the game clock
     const show = fresh.filter((f) => !(tab === 'msgs' && chatSel === f.id));
     if (!show.length || document.hidden || s.away || !alertOn('client')) return;
     show.sort((a, b) => b.m.t - a.m.t);
-    const f = show[0], name = f.id === PLUG_CHAT ? s.plug.name || 'Your plug' : (f.c.saved ? f.c.name : f.c.phone);
+    const f = show[0], name = f.id === PLUG_CHAT ? s.plug.name || 'Your plug' : f.id === CHEM_CHAT ? s.chem.name : (f.c.saved ? f.c.name : f.c.phone);
     const el = $('textpop'); el.hidden = false; el.dataset.pop = f.id;
     el.innerHTML = `<div class="hu"><span class="ai">💬</span></div><b>${name}</b><span>${f.m.text}</span>${show.length > 1 ? `<span class="more">+${show.length - 1}</span>` : ''}`;
     el.classList.remove('out');
