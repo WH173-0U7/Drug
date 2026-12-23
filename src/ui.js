@@ -400,7 +400,7 @@
       const buy = P.owned || bw === 'Pay what you owe first' ? '' : btn(`data-buyplace="${P.placeId}"`, buySel === key ? `Sure? ${money(G.placePrice(P))}` : `Buy ${money(G.placePrice(P))}`, !bw, buySel === key ? 'danger sm' : 'ghost sm');
       const far = (P.city || 'columbus') !== s.cityId, tw = far ? G.travelBlock(s, P.placeId, bag()) : '';
       const go = here ? '<span class="ok">Here</span>' : far ? btn(`data-travel="${P.placeId}"`, tw && tw !== 'Need ' + money(G.ticket(s.cityId, P.city)) ? tw : `✈️ ${hm(G.travelMs(s.cityId, P.city))} · ${money(G.ticket(s.cityId, P.city))}`, !tw, 'ghost') : btn(`data-goplace="${P.placeId}"`, why || 'Go', !why, 'ghost');
-      h += item(`${here ? '📍 ' : ''}${G.placeName(P)}`, (multiCity ? `${G.CITIES[P.city || 'columbus'].name} · ` : '') + bits + warn, buy ? `<div class="btns col">${go}${buy}</div>` : go);
+      h += item(`${here ? '📍 ' : ''}${G.placeName(P)}`, (multiCity ? `${G.CITIES[P.city || 'columbus'].name} · ` : '') + bits + warn, buy ? `<div class="btns col">${go}${buy}</div>` : go).replace('<div class="main">', bldArt(P.base || 0, (P.prop && P.prop.lid) || 'p' + P.placeId) + '<div class="main">');
     });
     h += '</div>';
     return h;
@@ -437,34 +437,67 @@
     return h;
   }
   // The Listings app: buildings to rent or buy (the only place listings show up).
-  // A drawn "listing photo" per building type (shack, apartment, house, warehouse, farmhouse), varied by the listing id.
+  // A listing photo (120×90), seeded by the building's id so each one keeps its look: sky (day, dusk or
+  // overcast) with clouds or sun, a far skyline, the street and sidewalk, then the building with its own
+  // details. type: 0 shack, 1 apartment, 2 house, 3 warehouse, 4 farmhouse.
   function bldArt(type, id) {
     let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
     const gid = 'sk' + String(id).replace(/\W/g, '_');
     const R = () => ((h = (h * 1103515245 + 12345) >>> 0) / 4294967296), pick = (a) => a[Math.floor(R() * a.length)];
-    const sky = pick([['#7fb2e5', '#cfe3f5'], ['#f0a96b', '#f7d9b8'], ['#5d7fb8', '#b9c9e6']]), win = '#ffe7a3', glass = '#9fc3e6';
-    let d = `<rect width="88" height="66" fill="url(#${gid})"/><rect y="54" width="88" height="12" fill="#6a8f4e"/><rect y="56" width="88" height="10" fill="#5b7d43"/><rect x="0" y="57" width="88" height="3" fill="#8a8f99"/>`;
-    const tree = (x, y, r) => `<rect x="${x - 1}" y="${y}" width="2" height="${r + 2}" fill="#5c4127"/><circle cx="${x}" cy="${y}" r="${r}" fill="#3f8a4a"/><circle cx="${x - r / 2}" cy="${y + 1}" r="${r * 0.7}" fill="#357a40"/>`;
-    if (type === 1) { // apartment block
-      const c = pick(['#a4553f', '#8d6e5a', '#c9b79a', '#7d8794']); d += `<rect x="18" y="10" width="52" height="47" fill="${c}"/><rect x="16" y="8" width="56" height="3" fill="#4a4f5a"/>`;
-      for (let r = 0; r < 4; r++) for (let k = 0; k < 5; k++) d += `<rect x="${22 + k * 9.6}" y="${14 + r * 9.5}" width="5" height="6" fill="${R() < 0.35 ? win : glass}"/>`;
-      d += `<rect x="40" y="48" width="8" height="9" fill="#3b2a1e"/>` + tree(9, 44, 5) + tree(79, 46, 4);
-    } else if (type === 2) { // house
-      const c = pick(['#e8e2d0', '#b9cde0', '#d9c27a', '#9fb39a', '#d2a48a']);
-      d += `<path d="M14 34 L44 14 L74 34 Z" fill="${pick(['#5a4038', '#3d4350', '#6b3b33'])}"/><rect x="18" y="33" width="52" height="24" fill="${c}"/><rect x="40" y="41" width="8" height="16" fill="${pick(['#7a2f2f', '#2f4a7a', '#3b2a1e'])}"/>`;
-      d += `<rect x="24" y="39" width="10" height="9" fill="${glass}"/><rect x="54" y="39" width="10" height="9" fill="${R() < 0.5 ? win : glass}"/><path d="M29 39v9M24 43.5h10M59 39v9M54 43.5h10" stroke="#fff" stroke-width=".8"/><rect x="58" y="18" width="5" height="10" fill="#5a4038"/>` + tree(80, 44, 6);
-    } else if (type === 3) { // warehouse unit
-      d += `<rect x="6" y="26" width="76" height="31" fill="${pick(['#8e98a6', '#a7a18f', '#6f7c8c'])}"/><path d="M4 27 L44 19 L84 27 Z" fill="#596270"/>`;
-      for (let x = 8; x < 82; x += 3) d += `<path d="M${x} 27v30" stroke="rgba(0,0,0,.12)" stroke-width=".8"/>`;
-      d += [14, 36, 58].map((x) => `<rect x="${x}" y="38" width="16" height="19" fill="#c9cdd4"/>${[0, 1, 2, 3, 4, 5].map((k) => `<path d="M${x} ${40 + k * 3}h16" stroke="#9aa1ad" stroke-width=".7"/>`).join('')}`).join('') + `<rect x="10" y="30" width="22" height="4" fill="${win}" opacity=".8"/>`;
-    } else if (type === 4) { // farmhouse with a barn
-      d += `<rect y="46" width="88" height="20" fill="#9bb35a"/>` + [0, 1, 2, 3].map((k) => `<path d="M0 ${50 + k * 4} Q44 ${47 + k * 4} 88 ${50 + k * 4}" stroke="#86a04a" stroke-width="1.2" fill="none"/>`).join('');
-      d += `<path d="M6 32 L22 20 L38 32 Z" fill="#5a4038"/><rect x="9" y="31" width="26" height="18" fill="#efe9da"/><rect x="19" y="38" width="6" height="11" fill="#3b2a1e"/><rect x="12" y="35" width="5" height="5" fill="${glass}"/><rect x="27" y="35" width="5" height="5" fill="${win}"/>`;
-      d += `<path d="M48 30 L52 20 L74 20 L78 30 Z" fill="#7a2a24"/><rect x="48" y="29" width="30" height="20" fill="#a33a2f"/><rect x="57" y="35" width="12" height="14" fill="#efe9da"/><path d="M57 35 L69 49 M69 35 L57 49" stroke="#a33a2f" stroke-width="1.2"/><rect x="80" y="22" width="5" height="27" rx="2.5" fill="#b9bec6"/>`;
-    } else { // shack
-      d += `<path d="M24 36 L44 26 L66 34 L64 37 L26 39 Z" fill="#6b6f78"/><rect x="28" y="37" width="34" height="20" fill="#8a6a4a"/>${[0, 1, 2, 3, 4, 5].map((k) => `<path d="M${30 + k * 6} 37v20" stroke="rgba(0,0,0,.2)"/>`).join('')}<rect x="34" y="43" width="7" height="14" fill="#3b2a1e"/><rect x="48" y="42" width="8" height="6" fill="${glass}"/>` + tree(14, 44, 6);
+    const skyK = Math.floor(R() * 3), sky = [['#6fa8e0', '#d6e8f7'], ['#f08a5d', '#f7d3a6'], ['#7d8fa8', '#c9d2de']][skyK];
+    const win = '#ffe6a0', glass = '#9fc3e6', glassD = '#6f93b8', rural = type === 4;
+    const tree = (x, y, r) => `<rect x="${x - 1}" y="${y}" width="2.2" height="${r + 4}" fill="#5c4127"/><circle cx="${x}" cy="${y}" r="${r}" fill="#3f8a4a"/><circle cx="${x - r * 0.45}" cy="${y + r * 0.3}" r="${r * 0.7}" fill="#357a40"/><circle cx="${x + r * 0.35}" cy="${y - r * 0.35}" r="${r * 0.55}" fill="#4f9c58"/>`;
+    const winF = (x, y, w, hh, lit) => `<rect x="${x - 0.6}" y="${y - 0.6}" width="${w + 1.2}" height="${hh + 1.2}" fill="#e9e4da"/><rect x="${x}" y="${y}" width="${w}" height="${hh}" fill="${lit ? win : glass}"/><path d="M${x} ${y}l${w} ${hh * 0.6}" stroke="rgba(255,255,255,.35)" stroke-width=".6"/><path d="M${x + w / 2} ${y}v${hh}" stroke="#e9e4da" stroke-width=".5"/><rect x="${x - 1}" y="${y + hh + 0.6}" width="${w + 2}" height="1" fill="#cfc8ba"/>`;
+    let d = `<rect width="120" height="90" fill="url(#${gid})"/>`;
+    d += skyK === 1 ? '<circle cx="96" cy="22" r="9" fill="#ffd98a" opacity=".9"/>' : skyK === 0 ? '<g fill="#fff" opacity=".85"><ellipse cx="24" cy="16" rx="10" ry="3.4"/><ellipse cx="31" cy="13.5" rx="7" ry="3.4"/><ellipse cx="88" cy="22" rx="12" ry="3.2"/><ellipse cx="94" cy="19.5" rx="6" ry="3"/></g>' : '<g fill="#e6ebf2" opacity=".7"><ellipse cx="30" cy="14" rx="26" ry="5"/><ellipse cx="90" cy="18" rx="30" ry="6"/></g>';
+    if (!rural) { let x = 0; d += '<g fill="#8fa0b8" opacity=".55">'; while (x < 120) { const w = 6 + R() * 9, hh = 10 + R() * 22; d += `<rect x="${x.toFixed(1)}" y="${(62 - hh).toFixed(1)}" width="${w.toFixed(1)}" height="${hh.toFixed(1)}"/>`; x += w + 1; } d += '</g>'; }
+    else d += '<path d="M0 58Q30 48 60 54T120 52V62H0z" fill="#8fae6a"/><path d="M0 60Q40 54 80 58T120 57V64H0z" fill="#7d9c58"/>';
+    // ground: lawn or lot, sidewalk, curb, street with a lane line
+    d += `<rect y="62" width="120" height="10" fill="${rural ? '#9bb35a' : type === 3 ? '#9aa0a8' : '#6a8f4e'}"/><rect y="72" width="120" height="5" fill="#c9cbd0"/><path d="M0 72h120" stroke="#e6e8ec" stroke-width=".8"/>${[0, 1, 2, 3, 4, 5, 6, 7].map((k) => `<path d="M${k * 16 + 4} 72v5" stroke="#b4b7bd" stroke-width=".5"/>`).join('')}
+      <rect y="77" width="120" height="13" fill="#3d424c"/><path d="M0 83.5h120" stroke="#e8d27a" stroke-width=".9" stroke-dasharray="7 5"/>`;
+    if (type === 1) { // apartment block: brick, framed windows, AC units, fire escape, awning over the door
+      const c = pick(['#a4553f', '#8d5a46', '#b5785a', '#7d8794']), x0 = 26, w = 68, top = 14;
+      d += `<rect x="${x0}" y="${top}" width="${w}" height="${62 - top}" fill="${c}"/>`;
+      for (let y = top + 2; y < 62; y += 2.4) d += `<path d="M${x0} ${y}h${w}" stroke="rgba(0,0,0,.08)" stroke-width=".5"/>`;
+      d += `<rect x="${x0 - 2}" y="${top - 3}" width="${w + 4}" height="3.4" fill="#4a4f5a"/><rect x="${x0 - 2}" y="${top - 3}" width="${w + 4}" height="1" fill="#626876"/>`;
+      for (let r = 0; r < 4; r++) for (let k = 0; k < 6; k++) { const x = x0 + 4 + k * 10.6, y = top + 4 + r * 10.5; d += winF(x, y, 5.6, 6.4, R() < 0.3); if (R() < 0.2) d += `<rect x="${x + 0.6}" y="${y + 6.6}" width="4.4" height="2.4" fill="#d6d9de" stroke="#9aa1ad" stroke-width=".4"/>`; }
+      d += `<g stroke="#2a2e36" stroke-width=".7" fill="none">${[0, 1, 2].map((r) => `<path d="M${x0 + w - 14} ${top + 12 + r * 10.5}h12v3.4h-12z"/><path d="M${x0 + w - 13} ${top + 15.4 + r * 10.5}l10 7"/>`).join('')}</g>`;
+      d += `<rect x="${x0 + w / 2 - 6}" y="52" width="12" height="10" fill="#2b2f38"/><rect x="${x0 + w / 2 - 5}" y="53" width="10" height="9" fill="#3b2a1e"/><rect x="${x0 + w / 2 - 4.2}" y="54" width="3.6" height="7" fill="${glassD}"/><path d="M${x0 + w / 2 - 9} 52l3-3.4h12l3 3.4z" fill="${pick(['#2f6fd0', '#2e7d4f', '#8a2a24'])}"/>`;
+      d += `<rect x="${x0 + w / 2 - 8}" y="62" width="16" height="2" fill="#b4b7bd"/>` + tree(12, 56, 6) + tree(108, 58, 5);
+    } else if (type === 2) { // house: siding, gabled roof with shingles, chimney, porch and steps, shutters, fence, mailbox, driveway
+      const c = pick(['#efe9da', '#b9cde0', '#e3cf86', '#a9bfa0', '#d8ad94']), roof = pick(['#5a4038', '#3d4350', '#6b3b33']), door = pick(['#7a2f2f', '#2f4a7a', '#2e5a3a']);
+      d += `<rect x="76" y="24" width="6" height="14" fill="#8a4f3d"/><rect x="75" y="22.5" width="8" height="2" fill="#5a3a30"/>`;
+      d += `<path d="M20 40L54 17L88 40z" fill="${roof}"/>${[0, 1, 2, 3, 4].map((k) => { const y = 37 - k * 4.2, hw = (34 * (y - 17)) / 23 - 0.6; return `<path d="M${(54 - hw).toFixed(1)} ${y}H${(54 + hw).toFixed(1)}" stroke="rgba(0,0,0,.18)" stroke-width=".6"/>`; }).join('')}<path d="M18 40.5h72" stroke="#d0d3d8" stroke-width="1.4"/>`;
+      d += `<rect x="24" y="40" width="60" height="22" fill="${c}"/>${[0, 1, 2, 3, 4, 5, 6].map((k) => `<path d="M24 ${43 + k * 3}h60" stroke="rgba(0,0,0,.07)" stroke-width=".6"/>`).join('')}`;
+      d += `<path d="M44 62V48h20v14" fill="rgba(0,0,0,.08)"/><path d="M42 47.5h24" stroke="#e8e8e8" stroke-width="1.4"/><path d="M43 48v14M65 48v14" stroke="#f2f2f2" stroke-width="1.2"/>`;
+      d += `<rect x="50.5" y="50" width="7" height="12" fill="${door}"/><circle cx="56.2" cy="56" r=".6" fill="#e8c45a"/><rect x="51.5" y="51" width="5" height="3" fill="${glassD}"/>`;
+      for (const x of [28, 70]) d += `<rect x="${x - 2.6}" y="45" width="2.2" height="9" fill="${door}"/><rect x="${x + 9.4}" y="45" width="2.2" height="9" fill="${door}"/>` + winF(x, 45, 9, 9, R() < 0.4);
+      d += `<rect x="46" y="62" width="16" height="1.6" fill="#b4b7bd"/><rect x="47.5" y="63.6" width="13" height="1.4" fill="#a4a7ad"/><path d="M50 65l-2 7M58 65l2 7" stroke="#c9cbd0" stroke-width="1"/>`;
+      d += `<rect x="86" y="62" width="14" height="10" fill="#8f939b"/>`;
+      d += `<g stroke="#f2f2f2" stroke-width=".9">${Array.from({ length: 8 }, (_, k) => `<path d="M${4 + k * 2.6} 65v6"/>`).join('')}<path d="M3 67h20"/></g><rect x="104" y="63" width="1.2" height="8" fill="#4a4f5a"/><rect x="102" y="61" width="5" height="3" rx="1" fill="#2f6fd0"/>` + tree(112, 54, 7);
+    } else if (type === 3) { // warehouse: corrugated walls, loading docks with roll-up doors, sign, lights, fence, pallets
+      const c = pick(['#8e98a6', '#a7a18f', '#6f7c8c']);
+      d += `<rect x="6" y="28" width="108" height="34" fill="${c}"/><path d="M4 29L60 20L116 29z" fill="#596270"/>`;
+      for (let x = 7; x < 114; x += 2.6) d += `<path d="M${x} 29v33" stroke="rgba(0,0,0,.13)" stroke-width=".7"/>`;
+      d += `<rect x="14" y="31" width="34" height="6" fill="#1d2230"/><text x="31" y="35.6" font-size="3.6" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" fill="#e8c45a">UNIT ${1 + Math.floor(R() * 40)}</text>`;
+      d += [56, 76, 96].map((x) => `<rect x="${x - 1}" y="37" width="16" height="25" fill="#3a4050"/><rect x="${x}" y="38" width="14" height="${R() < 0.3 ? 14 : 24}" fill="#c9cdd4"/>${[0, 1, 2, 3, 4, 5, 6].map((k) => `<path d="M${x} ${40 + k * 3}h14" stroke="#9aa1ad" stroke-width=".6"/>`).join('')}<rect x="${x - 2}" y="60" width="18" height="2" fill="#2a2e36"/><circle cx="${x + 7}" cy="35" r="1.2" fill="#ffe6a0"/>`).join('');
+      d += `<rect x="16" y="44" width="10" height="18" fill="#3a4050"/><rect x="17" y="45" width="8" height="17" fill="#6b7385"/>` + winF(30, 44, 14, 6, false);
+      d += `<g stroke="#9aa1ad" stroke-width=".4" opacity=".85">${Array.from({ length: 30 }, (_, k) => `<path d="M${k * 4} 64l4 6M${k * 4 + 4} 64l-4 6"/>`).join('')}</g><path d="M0 64h120M0 70h120" stroke="#7d848f" stroke-width=".7"/>`;
+      d += `<g fill="#b98d5a"><rect x="8" y="66" width="10" height="1.4"/><rect x="8" y="68.4" width="10" height="1.4"/></g><path d="M9 66v4M13 66v4M17 66v4" stroke="#8a6a46" stroke-width=".8"/>`;
+    } else if (type === 4) { // farmhouse with a red gambrel barn, silo, fields and a fence
+      d += `<rect y="62" width="120" height="10" fill="#a3b860"/>` + [0, 1, 2].map((k) => `<path d="M0 ${64 + k * 3} Q60 ${61 + k * 3} 120 ${64 + k * 3}" stroke="#8ea24e" stroke-width="1" fill="none"/>`).join('');
+      d += `<path d="M8 44L24 31L40 44z" fill="#5a4038"/><rect x="11" y="43" width="26" height="19" fill="#efe9da"/>${[0, 1, 2, 3, 4].map((k) => `<path d="M11 ${46 + k * 3.4}h26" stroke="rgba(0,0,0,.07)" stroke-width=".6"/>`).join('')}<rect x="21" y="50" width="6" height="12" fill="#3b2a1e"/>` + winF(13.5, 47, 5, 5, false) + winF(30, 47, 5, 5, R() < 0.5) + `<path d="M9 50h30" stroke="#d6cfbe" stroke-width="1.2"/>`;
+      d += `<rect x="95" y="24" width="12" height="38" fill="#b9c0cc"/><path d="M95 24q6-7 12 0" fill="#8a93a6"/>${[0, 1, 2, 3, 4].map((k) => `<path d="M95 ${30 + k * 6.6}h12" stroke="#9aa1ad" stroke-width=".6"/>`).join('')}`;
+      d += `<path d="M50 40L55 28L66 23L77 28L82 40z" fill="#7a2a24"/><rect x="50" y="39" width="32" height="23" fill="#a33a2f"/>${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((k) => `<path d="M${51.6 + k * 3.2} 39v23" stroke="rgba(0,0,0,.12)" stroke-width=".6"/>`).join('')}`;
+      d += `<rect x="59" y="45" width="14" height="17" fill="#efe9da"/><rect x="60.2" y="46.2" width="11.6" height="15.8" fill="#a33a2f"/><path d="M60.2 46.2L71.8 62M71.8 46.2L60.2 62" stroke="#efe9da" stroke-width="1.1"/><rect x="63" y="30" width="6" height="5" fill="#efe9da"/>`;
+      d += `<g stroke="#e8e2d0" stroke-width="1">${Array.from({ length: 10 }, (_, k) => `<path d="M${3 + k * 12} 64v7"/>`).join('')}<path d="M0 66h120M0 69h120"/></g>`;
+    } else { // shack: rusty sheet metal on cinder blocks, a patched roof, a crooked door, weeds
+      d += `<path d="M28 42L58 33L90 41L89 44L29 46z" fill="#6b6f78"/><path d="M40 39l10-3 1 3-10 3z" fill="#8a5a3a"/>${[0, 1, 2, 3, 4, 5, 6, 7].map((k) => `<path d="M${33 + k * 7} 41.5l2 -1" stroke="rgba(0,0,0,.2)"/>`).join('')}`;
+      d += `<rect x="32" y="44" width="54" height="16" fill="#8a6a4a"/>${Array.from({ length: 13 }, (_, k) => `<path d="M${33 + k * 4.2} 44v16" stroke="rgba(0,0,0,.22)" stroke-width=".8"/>`).join('')}<g fill="#a3572f" opacity=".55"><ellipse cx="40" cy="52" rx="3" ry="2"/><ellipse cx="72" cy="48" rx="4" ry="2.4"/><ellipse cx="80" cy="56" rx="2.4" ry="1.6"/></g>`;
+      d += `<path d="M52 47l9 .6v12.4h-9z" fill="#5a4030"/><circle cx="59.6" cy="54" r=".6" fill="#c9cbd0"/>` + winF(66, 48, 8, 6, false) + `<path d="M66 48l8 6" stroke="#6b6f78" stroke-width=".8"/>`;
+      d += [36, 50, 66, 80].map((x) => `<rect x="${x}" y="60" width="5" height="3" fill="#9aa0a8"/><rect x="${x + 1}" y="60.8" width="1.2" height="1.4" fill="#6b7385"/>`).join('') + `<g stroke="#5f8a3a" stroke-width=".8">${[30, 33, 88, 91, 44].map((x) => `<path d="M${x} 63l-1 -4M${x} 63l1 -3.6M${x} 63v-4.4"/>`).join('')}</g>` + tree(10, 52, 7);
     }
-    return `<span class="bart"><svg viewBox="0 0 88 66" aria-hidden="true"><defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky[0]}"/><stop offset="1" stop-color="${sky[1]}"/></linearGradient></defs>${d}</svg></span>`;
+    return `<span class="bart"><svg viewBox="0 0 120 90" aria-hidden="true"><defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky[0]}"/><stop offset="1" stop-color="${sky[1]}"/></linearGradient></defs>${d}</svg></span>`;
   }
   function realtorView() {
     let h = '';
