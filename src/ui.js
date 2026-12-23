@@ -23,45 +23,84 @@
   const STAGE = { empty: 'Empty', soil: 'Soil ready', seedling: 'Seedling', vegetative: 'Vegetative', flowering: 'Flowering', ready: 'Ready', dead: 'Dead' };
   // Drawn plant in its pot, by stage: seedling, leafy veg, flowering with buds, ready (amber buds), dead (brown, drooping).
   // g = growth 0..1 sets the height; sick plants yellow. Steps are rounded so the HTML doesn't change every tick.
-  function plantSvg(st, g, health) {
-    const sz = st === 'seedling' ? 0.35 : st === 'vegetative' ? 0.55 + Math.round(g * 10) / 25 : st === 'flowering' ? 0.85 + Math.round(g * 10) / 60 : 1;
-    const sick = health != null && health < 0.5, dead = st === 'dead';
-    const leafC = dead ? '#7a5a34' : sick ? '#a8b545' : '#3fae55', leafD = dead ? '#5e4428' : sick ? '#8a9636' : '#2c8a43';
-    const leaf = (x, y, ang, len, c) => { let d = ''; for (const [a, k] of [[0, 1], [-30, 0.8], [30, 0.8], [-60, 0.55], [60, 0.55]]) d += `<ellipse cx="${x}" cy="${y - (len * k) / 2}" rx="${(len * k * 0.13).toFixed(2)}" ry="${((len * k) / 2).toFixed(2)}" transform="rotate(${ang + a} ${x} ${y})" fill="${c}"/>`; return d; };
-    const H = 26 * sz, top = 30 - H; let p = '';
-    if (st === 'seedling') p = `<path d="M20 30V24" stroke="${leafD}" stroke-width="1.4"/><ellipse cx="17" cy="23.5" rx="3.2" ry="1.6" transform="rotate(-25 17 23.5)" fill="${leafC}"/><ellipse cx="23" cy="23.5" rx="3.2" ry="1.6" transform="rotate(25 23 23.5)" fill="${leafC}"/>`;
-    else {
-      const droop = dead ? 40 : 0;
-      p = `<path d="M20 30V${top.toFixed(1)}" stroke="${leafD}" stroke-width="1.6"/>`;
-      const tiers = st === 'vegetative' ? 3 : 4;
-      for (let k = 0; k < tiers; k++) { const y = 30 - (H * (k + 0.5)) / (tiers + 0.3), len = 14 * sz * (1 - k * 0.2), a = 74 - k * 8; p += leaf(20, y, -a - droop, len, k % 2 ? leafD : leafC) + leaf(20, y, a + droop, len, k % 2 ? leafC : leafD); }
-      p += leaf(20, top + 2, 0 + (dead ? 70 : 0), 7 * sz, leafC);
+  // A potted plant by stage (64×64): serrated fan leaves with veins on petioles, bud clusters with pistils
+  // when flowering (amber and frosty when ready), a fabric pot with stitching and handles, soil (darker when wet).
+  // Sick plants yellow and spot; dead ones droop brown.
+  function leaflet(len, w) { // one serrated leaflet pointing up from (0,0)
+    let l = 'M0 0', r = '';
+    const n = 9;
+    for (let i = 1; i <= n; i++) { const t = i / n, y = -len * t, ww = w * Math.sin(Math.PI * Math.min(1, t * 1.08)) * (1 - t * 0.25), tooth = i % 2 ? 1.25 : 0.85;
+      l += ` L${(-ww * tooth).toFixed(2)} ${y.toFixed(2)}`; r = ` L${(ww * tooth).toFixed(2)} ${y.toFixed(2)}` + r; }
+    return `${l} L0 ${-len}${r.replace(/^ L/, ' L')} Z`;
+  }
+  function fanLeaf(x, y, ang, size, c, vein, n = 7) {
+    const spec = n === 7 ? [[0, 1], [-24, 0.86], [24, 0.86], [-50, 0.62], [50, 0.62], [-80, 0.36], [80, 0.36]] : n === 5 ? [[0, 1], [-30, 0.8], [30, 0.8], [-62, 0.5], [62, 0.5]] : [[0, 1], [-38, 0.75], [38, 0.75]];
+    return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${ang.toFixed(1)})">` + spec.map(([a, k]) => `<g transform="rotate(${a})"><path d="${leaflet(size * k, size * k * 0.16)}" fill="${c}"/><path d="M0 0V${(-size * k * 0.92).toFixed(2)}" stroke="${vein}" stroke-width="${(size * 0.025).toFixed(2)}"/></g>`).join('') + '</g>';
+  }
+  function plantSvg(st, g, health, water) {
+    const dead = st === 'dead', sick = !dead && health != null && health < 0.5;
+    const sz = st === 'seedling' ? 0.3 : st === 'vegetative' ? 0.5 + Math.round(g * 10) / 22 : st === 'flowering' ? 0.86 + Math.round(g * 10) / 70 : 1;
+    const C = dead ? ['#7a5a34', '#5e4428', '#a07a4a'] : sick ? ['#b8b648', '#8f9a36', '#d4cf6a'] : ['#3fae55', '#2b8a43', '#79d27a']; // leaf, dark leaf, vein
+    const base = 44, H = 36 * sz, top = base - H, uid = `pl${st}${Math.round(g * 20)}${sick ? 's' : ''}`;
+    let p = '';
+    if (st === 'seedling') {
+      p = `<path d="M32 ${base}V${base - 9}" stroke="#5f9a46" stroke-width="1.6"/><ellipse cx="27.5" cy="${base - 9}" rx="4.6" ry="2.2" transform="rotate(-20 27.5 ${base - 9})" fill="${C[0]}"/><ellipse cx="36.5" cy="${base - 9}" rx="4.6" ry="2.2" transform="rotate(20 36.5 ${base - 9})" fill="${C[0]}"/>`
+        + fanLeaf(32, base - 10, -28, 6, C[1], C[2], 3) + fanLeaf(32, base - 10, 28, 6, C[1], C[2], 3);
+    } else {
+      const droop = dead ? 38 : sick ? 12 : 0, nodes = st === 'vegetative' ? 3 : 4;
+      p = `<path d="M32 ${base}C${dead ? 36 : 32} ${base - H * 0.5} ${dead ? 38 : 31.5} ${top + 6} ${dead ? 40 : 32} ${top}" stroke="${dead ? '#6b5030' : '#4f8a3a'}" stroke-width="${(1.4 + sz).toFixed(1)}" fill="none" stroke-linecap="round"/>`;
+      for (let k = 0; k < nodes; k++) {
+        const y = base - (H * (k + 0.55)) / (nodes + 0.4), size = 15 * sz * (1 - k * 0.17), spread = 14 * sz * (1 - k * 0.2), a = 62 - k * 6 + droop;
+        const flip = k % 2 ? 1 : -1;
+        p += `<path d="M32 ${y.toFixed(1)}l${(-spread * 0.7).toFixed(1)} ${(-spread * 0.25).toFixed(1)}M32 ${(y - 2).toFixed(1)}l${(spread * 0.7).toFixed(1)} ${(-spread * 0.25).toFixed(1)}" stroke="#5a9a44" stroke-width="1" opacity="${dead ? 0.4 : 1}"/>`;
+        p += fanLeaf(32 - spread * 0.7, y - spread * 0.25, -a * (flip > 0 ? 1 : 0.92), size, k % 2 ? C[1] : C[0], C[2]) + fanLeaf(32 + spread * 0.7, y - 2 - spread * 0.25, a, size, k % 2 ? C[0] : C[1], C[2]);
+      }
+      p += fanLeaf(32, top + 2, dead ? 60 : 0, 8 * sz, C[0], C[2], 5);
+      if (sick) p += `<g fill="#8a5a2a" opacity=".7"><circle cx="24" cy="${base - H * 0.3}" r="1"/><circle cx="40" cy="${base - H * 0.45}" r=".9"/><circle cx="27" cy="${base - H * 0.6}" r=".8"/></g>`;
       if (st === 'flowering' || st === 'ready') {
-        const bud = st === 'ready' ? '#e0b25a' : '#e8ecd8', hair = st === 'ready' ? '#c46a2b' : '#f2f2f2';
-        for (let k = 1; k < tiers; k++) { const y = 30 - (H * (k + 0.5)) / (tiers + 0.3) - 1.5; for (const dx of [-2.6, 2.6]) p += `<ellipse cx="${20 + dx}" cy="${y}" rx="1.3" ry="1.9" fill="${bud}"/><circle cx="${20 + dx}" cy="${y - 1}" r=".5" fill="${hair}"/>`; }
-        p += `<ellipse cx="20" cy="${top + 1}" rx="2.4" ry="3.6" fill="${bud}"/><circle cx="19.4" cy="${top}" r=".7" fill="${hair}"/><circle cx="20.8" cy="${top + 1.4}" r=".6" fill="${hair}"/>`;
+        const ready = st === 'ready', bud = ready ? ['#d9c27a', '#9c8a3e'] : ['#b9dc8a', '#5c9a3a'], hair = ready ? '#d0702a' : '#f4f4ee';
+        const cluster = (x, y, r) => `<g><circle cx="${x}" cy="${y}" r="${r}" fill="url(#${uid}b)"/><circle cx="${x - r * 0.5}" cy="${y + r * 0.6}" r="${r * 0.7}" fill="url(#${uid}b)"/><circle cx="${x + r * 0.5}" cy="${y + r * 0.6}" r="${r * 0.7}" fill="url(#${uid}b)"/>`
+          + `<path d="M${x - r * 0.4} ${y - r * 0.2}q-.6 -.9 .1 -1.5M${x + r * 0.5} ${y}q.7 -.6 .2 -1.4M${x} ${y + r * 0.8}q-.8 .2 -1 1" stroke="${hair}" stroke-width=".35" fill="none" stroke-linecap="round" opacity=".9"/>`
+          + (ready ? `<circle cx="${x - r * 0.3}" cy="${y - r * 0.3}" r=".35" fill="#fff"/><circle cx="${x + r * 0.4}" cy="${y + r * 0.5}" r=".3" fill="#fff"/>` : '') + '</g>';
+        p = `<defs><radialGradient id="${uid}b" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="${bud[0]}"/><stop offset="1" stop-color="${bud[1]}"/></radialGradient></defs>` + p;
+        for (let k = 1; k < nodes; k++) { const y = base - (H * (k + 0.55)) / (nodes + 0.4) - 2.5, r = 2.2 * sz + (ready ? 0.6 : 0); p += cluster(32 - 4 * sz, y, r) + cluster(32 + 4 * sz, y - 1.5, r); }
+        const cr = 3.4 * sz + (ready ? 0.8 : 0);
+        p += cluster(32, top + 3, cr) + cluster(32, top + 3 + cr * 1.8, cr * 0.9) + cluster(32, top + 3 + cr * 3.4, cr * 0.8);
       }
     }
-    return `<svg class="potsvg plant" viewBox="0 0 40 40" aria-hidden="true">${p}<ellipse cx="20" cy="30" rx="10" ry="2.4" fill="#5a3a22"/><path d="M10 30 L12.5 38 Q20 40 27.5 38 L30 30 Q20 32.6 10 30Z" fill="#3b3f4a"/><path d="M10 30 Q20 32.6 30 30" stroke="#555b68" stroke-width="1.2" fill="none"/></svg>`;
+    return `<svg class="potsvg plant" viewBox="0 0 64 64" aria-hidden="true">${p}${potArt(water == null ? 0.6 : water, true)}</svg>`;
   }
-  // A drying rack: a bar with strings and branches hanging, buds shifting from green to golden as they dry.
+  // A 5-gallon fabric pot: felt texture, stitched rim, side handles; soil on top darker when watered.
+  function potArt(water, soil) {
+    const wet = Math.max(0, Math.min(1, water)), sc = soil ? `rgb(${Math.round(120 - wet * 55)},${Math.round(84 - wet * 40)},${Math.round(52 - wet * 25)})` : '#1d1f26';
+    return `<path d="M15 45h34l-3.5 15.5q-13.5 2.6-27 0z" fill="#2f333d"/><path d="M15 45h34l-.6 2.6H15.6z" fill="#3b404c"/>
+      <path d="M16.5 49.5h31" stroke="#596071" stroke-width=".6" stroke-dasharray="1.2 1"/><path d="M14 47q-2.4 1.6-.6 4.2M50 47q2.4 1.6.6 4.2" stroke="#2f333d" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <g fill="#454b58" opacity=".6"><circle cx="21" cy="53" r=".5"/><circle cx="27" cy="56" r=".5"/><circle cx="35" cy="52.5" r=".5"/><circle cx="41" cy="56.5" r=".5"/><circle cx="31" cy="58.5" r=".5"/><circle cx="24" cy="58" r=".4"/><circle cx="43" cy="51.5" r=".4"/></g>
+      <ellipse cx="32" cy="45" rx="17" ry="3.4" fill="${sc}"/>${soil ? `<g fill="rgba(0,0,0,.25)"><circle cx="24" cy="45" r=".8"/><circle cx="37" cy="44.2" r=".7"/><circle cx="42" cy="45.6" r=".6"/><circle cx="28" cy="46.2" r=".6"/></g>${wet > 0.5 ? '<ellipse cx="35" cy="45.2" rx="5" ry="1" fill="rgba(160,200,255,.18)"/>' : ''}` : ''}
+      <path d="M17 47l3 12" stroke="rgba(255,255,255,.07)" stroke-width="2.5"/>`;
+  }
+  // A drying rack: a wooden frame, clips on a line, branches hanging upside down with bud clusters and small
+  // sugar leaves, green while wet and turning golden as they dry.
   function rackSvg(wet, prog, k) {
     const n = Math.max(2, Math.min(7, Math.round(Math.sqrt(wet / 20) + 1))); // ~2 branches for a small batch, up to 7
-    const mix = (a, b) => a.map((v, i) => Math.round(v + (b[i] - v) * prog));
-    const bud = `rgb(${mix([82, 168, 78], [176, 160, 82]).join(',')})`, leaf = `rgb(${mix([58, 140, 70], [128, 118, 66]).join(',')})`, hair = prog > 0.6 ? '#c46a2b' : '#e8e2d0';
-    let g = '';
+    const mix = (a, b) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * prog)).join(',')})`;
+    const b1 = mix([170, 214, 120], [222, 200, 120]), b2 = mix([70, 140, 60], [150, 122, 60]), leaf = mix([58, 140, 70], [128, 118, 66]), stem = mix([80, 130, 60], [130, 112, 70]), hair = prog > 0.6 ? '#c46a2b' : '#f0ece0';
+    const gid = `rk${k}`;
+    let g = `<defs><radialGradient id="${gid}" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="${b1}"/><stop offset="1" stop-color="${b2}"/></radialGradient></defs>`;
+    const bud = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#${gid})"/><circle cx="${x - r * 0.55}" cy="${y - r * 0.5}" r="${r * 0.7}" fill="url(#${gid})"/><circle cx="${x + r * 0.55}" cy="${y - r * 0.5}" r="${r * 0.7}" fill="url(#${gid})"/><path d="M${x - r * 0.3} ${y + r * 0.2}q-.8 1 .2 1.8M${x + r * 0.4} ${y - r * 0.1}q.9 .8 .3 1.8" stroke="${hair}" stroke-width=".4" fill="none"/>`;
     for (let i = 0; i < n; i++) {
-      const x = 12 + (i + 0.5) * (76 / n), len = 26 + ((i * 7 + k * 3) % 9), sway = ((i + k) % 3) - 1;
-      g += `<path d="M${x} 10 V14" stroke="#a9b0bd" stroke-width=".8"/><path d="M${x} 14 Q${x + sway * 2} ${14 + len / 2} ${x + sway} ${14 + len}" stroke="${leaf}" stroke-width="1.4" fill="none"/>`;
-      for (let j = 0; j < 4; j++) { const y = 18 + j * (len / 4.2), side = j % 2 ? 1 : -1;
-        g += `<ellipse cx="${x + side * 2.6}" cy="${y}" rx="2.3" ry="3.2" fill="${bud}"/><circle cx="${x + side * 2.3}" cy="${y - 1}" r=".55" fill="${hair}"/><path d="M${x} ${y - 1} l${side * 4} -3" stroke="${leaf}" stroke-width=".9"/>`; }
-      g += `<ellipse cx="${x + sway}" cy="${14 + len + 1}" rx="2.6" ry="3.6" fill="${bud}"/>`;
+      const x = 12 + (i + 0.5) * (76 / n), len = 28 + ((i * 7 + k * 3) % 9), sway = ((i + k) % 3) - 1;
+      g += `<path d="M${x} 11.5V15" stroke="#c9ced8" stroke-width=".8"/><rect x="${x - 1.2}" y="10.5" width="2.4" height="3.4" rx=".6" fill="#d9a441"/>`
+        + `<path d="M${x} 15Q${x + sway * 2} ${15 + len / 2} ${x + sway} ${15 + len}" stroke="${stem}" stroke-width="1.3" fill="none"/>`;
+      for (let j = 0; j < 4; j++) { const y = 19 + j * (len / 4.2), side = j % 2 ? 1 : -1, bx = x + side * 3.2 + sway * (j / 4);
+        g += `<path d="M${x + sway * (j / 4)} ${y - 2}l${side * 3} 1.5" stroke="${stem}" stroke-width=".9"/>${fanLeaf(x + sway * (j / 4), y - 2, side * 130, 4.2, leaf, 'rgba(0,0,0,.15)', 3)}${bud(bx, y, 2.1)}`; }
+      g += bud(x + sway, 15 + len + 1, 3);
     }
-    return `<svg class="racksvg" viewBox="0 0 100 56" aria-hidden="true"><rect x="6" y="6" width="3" height="50" rx="1" fill="#6b5236"/><rect x="91" y="6" width="3" height="50" rx="1" fill="#6b5236"/><rect x="4" y="8" width="92" height="3" rx="1.5" fill="#8a6a46"/>${g}</svg>`;
+    return `<svg class="racksvg" viewBox="0 0 100 58" aria-hidden="true"><defs><linearGradient id="${gid}w" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#9a7550"/><stop offset="1" stop-color="#6b5236"/></linearGradient></defs>
+      <rect x="5" y="6" width="3.4" height="52" rx="1" fill="url(#${gid}w)"/><rect x="91.6" y="6" width="3.4" height="52" rx="1" fill="url(#${gid}w)"/><rect x="3" y="7" width="94" height="3.4" rx="1.5" fill="#8a6a46"/><path d="M4 7.6h92" stroke="rgba(255,255,255,.18)" stroke-width=".6"/>
+      <path d="M8 11.5h84" stroke="#c9ced8" stroke-width=".5"/>${g}</svg>`;
   }
-  const PLANT = { empty: '🪴', soil: '🪴', seedling: '🌱', vegetative: '🌿', flowering: '🌿', ready: '🌳', dead: '🥀' };
-  // A plain fabric pot (filled with soil or empty) for pots with nothing growing.
-  const POT_SVG = (soil) => `<svg class="potsvg" viewBox="0 0 40 40" aria-hidden="true">${soil ? '<ellipse cx="20" cy="15" rx="13" ry="3.2" fill="#5a3a22"/>' : '<ellipse cx="20" cy="15" rx="13" ry="3.2" fill="#1d1f26"/>'}<path d="M7 15 L10 34 Q20 37 30 34 L33 15 Q20 19 7 15Z" fill="#3b3f4a"/><path d="M7 15 Q20 19 33 15" stroke="#555b68" stroke-width="1.6" fill="none"/></svg>`;
+  const POT_SVG = (soil) => `<svg class="potsvg" viewBox="0 0 64 64" aria-hidden="true"><g transform="translate(0 -10)">${potArt(0, soil)}</g></svg>`;
   const NEXT = { empty: 'fill', soil: 'plant', seedling: 'water', vegetative: 'water', flowering: 'water', ready: 'harvest', dead: 'clear' };
   const ICON = { press: '💊', fill: '🪴', plant: '🌱', water: '💧', harvest: '✂️', trim: '✂️', clear: '🗑️', scout: '🔎', deliver: '🚶', browse: '📱', shift: '💼', travel: '✈️' };
   const VERB = { press: 'Press', fill: 'Fill', plant: 'Plant', water: 'Water', harvest: 'Harvest', trim: 'Trim', clear: 'Clear', scout: 'Find', browse: 'Browse', shift: 'Work' };
@@ -652,11 +691,27 @@
   // A drawn glass reactor: liquid level and color by drug, bubbling while a stage runs.
   const LAB_COL = { xanax: '#cfd8e6', adderall: '#f2a65a', mdma: '#d9c3a0', lsd: '#b39ddb' };
   function reactorSvg(L) {
-    const c = L ? LAB_COL[L.r] || '#9fc3e6' : 'transparent', lvl = L ? 18 + Math.min(1, (L.stage + (L.running ? 0.5 : 0)) / G.LAB.drugs[L.r].stages.length) * 16 : 0;
-    const bub = L && L.running ? '<g class="bubs"><circle cx="26" cy="46" r="1.6"/><circle cx="33" cy="49" r="1.2"/><circle cx="38" cy="45" r="1.4"/></g>' : '';
-    return `<svg viewBox="0 0 64 64" class="reactor ${L && L.running ? 'on' : ''}" aria-hidden="true"><rect x="27" y="4" width="10" height="9" rx="1.5" fill="#6b7385"/><path d="M20 13h24v6l6 8v22a9 9 0 0 1-9 9H23a9 9 0 0 1-9-9V27l6-8z" fill="rgba(159,195,230,.12)" stroke="#9fc3e6" stroke-width="1.6"/>
-      <clipPath id="rclip"><path d="M20 13h24v6l6 8v22a9 9 0 0 1-9 9H23a9 9 0 0 1-9-9V27l6-8z"/></clipPath><rect x="10" y="${58 - lvl}" width="44" height="${lvl}" fill="${c}" opacity=".75" clip-path="url(#rclip)"/>${bub}
-      <path d="M17 31h3M17 39h3M17 47h3" stroke="#9fc3e6" stroke-width="1"/><rect x="8" y="58" width="48" height="4" rx="2" fill="#4a5163"/></svg>`;
+    // A lab bench: steel stand with clamps, a jacketed glass vessel in a heating mantle (glows while a stage runs),
+    // an overhead stirrer, a coil condenser with tubing, and a dial. Liquid fills by stage, tinted by drug.
+    const on = !!(L && L.running), c = L ? LAB_COL[L.r] || '#9fc3e6' : 'transparent';
+    const lvl = L ? 10 + Math.min(1, (L.stage + (on ? 0.5 : 0)) / G.LAB.drugs[L.r].stages.length) * 20 : 0, top = 66 - lvl;
+    const vessel = 'M26 30h28v4c6 3 9 9 9 16 0 10-9 17-23 17S17 60 17 50c0-7 3-13 9-16z';
+    return `<svg viewBox="0 0 80 80" class="reactor ${on ? 'on' : ''}" aria-hidden="true"><defs>
+      <linearGradient id="rgl" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".25"/><stop offset=".25" stop-color="#fff" stop-opacity=".05"/><stop offset=".8" stop-color="#fff" stop-opacity=".02"/><stop offset="1" stop-color="#fff" stop-opacity=".2"/></linearGradient>
+      <linearGradient id="rliq" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${c}" stop-opacity=".95"/><stop offset="1" stop-color="${c}" stop-opacity=".6"/></linearGradient>
+      <radialGradient id="rman" cx=".5" cy=".2" r=".9"><stop offset="0" stop-color="${on ? '#ff8a3d' : '#5a6070'}"/><stop offset="1" stop-color="${on ? '#8a2a10' : '#2a2f3a'}"/></radialGradient>
+      <clipPath id="rclip"><path d="${vessel}"/></clipPath></defs>
+      <rect x="6" y="4" width="3" height="72" rx="1.2" fill="#8a93a6"/><rect x="4" y="74" width="72" height="4" rx="2" fill="#4a5163"/><path d="M9 18h14M9 34h18" stroke="#8a93a6" stroke-width="2.2"/><rect x="21" y="15.5" width="5" height="5" rx="1" fill="#5a6274"/><rect x="25" y="31.5" width="4" height="5" rx="1" fill="#5a6274"/>
+      <rect x="31" y="6" width="18" height="11" rx="2" fill="#3a4050"/><rect x="33" y="8" width="6" height="3" rx="1" fill="${on ? '#3ddc97' : '#6b7385'}"/><path d="M40 17v40" stroke="#b4bccb" stroke-width="1.6"/>
+      <path d="M30 26h20v4H30z" fill="#6b7385"/>
+      <path d="M16 54c0 11 10 18 24 18s24-7 24-18v-3H16z" fill="url(#rman)"/><path d="M16 51h48" stroke="rgba(0,0,0,.35)" stroke-width="1.2"/>
+      ${L ? `<rect x="14" y="${top}" width="52" height="${lvl + 6}" fill="url(#rliq)" clip-path="url(#rclip)"/><path d="M14 ${top}q6 -1.6 12 0t12 0 12 0 12 0" stroke="rgba(255,255,255,.45)" stroke-width=".8" fill="none" clip-path="url(#rclip)"/>` : ''}
+      <path d="M33 ${top + 8}h14M36 ${top + 6}l8 4M44 ${top + 6}l-8 4" stroke="#b4bccb" stroke-width="1.2" ${L ? '' : 'opacity=".5"'}/>
+      ${on ? '<g class="bubs" clip-path="url(#rclip)"><circle cx="30" cy="62" r="1.4"/><circle cx="38" cy="64" r="1"/><circle cx="47" cy="61" r="1.3"/><circle cx="43" cy="65" r=".9"/></g>' : ''}
+      <path d="${vessel}" fill="url(#rgl)" stroke="#a9c8ea" stroke-width="1.3"/><path d="M22 44c-1 4 0 9 3 12" stroke="rgba(255,255,255,.55)" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+      <path d="M50 30v-6h6v-14h6v28" fill="none" stroke="#a9c8ea" stroke-width="1.3"/><path d="M57 12v24" stroke="#a9c8ea" stroke-width="3.5" opacity=".25"/>
+      <path d="M57 14l4 2-4 2 4 2-4 2 4 2-4 2 4 2-4 2 4 2" stroke="#7fb3e6" stroke-width=".9" fill="none"/><path d="M62 16h6v-6M62 34h8v12" stroke="#3d8bff" stroke-width="1.4" fill="none" opacity=".75"/>
+      <circle cx="70" cy="60" r="6" fill="#1d2230" stroke="#8a93a6" stroke-width="1.2"/><path d="M70 60l${on ? '3 -3' : '-3 -2'}" stroke="${on ? '#ff8a3d' : '#9aa3b5'}" stroke-width="1.2" stroke-linecap="round"/><path d="M65.5 62.5a5 5 0 0 1 9 0" stroke="#3a4050" stroke-width=".8" fill="none"/></svg>`;
   }
   let dumpSel = false;
   function labView() {
@@ -818,7 +873,7 @@
         const bars = p.state === 'growing' ? `<div class="pstats"><span class="pst w" data-live="wpct:${i}"></span><span class="pst h" data-live="hpct:${i}"></span></div>` : '';
         const w = crewOn(i);
         const tag = (stuck(p, i) ? '<em class="st-dead">Needs a light timer</em>' : `<em class="st-${st}">${STAGE[st]}</em>${p.warned && p.water < 0.15 ? ' <em class="warnt">getting dry</em>' : ''}`) + (p.state === 'growing' && p.gen >= 0.9 ? ' <em class="gr g-top">Premium</em>' : '');
-        const plant = p.state === 'growing' ? `<span class="gring s-${st}" data-live="gring:${i}" style="--g:${Math.round(p.growth * 360)}deg">${plantSvg(st, p.growth, p.health)}</span>`
+        const plant = p.state === 'growing' ? `<span class="gring s-${st}" data-live="gring:${i}" style="--g:${Math.round(p.growth * 360)}deg">${plantSvg(st, p.growth, p.health, p.water)}</span>`
           : `<span class="gring off s-${st}">${st === 'dead' ? plantSvg('dead', 1, 0) : POT_SVG(st === 'soil')}</span>`;
         h += item(`Pot ${i + 1} ${tag}`, `<div class="potvis">${plant}${bars}</div>`, w >= 0 ? crewTag(w) : btn(`data-task="${kind}:${i}"`, txt, !why), n < now.length && !['empty', 'soil'].includes(st) ? 'need' : '');
       });

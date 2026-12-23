@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 115;
+self.BUILD = 116;
 self.NOTES = [
+  {"build": 116, "notes": ["Grow room and lab, redrawn in more detail: plants with real serrated fan leaves and bud clusters (frosty and amber when ready, yellow and spotted when sick), fabric pots with soil that darkens when watered, drying racks with clipped branches that turn golden as they dry, and a full lab bench (glass reactor in a heating mantle that glows while a stage runs, stirrer, condenser, dial)."]},
   {"build": 115, "notes": ["New, more detailed art for every product and supply: weed buds, Xanax bars, Adderall tablets, MDMA pills and capsules, LSD blotter, lab powder, seeds, fillers and every lab supply. It shows in Stash, your plug's and chem contact's menus, the Lab, the press and the shops."]},
   {"build": 114, "notes": ["Your chem contact's texts now pop up at the top like everyone else's and show on the home screen, and Read all clears them too."]},
   {"build": 113, "notes": ["No more client cap. Each neighborhood has only so many buyers, rival dealers want them too, and your service decides your share: answer fast and deliver to grow it, leave people hanging and rivals take them. Higher REP grows it too.", "See it in Messages › Contacts › Your market: your service, and for each neighborhood your clients, your room and how strong the rivals are."]},
