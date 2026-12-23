@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 118;
+self.BUILD = 119;
 self.NOTES = [
+  {"build": 119, "notes": ["People now have drawn portraits instead of initials: each contact, crew member, plug and chem contact gets their own face (skin, hair, glasses, beards, caps, hoodies) that stays the same every time. Unsaved numbers still show a silhouette. Crew ID cards use the portrait as the photo."]},
   {"build": 118, "notes": ["Vehicles, redrawn in more detail: shaded paint, tinted windows, door seams, handles, mirrors, lights and alloy wheels on the cars, a proper pickup bed on the F-150, a taller RAV4, spoked wheels, chains and cranks on the bikes (with a battery on the e-bike), and a chrome cruiser for the Rebel."]},
   {"build": 117, "notes": ["Property photos, redrawn in more detail: brick apartment blocks with fire escapes, houses with porches, shutters and fences, warehouses with loading docks and unit signs, farms with a barn and silo, and rusty shacks. Each one has its own sky (day, dusk or overcast) and street. Your places now show their photo too."]},
   {"build": 116, "notes": ["Grow room and lab, redrawn in more detail: plants with real serrated fan leaves and bud clusters (frosty and amber when ready, yellow and spotted when sick), fabric pots with soil that darkens when watered, drying racks with clipped branches that turn golden as they dry, and a full lab bench (glass reactor in a heating mantle that glows while a stage runs, stirrer, condenser, dial)."]},

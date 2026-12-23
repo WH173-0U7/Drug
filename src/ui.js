@@ -165,10 +165,55 @@
   const navHist = []; let navAt = '', navBack = false, navArmed = false, navExit = 0; // back-button history (see goBack)
   let chatSel = '', infoOpen = false; // which chat is open; whether its profile is expanded
   const hue = (t) => [...t].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 360, 7);
-  // Avatars: a silhouette until you've saved them; initials after. A ring in the buyer's tier color once you know it, a red dot if flagged.
+  // Drawn portraits, seeded by name so a person always looks the same: skin tone, hair style and color, brows,
+  // eyes, mouth, and sometimes glasses, a beard, a cap or beanie, a hoodie or an earring, on a background in
+  // their color. The plug gets a gold chain; the chem contact gets safety glasses.
+  const FACES = {};
+  const SKIN = ['#f6d3b3', '#eabf98', '#d6a273', '#b97f52', '#8d5a36', '#613d24'], HAIR = ['#1b1512', '#3a2618', '#6b4426', '#a8743c', '#d9b26a', '#8a8f99', '#7a2e1e'];
+  const CLOTH = ['#2f6fd0', '#2e7d4f', '#8a2a24', '#3a4050', '#c9a227', '#6b3fa0', '#e8e2d0', '#1d2230', '#d0632f'];
+  function faceSvg(name, kind) {
+    const key = name + '|' + (kind || ''); if (FACES[key]) return FACES[key];
+    let h = 7; for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    const R = () => ((h = (h * 1103515245 + 12345) >>> 0) / 4294967296), pick = (a) => a[Math.floor(R() * a.length)];
+    const hu = hue(name), skin = pick(SKIN), hair = pick(HAIR), cloth = pick(CLOTH), style = Math.floor(R() * 8), id = 'f' + (h % 1e6);
+    const glasses = kind === 'chem' || R() < 0.18, beard = R() < 0.2, hoodie = R() < 0.25, earring = R() < 0.15, smile = R() < 0.5, headR = 11.5 + R() * 1.5;
+    const shade = 'rgba(0,0,0,.14)';
+    let back = '', front = '';
+    if (style === 0) front = `<path d="M${32 - headR} 26Q${32 - headR} 12 32 12.5Q${32 + headR} 12 ${32 + headR} 26Q${32 + headR - 2} 18 32 18.5Q24 18 ${32 - headR} 26Z" fill="${hair}"/>`; // short crop
+    else if (style === 1) front = `<path d="M${32 - headR + 0.5} 24Q${32 - headR} 13 32 13.5Q${32 + headR} 13 ${32 + headR - 0.5} 24Q32 17 ${32 - headR + 0.5} 24Z" fill="${hair}" opacity=".75"/>`; // buzz
+    else if (style === 2) { back = `<path d="M${32 - headR - 2} 22Q${32 - headR - 3} 46 ${32 - headR + 2} 47H${32 + headR - 2}Q${32 + headR + 3} 46 ${32 + headR + 2} 22Z" fill="${hair}"/>`; front = `<path d="M${32 - headR - 1} 28Q${32 - headR - 1} 11 32 11.5Q${32 + headR + 1} 11 ${32 + headR + 1} 28Q${32 + headR} 18 36 17Q30 21 ${32 - headR + 1} 24Z" fill="${hair}"/>`; } // long
+    else if (style === 3) { let c = ''; for (let k = 0; k < 11; k++) { const a = Math.PI * (0.95 + k * 0.11), r = headR + 0.5; c += `<circle cx="${(32 + Math.cos(a) * r).toFixed(1)}" cy="${(25 + Math.sin(a) * r * 0.95).toFixed(1)}" r="4.2" fill="${hair}"/>`; } front = c; } // curly
+    else if (style === 4) { back = `<circle cx="32" cy="10" r="5.5" fill="${hair}"/>`; front = `<path d="M${32 - headR} 26Q${32 - headR} 12.5 32 13Q${32 + headR} 12.5 ${32 + headR} 26Q${32 + headR - 3} 17 32 17Q${32 - headR + 3} 17 ${32 - headR} 26Z" fill="${hair}"/>`; } // bun
+    else if (style === 5) front = `<path d="M${32 - headR - 0.5} 22Q${32 - headR} 11.5 32 11.5Q${32 + headR} 11.5 ${32 + headR + 0.5} 22Z" fill="${cloth}"/><path d="M${32 + 2} 21.5H${32 + headR + 9}Q${32 + headR + 9} 24 ${32 + headR + 2} 24H${32 - headR}V21.5Z" fill="${cloth}"/><path d="M${32 - headR} 21.5H${32 + headR + 9}" stroke="${shade}" stroke-width="1"/><circle cx="32" cy="12" r="1" fill="${shade}"/>`; // cap
+    else if (style === 6) front = `<path d="M${32 - headR - 1} 23Q${32 - headR} 9 32 9Q${32 + headR} 9 ${32 + headR + 1} 23Z" fill="${pick(['#2a2e36', '#8a2a24', '#c9a227', '#2e7d4f'])}"/><rect x="${32 - headR - 1.5}" y="20" width="${2 * headR + 3}" height="4.5" rx="2" fill="${shade}"/><circle cx="32" cy="8.5" r="2.4" fill="#e8e2d0"/>`; // beanie
+    // style 7: bald or shaved (no hair)
+    const eyeY = 27, brow = (x, s) => `<path d="M${x - 2.6} ${eyeY - 3.6 + s}Q${x} ${eyeY - 5 + s} ${x + 2.6} ${eyeY - 3.8 + s}" stroke="${style === 7 ? '#3a2618' : hair}" stroke-width="1.3" fill="none" stroke-linecap="round"/>`;
+    const eye = (x) => `<ellipse cx="${x}" cy="${eyeY}" rx="2.1" ry="1.5" fill="#fff"/><circle cx="${x + 0.2}" cy="${eyeY}" r="1.1" fill="#2a1d14"/><circle cx="${x + 0.6}" cy="${eyeY - 0.5}" r=".35" fill="#fff"/>`;
+    const body = hoodie
+      ? `<path d="M7 64Q8 45 32 43Q56 45 57 64Z" fill="${cloth}"/><path d="M19 47Q22 39 32 39Q42 39 45 47Q38 44 32 44Q26 44 19 47Z" fill="${cloth}"/><path d="M19 47Q22 39 32 39Q42 39 45 47" stroke="${shade}" stroke-width="1.2" fill="none"/><path d="M29 48v7M35 48v7" stroke="#e8e2d0" stroke-width=".9"/>`
+      : `<path d="M7 64Q8 46 32 44Q56 46 57 64Z" fill="${cloth}"/><path d="M26 44.5L32 51L38 44.5" fill="${skin}" stroke="${shade}" stroke-width=".8"/>`;
+    let face = `<rect x="27.5" y="35" width="9" height="10" rx="3" fill="${skin}"/><rect x="27.5" y="38" width="9" height="4" fill="${shade}"/>`
+      + `<circle cx="${32 - headR}" cy="28.5" r="2.6" fill="${skin}"/><circle cx="${32 + headR}" cy="28.5" r="2.6" fill="${skin}"/>`
+      + `<ellipse cx="32" cy="26" rx="${headR}" ry="${headR + 1.5}" fill="${skin}"/><ellipse cx="32" cy="26" rx="${headR}" ry="${headR + 1.5}" fill="url(#${id}s)"/>`
+      + brow(27, 0) + brow(37, R() < 0.3 ? -0.6 : 0) + eye(27) + eye(37)
+      + `<path d="M32 28.5Q31 31.5 30.6 32.4Q32 33.2 33.4 32.4" stroke="${shade}" stroke-width=".9" fill="none" stroke-linecap="round"/>`
+      + (smile ? `<path d="M28.4 35.4Q32 38.4 35.6 35.4" stroke="#8a3a2e" stroke-width="1.2" fill="none" stroke-linecap="round"/>` : `<path d="M29 36H35" stroke="#8a3a2e" stroke-width="1.1" stroke-linecap="round"/>`)
+      + `<ellipse cx="25.5" cy="32" rx="2" ry="1.2" fill="#e8806a" opacity=".18"/><ellipse cx="38.5" cy="32" rx="2" ry="1.2" fill="#e8806a" opacity=".18"/>`;
+    if (beard) face += `<path d="M${32 - headR + 0.5} 28Q${32 - headR + 1} 41 32 41.5Q${32 + headR - 1} 41 ${32 + headR - 0.5} 28Q${32 + headR - 3} 35 36 34.2Q32 33.4 28 34.2Q${32 - headR + 3} 35 ${32 - headR + 0.5} 28Z" fill="${style === 7 || style >= 5 ? '#3a2618' : hair}" opacity=".9"/><path d="M28.6 35.6Q32 37.4 35.4 35.6" stroke="#5a2a20" stroke-width="1" fill="none"/>`;
+    if (glasses) face += kind === 'chem'
+      ? `<path d="M${32 - headR + 1} 24.5H${32 + headR - 1}V30Q37 31.5 32 29.5Q27 31.5 ${32 - headR + 1} 30Z" fill="rgba(170,220,255,.35)" stroke="#e8e2d0" stroke-width="1.1"/>`
+      : `<g fill="rgba(200,230,255,.18)" stroke="#1a1d23" stroke-width="1"><rect x="23.4" y="24.4" width="7.2" height="5.4" rx="2"/><rect x="33.4" y="24.4" width="7.2" height="5.4" rx="2"/></g><path d="M30.6 26.4H33.4" stroke="#1a1d23" stroke-width=".9"/>`;
+    if (earring) face += `<circle cx="${32 + headR + 0.3}" cy="31.5" r="1" fill="#e8c45a"/>`;
+    const extra = kind === 'plug' ? '<path d="M23 47Q32 55 41 47" stroke="#e8c45a" stroke-width="1.6" fill="none" stroke-dasharray="1.6 .8"/>' : '';
+    const svg = `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><radialGradient id="${id}b" cx=".5" cy=".35" r=".75"><stop offset="0" stop-color="hsl(${hu} 55% 62%)"/><stop offset="1" stop-color="hsl(${(hu + 40) % 360} 50% 34%)"/></radialGradient>
+      <radialGradient id="${id}s" cx=".38" cy=".3" r=".9"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".16"/></radialGradient>
+      <clipPath id="${id}c"><rect width="64" height="64"/></clipPath></defs><g clip-path="url(#${id}c)"><rect width="64" height="64" fill="url(#${id}b)"/>${back}${body}${extra}${face}${front}</g></svg>`;
+    return (FACES[key] = svg);
+  }
+  // Avatars: a silhouette until you've saved them; a drawn portrait after. A ring in the buyer's tier color once you know it, a red dot if flagged.
   const SILHOUETTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="4.2"/><path d="M3.5 21c.8-4.3 4.2-6.6 8.5-6.6s7.7 2.3 8.5 6.6z"/></svg>';
   const avatar = (c) => { const known = c.bought || c.met, ring = known ? ` ring-${c.tier || 'user'}` : '', flag = (c.flags && c.flags.length) || c.rumor ? '<i class="flagdot"></i>' : '';
-    return c.saved ? `<span class="av${ring}" style="--h:${hue(c.name)}">${c.name.split(' ').map((w) => w[0]).slice(0, 2).join('')}${flag}</span>` : `<span class="av unknown${ring}">${SILHOUETTE}${flag}</span>`; };
+    return c.saved ? `<span class="av face${ring}">${faceSvg(c.name)}${flag}</span>` : `<span class="av unknown${ring}">${SILHOUETTE}${flag}</span>`; };
   const title = (c) => (c.saved ? `${c.name}${c.nick ? ` <em>“${c.nick}”</em>` : ''}` : c.phone);
   const prefs = (c) => (c.items || [G.itemOf(c)]).map((r) => G.amount(r, (c.usual || {})[r] || c.qty)).join(' or ');
   const when = (t) => new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -197,7 +242,7 @@
     return `<div class="qtyrow"><input class="qty" type="number" inputmode="${step < 1 ? 'decimal' : 'numeric'}" min="${min}" max="${max}" step="${step}" value="${qin[key]}" placeholder="${def}" data-q="${key}">${btn(`data-qgo="${key}"`, t, ok, cls)}</div>`;
   }
   const PLUG_CHAT = '@plug';
-  const plugAvatar = () => `<span class="av plug" style="--h:${hue(s.plug.name)}">${s.plug.name.split(' ').map((w) => w[0]).slice(0, 2).join('')}</span>`;
+  const plugAvatar = () => `<span class="av plug face">${faceSvg(s.plug.name, 'plug')}</span>`;
   // Your plug: a text thread. Ask what they've got, ask about deals, or text an order (product + how many).
   // A text thread like a phone's: a day line when the day changes, the time on each bubble,
   // and back-to-back texts from the same side grouped (tighter corners).
@@ -792,7 +837,7 @@
 
   // ---- Your chem contact: controlled precursors (pinned under the plug once they reach out) ----
   const CHEM_CHAT = '@chem';
-  const chemAvatar = () => `<span class="av plug chem" style="--h:${hue(s.chem.name)}">${s.chem.name.split(' ').map((w) => w[0]).slice(0, 2).join('')}</span>`;
+  const chemAvatar = () => `<span class="av plug chem face">${faceSvg(s.chem.name, 'chem')}</span>`;
   function chemView() {
     const C = s.chem; C.unread = false;
     let h = `<div class="chathead"><button class="back" data-chat="">‹</button>${chemAvatar()}<div class="main"><b>${C.name}</b><span class="sub">${C.phone} · <span class="tier">Chem</span></span></div></div>`;
