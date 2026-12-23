@@ -297,6 +297,7 @@ Real drug names and crime-story events are fine. **Do not add real synthesis det
 - `src/ui.js`: rendering, input, save/load (localStorage key `backroom-save`, kept from the old name "Back Room" so saves carry over, bump `VERSION` and extend `migrate()` in game.js when the save format changes).
 - **Look (builds 98–101):** wallpapers, slim heads-up banner, money pop (`moneyPop`: your share, sales minus runner cuts, `stats.cuts`), empty-state heroes (`hero`), chat avatars/rings/swipes, growth rings on pots (`gring`, live `gring`/`wpct`/`hpct`), stash tiles with drawn product art (`ART`), realistic night street map (`buildMap`, cached per city in `MAPC`; per-city `RIVERS`, `STREETS`, `FWYS`) + shop storefronts (`STORE`), bank card + deposit bars (`bankCard`), heat gauge, Activity timeline (`timeline`).
 - **Icons/motion (107):** drawn app glyphs (`GLYPH` in ui.js, emoji in `APPS` is the fallback), app zoom-in from the icon, icon pop on return (`leftApp`); light theme has a day map (`html.light .rmap`).
+- **Bank & scanner (120):** `bankCard` (guilloche, chip, NFC, expiry), `heatHtml(true)` scanner device (LED by case level, dial ticks/zones, LCD channel + 10-code); lawyer portrait `faceSvg(name, 'lawyer')`.
 - **Portraits (119):** `faceSvg(name, kind)` seeded by name, cached in `FACES`; used by `avatar` (saved contacts), `plugAvatar` (gold chain), `chemAvatar` (safety glasses) and crew ID cards.
 - **Vehicle art (118):** `vehArt(id)` 128×64 side views (`wheel`, `spoked`, `car(body, glass, doors, wheels, r, extra)`), colors in `VCOL`.
 - **Property photos (117):** `bldArt(type, id)` 120×90, seeded by listing id (`P.prop.lid` for owned places, so a place keeps its listing photo); shown in Listings and Your places.
@@ -325,7 +326,7 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 - The game was renamed from "Back Room" to Burner in build 31. Internal ids keep the old name on purpose: the app id `com.backroom.game` and signing key (so the new APK installs over the old one) and the save key `backroom-save` (so saves carry over).
 
 ## Status / where we left off
-- Current build: **119** (see `NOTES` in `src/version.js` for per-build changes).
+- Current build: **120** (see `NOTES` in `src/version.js` for per-build changes).
 - Tests pass (`node test.js`). Every feature is checked in headless Chromium at Nothing Phone 2 size (412×915) with touch: every app, grow room, clients, the ☰ menu and the update flow, no console errors.
 - The owner has the APK installed. It loads the GitHub Pages site and updates itself (menu / auto-update), so the APK only needs reinstalling for `android/` changes.
 - Not yet played start to finish in real time: the real-clock timings (7-day grow, clients every few days, monthly bills) need real playtesting.

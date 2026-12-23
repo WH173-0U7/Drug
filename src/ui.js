@@ -204,7 +204,7 @@
       ? `<path d="M${32 - headR + 1} 24.5H${32 + headR - 1}V30Q37 31.5 32 29.5Q27 31.5 ${32 - headR + 1} 30Z" fill="rgba(170,220,255,.35)" stroke="#e8e2d0" stroke-width="1.1"/>`
       : `<g fill="rgba(200,230,255,.18)" stroke="#1a1d23" stroke-width="1"><rect x="23.4" y="24.4" width="7.2" height="5.4" rx="2"/><rect x="33.4" y="24.4" width="7.2" height="5.4" rx="2"/></g><path d="M30.6 26.4H33.4" stroke="#1a1d23" stroke-width=".9"/>`;
     if (earring) face += `<circle cx="${32 + headR + 0.3}" cy="31.5" r="1" fill="#e8c45a"/>`;
-    const extra = kind === 'plug' ? '<path d="M23 47Q32 55 41 47" stroke="#e8c45a" stroke-width="1.6" fill="none" stroke-dasharray="1.6 .8"/>' : '';
+    const extra = kind === 'lawyer' ? `<path d="M7 64Q8 46 32 44Q56 46 57 64Z" fill="#2a2f3d"/><path d="M26 44.5L32 54L38 44.5Z" fill="#f2f2f2"/><path d="M32 47L30 50L32 62L34 50Z" fill="${pick(['#8a2a24', '#2f4a7a', '#4a2f6a'])}"/><path d="M26 44.5L30 58M38 44.5L34 58" stroke="#1d2230" stroke-width="1.4"/>` : kind === 'plug' ? '<path d="M23 47Q32 55 41 47" stroke="#e8c45a" stroke-width="1.6" fill="none" stroke-dasharray="1.6 .8"/>' : '';
     const svg = `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><radialGradient id="${id}b" cx=".5" cy=".35" r=".75"><stop offset="0" stop-color="hsl(${hu} 55% 62%)"/><stop offset="1" stop-color="hsl(${(hu + 40) % 360} 50% 34%)"/></radialGradient>
       <radialGradient id="${id}s" cx=".38" cy=".3" r=".9"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".16"/></radialGradient>
       <clipPath id="${id}c"><rect width="64" height="64"/></clipPath></defs><g clip-path="url(#${id}c)"><rect width="64" height="64" fill="url(#${id}b)"/>${back}${body}${extra}${face}${front}</g></svg>`;
@@ -377,10 +377,14 @@
     const lv = G.caseLevel(s), hot = s.heat > 50;
     const hv = Math.max(0, Math.min(100, s.heat)), ang = Math.PI * (1 - hv / 100), nx = 100 + 70 * Math.cos(ang), ny = 100 - 70 * Math.sin(ang);
     const RADIO = ['10-8 · all quiet', '10-6 · asking around', '10-15 · building a case', '10-33 · case is ready'];
-    const gauge = bare ? `<div class="gauge"><svg viewBox="0 0 200 116"><defs><linearGradient id="hg" x1="0" x2="1"><stop offset="0" stop-color="#3ddc97"/><stop offset=".55" stop-color="#ffb84d"/><stop offset="1" stop-color="#ff5d6c"/></linearGradient></defs>
+    const ch = ['03', '07', '12', '19'][Math.min(3, lv)], mhz = ['460.250', '460.375', '460.500', '460.625'][Math.min(3, lv)];
+    const gauge = bare ? `<div class="gauge scanner lv${Math.min(3, lv)}"><div class="scantop"><span class="ant"></span><span class="led"></span><span class="brand">PD SCANNER</span><span class="grill"></span></div>
+      <svg viewBox="0 0 200 116"><defs><linearGradient id="hg" x1="0" x2="1"><stop offset="0" stop-color="#3ddc97"/><stop offset=".55" stop-color="#ffb84d"/><stop offset="1" stop-color="#ff5d6c"/></linearGradient></defs>
       <path d="M22 100 A78 78 0 0 1 178 100" class="gtrack"/><path d="M22 100 A78 78 0 0 1 178 100" class="gfill" stroke="url(#hg)" pathLength="100" stroke-dasharray="${hv.toFixed(1)} 100"/>
-      <line x1="100" y1="100" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" class="needle"/><circle cx="100" cy="100" r="6" class="hub"/></svg>
-      <div class="gnum"><b>${Math.round(s.heat)}</b><span>heat</span></div><div class="radio"><i></i>${RADIO[Math.min(3, lv)]}</div></div>` : '';
+      ${Array.from({ length: 21 }, (_, k) => { const a = Math.PI * (1 - k / 20), big = k % 5 === 0, r1 = 64, r2 = big ? 56 : 60; return `<line x1="${(100 + r1 * Math.cos(a)).toFixed(1)}" y1="${(100 - r1 * Math.sin(a)).toFixed(1)}" x2="${(100 + r2 * Math.cos(a)).toFixed(1)}" y2="${(100 - r2 * Math.sin(a)).toFixed(1)}" class="gtick${big ? ' big' : ''}"/>`; }).join('')}${[0, 25, 50, 75, 100].map((v) => { const a = Math.PI * (1 - v / 100); return `<text x="${(100 + 45 * Math.cos(a)).toFixed(1)}" y="${(102.5 - 45 * Math.sin(a)).toFixed(1)}" class="glab">${v}</text>`; }).join('')}<text x="100" y="80" class="gzone">${hv > 70 ? 'HOT' : hv > 50 ? 'WATCHED' : hv > 25 ? 'NOTICED' : 'QUIET'}</text>
+      <line x1="100" y1="100" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" class="needle"/><circle cx="100" cy="100" r="7" class="hub"/><circle cx="100" cy="100" r="2.4" class="hubdot"/></svg>
+      <div class="gnum"><b>${Math.round(s.heat)}</b><span>heat</span></div>
+      <div class="lcd"><div class="lrow"><span>CH ${ch}</span><span>${mhz} MHz</span><span class="sig">${'▮'.repeat(1 + Math.min(3, lv))}${'▯'.repeat(3 - Math.min(3, lv))}</span></div><div class="radio"><i></i>${RADIO[Math.min(3, lv)]}</div></div></div>` : '';
     const b = gauge + `<div class="list"><div class="pad">${bare ? '' : `<div class="bar thin heat"><i style="width:${Math.round(s.heat)}%"></i></div>`}
       <span class="sub">Heat ${Math.round(s.heat)}/100 · Police: <b>${CASE_TXT[lv]}</b>${hot ? ' (a case builds while heat is over 50)' : lv ? ' (going cold)' : ''}.<br>
       Busts only cost the deal and a fine. Raids hit your place when a case is complete; your secret stash is never found. Heat comes from busts, deaths, a big name (REP over 80) and big cash deposits; a Lawyer cools it faster.</span></div>
@@ -399,7 +403,11 @@
     const DAY = 24 * 3600000, days = Array.from({ length: 14 }, (_, i) => (s.bankLog || []).filter((d) => Math.floor((s.now - d.t) / DAY) === 13 - i).reduce((a, d) => a + d.amt, 0));
     const max = Math.max(10000, ...days), last4 = String(1000 + (hue(s.plug ? s.plug.name : 'x') * 37) % 9000).slice(-4);
     const bars = days.map((v, i) => `<i class="${v >= 10000 ? 'hot' : ''}" style="height:${Math.max(3, Math.round(v / max * 100))}%" title="${money(v)}"></i>`).join('');
-    return `<div class="bankcard"><div class="bc1"><span>Riverside Credit Union</span><span class="chipic"></span></div><div class="bc2"><small>Balance</small><b>${money(s.bank || 0)}</b></div><div class="bc3"><span>•••• •••• •••• ${last4}</span><span>DEBIT</span></div></div>
+    const wave = Array.from({ length: 9 }, (_, k) => `<path d="M-10 ${40 + k * 9}C40 ${10 + k * 9} 80 ${80 + k * 9} 130 ${40 + k * 9}S230 ${10 + k * 9} 280 ${50 + k * 9}" />`).join('');
+    const chip = '<svg class="chipic" viewBox="0 0 34 26" aria-hidden="true"><defs><linearGradient id="chg" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#f3dc8f"/><stop offset=".5" stop-color="#c9a44a"/><stop offset="1" stop-color="#9c7a2a"/></linearGradient></defs><rect x=".5" y=".5" width="33" height="25" rx="5" fill="url(#chg)" stroke="rgba(0,0,0,.25)"/><path d="M0 9h11M0 17h11M23 9h11M23 17h11M11 5h12v16H11zM17 0v5M17 21v5" fill="none" stroke="rgba(80,56,10,.55)" stroke-width=".9"/></svg>';
+    const nfc = '<svg class="nfc" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 5.5q3 4.5 0 9M9.5 3.5q4.4 6.5 0 13M13 1.8q5.8 8.2 0 16.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+    const mark = '<svg class="cmark" viewBox="0 0 40 24" aria-hidden="true"><path d="M2 16Q10 2 20 12T38 8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".9"/><path d="M2 21Q10 9 20 17T38 13" fill="none" stroke="#ffb84d" stroke-width="2" stroke-linecap="round" opacity=".85"/></svg>';
+    return `<div class="bankcard"><svg class="guil" viewBox="0 0 270 170" preserveAspectRatio="none" aria-hidden="true">${wave}</svg><div class="bc1"><span>Riverside Credit Union</span>${nfc}</div><div class="bcmid">${chip}<div class="bc2"><small>Balance</small><b>${money(s.bank || 0)}</b></div></div><div class="bc3"><span>•••• •••• •••• ${last4}</span><span class="bcx"><small>VALID THRU</small> 08/29</span>${mark}</div></div>
       <div class="depchart"><div class="dch"><span>Cash deposits · 14 days</span><span>$10k line = reported</span></div><div class="bars">${bars}<em style="bottom:${Math.round(10000 / max * 100)}%"></em></div></div>`;
   }
   function bankHtml(bare) {
@@ -1185,7 +1193,7 @@
     const t = +qin.lawyer, why = G.lawyerBlock(s, t);
     const opts = L.map((x, k) => `<option value="${k}" ${k === t ? 'selected' : ''}>${k ? `${x.name} · ${money(x.month)}/mo` : 'No lawyer'}${k === cur ? ' ✓' : ''}</option>`).join('');
     const go = t === 0 ? 'Let go' : cur ? (t > cur ? 'Upgrade' : 'Switch') : 'Hire';
-    const b = `<div class="list">${cur ? item(`⚖️ ${L[cur].name}`, `${L[cur].desc} ${money(L[cur].month)}/mo · next bill in <span data-live="lawyerdue"></span>`, '') : ''}
+    const b = `<div class="list">${cur ? item(L[cur].name, `${L[cur].desc} ${money(L[cur].month)}/mo · next bill in <span data-live="lawyerdue"></span>`, '').replace('<div class="main">', `<span class="av face lawyer">${faceSvg(L[cur].name + ' Esq', 'lawyer')}</span><div class="main">`) : ''}
       <div class="pad"><span class="sub">Each tier cools heat 2/h faster and lowers a big name's heat floor by 5. Billed every 30 days from the bank, then cash; first month paid when you hire. Can't pay and they drop you.</span><div class="qtyrow offer"><select data-q="lawyer">${opts}</select>${btn('data-lawyer="1"', why && !/^Need/.test(why) ? why : t ? `${go} ${money(L[t].month)}` : go, !why, t ? '' : 'ghost')}</div></div></div>`;
     return fold('home:lawyer', 'Lawyer', b, true, `<span>${cur ? `${L[cur].name} · ${money(L[cur].month)}/mo` : 'None'}</span>`);
   }

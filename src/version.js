@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 119;
+self.BUILD = 120;
 self.NOTES = [
+  {"build": 120, "notes": ["Bank and Scanner, redrawn in more detail. The debit card has a security pattern, a real chip, a tap-to-pay mark and an expiry date. The Scanner looks like an actual police scanner: a status light (red and blinking when a case is building), a speaker grille, a dial with tick marks and zones, and a green LCD showing the channel and radio code. Your lawyer now has a portrait too."]},
   {"build": 119, "notes": ["People now have drawn portraits instead of initials: each contact, crew member, plug and chem contact gets their own face (skin, hair, glasses, beards, caps, hoodies) that stays the same every time. Unsaved numbers still show a silhouette. Crew ID cards use the portrait as the photo."]},
   {"build": 118, "notes": ["Vehicles, redrawn in more detail: shaded paint, tinted windows, door seams, handles, mirrors, lights and alloy wheels on the cars, a proper pickup bed on the F-150, a taller RAV4, spoked wheels, chains and cranks on the bikes (with a battery on the e-bike), and a chrome cruiser for the Rebel."]},
   {"build": 117, "notes": ["Property photos, redrawn in more detail: brick apartment blocks with fire escapes, houses with porches, shutters and fences, warehouses with loading docks and unit signs, farms with a barn and silo, and rusty shacks. Each one has its own sky (day, dusk or overcast) and street. Your places now show their photo too."]},
