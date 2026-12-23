@@ -149,7 +149,32 @@
   }
 
   // Log helpers: icon per category, relative time.
-  const CAT = { sale: '💵', grow: '🌱', client: '💬', crew: '👷', heat: '🚨', news: '📰', base: '🏠', system: '⚙️' };
+  // Small line icons (same style as the app icons) for Activity, the Today card and Settings.
+  const LINE = {
+    sale: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.8"/><path d="M6 9.5v5M18 9.5v5"/>',
+    grow: '<path d="M12 21v-8"/><path d="M12 13C12 7 16 4 21 3.5 20.5 9 17 13 12 13z"/><path d="M12 15.5C12 11 9 8.5 3.5 8 4 12.5 7 15.5 12 15.5z"/>',
+    client: '<path d="M4 5.5h16a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 3.5V17.5H4A1.5 1.5 0 0 1 2.5 16V7A1.5 1.5 0 0 1 4 5.5z"/>',
+    crew: '<circle cx="9" cy="8.5" r="3.2"/><path d="M3 20c0-3.6 2.7-6 6-6s6 2.4 6 6"/><circle cx="17" cy="9.5" r="2.5"/><path d="M15.8 14.2c3 0 5.2 2.2 5.2 5.3"/>',
+    heat: '<path d="M7 20h10M8.5 20v-6a3.5 3.5 0 0 1 7 0v6"/><path d="M12 4v2.5M5 7l1.8 1.8M19 7l-1.8 1.8M3 13h2.2M21 13h-2.2"/>',
+    news: '<rect x="4" y="3.5" width="16" height="17" rx="2"/><path d="M8 8h8M8 11.5h8M8 15h5"/>',
+    base: '<path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/>',
+    system: '<circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.9 1.9M16.6 16.6l1.9 1.9M5.5 18.5l1.9-1.9M16.6 7.4l1.9-1.9"/>',
+    drop: '<path d="M12 3.5C9 8 6.5 11 6.5 14.5a5.5 5.5 0 0 0 11 0C17.5 11 15 8 12 3.5z"/>',
+    wilt: '<path d="M12 21v-7c0-3-2-4.5-5-5"/><path d="M7 9c-2 0-3.5 1.5-3.5 4 2.5 0 3.5-1.5 3.5-4zM12 14c0-3 3-5 6-4.5-.5 3-3 4.5-6 4.5z"/>',
+    cut: '<circle cx="6" cy="17" r="2.6"/><circle cx="6" cy="7" r="2.6"/><path d="M8.2 8.4 20 17M8.2 15.6 20 7"/>',
+    box: '<path d="M3.5 8 12 3.5 20.5 8v8.5L12 21l-8.5-4.5z"/><path d="M3.5 8 12 12.5 20.5 8M12 12.5V21"/>',
+    warn: '<path d="M12 3.5 21.5 20h-19z"/><path d="M12 10v4.5M12 17.2v.3"/>',
+    moon: '<path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/>',
+    palette: '<path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-1.3-1-1.6-1-2.7 0-1 .8-1.6 1.8-1.6H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10" cy="7" r="1.2"/><circle cx="14.5" cy="7" r="1.2"/>',
+    game: '<path d="M7 7.5h10a4.5 4.5 0 0 1 4.3 5.8l-1 3.4a2.3 2.3 0 0 1-3.9.8L14.5 15h-5l-1.9 2.5a2.3 2.3 0 0 1-3.9-.8l-1-3.4A4.5 4.5 0 0 1 7 7.5z"/><path d="M7.5 10.5v3M6 12h3M15.5 11h.01M17.5 13h.01"/>',
+    phone: '<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2M3.5 9v6M20.5 9v6"/>',
+    update: '<path d="M12 3.5v11M7.5 10l4.5 4.5 4.5-4.5"/><path d="M4 16.5v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>',
+    star: '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z"/>',
+    help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17v.3"/>',
+    trash: '<path d="M4 6.5h16M9.5 6.5V4h5v2.5M6.5 6.5l1 14h9l1-14M10 10.5v6M14 10.5v6"/>',
+  };
+  function lineIco(k) { return `<svg viewBox="0 0 24 24" class="lico" aria-hidden="true">${LINE[k] || LINE.news}</svg>`; }
+  const CAT = new Proxy({}, { get: (o, k) => lineIco(k) });
   function ago(t) {
     const m = Math.floor((s.now - t) / 60000);
     if (m < 1) return 'now';
@@ -1214,7 +1239,7 @@
   function activityHtml() {
     const groups = { all: null, sale: ['sale'], grow: ['grow'], client: ['client'], other: ['crew', 'heat', 'news', 'base', 'system'] };
     const rows = s.log.filter((l) => !groups[sub.log] || groups[sub.log].includes(l.cat));
-    return seg('log', [['all', 'All'], ['sale', '💵'], ['grow', '🌱'], ['client', '💬'], ['other', 'Other']])
+    return seg('log', [['all', 'All'], ['sale', lineIco('sale')], ['grow', lineIco('grow')], ['client', lineIco('client')], ['other', 'Other']])
       + (rows.length ? timeline(rows) : '<div class="list">' + empty('Nothing here yet.') + '</div>');
   }
   // Activity grouped by day, like a phone's notification history.
@@ -1484,27 +1509,27 @@
   const appIcon = (id) => { const [name, ic, g] = APPS[id], bd = appBadge(id);
     return `<button class="app${id === leftApp ? ' back-in' : ''}" data-app="${id}"><span class="i" style="background:linear-gradient(145deg,${g})">${GLYPH[id] ? glyph(id) : ic}</span><span class="n">${name}</span>${bd ? `<i class="bd">${bd}</i>` : ''}</button>`; };
   function phoneView() {
-    const rows = [], row = (ic, main, subt, act = '') => `<div class="trow"><span class="ic">${ic}</span><div class="m"><b>${main}</b><span>${subt}</span></div>${act}</div>`;
+    const rows = [], row = (ic, main, subt, act = '') => `<div class="trow">${ic.startsWith('<span class="av') ? ic.replace('class="av', 'class="ic av') : `<span class="ic ti-${LINE[ic] ? ic : 'x'}">${LINE[ic] ? lineIco(ic) : ic}</span>`}<div class="m"><b>${main}</b><span>${subt}</span></div>${act}</div>`;
     const go = (to, text, ghost = false, extra = '') => `<button class="act sm ${ghost ? 'ghost' : ''}" data-goto="${to}" ${extra}>${text}</button>`;
     const want = s.clients.map((c, k) => [c, k]).filter(([c]) => c.want > 0).sort((a, b) => a[0].want - b[0].want);
-    want.slice(0, 3).forEach(([c, k]) => rows.push(row('💬', `${c.saved ? c.name : c.phone} wants ${G.amount(G.itemOf(c), c.qty)}`, `${G.districtName(s, c.d)} · gives up in <span data-live="client:${k}"></span>`, go('msgs:chats', 'Reply', false, `data-chatgo="${c.name}"`))));
-    if (want.length > 3) rows.push(row('💬', `${want.length - 3} more waiting`, 'in Messages', go('msgs:chats', 'Open', true)));
-    if (s.plug.unread) rows.push(row('🔌', `${s.plug.name} texted`, 'your plug', go('msgs:@plug', 'Read', true)));
-    if (s.chem && s.chem.unread) rows.push(row('🧪', `${s.chem.name} texted`, 'your chem contact', go('msgs:@chem', 'Read', true)));
+    want.slice(0, 3).forEach(([c, k]) => rows.push(row(avatar(c), `${c.saved ? c.name : c.phone} wants ${G.amount(G.itemOf(c), c.qty)}`, `${G.districtName(s, c.d)} · gives up in <span data-live="client:${k}"></span>`, go('msgs:chats', 'Reply', false, `data-chatgo="${c.name}"`))));
+    if (want.length > 3) rows.push(row('client', `${want.length - 3} more waiting`, 'in Messages', go('msgs:chats', 'Open', true)));
+    if (s.plug.unread) rows.push(row(plugAvatar(), `${s.plug.name} texted`, 'your plug', go('msgs:@plug', 'Read', true)));
+    if (s.chem && s.chem.unread) rows.push(row(chemAvatar(), `${s.chem.name} texted`, 'your chem contact', go('msgs:@chem', 'Read', true)));
     const ready = s.pots.filter((p) => G.plantStage(p) === 'ready').length, dead = s.pots.filter((p) => p.state === 'dead').length;
     const thirsty = s.pots.filter((p) => p.state === 'growing' && p.water < 0.35).length, trim = s.drying.filter((d) => d.remaining <= 0).length, pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-    if (ready) rows.push(row('🌿', `${pl(ready, 'plant')} ready`, G.placeName(s), go('grow:pots', 'Harvest')));
-    if (thirsty) rows.push(row('💧', `${pl(thirsty, 'pot')} thirsty`, 'water within a day or they die', go('grow:pots', 'Water', true)));
-    if (dead) rows.push(row('🥀', `${pl(dead, 'plant')} died`, 'clear the pot to use it again', go('grow:pots', 'Clear', true)));
-    if (trim) rows.push(row('✂️', `${pl(trim, 'batch')} dried`, 'ready to trim and bag', go('grow:drying', 'Trim')));
-    if (s.plug.orders.length) rows.push(row('📦', 'Plug drop-off', `${s.plug.orders.map((o) => G.goods(o.item, o.qty)).join(', ')} · in <span data-live="plug:0"></span>`));
-    if (s.rent.owed) rows.push(row('⚠️', `You owe ${money(s.rent.owed)} in bills`, s.rent.off ? 'power and water are shut off' : 'paid from the bank, then cash', go('bank', 'Bank', true)));
-    else if (s.rent.due < 3 * 24 * 3600000) rows.push(row('🏠', 'Bills due in <span data-live="rentdue"></span>', `${money(s.owned ? G.propertyTax(s) : G.base(s).rentMonth)} + power & water, from the bank`));
+    if (ready) rows.push(row('grow', `${pl(ready, 'plant')} ready`, G.placeName(s), go('grow:pots', 'Harvest')));
+    if (thirsty) rows.push(row('drop', `${pl(thirsty, 'pot')} thirsty`, 'water within a day or they die', go('grow:pots', 'Water', true)));
+    if (dead) rows.push(row('wilt', `${pl(dead, 'plant')} died`, 'clear the pot to use it again', go('grow:pots', 'Clear', true)));
+    if (trim) rows.push(row('cut', `${pl(trim, 'batch')} dried`, 'ready to trim and bag', go('grow:drying', 'Trim')));
+    if (s.plug.orders.length) rows.push(row('box', 'Plug drop-off', `${s.plug.orders.map((o) => G.goods(o.item, o.qty)).join(', ')} · in <span data-live="plug:0"></span>`));
+    if (s.rent.owed) rows.push(row('warn', `You owe ${money(s.rent.owed)} in bills`, s.rent.off ? 'power and water are shut off' : 'paid from the bank, then cash', go('bank', 'Bank', true)));
+    else if (s.rent.due < 3 * 24 * 3600000) rows.push(row('base', 'Bills due in <span data-live="rentdue"></span>', `${money(s.owned ? G.propertyTax(s) : G.base(s).rentMonth)} + power & water, from the bank`));
     const lv = G.caseLevel(s);
-    if (lv >= 2) rows.push(row('🚨', CASE_TXT[lv], `heat ${Math.round(s.heat)}`, go('scanner', 'Scanner', true)));
-    if (s.low) rows.push(row('🤫', 'Lying low', 'no deals; heat cools 3× faster', go('scanner', 'Scanner', true)));
+    if (lv >= 2) rows.push(row('heat', CASE_TXT[lv], `heat ${Math.round(s.heat)}`, go('scanner', 'Scanner', true)));
+    if (s.low) rows.push(row('moon', 'Lying low', 'no deals; heat cools 3× faster', go('scanner', 'Scanner', true)));
     const working = s.workers.filter((w) => w.shift > 0 || (w.role === 'runner' && w.task));
-    if (working.length) rows.push(row('👷', `${pl(working.length, 'crew member')} working`, working.map((w) => w.name).join(', '), go('crew', 'Crew', true)));
+    if (working.length) rows.push(row('crew', `${pl(working.length, 'crew member')} working`, working.map((w) => w.name).join(', '), go('crew', 'Crew', true)));
     const now = new Date();
     let h = `<div class="lockclock"><b data-live="hhmm">${now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M/i, '')}</b><span>${now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })} · ${G.city(s).name}</span></div>`;
     h += '<div class="homefeed">';
@@ -1804,20 +1829,20 @@
     const page = (html) => html.replace(/^<div class="lbl fold[^>]*>.*?<\/div>/, '');
     const confirmRow = `<div class="list"><div class="pad"><label class="toggle sw"><input type="checkbox" data-menu="confirmbuy" ${confirmOn() ? 'checked' : ''}><span>Confirm before buying<small>Tap twice to buy, so a stray tap can't spend money</small></span></label></div></div>`;
     const PAGES = {
-      look: ['🎨', '#8a6bff', 'Appearance', `${(window.Wall && window.Wall.WALLS[window.Wall.get()]) || 'Wallpaper'} · theme and colors`, () => page(appearanceHtml())],
-      play: ['🎮', '#2fbf71', 'Gameplay', `Confirm before buying: ${confirmOn() ? 'on' : 'off'}`, () => confirmRow],
-      phone: ['📳', '#ff7a59', 'Phone', 'Vibration and notifications', () => page(phoneHtml())],
-      updates: ['⬇️', '#4da3ff', 'Updates', status + (upd.state === 'ready' ? ' •' : ''), () => `<div class="list"><div class="pad"><b>Build ${self.BUILD}</b><span class="sub">${status}</span>
+      look: ['palette', '#8a6bff', 'Appearance', `${(window.Wall && window.Wall.WALLS[window.Wall.get()]) || 'Wallpaper'} · theme and colors`, () => page(appearanceHtml())],
+      play: ['game', '#2fbf71', 'Gameplay', `Confirm before buying: ${confirmOn() ? 'on' : 'off'}`, () => confirmRow],
+      phone: ['phone', '#ff7a59', 'Phone', 'Vibration and notifications', () => page(phoneHtml())],
+      updates: ['update', '#4da3ff', 'Updates', status + (upd.state === 'ready' ? ' •' : ''), () => `<div class="list"><div class="pad"><b>Build ${self.BUILD}</b><span class="sub">${status}</span>
         <div class="btns" style="margin-top:10px">${upd.state === 'ready' ? btn('data-menu="update"', 'Update now') : ''}${btn('data-menu="check"', 'Check', true, upd.state === 'ready' ? 'ghost' : '')}</div>
         <label class="toggle sw"><input type="checkbox" data-menu="auto" ${autoOn() ? 'checked' : ''}><span>Update automatically<small>When you open the app</small></span></label></div></div>${upd.state === 'ready' ? label('Coming next') + `<div class="list"><div class="pad">${notesHtml(upd.notes, self.BUILD, upd.live) || 'No notes.'}</div></div>` : ''}`],
-      new: ['✨', '#ffb84d', "What's new", `Build ${self.BUILD}`, () => `<div class="list"><div class="pad">${notesHtml(self.NOTES || [], 0, self.BUILD)}</div></div>`],
-      help: ['❓', '#5fa8ff', 'Help', 'How the game works', () => helpHtml()],
-      data: ['🗑️', '#ff5d6c', 'Data', 'Erase your save', () => `<div class="list"><div class="pad"><b>Erase all data</b><span class="sub">Deletes your save and color settings and starts a fresh game. This can't be undone.</span>
+      new: ['star', '#ffb84d', "What's new", `Build ${self.BUILD}`, () => `<div class="list"><div class="pad">${notesHtml(self.NOTES || [], 0, self.BUILD)}</div></div>`],
+      help: ['help', '#5fa8ff', 'Help', 'How the game works', () => helpHtml()],
+      data: ['trash', '#ff5d6c', 'Data', 'Erase your save', () => `<div class="list"><div class="pad"><b>Erase all data</b><span class="sub">Deletes your save and color settings and starts a fresh game. This can't be undone.</span>
         <div class="btns" style="margin-top:10px">${btn('data-menu="erase"', eraseSel ? 'Tap again to erase' : 'Erase all data', true, eraseSel ? 'danger' : 'ghost')}</div></div></div>`],
     };
     if (!(sub.menu in PAGES)) sub.menu = 'home';
     if (sub.menu === 'home') {
-      h += '<div class="list setlist">' + Object.entries(PAGES).map(([k, [ic, col, name, sum]]) => `<button class="setitem" data-sub="menu:${k}"><span class="sic" style="background:${col}">${ic}</span><span class="main"><b>${name}</b><span class="sub">${sum}</span></span><i class="chev r"></i></button>`).join('') + '</div>';
+      h += '<div class="list setlist">' + Object.entries(PAGES).map(([k, [ic, col, name, sum]]) => `<button class="setitem" data-sub="menu:${k}"><span class="sic" style="background:linear-gradient(145deg,${col},color-mix(in srgb,${col} 60%,#000))">${lineIco(ic)}</span><span class="main"><b>${name}</b><span class="sub">${sum}</span></span><i class="chev r"></i></button>`).join('') + '</div>';
     } else {
       const P = PAGES[sub.menu];
       h += `<div class="setpage"><button class="back" data-sub="menu:home">‹</button><b>${P[2]}</b></div>`;

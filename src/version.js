@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 120;
+self.BUILD = 121;
 self.NOTES = [
+  {"build": 121, "notes": ["Home and system polish: the Today card shows each client's, plug's and chem contact's portrait, with colored icons for plants, water, bills, heat and crew. Activity, its filter tabs and Settings now use drawn icons matching the app icons instead of emoji, and empty screens get a soft glowing badge."]},
   {"build": 120, "notes": ["Bank and Scanner, redrawn in more detail. The debit card has a security pattern, a real chip, a tap-to-pay mark and an expiry date. The Scanner looks like an actual police scanner: a status light (red and blinking when a case is building), a speaker grille, a dial with tick marks and zones, and a green LCD showing the channel and radio code. Your lawyer now has a portrait too."]},
   {"build": 119, "notes": ["People now have drawn portraits instead of initials: each contact, crew member, plug and chem contact gets their own face (skin, hair, glasses, beards, caps, hoodies) that stays the same every time. Unsaved numbers still show a silhouette. Crew ID cards use the portrait as the photo."]},
   {"build": 118, "notes": ["Vehicles, redrawn in more detail: shaded paint, tinted windows, door seams, handles, mirrors, lights and alloy wheels on the cars, a proper pickup bed on the F-150, a taller RAV4, spoked wheels, chains and cranks on the bikes (with a battery on the e-bike), and a chrome cruiser for the Rebel."]},
