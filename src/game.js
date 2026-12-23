@@ -1987,7 +1987,7 @@
       since: s.now, spent: 0, got: {}, last: 0, refs: 0, msgs: [] };
     if (by) by.refs = (by.refs || 0) + 1;
     s.clients.push(c); texts(s, c, true);
-    say(s, `New number: ${c.phone} (${districtName(s, d)}) wants ${amount(item, c.qty)}.`, 'client');
+    say(s, `New number: ${c.phone} (${districtName(s, d)}) wants ${amount(item, c.qty)}.${by ? ` ${who(by)} sent them your way.` : ''}`, 'client');
     return c;
   }
 
@@ -2039,7 +2039,7 @@
       const open = Object.keys(DISTRICTS).filter((d) => districtOpen(s, d) && turfFree(s, d) > 0);
       let r = Math.random() * open.reduce((a, d) => a + turfFree(s, d), 0), pickD = open[0];
       for (const d of open) { r -= turfFree(s, d); pickD = d; if (r <= 0) break; }
-      if (!s.closed && pickD && addClient(s, pickD)) say(s, 'Word got around. Someone new reached out.', 'client'); // closed: you don't pick up new numbers
+      if (!s.closed && pickD) addClient(s, pickD); // closed: you don't pick up new numbers
     }
   }
 
@@ -2076,7 +2076,7 @@
       const left = CLIENTS.tells.filter((x) => !c.flags.includes(x) && !(c.vouch && x === CLIENTS.tells[1])), f = left[Math.floor(Math.random() * left.length)];
       if (f) { c.flags.push(f); say(s, `Something seems off about ${who(c)}: ${f.toLowerCase()}.`, 'client'); }
     }
-    if (good && !s.closed && s.clients.includes(c) && Math.random() < CLIENTS.referral * serviceOf(s) / TURF.serviceStart) addClient(s, c.d, c) && say(s, `${who(c)} liked the stuff and sent a friend your way.`, 'client');
+    if (good && !s.closed && s.clients.includes(c) && Math.random() < CLIENTS.referral * serviceOf(s) / TURF.serviceStart) addClient(s, c.d, c);
     return earn;
   }
 

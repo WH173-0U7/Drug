@@ -332,7 +332,7 @@
     if (c.vouch) facts.push(['Vouched by', (s.clients.find((x) => x.name === c.vouch) || { name: c.vouch }).saved ? c.vouch : 'a friend']);
     const flags = [...(c.flags || []).map((f) => `🚩 ${f}`), c.rumor ? `🚩 Street says ${G.pro(c).he} talks to cops` : ''].filter(Boolean);
     h += `<div class="profile">${c.met ? `<p class="who">${c.saved ? '' : `Says ${G.pro(c).his} name is `}<b>${c.name}</b>${c.nick ? `, goes by “${c.nick}”` : ''}</p>` : '<p class="who dim">You don\'t know who this is yet.</p>'}`
-      + (infoOpen ? `<div class="facts">${facts.map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('')}</div>` : `<span class="sub">${prefs(c)} · ${c.bought || 0} orders · ${money(c.spent || 0)} spent</span>`)
+      + (infoOpen ? `<div class="facts">${facts.map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('')}</div>` : `<span class="sub">${prefs(c)} · ${c.bought || 0} order${c.bought === 1 ? '' : 's'} · ${money(c.spent || 0)} spent</span>`)
       + flags.map((f) => `<span class="flag">${f}</span>`).join('<br>') + '</div>';
     // The thread.
     h += threadHtml(c.msgs, c.name);
@@ -966,7 +966,7 @@
       const state = car.owed > 0 ? `<span class="warn">Off the road: owes ${money(car.owed)}</span>` : car.shop > 0 ? `<span class="warn">In the shop · ${hm(car.shop)}</span>` : '';
       const who = here ? `<select class="pick" data-cardrv="${car.id}"><option value="">Parked</option><option value="me" ${car.driver === 'me' ? 'selected' : ''}>You drive</option>${runners.map((w) => `<option value="${w.name}" ${car.driver === w.name ? 'selected' : ''}>${w.name} drives</option>`).join('')}</select>` : `<span class="dim">In ${G.CITIES[car.city].name}</span>`;
       const sell = here ? btn(`data-sellcar="${car.id}"`, sellSel === key ? `Sure? ${bmoney(G.carResale(car))}` : `Sell ${bmoney(G.carResale(car))}`, true, sellSel === key ? 'danger sm' : 'ghost sm') : '';
-      b += withArt(item(`${V.name}`, `${G.carMonth(V) ? `${money(G.carMonth(V))}/mo insurance, registration & upkeep` : 'no monthly costs'}${V.mpg ? ` · ${V.mpg} mpg` : ''} · ${Math.round((V.miles + (car.driven || 0))).toLocaleString()} mi${state ? '<br>' + state : ''}`, `<div class="btns col">${who}${sell}</div>`), car.model);
+      b += withArt(item(`${V.name}`, `${G.carMonth(V) ? `${money(G.carMonth(V))}/mo insurance, registration & upkeep` : 'no monthly costs'}${V.mpg ? ` · ${V.mpg} mpg` : ''} · ${Math.round((V.miles + (car.driven || 0))).toLocaleString()} mi${state ? '<br>' + state : ''}<div class="carctl">${who}${sell}</div>`, ''), car.model);
     }
     if (which === 'owned' && !cars.length) return hero('🚶', 'On foot for now', `Trips take ${mins(G.FOOT.mult)} min there and back. A ride cuts that (gas each trip, plus insurance and upkeep), and a runner you hand it to gets faster too.`, btn('data-goto="maps:cars"', '🚘 Car dealer'));
     if (which === 'owned') return label('Your vehicles', `<span>${cars.length}</span>`) + b + `</div><div class="list">${item('🚘 Need a ride?', 'The car dealer on the map has bikes, scooters, motorcycles and cars.', btn('data-goto="maps:cars"', 'Dealer', true, 'ghost'))}</div>`;
@@ -1106,7 +1106,7 @@
       const c = s.clients[k], on = plan.sel.includes(c.name), r = G.itemOf(c), short = on && !fits.has(c.name);
       const flags = [...(c.flags || []).map((f) => `🚩 ${f}`), c.rumor ? `🚩 Street says ${G.pro(c).he} talks to cops` : ''].filter(Boolean);
       h += `<div class="item pick ${on ? 'on' : ''} ${flagged(c) ? 'risky' : ''}" data-rsel="${c.name}"><span class="tick">${on ? '✓' : ''}</span>${avatar(c)}<div class="main"><b>${title(c)} <i class="tt ${c.bought || c.met ? 't-' + (c.tier || 'user') : ''}">${c.bought || c.met ? G.CLIENTS.tiers[c.tier || 'user'].name : 'New'}</i></b>
-        <span class="sub">${G.amount(r, c.qty)} · ~${money(G.orderPrice(s, c.d, c.qty, r))} · <span data-live="client:${k}"></span> left${c.bought ? ` · ${c.bought} buys` : ''}</span>${flags.length ? `<span class="sub flagline">${flags.join(' · ')}</span>` : ''}${short ? '<span class="sub warn">Not enough stock (or over 5 stops): skipped</span>' : ''}</div></div>`;
+        <span class="sub">${G.amount(r, c.qty)} · ~${money(G.orderPrice(s, c.d, c.qty, r))} · <span data-live="client:${k}"></span> left${c.bought ? ` · ${c.bought} buy${c.bought === 1 ? '' : 's'}` : ''}</span>${flags.length ? `<span class="sub flagline">${flags.join(' · ')}</span>` : ''}${short ? '<span class="sub warn">Not enough stock (or over 5 stops): skipped</span>' : ''}</div></div>`;
     }
     h += '</div>';
     const why = G.runBlock(s, plan.d);
@@ -1193,8 +1193,10 @@
         <div class="idbody">${avatar({ name: w.name, saved: true, met: true, tier: (s.clients.find((c) => c.name === w.name) || {}).tier || 'regular' })}<div class="idmain"><b>${w.name}</b><span class="sub">${!runner && w.shift > 0 ? 'On shift · ' : ''}${doing}${where}</span></div></div>
         <div class="idstats">${st.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('')}</div><div class="idctl">${ctl}</div></div><div class="list">`;
     });
-    if (s.workers.some((w) => w.role === 'grower')) h += '<p class="empty">Growers: type hours and book, paid up front. They finish the job in hand when the shift ends.</p>';
-    if (s.workers.some((w) => w.role === 'runner')) h += `<p class="empty">Runners take the client who's waiting longest (plus up to 2 more in the same neighborhood) and keep ${pc}% of each sale; you get the rest. They stop while you lie low.</p>`;
+    const notes = [];
+    if (s.workers.some((w) => w.role === 'grower')) notes.push('Growers: type hours and book, paid up front. They finish the job in hand when the shift ends.');
+    if (s.workers.some((w) => w.role === 'runner')) notes.push(`Runners take the client who's waiting longest (plus up to 2 more in the same neighborhood) and keep ${pc}% of each sale; you get the rest. They stop while you lie low.`);
+    if (notes.length) h += `<p class="empty crewnote">${notes.join('<br>')}</p>`;
     return h + '</div>';
   }
   // Upgrades: one card each with level pips (filled = owned, hollow = this place allows, dim = needs a bigger place)
@@ -1222,7 +1224,7 @@
     const L = G.LAWYERS, cur = s.up.lawyer || 0;
     if (qin.lawyer == null || +qin.lawyer === cur) qin.lawyer = String(cur ? Math.min(cur + 1, L.length - 1) : 1);
     const t = +qin.lawyer, why = G.lawyerBlock(s, t);
-    const opts = L.map((x, k) => `<option value="${k}" ${k === t ? 'selected' : ''}>${k ? `${x.name} · ${money(x.month)}/mo` : 'No lawyer'}${k === cur ? ' ✓' : ''}</option>`).join('');
+    const opts = L.map((x, k) => `<option value="${k}" ${k === t ? 'selected' : ''}>${k ? `${x.name} · ${bmoney(x.month)}/mo` : 'No lawyer'}${k === cur ? ' ✓' : ''}</option>`).join('');
     const go = t === 0 ? 'Let go' : cur ? (t > cur ? 'Upgrade' : 'Switch') : 'Hire';
     const b = `<div class="list">${cur ? item(L[cur].name, `${L[cur].desc} ${money(L[cur].month)}/mo · next bill in <span data-live="lawyerdue"></span>`, '').replace('<div class="main">', `<span class="av face lawyer">${faceSvg(L[cur].name + ' Esq', 'lawyer')}</span><div class="main">`) : ''}
       <div class="pad"><span class="sub">Each tier cools heat 2/h faster and lowers a big name's heat floor by 5. Billed every 30 days from the bank, then cash; first month paid when you hire. Can't pay and they drop you.</span><div class="qtyrow offer"><select data-q="lawyer">${opts}</select>${btn('data-lawyer="1"', why && !/^Need/.test(why) ? why : t ? `${go} ${money(L[t].month)}` : go, !why, t ? '' : 'ghost')}</div></div></div>`;
@@ -1317,6 +1319,9 @@
   // "While you were away" card, shown once after time away until you close it.
   let awayShown = null;
   const roughly = (ms) => { const m = Math.round(ms / 60000), h = Math.floor(m / 60), d = Math.floor(h / 24); return d ? `${d}d ${h % 24}h` : h ? `${h}h ${m % 60}m` : `${m}m`; };
+  // Away lines carry an emoji from game.js; show the matching tinted line icon instead.
+  const AWAY_IC = { '💵': 'sale', '📱': 'client', '💬': 'client', '👋': 'client', '🤝': 'sale', '✂️': 'cut', '🌿': 'grow', '💧': 'drop', '🏠': 'base', '🧾': 'base', '📦': 'box', '🚨': 'heat', '👥': 'crew', '😴': 'moon' };
+  const awayIc = (e) => { const k = AWAY_IC[e]; return k ? `<span class="ic ti-${k}">${lineIco(k)}</span>` : `<span class="ic">${e}</span>`; };
   function awayView() {
     const A = s.away || null;
     if (A === awayShown) return;
@@ -1324,7 +1329,7 @@
     const el = $('away');
     if (!A) { el.hidden = true; el.innerHTML = ''; return; }
     el.innerHTML = `<div class="card"><b>While you were away</b><span class="sub">${roughly(A.gap)} · cash ${A.net >= 0 ? '+' : ''}${money(A.net)}</span>
-      <ul>${A.lines.length ? A.lines.map(([i, t]) => `<li><span>${i}</span>${t}</li>`).join('') : '<li><span>😴</span>Quiet. Nothing much happened.</li>'}</ul>${btn('data-away="1"', 'Got it')}</div>`;
+      <ul>${A.lines.length ? A.lines.map(([i, t]) => `<li>${awayIc(i)}<span>${t}</span></li>`).join('') : `<li>${awayIc('😴')}<span>Quiet. Nothing much happened.</span></li>`}</ul>${btn('data-away="1"', 'Got it')}</div>`;
     el.hidden = false;
   }
 

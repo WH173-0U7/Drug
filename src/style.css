@@ -207,7 +207,7 @@ button.tile:active{transform:scale(.96)}
 #away .card>b{font-size:18px;display:block}
 #away ul{list-style:none;margin:12px 0 14px;padding:0}
 #away li{display:flex;gap:10px;padding:7px 0;border-top:1px solid var(--line);font-size:14px}
-#away li span{flex:none;width:22px;text-align:center}
+#away li{align-items:center}#away li .ic{flex:none;width:30px;height:30px;border-radius:10px;display:grid;place-items:center;background:var(--panel2)}
 #away .act{width:100%}
 .mood{font-weight:600}.mood.m-cold{color:#e5484d}.mood.m-new{color:var(--dim)}.mood.m-solid{color:#3dd68c}.mood.m-tight{color:var(--acc)}
 .due.late{color:#e5484d}
@@ -770,10 +770,10 @@ html.light .rmap [fill="url(#vig)"]{opacity:.18}
 .seg .lico{width:18px;height:18px;margin:0 auto}
 .list.tl .logline .li{color:var(--dim)}.list.tl .c-sale .li{color:var(--ok)}.list.tl .c-heat .li{color:var(--bad)}.list.tl .c-client .li{color:var(--acc)}.list.tl .c-grow .li{color:#4caf50}.list.tl .c-crew .li,.list.tl .c-base .li{color:var(--warn)}
 .logline .li .lico{width:15px;height:15px}
-.trow .ic .lico{width:17px;height:17px}
-.trow .ic{color:var(--dim)}.trow .ti-grow{color:#4caf50;background:color-mix(in srgb,#4caf50 18%,var(--panel2))}.trow .ti-drop{color:#4da3ff;background:color-mix(in srgb,#4da3ff 18%,var(--panel2))}
-.trow .ti-wilt,.trow .ti-warn,.trow .ti-heat{color:var(--bad);background:color-mix(in srgb,var(--bad) 18%,var(--panel2))}.trow .ti-cut,.trow .ti-box,.trow .ti-base,.trow .ti-crew{color:var(--warn);background:color-mix(in srgb,var(--warn) 16%,var(--panel2))}
-.trow .ti-moon{color:#a77bff;background:color-mix(in srgb,#a77bff 18%,var(--panel2))}.trow .ti-client{color:var(--acc);background:color-mix(in srgb,var(--acc) 18%,var(--panel2))}
+:is(.trow,#away) .ic .lico{width:17px;height:17px}
+:is(.trow,#away) .ic{color:var(--dim)}:is(.trow,#away) .ti-grow{color:#4caf50;background:color-mix(in srgb,#4caf50 18%,var(--panel2))}:is(.trow,#away) .ti-drop{color:#4da3ff;background:color-mix(in srgb,#4da3ff 18%,var(--panel2))}
+:is(.trow,#away) .ti-wilt,:is(.trow,#away) .ti-warn,:is(.trow,#away) .ti-heat{color:var(--bad);background:color-mix(in srgb,var(--bad) 18%,var(--panel2))}:is(.trow,#away) .ti-cut,:is(.trow,#away) .ti-box,:is(.trow,#away) .ti-base,:is(.trow,#away) .ti-crew{color:var(--warn);background:color-mix(in srgb,var(--warn) 16%,var(--panel2))}
+:is(.trow,#away) .ti-moon{color:#a77bff;background:color-mix(in srgb,#a77bff 18%,var(--panel2))}:is(.trow,#away) .ti-client{color:var(--acc);background:color-mix(in srgb,var(--acc) 18%,var(--panel2))}
 .trow .ic.av{width:30px;height:30px;border-radius:50%;font-size:11px;box-shadow:none}.trow .ic.av .flagdot{width:9px;height:9px}
 .setitem .sic{color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}.setitem .sic .lico{width:20px;height:20px;stroke-width:1.8}
 .hero .hi{width:72px;height:72px;border-radius:50%;display:grid;place-items:center;margin:0 auto 8px;background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--acc) 30%,var(--panel2)),var(--panel2) 70%);box-shadow:0 0 0 6px color-mix(in srgb,var(--acc) 8%,transparent),0 0 0 12px color-mix(in srgb,var(--acc) 4%,transparent)}
@@ -794,3 +794,8 @@ html.light .rmap [fill="url(#vig)"]{opacity:.18}
 .plugcard .pm{min-width:0;overflow:hidden}
 .plugcard .pm span{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:1px;min-width:0}
 .plugcard .pm b{overflow-wrap:anywhere;hyphens:auto}
+:is(.trow,#away) .ti-sale{color:var(--ok);background:color-mix(in srgb,var(--ok) 16%,var(--panel2))}
+.carctl{display:flex;gap:6px;margin-top:8px;align-items:stretch}.carctl select{flex:1 1 0;min-width:0}.carctl .act{flex:none}
+.crewnote{line-height:1.5}.crewnote br{content:'';display:block;margin-top:8px}
+.chatacts{padding:10px 0 4px}.chatacts .acts{display:flex;gap:8px}.chatacts .acts>button.act{flex:1 1 0;padding:10px 14px;font-size:15px;border-radius:14px;line-height:1.2}.chatacts .acts>button.act small{font-size:12px}
+.busy .bar{background:color-mix(in srgb,var(--acc) 16%,transparent);margin-top:8px}

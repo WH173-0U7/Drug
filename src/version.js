@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 123;
+self.BUILD = 124;
 self.NOTES = [
+  {"build": 124, "notes": ["Polish on older screens: the While you were away card uses the same colored icons as Today; Garage puts the driver picker and Sell under each vehicle so names stay on one line; the run planner's Go button is full width; the Delivering bar shows its track; the Crew notes read as one block.", "Activity is shorter: a new number is one line (with who sent them, for referrals) instead of two.", "Fixes: \"1 order\" / \"1 buy\" instead of \"1 orders\", lawyer prices fit in the picker."]},
   {"build": 123, "notes": ["Cocaine and meth are in the game, sold by the gram. Your plug carries meth at REP 68 and cocaine at REP 72 (about $40-78 and $80-156 a gram on the street, depending on the neighborhood and your REP). Meth sells best at the Docks, cocaine Uptown.", "You can also make both in the Lab: your chem contact ships Ferrocyl-T (meth) and Andeva Base (cocaine). A meth batch makes 450 g but is the riskiest and hottest cook; a cocaine batch makes 300 g.", "The old unused cooking and cutting code is gone; saves upgrade automatically.", "Polish: buttons in the same row are the same height, price tiles and stat boxes no longer spill past their borders, big prices on buttons are shorter ($1.67M, $9,500), and dropdowns get more room."]},
   {"build": 122, "notes": ["Fix: two different contacts could in rare cases show each other's portrait background."]},
   {"build": 121, "notes": ["Home and system polish: the Today card shows each client's, plug's and chem contact's portrait, with colored icons for plants, water, bills, heat and crew. Activity, its filter tabs and Settings now use drawn icons matching the app icons instead of emoji, and empty screens get a soft glowing badge."]},
