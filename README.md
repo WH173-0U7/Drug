@@ -297,6 +297,7 @@ Real drug names and crime-story events are fine. **Do not add real synthesis det
 - `src/ui.js`: rendering, input, save/load (localStorage key `backroom-save`, kept from the old name "Back Room" so saves carry over, bump `VERSION` and extend `migrate()` in game.js when the save format changes).
 - **Look (builds 98–101):** wallpapers, slim heads-up banner, money pop (`moneyPop`: your share, sales minus runner cuts, `stats.cuts`), empty-state heroes (`hero`), chat avatars/rings/swipes, growth rings on pots (`gring`, live `gring`/`wpct`/`hpct`), stash tiles with drawn product art (`ART`), realistic night street map (`buildMap`, cached per city in `MAPC`; per-city `RIVERS`, `STREETS`, `FWYS`) + shop storefronts (`STORE`), bank card + deposit bars (`bankCard`), heat gauge, Activity timeline (`timeline`).
 - **Icons/motion (107):** drawn app glyphs (`GLYPH` in ui.js, emoji in `APPS` is the fallback), app zoom-in from the icon, icon pop on return (`leftApp`); light theme has a day map (`html.light .rmap`).
+- **Vehicle art (118):** `vehArt(id)` 128×64 side views (`wheel`, `spoked`, `car(body, glass, doors, wheels, r, extra)`), colors in `VCOL`.
 - **Property photos (117):** `bldArt(type, id)` 120×90, seeded by listing id (`P.prop.lid` for owned places, so a place keeps its listing photo); shown in Listings and Your places.
 - **Grow & lab art (116):** `plantSvg(st, g, health, water)` (serrated `fanLeaf`/`leaflet`, bud clusters), `potArt` (fabric pot, wet soil), `rackSvg` (clips, hanging branches), `reactorSvg` (lab bench).
 - **Product art (115):** `ART`/`artSvg`/`art(key)` in ui.js: 64×64 drawn SVGs for products, seeds, soil, lab powder (`pow:<drug>`), fillers (`tubArt`), lab reagents (`LAB_ART`: jug, wash bottle, jar, tins, vial, blotter, capsules); cached in `ARTC`. Used in Stash tiles, plug/chem menus, Lab, press fillers, shop rows.
@@ -323,7 +324,7 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 - The game was renamed from "Back Room" to Burner in build 31. Internal ids keep the old name on purpose: the app id `com.backroom.game` and signing key (so the new APK installs over the old one) and the save key `backroom-save` (so saves carry over).
 
 ## Status / where we left off
-- Current build: **117** (see `NOTES` in `src/version.js` for per-build changes).
+- Current build: **118** (see `NOTES` in `src/version.js` for per-build changes).
 - Tests pass (`node test.js`). Every feature is checked in headless Chromium at Nothing Phone 2 size (412×915) with touch: every app, grow room, clients, the ☰ menu and the update flow, no console errors.
 - The owner has the APK installed. It loads the GitHub Pages site and updates itself (menu / auto-update), so the APK only needs reinstalling for `android/` changes.
 - Not yet played start to finish in real time: the real-clock timings (7-day grow, clients every few days, monthly bills) need real playtesting.

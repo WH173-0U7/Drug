@@ -813,20 +813,60 @@
   // ---- Shops on the map, by what the gear is for ----
   // Garage: what you own (who drives it, its bills) and the lot. Real models, roughly real prices.
   // Garage (which = 'owned') and the car dealer on the map (which = 'sale').
-  // Side-view drawings of each vehicle, in a color per model.
+  // Side views of each vehicle (128×64, front to the right): shaded paint, tinted glass with pillars, door seams,
+  // handles, mirrors, lights, wheel arches, tires with alloy rims; bikes with spoked wheels, chain and cranks.
   const VCOL = { bike: '#3d8bff', ebike: '#2fbf71', scooter: '#e8e2d0', rebel: '#8b1e2b', civic: '#b8bec9', f150: '#c0392b', camry: '#f2f3f5', rav4: '#4f6d8a', bmw: '#1d2c4d' };
   function vehArt(id) {
-    const c = VCOL[id] || '#8a93a6', wheel = (x, r) => `<circle cx="${x}" cy="${30 - r}" r="${r}" fill="#101318" stroke="#4a5163" stroke-width=".9"/><circle cx="${x}" cy="${30 - r}" r="${(r * 0.5).toFixed(1)}" fill="#b4bccb"/>`;
-    const thin = (x, r) => `<circle cx="${x}" cy="${30 - r}" r="${r}" fill="none" stroke="#5a6274" stroke-width="1.8"/><circle cx="${x}" cy="${30 - r}" r="1" fill="#9aa3b5"/>`;
-    const glass = '#9fc3e6', shade = 'rgba(0,0,0,.18)';
+    const c = VCOL[id] || '#8a93a6', g = 'v' + id;
+    const defs = `<defs><linearGradient id="${g}p" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".35" stop-color="#fff" stop-opacity=".05"/><stop offset=".7" stop-color="#000" stop-opacity=".08"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient>
+      <linearGradient id="${g}g" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#cfe3f5"/><stop offset=".5" stop-color="#5d7a99"/><stop offset="1" stop-color="#2a3646"/></linearGradient>
+      <radialGradient id="${g}r" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#eef1f5"/><stop offset="1" stop-color="#8a93a6"/></radialGradient></defs>`;
+    const wheel = (x, r) => { const cy = 58 - r; let sp = ''; for (let k = 0; k < 5; k++) { const a = (k * 72 + 18) * Math.PI / 180; sp += `<path d="M${x} ${cy}L${(x + Math.cos(a) * r * 0.55).toFixed(1)} ${(cy + Math.sin(a) * r * 0.55).toFixed(1)}" stroke="#6b7385" stroke-width="${(r * 0.16).toFixed(1)}" stroke-linecap="round"/>`; }
+      return `<circle cx="${x}" cy="${cy}" r="${r + 1.8}" fill="#0c0e12"/><circle cx="${x}" cy="${cy}" r="${r}" fill="#1a1d23"/><circle cx="${x}" cy="${cy}" r="${r * 0.86}" fill="none" stroke="#2c3038" stroke-width="${(r * 0.12).toFixed(1)}"/><circle cx="${x}" cy="${cy}" r="${r * 0.62}" fill="url(#${g}r)"/>${sp}<circle cx="${x}" cy="${cy}" r="${r * 0.16}" fill="#4a5163"/>`; };
+    const spoked = (x, cy, r, fat) => { let sp = ''; for (let k = 0; k < 12; k++) { const a = (k * 30) * Math.PI / 180; sp += `M${x} ${cy}L${(x + Math.cos(a) * r).toFixed(1)} ${(cy + Math.sin(a) * r).toFixed(1)}`; }
+      return `<circle cx="${x}" cy="${cy}" r="${r + (fat ? 1.6 : 1)}" fill="none" stroke="#1a1d23" stroke-width="${fat ? 4.2 : 2.6}"/><circle cx="${x}" cy="${cy}" r="${r - 0.8}" fill="none" stroke="#9aa3b5" stroke-width=".9"/><path d="${sp}" stroke="#b4bccb" stroke-width=".35"/><circle cx="${x}" cy="${cy}" r="1.6" fill="#6b7385"/>`; };
+    const shadow = '<ellipse cx="64" cy="58.5" rx="58" ry="2.6" fill="rgba(0,0,0,.3)"/>';
     let d = '';
-    if (id === 'bike' || id === 'ebike') d = thin(14, 8) + thin(50, 8) + `<path d="M14 22 L26 22 L36 12 L23 12 Z M36 12 L50 22 M23 12 L21 8 M36 12 L37 8 L42 8" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><path d="M18 8h6" stroke="#15181f" stroke-width="2" stroke-linecap="round"/>` + (id === 'ebike' ? '<rect x="26" y="13.5" width="8" height="4" rx="1" transform="rotate(-40 30 15.5)" fill="#15181f"/>' : '');
-    else if (id === 'scooter') d = `<path d="M7 24 Q7 13 19 13 L27 13 Q29 13 29 16 L29 21 L40 21 L44 7 L47 7 L46 14 Q48 20 55 22 L55 24 Z" fill="${c}"/><path d="M13 13 Q19 9.5 27 11 L27 13 L13 13 Z" fill="#2b2f38"/><path d="M45 7 L43 3 M41 3 L48 3" stroke="#9aa3b5" stroke-width="1.6" stroke-linecap="round"/><circle cx="47.5" cy="10" r="1.3" fill="#ffe7a3"/>` + wheel(14, 5) + wheel(50, 5);
-    else if (id === 'rebel') d = `<path d="M6 19 Q9 13 17 15" stroke="#4a505e" stroke-width="2.4" fill="none"/>` + wheel(13, 7) + wheel(51, 7) + `<path d="M13 23 L28 21 M43 12 L51 23" stroke="#b4bccb" stroke-width="1.8" stroke-linecap="round"/><rect x="27" y="16.5" width="11" height="7" rx="1.5" fill="#6b7385"/><path d="M18 25 L42 23.5" stroke="#b4bccb" stroke-width="1.6" stroke-linecap="round"/><path d="M27 15 Q33 9 42 12 L40 17 L28 17 Z" fill="${c}"/><path d="M30 12.5 Q34 10.6 38 11.4" stroke="rgba(255,255,255,.45)" stroke-width="1" fill="none"/><path d="M14 16.5 Q20 13 28 14.5 L28 17.5 L15 18.5 Z" fill="#101318"/><path d="M42 12 L44 6 L49 6" stroke="#b4bccb" stroke-width="1.6" fill="none" stroke-linecap="round"/><circle cx="46" cy="11" r="1.6" fill="#ffe7a3"/>`;
-    else if (id === 'f150') d = `<path d="M3 24 L3 15 L30 15 L33 7 L46 7 L52 15 L61 16 L61 24 Z" fill="${c}"/><path d="M35 9 L45 9 L49 15 L34 15 Z" fill="${glass}"/><path d="M3 15h27v2H3z" fill="${shade}"/>` + wheel(14, 6) + wheel(50, 6);
-    else if (id === 'rav4') d = `<path d="M3 24 L3 14 Q4 8 12 7 L40 7 Q46 7 52 13 L60 15 L61 24 Z" fill="${c}"/><path d="M8 9 L22 9 L22 14 L6 14 Z M25 9 L39 9 Q44 9 48 14 L25 14 Z" fill="${glass}"/>` + wheel(14, 6) + wheel(50, 6);
-    else { const low = id === 'bmw'; d = `<path d="M2 24 L2 18 Q3 14 10 14 L18 13 Q24 ${low ? 7 : 6} 32 ${low ? 7 : 6} L42 ${low ? 7 : 6} Q48 ${low ? 8 : 7} 52 14 L60 15 Q62 17 62 24 Z" fill="${c}"/><path d="M20 13.5 Q25 8.5 31 8.5 L34 8.5 L34 13.5 Z M37 8.5 L42 8.5 Q46 9 49 13.5 L37 13.5 Z" fill="${glass}"/><path d="M2 19h60" stroke="${shade}" stroke-width="1"/>` + wheel(15, 5.5) + wheel(50, 5.5); }
-    return `<span class="vart"><svg viewBox="0 0 64 32" aria-hidden="true"><ellipse cx="32" cy="30.5" rx="29" ry="1.6" fill="rgba(0,0,0,.25)"/>${d}</svg></span>`;
+    const car = (body, glass, doors, wx, r, extra) => `<path d="${body}" fill="${c}"/><path d="${body}" fill="url(#${g}p)"/>${wx.map((x) => `<circle cx="${x}" cy="${58 - r}" r="${r + 3}" fill="#0c0e12"/>`).join('')}<path d="${glass}" fill="url(#${g}g)"/><path d="${glass}" fill="none" stroke="#1a1d23" stroke-width=".8"/>`
+      + `<path d="${doors}" stroke="rgba(0,0,0,.35)" stroke-width=".6" fill="none"/>${extra}${wx.map((x) => wheel(x, r)).join('')}`;
+    if (id === 'civic' || id === 'camry' || id === 'bmw') {
+      const low = id === 'bmw' ? 2 : 0, long = id === 'bmw' ? 3 : 0;
+      const body = `M5 49L5 41Q6 35 16 34L${38 - long} ${31 + low * 0.4}Q${48 - long} ${21 + low} 60 ${20 + low}L80 ${20 + low}Q${92 - long} ${21 + low} ${101 - long} ${31 + low * 0.4}L117 33Q123 35 123 42L123 49Z`;
+      const glass = `M${43 - long} ${31 + low * 0.4}Q${50 - long} ${23.5 + low} 60 ${22.5 + low}L69.5 ${22.5 + low}L69.5 ${31 + low * 0.4}Z M73 ${22.5 + low}L80 ${22.5 + low}Q${89 - long} ${23 + low} ${97 - long} ${31 + low * 0.4}L73 ${31 + low * 0.4}Z`;
+      d = car(body, glass, `M71.2 ${31 + low * 0.4}V47M${44 - long} 33V46M${99 - long} 33V45M20 34.5Q60 32 117 33.5`, [26, 101], 9,
+        `<rect x="58" y="34.5" width="5" height="1.3" rx=".6" fill="rgba(0,0,0,.4)"/><rect x="86" y="34.5" width="5" height="1.3" rx=".6" fill="rgba(0,0,0,.4)"/><path d="M${97 - long} 30.5l3.4 .4-.4 2.6-3.6-.6z" fill="${c}" stroke="rgba(0,0,0,.4)" stroke-width=".4"/>`
+        + `<path d="M117 36.5Q121.5 36.5 122.6 39L117.5 39.6Z" fill="#fff6d0"/><path d="M5.2 37.5H9.5V40.5H5.2Z" fill="#d22f2f"/><path d="M5 45.5H123V49H5Z" fill="rgba(0,0,0,.25)"/>`
+        + (id === 'bmw' ? '<path d="M120.5 41.5h2.5v2.2h-2.5z" fill="#1a1d23"/><path d="M30 46.5h60" stroke="#b4bccb" stroke-width=".6"/>' : id === 'camry' ? '<circle cx="120" cy="44" r="1" fill="#7fb3ff"/>' : ''));
+    } else if (id === 'rav4') {
+      const body = 'M6 49V32Q7 19.5 16 18.5L80 18Q90 18.5 100 29.5L117 32Q123 34 123 42V49Z';
+      d = car(body, 'M13 30V23.5Q14 21.5 19 21.5L42 21.5V30Z M45.5 21.5L69.5 21.5V30L45.5 30Z M73 21.5L80 21.5Q88 22 95.5 30L73 30Z', 'M43.8 21.5V47M71.2 21.5V47M98.5 32V45M8 32.5Q60 31.5 117 33', [26, 101], 10,
+        '<path d="M18 17.8H76" stroke="#2a2e36" stroke-width="1.4" stroke-linecap="round"/><rect x="58" y="34" width="5" height="1.3" rx=".6" fill="rgba(0,0,0,.4)"/><rect x="86" y="34" width="5" height="1.3" rx=".6" fill="rgba(0,0,0,.4)"/><path d="M95 30l3.4 .4-.4 2.6-3.6-.6z" fill="' + c + '" stroke="rgba(0,0,0,.4)" stroke-width=".4"/>'
+        + '<path d="M117 36.5Q121.5 36.5 122.6 39L117.5 39.6Z" fill="#fff6d0"/><path d="M5.2 30H8V37H5.2Z" fill="#d22f2f"/><path d="M5 44H123V49H5Z" fill="#2a2e36" opacity=".55"/>');
+    } else if (id === 'f150') {
+      const body = 'M4 49V33H52V30Q54 20.5 60 19.5L82 19.5Q88 20 95 30L118 32Q124 34 124 41V49Z';
+      d = car(body, 'M56.5 30Q58.5 22.5 62 22.5L73.5 22.5V30Z M77 22.5L82 22.5Q87 23 91.5 30L77 30Z', 'M75.2 22.5V46M53 30V46M97 32V45M4 36.5H52M6 33V48', [24, 104], 10,
+        '<path d="M4 33H52" stroke="#b4bccb" stroke-width="1.2"/><rect x="66" y="33" width="5" height="1.3" rx=".6" fill="rgba(0,0,0,.4)"/><rect x="85" y="33" width="5" height="1.3" rx=".6" fill="rgba(0,0,0,.4)"/><path d="M91 28.5h4.5v4h-4.5z" fill="#1a1d23"/>'
+        + '<path d="M118 35H124V40H118Z" fill="#fff6d0"/><path d="M4 35H7V41H4Z" fill="#d22f2f"/><path d="M4 45H124V49H4Z" fill="#b4bccb" opacity=".6"/><path d="M118 41h6v4h-6z" fill="#2a2e36"/>');
+    } else if (id === 'scooter') {
+      const body = 'M14 48Q14 27 38 26L54 26Q58 26 58 32V42H74Q78 28 84 15L95 13.5Q93 30 112 42V48Z';
+      d = `<path d="${body}" fill="${c}"/><path d="${body}" fill="url(#${g}p)"/><path d="M26 26Q38 18.5 54 21.5V26Z" fill="#2b2f38"/><path d="M58 42H74" stroke="#6b7385" stroke-width="1.4"/><path d="M84 15Q82 28 76 41" stroke="rgba(0,0,0,.18)" stroke-width=".8" fill="none"/>`
+        + `<path d="M91 14L88 6M83 6H97" stroke="#4a5163" stroke-width="1.8" stroke-linecap="round"/><circle cx="92.5" cy="19" r="2.6" fill="#fff6d0" stroke="#9aa3b5" stroke-width=".6"/><path d="M14 33H18V37H14Z" fill="#d22f2f"/><path d="M95 28L101 48" stroke="#9aa3b5" stroke-width="2.2"/>`
+        + `<path d="M18 36Q30 32 42 38" stroke="rgba(0,0,0,.25)" stroke-width=".8" fill="none"/>` + wheel(30, 8) + wheel(101, 8);
+    } else if (id === 'rebel') {
+      d = `<path d="M10 40Q18 28 36 31" stroke="${c}" stroke-width="4.5" fill="none" stroke-linecap="round"/>` + spoked(26, 46, 11, true) + spoked(101, 46, 11, true)
+        + `<path d="M26 46L52 38L76 40M52 38L62 26M84 18L101 46" stroke="#2a2e36" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M84 18L101 46" stroke="#c9ced8" stroke-width="1.6"/>`
+        + `<rect x="50" y="33" width="22" height="12" rx="2" fill="#4a5163"/>${[0, 1, 2, 3, 4].map((k) => `<path d="M52 ${35 + k * 2}h18" stroke="#8a93a6" stroke-width=".7"/>`).join('')}<path d="M40 49L94 47" stroke="#c9ced8" stroke-width="2.6" stroke-linecap="round"/><path d="M40 49L94 47" stroke="#fff" stroke-width=".6" opacity=".6"/>`
+        + `<path d="M56 27Q66 18 82 22.5L81 29Q66 31 56 31Z" fill="${c}"/><path d="M56 27Q66 18 82 22.5L81 29Q66 31 56 31Z" fill="url(#${g}p)"/><path d="M32 30Q44 35 57 30.5L57 27.5Q44 30 32 26Z" fill="#1a1d23"/>`
+        + `<path d="M82 17L88 20L92 13" stroke="#c9ced8" stroke-width="1.6" fill="none" stroke-linecap="round"/><circle cx="91" cy="24" r="3.4" fill="#fff6d0" stroke="#c9ced8" stroke-width="1"/><path d="M10 38h3v3h-3z" fill="#d22f2f"/>`;
+    } else { // bike and e-bike
+      const e = id === 'ebike', r = e ? 13 : 14;
+      d = spoked(30, 44, r, e) + spoked(98, 44, r, e)
+        + `<path d="M30 44L60 46L54 24ZM54 24L88 23L60 46" fill="none" stroke="${c}" stroke-width="2.6" stroke-linejoin="round"/><path d="M88 21L98 44" stroke="${c}" stroke-width="2.4"/><path d="M54 24L52 19" stroke="#4a5163" stroke-width="1.6"/>`
+        + `<path d="M46 18.5Q52 16.5 59 18.5L58 20H47Z" fill="#1a1d23"/><path d="M88 21L86 14L95 13" stroke="#4a5163" stroke-width="1.8" fill="none" stroke-linecap="round"/><path d="M30 44L60 46" stroke="#2a2e36" stroke-width=".8"/>`
+        + `<circle cx="60" cy="46" r="3.6" fill="none" stroke="#6b7385" stroke-width="1.4"/><path d="M60 46l4 5h3" stroke="#4a5163" stroke-width="1.4" fill="none"/>`
+        + (e ? `<path d="M62 41L84 27" stroke="#2a2e36" stroke-width="6" stroke-linecap="round"/><path d="M64 39.5L82 28" stroke="#4a5163" stroke-width="3" stroke-linecap="round"/><circle cx="66" cy="38" r=".9" fill="#3ddc97"/><path d="M30 30H52M30 30V44" stroke="#4a5163" stroke-width="1.4" fill="none"/><rect x="92" y="17" width="4" height="3" rx="1" fill="#fff6d0"/>` : '');
+    }
+    return `<span class="vart"><svg viewBox="0 0 128 64" aria-hidden="true">${defs}${shadow}${d}</svg></span>`;
   }
   const withArt = (html, id) => html.replace('<div class="main">', vehArt(id) + '<div class="main">');
   function vehiclesHtml(which) {
