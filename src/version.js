@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 130;
+self.BUILD = 131;
 self.NOTES = [
+  {"build": 131, "notes": ["Fix: tapping a neighborhood Run in Messages while you're busy now picks a free runner in the planner, instead of opening with you selected and Go greyed out."]},
   {"build": 130, "notes": ["Cops are harder to spot. Honest people can now seem off up to twice (nervous ones more often), cops slip up less (30% a deal, down from 45%), and street rumors name the real cop only half the time. One or two red flags could be anyone; three means a cop."]},
   {"build": 129, "notes": ["Client texts polish: lines that named a time of day (good evening, morning, Sunday, 9pm) are now neutral, so they never show up at the wrong hour."]},
   {"build": 128, "notes": ["Clients have personalities now: laid-back, polite, hyper, nervous, blunt, party people, chatty and impatient. Each texts in their own voice, from the first message to thanks, complaints, giving up and replies to offers, and some check in when you leave them waiting. You can see someone's vibe in their info once you've met."]},

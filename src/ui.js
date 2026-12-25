@@ -1096,7 +1096,8 @@
   const flagged = (c) => (c.flags && c.flags.length) || c.rumor;
   function openPlan(d, k, who) {
     const ks = G.runCands(s, d), first = k == null ? '' : (s.clients[k] || {}).name || '';
-    plan = { d, first, who: who || 'me', sel: ks.map((i) => s.clients[i]).filter((c) => !flagged(c)).map((c) => c.name).slice(0, G.RUN.max) };
+    const fr = G.freeRunners(s); // busy yourself? a free runner goes by default
+    plan = { d, first, who: who || (s.task && fr.length ? fr[0].name : 'me'), sel: ks.map((i) => s.clients[i]).filter((c) => !flagged(c)).map((c) => c.name).slice(0, G.RUN.max) };
   }
   function planView() {
     const ks = G.runCands(s, plan.d), firstK = s.clients.findIndex((c) => c.name === plan.first);
