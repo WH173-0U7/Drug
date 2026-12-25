@@ -1302,7 +1302,7 @@
         `<b>Broke?</b> Work a shift (Bank) or sell gear back for half.`]),
       sec('help:heat', 'Heat & cops', [
         `<b>Heat</b> comes only from busts, deaths, a big name (REP over 80), big cash deposits and Lab stages. More heat means more undercover cops among new clients.`,
-        `<b>Undercover cops</b> pose as clients. You can't tell at first: 🚩 red flags only show after you've dealt with someone. Cut shady people off; referrals are safer.`,
+        `<b>Undercover cops</b> pose as clients. You can't tell at first: 🚩 red flags only show after you've dealt with someone, and honest people (nervous ones especially) can seem off too. One or two flags could be anyone; three is a cop. Street rumors are a coin flip. Referrals are safer.`,
         `<b>Busts</b>: selling to a cop costs that deal and a fine. A runner who gets caught is arrested instead.`,
         `<b>Raids</b>: over 50 heat, police build a case on your biggest place. If it completes, they seize its plants, gear and product. The secret stash is never found.`,
         `<b>Cooling off</b>: heat drops over time, faster with a Lawyer (monthly retainer) and 3× faster while you lie low (Scanner).`]),

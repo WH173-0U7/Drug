@@ -80,7 +80,7 @@ Math.random = () => 0; const ub = G.newState(); ub.tools.timer = 20; ub.pots = [
 const cop = G.addClient(ub, 'docks'); assert(cop.cop && cop.flags.length === 0, 'roll 0: a cop, but nothing to notice before dealing');
 // a cop builds a case: 15%, 30%, 45%, 60% ... per sale, and you notice more tells as you go
 Math.random = () => 0.4; let sales = 0;
-while (ub.clients.includes(cop)) { cop.want = 1; G.sellToClient(ub, ub.clients.indexOf(cop)); sales++; if (ub.clients.includes(cop)) assert.strictEqual(cop.flags.length, sales, 'a tell after each sale'); }
+while (ub.clients.includes(cop)) { cop.want = 1; G.sellToClient(ub, ub.clients.indexOf(cop)); sales++; if (ub.clients.includes(cop)) assert.strictEqual(cop.flags.length, 0, 'roll 0.4 is over the 30% tell chance: nothing noticed, a cop can bust you clean'); }
 assert.strictEqual(sales, 3, 'busted on the 3rd sale (45% > roll)'); assert.strictEqual(ub.stats.raids, 1, 'sold to a cop: busted'); assert(!ub.clients.includes(cop), 'the cop is gone');
 assert(ub.log.some((l) => /undercover cop/.test(l.msg)));
 Math.random = () => 0.99; const ok = G.addClient(ub, 'docks'); assert(!ok.cop && !ok.flags.length);
@@ -870,11 +870,12 @@ console.log('ok flights');
   assert(st.prod.adderall === 20 && Math.abs(st.taint.adderall - t0 / 2) < 1e-9, 'stash keeps their quality');
   console.log('ok bugcheck');
 }
-{ // red flags only come after a deal; an honest client can seem off once, never more
+{ // red flags only come after a deal; an honest client can seem off, but never more than honestMax times
   const R = Math.random; Math.random = () => 0.99; const s = G.newState(); s.prod.weed = 1000; const c = G.addClient(s, "docks"); Math.random = R;
   assert(!c.cop && !c.flags.length, 'no flags at first contact');
   Math.random = () => 0.05; c.want = 1; G.sellToClient(s, s.clients.indexOf(c)); assert.strictEqual(c.flags.length, 1, 'a false alarm after the deal');
-  c.want = 1; G.sellToClient(s, s.clients.indexOf(c)); assert.strictEqual(c.flags.length, 1, 'never more than one on an honest client'); Math.random = R;
+  c.want = 1; G.sellToClient(s, s.clients.indexOf(c)); assert.strictEqual(c.flags.length, 2, 'a second false alarm can happen');
+  c.want = 1; G.sellToClient(s, s.clients.indexOf(c)); assert.strictEqual(c.flags.length, G.CLIENTS.honestMax, 'never more than honestMax on an honest client'); Math.random = R;
   console.log('ok flags after the fact');
 }
 { // runs: one trip covers everyone waiting in a neighborhood; extra stops add 10 min each; closed = no new numbers

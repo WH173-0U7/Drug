@@ -664,8 +664,9 @@
     // cops often slip up, and now and then an honest client just seems off.
     tells: ['Asks a lot of questions', 'Nobody you know vouches for them', 'Pushes for a bigger deal', 'Too eager to meet', 'Never seems high',
       'Asks who your supplier is', 'Same car parked down the street', 'Story doesn\'t add up', 'Wants to meet somewhere new every time'],
-    copTellGrow: 0.45, // each sale to a cop: chance you notice a tell (after the deal)
-    honestTell: 0.08,  // each sale to an honest client with no tell yet: chance they seem off anyway (at most one)
+    copTellGrow: 0.3,  // each sale to a cop: chance you notice a tell (after the deal)
+    honestTell: 0.08,  // each sale to an honest client: chance they seem off anyway (nervous people twice as often)
+    honestMax: 2,      // an honest client never shows more than this many: 1-2 flags could be anyone, 3+ is a cop
     copBust: 0.15,     // a cop builds a case: 15% on the first sale, 30% on the second, ... (max 90%)
   };
 
@@ -1141,9 +1142,9 @@
   // Story events loosely inspired by real cases. Each returns a log line.
   const EVENTS = [
     { id: 'informant', can: (s) => s.clients.some((c) => !c.rumor), // each person is named once text: 'Word is someone on the street is talking to the cops.',
-      // Names a client: usually right if there's a cop among them, sometimes just a rumor.
+      // Names a client: a coin flip whether it's the cop among them (if there is one), otherwise just a rumor.
       run: (s) => {
-        const fresh = s.clients.filter((c) => !c.rumor), cops = fresh.filter((c) => c.cop), pool = cops.length && Math.random() < 0.7 ? cops : fresh;
+        const fresh = s.clients.filter((c) => !c.rumor), cops = fresh.filter((c) => c.cop), pool = cops.length && Math.random() < 0.5 ? cops : fresh;
         if (!pool.length) return '';
         const c = pool[Math.floor(Math.random() * pool.length)]; c.rumor = true;
         return `Word on the street: ${who(c)} has been talking to the cops.`;
@@ -2204,8 +2205,8 @@
       else if (q < 0.76 && Math.random() < 0.25) { c.wait *= 1.2; msg(c, false, say4(c, 'mid', MID), s.now); }
       else if (Math.random() < 0.3) msg(c, false, say4(c, 'thanks', THANKS), s.now);
     } else if (s.clients.includes(c) && Math.random() < 0.35) msg(c, false, s.purity[r] >= 0.85 ? say4(c, Math.random() < 0.5 ? 'pgood' : 'thanks', PILL_GOOD) : s.purity[r] < 0.6 ? say4(c, 'pbad', PILL_BAD) : say4(c, 'thanks', THANKS), s.now); // just words: how pills hit is handled by sickness
-    // After the deal you think it over: a cop often slips up (more the more you deal); an honest client rarely seems off.
-    if (s.clients.includes(c) && Math.random() < (c.cop ? CLIENTS.copTellGrow : c.flags.length ? 0 : CLIENTS.honestTell)) {
+    // After the deal you think it over: a cop slips up now and then; an honest client sometimes seems off too (up to honestMax).
+    if (s.clients.includes(c) && Math.random() < (c.cop ? CLIENTS.copTellGrow : c.flags.length >= CLIENTS.honestMax ? 0 : CLIENTS.honestTell * (vibeOf(c) === 'nervous' ? 2 : 1))) {
       const left = CLIENTS.tells.filter((x) => !c.flags.includes(x) && !(c.vouch && x === CLIENTS.tells[1])), f = left[Math.floor(Math.random() * left.length)];
       if (f) { c.flags.push(f); say(s, `Something seems off about ${who(c)}: ${f.toLowerCase()}.`, 'client'); }
     }
