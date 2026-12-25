@@ -1930,6 +1930,136 @@
   const MID = ['mid but it works', "it's alright. had better", 'decent enough', 'not bad, not great', 'it does the job'];
   const PILL_GOOD = ['these are legit', 'yep, the real deal', 'worked like it should', 'good stuff, ty', 'exactly what I needed'];
   const PILL_BAD = ['these feel weak', 'barely felt it tbh', 'are these real?', 'not like last time', 'kinda sketchy ngl'];
+
+  // Personalities: every client texts in one voice, from the first message to the last. Picked once from
+  // their name (so old saves get one too); cops get a voice the same way, so how someone texts is no tell.
+  // Lines: {a} = the order, {v} = who sent them. nudge = halfway through waiting and you haven't answered.
+  const VIBES = {
+    chill: { name: 'Laid-back',
+      ask: ['yo, whenever you get a sec. {a}', 'no rush but {a}?', 'you around later? {a} 🌿', 'chillin, could use {a}', 'hey man, {a} when you can', 'same as always, {a}. whenever', 'yo. {a}?', 'what\'s good. {a} if you\'re free', 'lazy sunday vibes. {a}?', 'need to re-up. {a}, no stress'],
+      first: ['hey, got your number from a buddy. {a}? no rush', 'yo, heard you\'re cool. {a}?', 'sup, friend said hit you up. {a}', 'hey hey. looking for {a}, whenever works'],
+      vouch: ['{v} said you\'re chill. {a}?', 'yo, {v}\'s friend. {a} whenever', '{v} gave me your number. {a}, no rush'],
+      nudge: ['still good for later?', 'no stress, just checking', 'you still on? 🌿', 'whenever you\'re ready man'],
+      gaveup: ['all good, found some. next time', 'no worries, got it handled', 'eh it\'s cool, next time', 'np, someone came through'],
+      thanks: ['appreciate you 🙏', 'good looking out', 'you\'re a real one', 'ty man', 'smooth as always', 'perfect. enjoy your day'],
+      fire: ['dude. this is the one 🔥', 'ok this hits different', 'zero complaints, this is fire', 'yo where\'d you find this 🔥'],
+      bad: ['kinda harsh ngl', 'bit dry this time man', 'not your best batch lol', 'eh, it\'s rough'],
+      mid: ['it does the job', 'decent enough', 'mid but I\'m not mad'],
+      pgood: ['these are legit, ty', 'exactly what I needed', 'all good on my end'],
+      pbad: ['these felt kinda weak', 'not like last time tbh', 'eh, barely did much'],
+      ok: ['all good, lmk', 'no worries man', 'np, hit me when you\'re back', 'cool cool'],
+      yes: ['sure, why not', 'yeah that works', 'bet, I\'ll try it'],
+      nah: ['nah I\'m good, I\'ll wait', 'eh, not really my thing', 'I\'ll hold out, no stress'] },
+    polite: { name: 'Polite',
+      ask: ['Hi! Hope your week is going well. Could I get {a}?', 'Hello, would {a} be possible today?', 'Hi there, are you available? I\'d like {a}.', 'Good evening. Could I trouble you for {a}?', 'Hi, sorry to bother you. {a} if possible?', 'Hello! Whenever is convenient: {a}.', 'Hi, it\'s me again. Could I get {a}, please?', 'Morning! Any chance of {a} today?'],
+      first: ['Hi, sorry for the random text. A friend gave me this number. Could I get {a}?', 'Hello, I was told you might be able to help. Looking for {a}.', 'Hi there. Is this the right number for {a}? Apologies if not.'],
+      vouch: ['Hi, {v} passed along your number. Could I get {a}?', 'Hello! I\'m a friend of {v}. Would {a} be possible?', 'Hi, {v} spoke highly of you. Could I get {a}, please?'],
+      nudge: ['Hi, just checking you got my message?', 'Sorry to follow up. Still possible today?', 'No pressure, just let me know either way.'],
+      gaveup: ['No worries, I managed to sort it. Thank you anyway.', 'All good, I found another option. Have a nice day.', 'I\'ll try again another time. Thanks!'],
+      thanks: ['Thank you so much!', 'Much appreciated, have a lovely day.', 'Thanks again, always a pleasure.', 'Got it, thank you!', 'Perfect, thank you kindly.'],
+      fire: ['Honestly the best I\'ve had. Thank you!', 'Wow, that was excellent quality.', 'Really impressed this time. I\'ll tell a friend or two.'],
+      bad: ['Sorry to say, this one wasn\'t great.', 'I don\'t want to complain, but the quality was a bit off.', 'Hmm, not quite what I was expecting, to be honest.'],
+      mid: ['It was fine, thank you.', 'Perfectly okay, thanks.', 'Decent, thank you.'],
+      pgood: ['These worked perfectly, thank you.', 'Exactly as described, thanks!', 'All good, thank you so much.'],
+      pbad: ['These seemed a little weak, I\'m afraid.', 'Not quite as strong as before, sorry to say.'],
+      ok: ['No problem at all, let me know!', 'Totally fine, thanks for telling me.', 'Okay, I\'ll check back later. Thanks!'],
+      yes: ['Sure, I\'d be happy to try that.', 'That works, thank you!', 'Okay, why not. Thanks!'],
+      nah: ['Thanks, but I\'ll wait for the usual.', 'That\'s kind, but no thank you.', 'I\'ll pass this time, thanks.'] },
+    hyper: { name: 'Hyper',
+      ask: ['YOOO {a}??', 'yo yo yo!! {a} pleaseee 🙏🙏', 'BRO. {a}. today?? 🔥', 'hiii!! {a}?? 😁', 'ok ok ok {a}?? lmk!!', 'u up?? need {a}!!', 'quick quick, {a}? 🏃', 'it\'s meeee. {a}!!'],
+      first: ['YO is this the plug?? need {a}!!', 'heyyy my friend said ur the best!! {a}??', 'omg hi!! got ur number at a party lol. {a}?'],
+      vouch: ['{v} said ur the GOAT!! {a}??', 'yooo {v}\'s friend here!! {a}?', '{v} gave me ur number!!! {a} pls 🙏'],
+      nudge: ['hellooo?? 👀', 'u there?? 😩', 'yo yo yo still on??', 'waiting on u!! 🙏'],
+      gaveup: ['ugh ok nvm 😩', 'forget it lol found someone!!', 'bro u took forever 😭 nvm', 'okkk nvm!!'],
+      thanks: ['UR THE BEST 🙏🙏', 'tyyyy!!', 'ayyyy perfect!! 🔥', 'LEGEND. ty!!', 'love u for this lol 🙏'],
+      fire: ['BROOOO 🔥🔥🔥', 'THIS IS INSANE omg', 'telling EVERYONE about u!!', 'yo yo this is crazy good 🔥🔥'],
+      bad: ['bro wtf was this 😭', 'nahhh this one was trash', 'ewww not this again pls'],
+      mid: ['it\'s ok i guess!!', 'mehhh not ur best lol', 'it\'s fine!!'],
+      pgood: ['THESE ARE LEGIT 🔥', 'yesss worked perfect!!', 'omg exactly what i needed!!'],
+      pbad: ['bro these were weak 😭', 'r these even real??', 'nahh barely felt it'],
+      ok: ['noooo ok 😩 lmk!!', 'damn okkk text me!!', 'ugh fine lol soon??'],
+      yes: ['YES omg', 'bet bet bet!!', 'say less!! 🔥'],
+      nah: ['nahh i want my usual!!', 'ew no lol', 'pass!! 😂'] },
+    nervous: { name: 'Nervous',
+      ask: ['hey... you around? need {a}', 'is this still a good number? {a}', 'hi. {a}? sorry, delete this after', 'you\'re not busy right? {a}', 'um. {a} if that\'s ok', 'can we keep it quick? {a}', 'hey sorry, {a}? just lmk', 'is it safe today? {a}'],
+      first: ['hi... sorry, a friend gave me this number. {a}? please delete this', 'hey, I\'ve never done this before. {a}?', 'um hi. is this the right number? {a}?'],
+      vouch: ['{v} gave me your number, I promise I\'m ok. {a}?', 'hi, I know {v}. {a}? sorry', '{v} said you\'re careful. {a}?'],
+      nudge: ['sorry, did you see my text?', 'is everything ok?', 'should I come another day? sorry'],
+      gaveup: ['ok sorry, never mind', 'it\'s fine, forget I asked', 'sorry to bother you. nvm'],
+      thanks: ['thank you. deleting this now', 'ty. sorry for being weird', 'thanks, that was easy', 'ty, really'],
+      fire: ['wow, ok that was really good', 'that was great. thank you', 'really good, honestly'],
+      bad: ['sorry, it wasn\'t great?', 'I don\'t want to be rude but it was kinda bad', 'is it supposed to be like that?'],
+      mid: ['it was ok I think', 'fine, ty', 'it was alright'],
+      pgood: ['they worked, thank you', 'ok good, they were real. ty'],
+      pbad: ['are these ok? they felt weak', 'sorry but these didn\'t feel right'],
+      ok: ['oh ok sorry', 'it\'s fine, no worries', 'ok, text me? sorry'],
+      yes: ['um ok, sure', 'if you think it\'s ok then yes', 'ok I\'ll try it'],
+      nah: ['sorry, no, I\'ll wait', 'I\'d rather not, sorry', 'no thank you, sorry'] },
+    blunt: { name: 'Blunt',
+      ask: ['{a}', '{a}?', 'need {a}', '{a}. same spot', 'usual. {a}', '{a} today', 'you holding? {a}', '{a}. now if you can'],
+      first: ['you sell? {a}', 'got your number. {a}', 'need {a}'],
+      vouch: ['{v} sent me. {a}', '{v}\'s guy. {a}', 'from {v}. {a}'],
+      nudge: ['?', 'well?', 'yes or no'],
+      gaveup: ['nvm', 'forget it', 'too slow', 'got it elsewhere'],
+      thanks: ['ty', 'k', 'good', '👍', 'ty. later'],
+      fire: ['solid', 'good shit', 'this is good'],
+      bad: ['trash', 'not paying for this again', 'weak'],
+      mid: ['fine', 'ok', 'it works'],
+      pgood: ['legit', 'good'],
+      pbad: ['weak', 'fake?'],
+      ok: ['k', 'lmk', 'when'],
+      yes: ['fine', 'ok', 'sure'],
+      nah: ['no', 'pass', 'just the usual'] },
+    party: { name: 'Party',
+      ask: ['big night tonight!! {a} 🎉', 'pregame starts at 9, {a}?', 'weekend mode. {a} 🥳', 'got a party later, {a}?', 'birthday this weekend!! {a}', 'club tonight 🎶 {a}?', 'friends coming over, {a}?', 'festival szn baby. {a}'],
+      first: ['heyy got ur number at a party 🎉 {a}?', 'hii someone at the club said ur the one. {a}?', 'heyyy! throwing a party, {a}?'],
+      vouch: ['{v} said ur the move for parties 🎉 {a}?', 'heyy {v}\'s friend! {a} for this weekend?', '{v} told me to hit u up. {a}?'],
+      nudge: ['party starts soon 👀', 'still coming?? everyone\'s here', 'hellooo we\'re waiting 🎶'],
+      gaveup: ['party\'s over lol nvm', 'someone brought some, nvm 🎉', 'ugh ok we\'re good'],
+      thanks: ['ur a lifesaver 🥳', 'party saved!! ty', 'tyy see u next weekend', 'perfect timing 🎉'],
+      fire: ['everyone LOVED it 🎉', 'best night ever ty!!', 'the whole party wants ur number lol'],
+      bad: ['ngl people were complaining', 'this kinda killed the vibe', 'that was a letdown'],
+      mid: ['it was fine for the party', 'did the job', 'alright!'],
+      pgood: ['these made the night 🥳', 'legit!! ty'],
+      pbad: ['these were weak, nobody felt anything', 'kinda flat tbh'],
+      ok: ['noo ok, lmk before the weekend', 'damn ok, soon?', 'ok we\'ll figure it out'],
+      yes: ['sure!! anything for tonight', 'ok bet 🎉', 'yes let\'s try it'],
+      nah: ['nah, gotta be the usual', 'no thanks, not for tonight', 'pass lol'] },
+    talker: { name: 'Chatty',
+      ask: ['ok so my landlord is being a nightmare again lol. anyway {a}?', 'ugh work was SO long today. could really use {a}', 'you will not believe the week I\'ve had. {a}?', 'my cat knocked my phone in the sink lol. new phone who dis. {a}?', 'just got back from my sister\'s, she\'s a lot. {a} please', 'traffic was insane today. anyway, {a}?', 'my roommate ate my leftovers AGAIN. need {a}', 'finally payday!! treating myself to {a}'],
+      first: ['hi! ok so my friend from work gave me your number, she said you\'re super nice. {a}?', 'hey, long story but a guy at my gym said to text you. {a}?', 'hi hi, sorry, I talk a lot lol. looking for {a}'],
+      vouch: ['{v} and I go way back, they said you\'re the best. {a}?', 'hi! {v} would not stop talking about you lol. {a}?', 'so {v} gave me your number at brunch. {a}?'],
+      nudge: ['sorry I know I talk a lot lol, still on?', 'did my text go through? my phone\'s been weird', 'no rush! just making sure 😅'],
+      gaveup: ['ok I ended up asking someone else, sorry!! next time', 'never mind, my friend had some. talk soon!', 'all good, long story but I\'m sorted'],
+      thanks: ['you\'re honestly the best, have a good night!', 'thank you!! ok I\'ll stop texting now lol', 'lifesaver. seriously.', 'thanks!! say hi to your dog for me (do you have a dog?)'],
+      fire: ['ok I told literally everyone about this', 'this was SO good, I have notes and they\'re all positive', 'best one yet, no notes'],
+      bad: ['ok I don\'t want to be mean but this one was kinda rough', 'hmm so I have some feedback lol. not great', 'was it a different batch? it wasn\'t the same'],
+      mid: ['it was fine! not the best not the worst', 'decent! I\'d say a 6/10', 'it was ok, I\'m picky though'],
+      pgood: ['these worked great, thank you!!', 'perfect, exactly what I needed for this week'],
+      pbad: ['these didn\'t do much for me tbh', 'were these different? felt weaker'],
+      ok: ['aw ok! let me know when you\'re back!', 'no worries, I\'ll survive lol', 'ok! text me, I\'ll be up'],
+      yes: ['sure, I\'m always up for trying new things!', 'ooh ok yeah', 'why not, live a little lol'],
+      nah: ['hmm I\'ll stick with my usual, I\'m a creature of habit', 'no thanks! I know what I like', 'ehh I\'ll wait'] },
+    grumpy: { name: 'Impatient',
+      ask: ['need {a}. don\'t take forever', '{a}. how long?', 'you around or what? {a}', 'need {a} today, not tomorrow', '{a}. hurry if you can', 'running out. {a}, fast', 'can you actually do {a} today?', '{a}. and be on time'],
+      first: ['got your number. {a}. how fast can you do it?', 'need {a}. heard you\'re quick, hope so', 'you sell {a}? need it soon'],
+      vouch: ['{v} said you\'re fast. {a}', '{v} sent me. {a}, today', 'from {v}. {a}. how long?'],
+      nudge: ['hello??', 'how long is this gonna take', 'still waiting', 'you coming or not'],
+      gaveup: ['too slow. found someone else', 'forget it, I\'m done waiting', 'nvm. took way too long', 'unbelievable. nvm'],
+      thanks: ['finally. ty', 'about time. ty', 'ok. good', 'fine. thanks'],
+      fire: ['ok that was actually good', 'fine, I\'ll admit it, that was great', 'worth the wait. barely'],
+      bad: ['this was garbage', 'paid too much for this', 'don\'t sell me this again'],
+      mid: ['whatever, it works', 'meh', 'it\'s fine I guess'],
+      pgood: ['they work. good', 'fine, legit'],
+      pbad: ['these are weak', 'not paying for weak stuff again'],
+      ok: ['seriously? ok', 'ugh. when then', 'fine. text me'],
+      yes: ['fine, whatever', 'ok, just hurry', 'sure, if it\'s faster'],
+      nah: ['no, I want what I asked for', 'nope', 'not interested'] },
+  };
+  const VIBE_KEYS = Object.keys(VIBES);
+  const vibeOf = (c) => { if (c.vibe && VIBES[c.vibe]) return c.vibe; let h = 0; for (const ch of (c.name || '') + (c.phone || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return VIBE_KEYS[h % VIBE_KEYS.length]; };
+  // Their line for a moment: mostly in their own voice, now and then a plain one so it doesn't feel scripted.
+  const say4 = (c, k, plain) => pick(plain && Math.random() < 0.15 ? plain : VIBES[vibeOf(c)][k]);
   const callName = (c) => c.nick || c.name.split(' ')[0]; // what friends call them
   const fill = (t, o) => t.replace('{a}', o.a).replace('{v}', o.v || 'a friend');
   // A client's usual order for each thing they buy.
@@ -1937,12 +2067,12 @@
   function nextText(s, c) {
     const on = (c.items || [itemOf(c)]).filter((r) => selling(s, r));
     if (!on.length) return null;
-    if (!c.next || !on.includes(c.next.item)) { const item = pick(on); c.next = { item, text: fill(pick(ASK), { a: amount(item, (c.usual && c.usual[item]) || c.qty) }) }; }
+    if (!c.next || !on.includes(c.next.item)) { const item = pick(on); c.next = { item, text: fill(say4(c, 'ask', ASK), { a: amount(item, (c.usual && c.usual[item]) || c.qty) }) }; }
     return c.next.text;
   }
   function texts(s, c, first) {
     const a = amount(c.item, c.qty);
-    msg(c, false, fill(first ? (c.vouch ? pick(VOUCHED) : pick(FIRST)) : pick(ASK), { a, v: c.vouch && callName(s.clients.find((x) => x.name === c.vouch) || { name: c.vouch }) }), s.now);
+    msg(c, false, fill(first ? (c.vouch ? say4(c, 'vouch', VOUCHED) : say4(c, 'first', FIRST)) : say4(c, 'ask', ASK), { a, v: c.vouch && callName(s.clients.find((x) => x.name === c.vouch) || { name: c.vouch }) }), s.now);
   }
   // Share of new clients in district d who are undercover. Heat draws more of them; a referral
   // from an honest client is much safer (a cop's "friend" is usually another cop).
@@ -1986,7 +2116,7 @@
     const usual = Object.fromEntries(its.map((r) => [r, qtyFor(r)]));
     const cop = Math.random() < copChance(s, d, by, tier, item);
     const flags = []; // nothing to go on yet: you only notice things after dealing with them
-    const c = { name, nick: id.nick, sex: id.sex, phone: id.phone, saved: false, met: false, d, tier, items: its, usual, item, qty: usual[item], want: CLIENTS.tiers[tier].patienceMs, wait: 0, missed: 0, bought: 0, cop, flags, vouch: by ? by.name : '',
+    const c = { name, nick: id.nick, sex: id.sex, phone: id.phone, saved: false, met: false, d, tier, items: its, usual, item, qty: usual[item], want: CLIENTS.tiers[tier].patienceMs, wait: 0, missed: 0, bought: 0, cop, flags, vouch: by ? by.name : '', vibe: pick(VIBE_KEYS),
       since: s.now, spent: 0, got: {}, last: 0, refs: 0, msgs: [] };
     if (by) by.refs = (by.refs || 0) + 1;
     s.clients.push(c); texts(s, c, true);
@@ -2001,7 +2131,7 @@
       while (left > 0) {
         if (c.want > 0) {
           if (!awake(s.now) || enRoute(s, c)) break; // asleep, or someone's on the way: their patience doesn't run out
-          if (c.want > left) { c.want -= left; break; }
+          if (c.want > left) { const half = tierOf(c).patienceMs / 2; if (c.want > half && c.want - left <= half && Math.random() < 0.5) msg(c, false, say4(c, 'nudge'), s.now); c.want -= left; break; }
           left -= c.want; c.want = 0; c.missed++;
           c.wait = rnd(...tierOf(c).returnMs);
           serviceBy(s, 0, TURF.serviceDown); rivalBy(s, c.d, TURF.rivalUp); // they went to someone else this time
@@ -2009,7 +2139,7 @@
             s.clients.splice(s.clients.indexOf(c), 1);
             say(s, `${who(c)} got tired of waiting and found another dealer.`, 'client'); break;
           }
-          msg(c, false, pick(GAVEUP), s.now);
+          msg(c, false, say4(c, 'gaveup', GAVEUP), s.now);
           say(s, `${who(c)} gave up waiting.`, 'client');
         } else {
           if (c.wait > left) { c.wait -= left; break; }
@@ -2069,11 +2199,11 @@
     // People notice what they smoke: fire gets talked about and they come back sooner; mids, not so much.
     if (isWeed(r) && s.clients.includes(c)) {
       const q = s.purity.weed;
-      if (q >= 0.88 && Math.random() < 0.3) { s.buzz += 1; c.wait *= 0.8; msg(c, false, pick(FIRE), s.now); }
-      else if (q < 0.66 && Math.random() < 0.5) { c.wait *= 1.6; msg(c, false, pick(SCHWAG), s.now); }
-      else if (q < 0.76 && Math.random() < 0.25) { c.wait *= 1.2; msg(c, false, pick(MID), s.now); }
-      else if (Math.random() < 0.3) msg(c, false, pick(THANKS), s.now);
-    } else if (s.clients.includes(c) && Math.random() < 0.35) msg(c, false, pick(s.purity[r] >= 0.85 ? PILL_GOOD.concat(THANKS) : s.purity[r] < 0.6 ? PILL_BAD : THANKS), s.now); // just words: how pills hit is handled by sickness
+      if (q >= 0.88 && Math.random() < 0.3) { s.buzz += 1; c.wait *= 0.8; msg(c, false, say4(c, 'fire', FIRE), s.now); }
+      else if (q < 0.66 && Math.random() < 0.5) { c.wait *= 1.6; msg(c, false, say4(c, 'bad', SCHWAG), s.now); }
+      else if (q < 0.76 && Math.random() < 0.25) { c.wait *= 1.2; msg(c, false, say4(c, 'mid', MID), s.now); }
+      else if (Math.random() < 0.3) msg(c, false, say4(c, 'thanks', THANKS), s.now);
+    } else if (s.clients.includes(c) && Math.random() < 0.35) msg(c, false, s.purity[r] >= 0.85 ? say4(c, Math.random() < 0.5 ? 'pgood' : 'thanks', PILL_GOOD) : s.purity[r] < 0.6 ? say4(c, 'pbad', PILL_BAD) : say4(c, 'thanks', THANKS), s.now); // just words: how pills hit is handled by sickness
     // After the deal you think it over: a cop often slips up (more the more you deal); an honest client rarely seems off.
     if (s.clients.includes(c) && Math.random() < (c.cop ? CLIENTS.copTellGrow : c.flags.length ? 0 : CLIENTS.honestTell)) {
       const left = CLIENTS.tells.filter((x) => !c.flags.includes(x) && !(c.vouch && x === CLIENTS.tells[1])), f = left[Math.floor(Math.random() * left.length)];
@@ -2093,7 +2223,7 @@
   function decline(s, k) {
     const c = s.clients[k];
     if (!c || c.want <= 0 || enRoute(s, c)) return false; // someone's already on the way
-    msg(c, true, pick(OUT), s.now); msg(c, false, pick(OK), s.now);
+    msg(c, true, pick(OUT), s.now); msg(c, false, say4(c, 'ok', OK), s.now);
     backOff(s, c); say(s, `Told ${who(c)} you're out.`, 'client');
     return true;
   }
@@ -2121,13 +2251,13 @@
     // Way more than they'd usually take? Less likely (they only have so much cash).
     const p = (uses ? 0.9 : c.cop ? 0.7 : base + (GROUP[r] && GROUP[r] === GROUP[itemOf(c)] ? 0.2 : 0)) * Math.min(1, 2 * offerAmount(c, r) / q);
     if (Math.random() < p) {
-      msg(c, false, pick(YES), s.now);
+      msg(c, false, say4(c, 'yes', YES), s.now);
       c.item = r; c.qty = q;
       if (!uses && Math.random() < 0.35) { c.items = [...(c.items || [itemOf(c)]), r]; (c.usual = c.usual || {})[r] = q; } // might become a regular thing
       say(s, `${who(c)} will take ${amount(r, q)} instead.`, 'client');
       return true;
     }
-    msg(c, false, pick(NAH), s.now); backOff(s, c);
+    msg(c, false, say4(c, 'nah', NAH), s.now); backOff(s, c);
     say(s, `${who(c)} passed on ${PLUG[r] ? PLUG[r].name : 'weed'}.`, 'client');
     return false;
   }
@@ -2658,7 +2788,7 @@
     s.lastSeen = now; s.now = now;
   }
 
-  const api = { TURF, turfShare, turfPool, turfRoom, turfHave, turfFree, rivalAt, serviceOf, rivalWord, LAB, CHEM, labOk, labXp, labScale, labOut, labGear, labNeeds, stageUse, stageBlock, labBlock, startLab, labNext, collectLab, dumpLab, powN, addPow, chemCap, chemLeft, chemUnit, chemHas, chemItems, chemOrder, TIERS, STOCK, stockCap, stockLeft, takeIntro, supTier, runnerCut, setClosed, RUN, runStops, runCands, runMs, runBlock, startRun, sendRunner, sendBlock, freeRunners, stopsOf, unread, markRead, markAllRead, unreadCount, THANKS, RIDES, FOOT, VEHICLES, GAS, CITY_MPH, carMonth, carResale, carOk, carFor, tripMiles, gasCost, tripPlan, setOff, buyCarBlock, buyCar, assignCar, sellCar, carClock, ride, BANK, depositRisk, deposited, STOCK_KEYS, withStock, cityStock, funds, payFrom, deposit, withdraw, CARRY, carryCap, seizeChance, findChance, CITIES, CITY_KEYS, city, cityOpen, districtName, miles, travelMs, ticket, enterCity, travelBlock, travel, tripMs, enRoute, deliverBlock, deliver, TAX_YEAR, propertyTax, WATER_DAY, waterPerDay, placePrice, buyBlock, buyListing, buyPlaceBlock, buyPlace, LAWYERS, lawyerBlock, hireLawyer, lawyerClock, packPlace, withPlace, allPlaces, placeCount, placeName, goBlock, goPlace, settleEvictions, PLACE_JOBS, awake, morning, textIn, HOURS, FILLERS, PRESS, PILL_LOOK, addStock, pressPlan, riskWord, pressBlock, startPress, recipeBatch, proven, sickness, fillerName, pro, sexFor, cancelTask, shiftPaySoFar, STASH_L, stashL, stashCap, stashUsed, stashRoom, canStash, stashPut, stashTake, stashFit, SEEDS, MARKET, plugHas, unlockAt, unlockClock, grade, goods, streetMult, plugMkt, plugMaxFor, marketEvent, marketClock, plugClock, PLUG_REL, plugTrust, plugMood, plugMult, plugUnit, canFront, frontMax, takeFront, payPlug, nextText, awaySummary, upcoming, shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, bust, BUST, CASE, caseClock, caseLevel, lieLow, copChance, cutOff, clientName, refreshListings, cityListings, moveBlock, moveTo, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, districtOpen, newState, buy, byGram,
+  const api = { VIBES, vibeOf, TURF, turfShare, turfPool, turfRoom, turfHave, turfFree, rivalAt, serviceOf, rivalWord, LAB, CHEM, labOk, labXp, labScale, labOut, labGear, labNeeds, stageUse, stageBlock, labBlock, startLab, labNext, collectLab, dumpLab, powN, addPow, chemCap, chemLeft, chemUnit, chemHas, chemItems, chemOrder, TIERS, STOCK, stockCap, stockLeft, takeIntro, supTier, runnerCut, setClosed, RUN, runStops, runCands, runMs, runBlock, startRun, sendRunner, sendBlock, freeRunners, stopsOf, unread, markRead, markAllRead, unreadCount, THANKS, RIDES, FOOT, VEHICLES, GAS, CITY_MPH, carMonth, carResale, carOk, carFor, tripMiles, gasCost, tripPlan, setOff, buyCarBlock, buyCar, assignCar, sellCar, carClock, ride, BANK, depositRisk, deposited, STOCK_KEYS, withStock, cityStock, funds, payFrom, deposit, withdraw, CARRY, carryCap, seizeChance, findChance, CITIES, CITY_KEYS, city, cityOpen, districtName, miles, travelMs, ticket, enterCity, travelBlock, travel, tripMs, enRoute, deliverBlock, deliver, TAX_YEAR, propertyTax, WATER_DAY, waterPerDay, placePrice, buyBlock, buyListing, buyPlaceBlock, buyPlace, LAWYERS, lawyerBlock, hireLawyer, lawyerClock, packPlace, withPlace, allPlaces, placeCount, placeName, goBlock, goPlace, settleEvictions, PLACE_JOBS, awake, morning, textIn, HOURS, FILLERS, PRESS, PILL_LOOK, addStock, pressPlan, riskWord, pressBlock, startPress, recipeBatch, proven, sickness, fillerName, pro, sexFor, cancelTask, shiftPaySoFar, STASH_L, stashL, stashCap, stashUsed, stashRoom, canStash, stashPut, stashTake, stashFit, SEEDS, MARKET, plugHas, unlockAt, unlockClock, grade, goods, streetMult, plugMkt, plugMaxFor, marketEvent, marketClock, plugClock, PLUG_REL, plugTrust, plugMood, plugMult, plugUnit, canFront, frontMax, takeFront, payPlug, nextText, awaySummary, upcoming, shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, bust, BUST, CASE, caseClock, caseLevel, lieLow, copChance, cutOff, clientName, refreshListings, cityListings, moveBlock, moveTo, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, districtOpen, newState, buy, byGram,
     sell, bustChance, productPrice, buyUpgrade, tick, catchUp };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);

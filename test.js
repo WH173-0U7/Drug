@@ -1008,3 +1008,11 @@ console.log('ok flights');
   assert(G.freeRunners(r).length === 1 && G.sendRunner(r, 'Run', 'docks', r.clients.indexOf(c), [c.name]) && r.workers[0].task.stops[0] === c.name && !G.freeRunners(r).length);
   console.log('ok crew send');
 }
+{ // personalities: every client has a voice; every voice covers every moment; old clients get one from their name
+  const keys = ['ask', 'first', 'vouch', 'nudge', 'gaveup', 'thanks', 'fire', 'bad', 'mid', 'pgood', 'pbad', 'ok', 'yes', 'nah'];
+  for (const [k, V] of Object.entries(G.VIBES)) for (const x of keys) assert(V[x] && V[x].length, `${k}.${x}`);
+  for (const V of Object.values(G.VIBES)) { for (const l of [...V.ask, ...V.first, ...V.vouch]) assert(l.includes('{a}'), l); for (const l of V.vouch) assert(l.includes('{v}'), l); }
+  const s = G.newState(); s.prod.weed = 50; const c = G.addClient(s, 'docks'); assert(G.VIBES[c.vibe], 'new clients get a vibe');
+  const old = { name: 'Jo Ray', phone: '(555) 555-0100' }; assert.strictEqual(G.vibeOf(old), G.vibeOf({ ...old }), 'stable for old saves');
+  console.log('ok vibes');
+}

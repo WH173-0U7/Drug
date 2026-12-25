@@ -142,6 +142,7 @@ It's an illegal business, so you can't hire strangers: **only trusted clients** 
 - Your crew keeps working while the app is closed.
 
 ### Clients
+- **Personalities (`VIBES`, `vibeOf`):** every client texts in one of 8 voices (Laid-back, Polite, Hyper, Nervous, Blunt, Party, Chatty, Impatient) from first text to last: asks, follow-ups halfway through the wait (`nudge`), giving up, thanks, reviews, and replies to "I'm out" and offers. Stored as `c.vibe` on new clients; older saves derive it from the name. Cops get voices the same way (no tell). Shown as Vibe in the client info once you've met.
 You can only sell to clients, and only when they ask. Each client runs on their own real-time clock:
 - **Messaging:** every client texts from their own made-up number (`(XXX) 555-01YY`, the range reserved for fiction). New numbers show as just a number. Once you've dealt with them they tell you their name; **save the contact** when you trust them (only saved contacts can be hired). Each chat has a thread, the waiting request with Send / No, Save, Hire and Block, and an **i** button with their profile: what they prefer, known since, orders, total spent, total bought per product, last deal, ignored requests, referrals, who vouched for them and any red flags.
 - **What you're selling:** toggles at the top of Chats (weed on at the start). Clients only ask for things you're selling, and new people only come for those. A client whose only products you've stopped selling goes quiet and, after 3 rounds of that, finds someone else.
@@ -314,7 +315,7 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 - The game was renamed from "Back Room" to Burner in build 31. Internal ids keep the old name on purpose: the app id `com.backroom.game` and signing key (so the new APK installs over the old one) and the save key `backroom-save` (so saves carry over).
 
 ## Status / where we left off
-- Current build: **127** (see `NOTES` in `src/version.js` for per-build changes).
+- Current build: **128** (see `NOTES` in `src/version.js` for per-build changes).
 - Tests pass (`node test.js`). Every feature is checked in headless Chromium at Nothing Phone 2 size (412×915) with touch: every app, grow room, clients, the ☰ menu and the update flow, no console errors.
 - The owner has the APK installed. It loads the GitHub Pages site and updates itself (menu / auto-update), so the APK only needs reinstalling for `android/` changes.
 - Not yet played start to finish in real time: the real-clock timings (7-day grow, clients every few days, monthly bills) need real playtesting.
