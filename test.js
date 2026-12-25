@@ -207,8 +207,10 @@ assert(G.startTask(cr, 'fill', 1), 'you can work another pot at the same time');
 assert.strictEqual(G.taskBlock(cr, 'water', 0, {}), 'Taken', 'two people never work the same pot');
 const cash1 = cr.cash; const steps = (st, ms) => { for (let t = 0; t < ms; t += G.MIN) G.tick(st, G.MIN); }; steps(cr, G.HOUR); assert(Math.abs(cash1 - cr.cash - G.powerPerDay(cr) / 24) < 0.5, 'no pay during the shift (prepaid)');
 assert.strictEqual(cr.pots[1].state, 'growing', 'pot was filled and planted');
-G.hire(cr, 0, 'runner'); assert(!G.bookShift(cr, 1, 4), 'runners are not booked: always on call'); cr.prod.weed = 50; cr.clients = []; G.addClient(cr, 'docks'); Object.assign(cr.clients[0], { tier: 'user', qty: 3.5 });
-const stock0 = cr.prod.weed; G.tick(cr, 1000); assert.strictEqual(cr.workers[1].task.kind, 'deliver');
+G.hire(cr, 0, 'runner'); assert(!G.bookShift(cr, 1, 4), 'runners are not booked: paid by the sale'); cr.prod.weed = 50; cr.clients = []; G.addClient(cr, 'docks'); Object.assign(cr.clients[0], { tier: 'user', qty: 3.5 });
+const stock0 = cr.prod.weed; steps(cr, 30 * G.MIN); assert(!cr.workers[1].task && cr.prod.weed === stock0, 'runners never go on their own');
+assert(G.sendRunner(cr, cr.workers[1].name, 'docks')); assert.strictEqual(cr.workers[1].task.kind, 'deliver');
+assert.strictEqual(G.sendBlock(cr, cr.workers[1].name, 'docks'), 'Out on a run'); assert.strictEqual(G.sendBlock(cr, 'Nobody', 'docks'), 'No runner');
 steps(cr, G.tripMs(cr.clients[0]) + G.MIN);
 assert(cr.prod.weed < stock0, "runner delivered"); assert(/delivered to/.test(cr.log.map((l) => l.msg).join()));
 { const line = cr.log.find((l) => /delivered to/.test(l.msg)).msg, earn = +line.match(/: \$([\d,.]+) \(/)[1].replace(/,/g, ''), cut = +line.match(/cut \$([\d,.]+)/)[1].replace(/,/g, '');
@@ -217,7 +219,7 @@ assert(cr.prod.weed < stock0, "runner delivered"); assert(/delivered to/.test(cr
   assert.strictEqual(old.v, G.VERSION); assert.strictEqual(old.workers[1].shift, 0); assert.strictEqual(old.bank, 24, 'unused runner hours refunded to the bank');
   console.log('ok runner cut'); }
 // runner bust: arrested
-cr.clients[0].want = 1e6; cr.clients[0].cop = true; cr.prod.weed = 50; Math.random = () => 0.001; cr.workers.forEach((w) => { w.task = null; }); G.tick(cr, 1000); steps(cr, G.tripMs(cr.clients[0]) + G.MIN);
+cr.clients[0].want = 1e6; cr.clients[0].cop = true; cr.prod.weed = 50; Math.random = () => 0.001; cr.workers.forEach((w) => { w.task = null; }); assert(G.sendRunner(cr, cr.workers.find((w) => w.role === 'runner').name, cr.clients[0].d)); steps(cr, G.tripMs(cr.clients[0]) + G.MIN);
 assert(!cr.workers.some((w) => w.role === 'runner'), 'busted runner is arrested'); assert(cr.stats.raids > 0);
 // shift ends: they go home
 Math.random = () => 0.99; steps(cr, 2 * G.HOUR); assert.strictEqual(cr.workers[0].shift, 0); assert(/shift is over/.test(cr.log.map((l) => l.msg).join()));
@@ -892,7 +894,7 @@ console.log('ok flights');
   const R = Math.random; Math.random = () => 0.99; const s = G.newState(); s.prod.weed = 100; s.rep = 60;
   const c = G.addClient(s, 'docks'); Object.assign(c, { tier: 'user', qty: 2, items: ['weed'], item: 'weed', cop: false, met: true, saved: true, bought: 5 });
   const h = G.addClient(s, 'docks'); Object.assign(h, { met: true, saved: true, bought: 5, cop: false, want: 0 }); G.hire(s, s.clients.indexOf(h), 'runner');
-  c.want = G.HOUR; const e0 = s.stats.earned, cash0 = s.cash;
+  c.want = G.HOUR; const e0 = s.stats.earned, cash0 = s.cash; assert(G.sendRunner(s, s.workers[0].name, 'docks'));
   for (let i = 0; i < 200 && c.want > 0; i++) G.tick(s, G.MIN); Math.random = R;
   const gross = s.stats.earned - e0, cut = s.stats.cuts || 0;
   assert(gross > 0 && Math.abs(cut - gross * 0.15) < 0.011 && Math.abs((s.cash - cash0) - (gross - cut)) < 0.011, 'cuts tracked: you keep gross minus the cut');
@@ -994,4 +996,15 @@ console.log('ok flights');
   G.migrate(o);
   assert(o.v === G.VERSION && !o.agents && !o.job && !('crop' in o.ing) && o.ing.prec === 0 && o.plug.prices.cocaine === G.PLUG.cocaine.cost && o.menu.meth === false && !('speed' in o.up));
   console.log('ok coke meth');
+}
+{ // crew: growers top up any pot that isn't full during a paid shift; runners only go when you send them
+  const s = G.newState(); s.now = new Date(2026, 5, 1, 14).getTime(); s.tools.can = 1; s.cash = 1e4;
+  s.pots = [0.5, 0.2].map((water) => ({ state: 'growing', growth: 0.3, water, health: 1 })); s.workers.push({ name: 'T', role: 'grower', task: null, shift: 0, at: s.placeId });
+  assert(G.bookShift(s, 0, 1)); G.tick(s, G.MIN); assert.strictEqual(s.workers[0].task.pot, 1, 'driest pot first');
+  for (let i = 0; i < 5; i++) G.tick(s, G.MIN); assert(s.pots.every((p) => p.water > 0.9), 'a half-full pot gets topped up too');
+  const r = G.newState(); r.prod.weed = 50; r.workers.push({ name: 'Run', role: 'runner', task: null, shift: 0, runs: 0, earned: 0 });
+  const c = G.addClient(r, 'docks'); Object.assign(c, { tier: 'user', qty: 2, items: ['weed'], item: 'weed', cop: false, want: 6 * G.HOUR });
+  for (let i = 0; i < 120; i++) G.tick(r, G.MIN); assert(!r.workers[0].task && c.want > 0, 'a free runner waits to be sent');
+  assert(G.freeRunners(r).length === 1 && G.sendRunner(r, 'Run', 'docks', r.clients.indexOf(c), [c.name]) && r.workers[0].task.stops[0] === c.name && !G.freeRunners(r).length);
+  console.log('ok crew send');
 }

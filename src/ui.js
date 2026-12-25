@@ -348,6 +348,9 @@
         : btn(`data-client="${k}"`, why === 'Busy' ? `Busy · finish what you're doing` : `${trip ? 'Deliver' : 'Send'} ${short ? amt(q) : G.amount(r, c.qty)}<small>${money(G.orderPrice(s, c.d, q, r))} · ${how}</small>`, !why, 'big'));
       const run = trip && !why ? G.runStops(s, c.d, k) : [];
       if (run.length > 1) acts.push(btn(`data-run="${c.d}:${k}"`, `Run: ${run.length} stops<small>+${run.length - 1} waiting nearby · ${rideIcon} ${Math.round(G.runMs(s, c.d, run.length) / 60000)} min</small>`, true));
+      const free = trip && !(full && short) ? G.freeRunners(s) : [];
+      if (free.length === 1) acts.push(btn(`data-send="${free[0].name}|${k}"`, `Send ${free[0].name.split(' ')[0]}<small>keeps ${Math.round(G.runnerCut(s, free[0]) * 100)}% · ${G.ride(s, free[0].name).icon} ${Math.round(G.runMs(s, c.d, 1, free[0].name) / 60000)} min</small>`, true));
+      else if (free.length > 1) acts.push(btn(`data-run="${c.d}:${k}:${free[0].name}"`, `Send a runner<small>${free.length} free · pick who and where</small>`, true));
     }
     if (c.want > 0 && rk < 0 && !mine) {
       // Don't have it? Say so, or offer something else you've got (once per request).
@@ -1091,16 +1094,21 @@
   // Run planner: pick who you drop off to before you go. Anyone with a red flag or a rumor starts unticked.
   let plan = null;
   const flagged = (c) => (c.flags && c.flags.length) || c.rumor;
-  function openPlan(d, k) {
+  function openPlan(d, k, who) {
     const ks = G.runCands(s, d), first = k == null ? '' : (s.clients[k] || {}).name || '';
-    plan = { d, first, sel: ks.map((i) => s.clients[i]).filter((c) => !flagged(c)).map((c) => c.name).slice(0, G.RUN.max) };
+    plan = { d, first, who: who || 'me', sel: ks.map((i) => s.clients[i]).filter((c) => !flagged(c)).map((c) => c.name).slice(0, G.RUN.max) };
   }
   function planView() {
     const ks = G.runCands(s, plan.d), firstK = s.clients.findIndex((c) => c.name === plan.first);
     plan.sel = plan.sel.filter((n) => ks.some((k) => s.clients[k].name === n)); // gone or taken by a runner: drop it
     const go = G.runStops(s, plan.d, firstK >= 0 && plan.sel.includes(plan.first) ? firstK : undefined, false, plan.sel), fits = new Set(go.map((k) => s.clients[k].name));
     const total = go.reduce((a, k) => { const c = s.clients[k], r = G.itemOf(c); return a + G.orderPrice(s, c.d, Math.min(c.qty, s.prod[r] || 0), r); }, 0);
-    let h = `<div class="chathead"><button class="back" data-plan="close">‹</button><div class="main"><b>Plan a run</b><span class="sub">${G.districtName(s, plan.d)} · tick who you'll drop off to</span></div></div><div class="list planlist">`;
+    const runners = s.workers.filter((w) => w.role === 'runner');
+    if (plan.who !== 'me' && !runners.some((w) => w.name === plan.who)) plan.who = 'me'; // let go or arrested
+    const me = plan.who === 'me', rw = me ? null : runners.find((w) => w.name === plan.who);
+    let h = `<div class="chathead"><button class="back" data-plan="close">‹</button><div class="main"><b>Plan a run</b><span class="sub">${G.districtName(s, plan.d)} · tick who ${me ? "you'll" : `${plan.who} will`} drop off to</span></div></div>`;
+    if (runners.length) h += `<div class="pad whogoes"><span class="sub">Who goes</span><span class="chips">${[['me', 'You', !s.task], ...runners.map((w) => [w.name, w.name.split(' ')[0], !w.task])].map(([v, l, free]) => `<button class="chip ${plan.who === v ? 'on' : ''}" data-who="${v}">${l}${free ? '' : ' · out'}</button>`).join('')}</span></div>`;
+    h += '<div class="list planlist">';
     if (!ks.length) h += empty('Nobody is waiting here anymore.');
     for (const k of ks) {
       const c = s.clients[k], on = plan.sel.includes(c.name), r = G.itemOf(c), short = on && !fits.has(c.name);
@@ -1109,8 +1117,9 @@
         <span class="sub">${G.amount(r, c.qty)} · ~${money(G.orderPrice(s, c.d, c.qty, r))} · <span data-live="client:${k}"></span> left${c.bought ? ` · ${c.bought} buy${c.bought === 1 ? '' : 's'}` : ''}</span>${flags.length ? `<span class="sub flagline">${flags.join(' · ')}</span>` : ''}${short ? '<span class="sub warn">Not enough stock (or over 5 stops): skipped</span>' : ''}</div></div>`;
     }
     h += '</div>';
-    const why = G.runBlock(s, plan.d);
-    h += `<div class="chatacts"><div class="acts">${btn('data-rungo="1"', go.length ? `Go · ${go.length} stop${go.length > 1 ? 's' : ''}<small>~${money(total)} · ${G.ride(s).icon} ${Math.round(G.runMs(s, plan.d, go.length) / 60000)} min</small>` : 'Pick at least one', go.length > 0 && (!why || why === 'Nobody to deliver to'), 'big')}${why === 'Busy' ? '<span class="due">Finish what you\'re doing first</span>' : ''}</div></div>`;
+    const why = me ? G.runBlock(s, plan.d) : G.sendBlock(s, plan.who, plan.d), whoK = me ? 'me' : plan.who;
+    const goTxt = go.length ? `${me ? 'Go' : `Send ${plan.who.split(' ')[0]}`} · ${go.length} stop${go.length > 1 ? 's' : ''}<small>~${money(total)}${me ? '' : ` (keeps ${Math.round(G.runnerCut(s, rw) * 100)}%)`} · ${G.ride(s, me ? undefined : plan.who).icon} ${Math.round(G.runMs(s, plan.d, go.length, whoK) / 60000)} min</small>` : 'Pick at least one';
+    h += `<div class="chatacts"><div class="acts">${btn('data-rungo="1"', goTxt, go.length > 0 && (!why || why === 'Nobody to deliver to'), 'big')}${why === 'Busy' ? '<span class="due">Finish what you\'re doing first, or send a runner</span>' : why === 'Out on a run' ? `<span class="due">${plan.who} is out on a run</span>` : ''}</div></div>`;
     return h;
   }
   function msgsView() {
@@ -1139,7 +1148,7 @@
         for (const [c, k] of rows) {
           const m = last(c), rk = runnerFor(c.name), now = c.want > 0 || rk >= 0 ? 'Waiting on you' : 'Earlier';
           if (now !== sec) { sec = now; h += `<div class="sec">${now}</div>`;
-            if (now === 'Waiting on you') { const runs = Object.keys(G.DISTRICTS).filter((d) => !G.runBlock(s, d) && G.runStops(s, d).length > 1);
+            if (now === 'Waiting on you') { const fr = G.freeRunners(s), runs = Object.keys(G.DISTRICTS).filter((d) => G.runStops(s, d).length > 1 && (!G.runBlock(s, d) || (fr.length && !G.sendBlock(s, fr[0].name, d))));
               if (runs.length) h += `<div class="pad runs">${runs.map((d) => { const n = G.runStops(s, d).length; return btn(`data-run="${d}"`, `${G.ride(s).icon} Run · ${G.districtName(s, d)}<small>${n} stops · ${Math.round(G.runMs(s, d, n) / 60000)} min</small>`, true, 'sm'); }).join('')}</div>`; } }
           const right = rk >= 0 ? `<span class="crew">🚶 <span data-live="wtask:${rk}"></span></span>` : c.want > 0 ? `<span class="due"><span data-live="client:${k}"></span></span>` : `<span class="time">${m ? ago(m.t) : ''}</span>`;
           h += `<div class="chat swipe ${G.unread(c) ? 'unread' : ''}" data-chat="${c.name}" data-k="${k}">${avatar(c)}<div class="main"><b>${title(c)} <i class="tt ${c.bought || c.met ? 't-' + (c.tier || 'user') : ''}">${c.bought || c.met ? G.CLIENTS.tiers[c.tier || 'user'].name : 'New'}</i></b><span class="sub">${m ? (m.me ? 'You: ' : '') + m.text : ''}</span></div>${right}</div>`;
@@ -1178,10 +1187,10 @@
   function crewView() {
     const R = G.CREW.roles, pc = Math.round(R.runner.cut * 100);
     let h = '<div class="list">';
-    if (!s.workers.length) h += hero('👥', 'No crew yet', `Saved contacts you trust (★, ${G.CREW.trustBuys}+ buys) can be hired from their chat. <b>Grower</b>: ${money(R.grower.wagePerHour)}/h for grow chores. <b>Runner</b>: always on call, delivers for ${pc}% of each sale.`, btn('data-goto="msgs:contacts"', 'Contacts'));
+    if (!s.workers.length) h += hero('👥', 'No crew yet', `Saved contacts you trust (★, ${G.CREW.trustBuys}+ buys) can be hired from their chat. <b>Grower</b>: ${money(R.grower.wagePerHour)}/h for grow chores. <b>Runner</b>: delivers when you send them, for ${pc}% of each sale.`, btn('data-goto="msgs:contacts"', 'Contacts'));
     s.workers.forEach((w, k) => {
       const runner = w.role === 'runner', cl = w.task && s.clients.find((c) => c.name === w.task.client);
-      const doing = w.task ? `${ICON[w.task.kind]} ${w.task.kind === 'deliver' ? 'Delivering to ' + (cl ? G.who(cl) : w.task.client) + (G.stopsOf(w.task).length > 1 ? ` +${G.stopsOf(w.task).length - 1} more` : '') : G.ACTIONS[w.task.kind].name} · <span data-live="wtask:${k}"></span>` : runner ? (s.low ? 'Lying low with you' : 'Waiting for a client') : w.shift > 0 ? 'Waiting for work' : 'Off';
+      const doing = w.task ? `${ICON[w.task.kind]} ${w.task.kind === 'deliver' ? 'Delivering to ' + (cl ? G.who(cl) : w.task.client) + (G.stopsOf(w.task).length > 1 ? ` +${G.stopsOf(w.task).length - 1} more` : '') : G.ACTIONS[w.task.kind].name} · <span data-live="wtask:${k}"></span>` : runner ? (s.low ? 'Lying low with you' : 'Free · send them from a chat or a run') : w.shift > 0 ? (!s.tools.can && s.pots.some((p) => p.state === 'growing') ? 'Needs a watering can' : 'Nothing to do right now') : 'Off';
       const pay = runner ? `${Math.round(G.runnerCut(s, w) * 100)}% cut <em>${w.runs || 0} deliveries · earned ${money(w.earned || 0)}</em>` : `${money(R.grower.wagePerHour)}/h <em>${R.grower.desc}</em>`;
       const where = !runner && (s.others || []).length ? ` · ${G.placeName(G.allPlaces(s).find((P) => P.placeId === (w.at || s.placeId)) || s)}${w.shift > 0 ? '' : ' (books where you are)'}` : '';
       // An ID card per crew member: role strip, photo, stats, what they're doing, then their controls.
@@ -1195,7 +1204,7 @@
     });
     const notes = [];
     if (s.workers.some((w) => w.role === 'grower')) notes.push('Growers: type hours and book, paid up front. They finish the job in hand when the shift ends.');
-    if (s.workers.some((w) => w.role === 'runner')) notes.push(`Runners take the client who's waiting longest (plus up to 2 more in the same neighborhood) and keep ${pc}% of each sale; you get the rest. They stop while you lie low.`);
+    if (s.workers.some((w) => w.role === 'runner')) notes.push(`Runners only go when you send them: Send in a client's chat, or pick who goes on a run. They keep ${pc}% of each sale; you get the rest. They stop while you lie low.`);
     if (notes.length) h += `<p class="empty crewnote">${notes.join('<br>')}</p>`;
     return h + '</div>';
   }
@@ -1283,13 +1292,13 @@
         `<b>Buyers</b>: light users, heavy users, dealers (REP 40) and wholesale (REP 70). Bigger orders pay less per gram. ★ marks the ones you trust.`,
         `<b>How many</b> you can keep depends on your market (Messages › Contacts): each neighborhood has so many buyers and rival dealers want them too. Answer fast to grow your share.`,
         `<b>Delivering</b> takes 40–80 min on foot there and back; a vehicle is faster but costs gas and monthly bills. <b>Runs</b> cover several people in one neighborhood (up to 5 stops).`,
-        `<b>Runners</b> deliver for you for ${Math.round(G.CREW.roles.runner.cut * 100)}% of each sale. Swamped? Tap 🟢 New clients to pause new numbers.`,
+        `<b>Runners</b> deliver when you send them (Send in a chat, or pick who goes on a run) for ${Math.round(G.CREW.roles.runner.cut * 100)}% of each sale. Swamped? Tap 🟢 New clients to pause new numbers.`,
         `<b>Market</b>: droughts push prices up, floods push them down, for 2–5 days (shown in Stash).`]),
       sec('help:ops', 'Your operation', [
         `<b>Places</b>: each one sets pot space, crew, what gear fits and lab space, and bills rent (or property tax if owned), power and water every 30 days.`,
         `<b>Unpaid bills</b> come out of new cash; 30 days late gets you evicted from a rental, or the power cut at a place you own.`,
         `<b>Cities</b>: more open with REP. Cash, product and supplies stay in the city you leave them in; the Bank and the Flight bag move them. Crew and REP come with you.`,
-        `<b>Crew</b>: saved contacts with ${G.CREW.trustBuys}+ buys (★) can be hired. Growers do chores for $${G.CREW.roles.grower.wagePerHour}/h; runners deliver for a cut.`,
+        `<b>Crew</b>: saved contacts with ${G.CREW.trustBuys}+ buys (★) can be hired. Growers do chores for $${G.CREW.roles.grower.wagePerHour}/h during a booked shift (urgent ones first, then they top up every pot); runners deliver for a cut when you send them.`,
         `<b>Broke?</b> Work a shift (Bank) or sell gear back for half.`]),
       sec('help:heat', 'Heat & cops', [
         `<b>Heat</b> comes only from busts, deaths, a big name (REP over 80), big cash deposits and Lab stages. More heat means more undercover cops among new clients.`,
@@ -1702,7 +1711,10 @@
       render(); save(); return; }
     const pp = e.target.closest('[data-plugpick]'); if (pp) { qin.plugr = pp.dataset.plugpick; render(); return; }
     if (e.target.closest('[data-plan]')) { plan = null; render(); return; }
-    if (e.target.closest('[data-rungo]') && plan) { const k = s.clients.findIndex((c) => c.name === plan.first); if (G.startRun(s, plan.d, k >= 0 && plan.sel.includes(plan.first) ? k : undefined, plan.sel)) plan = null; render(); save(); return; }
+    const wg = e.target.closest('[data-who]'); if (wg && plan) { plan.who = wg.dataset.who; render(); return; }
+    if (e.target.closest('[data-rungo]') && plan) { const k = s.clients.findIndex((c) => c.name === plan.first), first = k >= 0 && plan.sel.includes(plan.first) ? k : undefined;
+      if (plan.who === 'me' ? G.startRun(s, plan.d, first, plan.sel) : G.sendRunner(s, plan.who, plan.d, first, plan.sel)) plan = null; render(); save(); return; }
+    const sr = e.target.closest('[data-send]'); if (sr) { const [name, kk] = sr.dataset.send.split('|'), c = s.clients[ck(kk)]; if (c) G.sendRunner(s, name, c.d, ck(kk), [c.name]); render(); save(); return; }
     if (e.target.closest('[data-readall]')) { G.markAllRead(s); render(); save(); return; }
     if (e.target.closest('[data-closed]')) { G.setClosed(s, !s.closed); render(); save(); return; }
     const bc = e.target.closest('[data-buycar]'); if (bc) { const k = 'buycar' + bc.dataset.buycar; if (buySel === k) { G.buyCar(s, bc.dataset.buycar); buySel = ''; } else buySel = k; render(); save(); return; }
@@ -1725,7 +1737,7 @@
     else if (t.dataset.tool) G.buyTool(s, t.dataset.tool);
     else if (t.dataset.task) { const [k, i] = t.dataset.task.split(':'); G.startTask(s, k, k === 'scout' ? i : +i); }
     else if (t.dataset.client) G.deliver(s, ck(t.dataset.client));
-    else if (t.dataset.run) { const [d, k] = t.dataset.run.split(':'); openPlan(d, k === undefined ? undefined : ck(k)); $('view').scrollTop = 0; }
+    else if (t.dataset.run) { const [d, k, who] = t.dataset.run.split(':'); openPlan(d, k === undefined || k === '' ? undefined : ck(k), who); $('view').scrollTop = 0; }
     render(); save();
   });
 
