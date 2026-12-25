@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 128;
+self.BUILD = 129;
 self.NOTES = [
+  {"build": 129, "notes": ["Client texts polish: lines that named a time of day (good evening, morning, Sunday, 9pm) are now neutral, so they never show up at the wrong hour."]},
   {"build": 128, "notes": ["Clients have personalities now: laid-back, polite, hyper, nervous, blunt, party people, chatty and impatient. Each texts in their own voice, from the first message to thanks, complaints, giving up and replies to offers, and some check in when you leave them waiting. You can see someone's vibe in their info once you've met."]},
   {"build": 127, "notes": ["The Garage app icon is now an actual garage (roof and roll-up door) instead of a car."]},
   {"build": 126, "notes": ["Runners no longer go out on their own. Send one from a client's chat (Send <name>), or pick Who goes in the run planner to send a runner on a run you choose. Nothing goes out while you're away unless you sent it.", "Growers on a paid shift now top up every pot that isn't full (driest first) after the urgent chores, instead of waiting for plants to get thirsty. The crew card says when they have nothing to do or need a watering can."]},
