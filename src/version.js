@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 131;
+self.BUILD = 132;
 self.NOTES = [
+  {"build": 132, "notes": ["Customers' habits grow. Light users, heavy users and dealers order a bit more every 3 full orders, as long as the quality is decent, up to double their tier's biggest order (weed: 7 g, 28 g and half a pound). Wholesale buyers stay put. They often text you when they're stepping up, and their info shows Order size: growing (and to what) or at their max."]},
   {"build": 131, "notes": ["Fix: tapping a neighborhood Run in Messages while you're busy now picks a free runner in the planner, instead of opening with you selected and Go greyed out."]},
   {"build": 130, "notes": ["Cops are harder to spot. Honest people can now seem off up to twice (nervous ones more often), cops slip up less (30% a deal, down from 45%), and street rumors name the real cop only half the time. One or two red flags could be anyone; three means a cop."]},
   {"build": 129, "notes": ["Client texts polish: lines that named a time of day (good evening, morning, Sunday, 9pm) are now neutral, so they never show up at the wrong hour."]},

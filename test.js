@@ -1010,10 +1010,23 @@ console.log('ok flights');
   console.log('ok crew send');
 }
 { // personalities: every client has a voice; every voice covers every moment; old clients get one from their name
-  const keys = ['ask', 'first', 'vouch', 'nudge', 'gaveup', 'thanks', 'fire', 'bad', 'mid', 'pgood', 'pbad', 'ok', 'yes', 'nah'];
+  const keys = ['ask', 'first', 'vouch', 'nudge', 'gaveup', 'thanks', 'fire', 'bad', 'mid', 'pgood', 'pbad', 'more', 'ok', 'yes', 'nah'];
   for (const [k, V] of Object.entries(G.VIBES)) for (const x of keys) assert(V[x] && V[x].length, `${k}.${x}`);
   for (const V of Object.values(G.VIBES)) { for (const l of [...V.ask, ...V.first, ...V.vouch]) assert(l.includes('{a}'), l); for (const l of V.vouch) assert(l.includes('{v}'), l); }
   const s = G.newState(); s.prod.weed = 50; const c = G.addClient(s, 'docks'); assert(G.VIBES[c.vibe], 'new clients get a vibe');
   const old = { name: 'Jo Ray', phone: '(555) 555-0100' }; assert.strictEqual(G.vibeOf(old), G.vibeOf({ ...old }), 'stable for old saves');
   console.log('ok vibes');
+}
+{ // habits grow: every 3 full orders at decent quality the usual steps up, to 2x the tier's biggest order; wholesale stays put
+  const R = Math.random; Math.random = () => 0.99; const s = G.newState(); s.prod.weed = 1e4; s.purity.weed = 0.9; s.rep = 60;
+  const c = G.addClient(s, 'docks'); Object.assign(c, { tier: 'user', items: ['weed'], item: 'weed', qty: 1, usual: { weed: 1 }, cop: false });
+  const buy = () => { c.want = G.HOUR; c.qty = c.usual.weed; G.sellToClient(s, s.clients.indexOf(c)); };
+  buy(); buy(); assert.strictEqual(c.usual.weed, 1, 'not yet'); buy(); assert.strictEqual(c.usual.weed, 2, 'steps up on the 3rd full order');
+  for (let i = 0; i < 60; i++) buy(); assert.strictEqual(c.usual.weed, 7, 'light user caps at 7 g');
+  assert.strictEqual(G.orderCap({ tier: 'regular' }, 'weed'), 28); assert.strictEqual(G.orderCap({ tier: 'dealer' }, 'weed'), 224); assert.strictEqual(G.orderCap({ tier: 'wholesale' }, 'weed'), 0, 'wholesale stays put');
+  assert.strictEqual(G.orderUp('xanax', 2, 20), 3); assert.strictEqual(G.orderUp('xanax', 18, 20), 20, 'never past the cap');
+  // schwag or a short order doesn't count
+  const d = G.addClient(s, 'docks'); Object.assign(d, { tier: 'user', items: ['weed'], item: 'weed', qty: 1, usual: { weed: 1 }, cop: false }); s.purity.weed = 0.4;
+  for (let i = 0; i < 6; i++) { d.want = G.HOUR; d.qty = d.usual.weed; G.sellToClient(s, s.clients.indexOf(d)); } assert.strictEqual(d.usual.weed, 1, 'bad quality: no growth');
+  Math.random = R; console.log('ok habits grow');
 }

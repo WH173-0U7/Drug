@@ -577,6 +577,10 @@
     // returnMs = how long until they text again; patienceMs = how long a request waits for you.
     // Real-clock buying habits (owner's 'halfway' pacing): a light user re-ups every 12 h to 2 days, a heavy user every 2-5 days,
     // dealers every 5-10 days, wholesale every 10-20. Patience = how long they wait for an answer to a text.
+    // Habits grow (owner's request, build 132): every `every` full orders of something at decent quality, a light user,
+    // heavy user or dealer steps their usual amount up (weed along LADDER, the rest about +25%), up to capMult x the
+    // biggest normal order for their tier. Wholesale buyers stay put.
+    growth: { every: 3, step: 1.25, capMult: 2, tiers: ['user', 'regular', 'dealer'], ladder: [1, 2, 3.5, 5, 7, 10, 14, 21, 28, 42, 56, 84, 112, 168, 224] },
     tiers: {
       user:      { name: 'Light user',      qty: [1, 2, 3.5],    returnMs: [12 * 3600000, 48 * 3600000],      patienceMs: 6 * 3600000, cop: 1 },
       regular:   { name: 'Heavy user',   qty: [3.5, 7, 14],   returnMs: [2 * 24 * 3600000, 5 * 24 * 3600000],   patienceMs: 9 * 3600000, cop: 1 },
@@ -1948,6 +1952,7 @@
       mid: ['it does the job', 'decent enough', 'mid but I\'m not mad'],
       pgood: ['these are legit, ty', 'exactly what I needed', 'all good on my end'],
       pbad: ['these felt kinda weak', 'not like last time tbh', 'eh, barely did much'],
+      more: ['gonna need a bit more next time 🌿', 'might double up next time, it\'s been a week'],
       ok: ['all good, lmk', 'no worries man', 'np, hit me when you\'re back', 'cool cool'],
       yes: ['sure, why not', 'yeah that works', 'bet, I\'ll try it'],
       nah: ['nah I\'m good, I\'ll wait', 'eh, not really my thing', 'I\'ll hold out, no stress'] },
@@ -1963,6 +1968,7 @@
       mid: ['It was fine, thank you.', 'Perfectly okay, thanks.', 'Decent, thank you.'],
       pgood: ['These worked perfectly, thank you.', 'Exactly as described, thanks!', 'All good, thank you so much.'],
       pbad: ['These seemed a little weak, I\'m afraid.', 'Not quite as strong as before, sorry to say.'],
+      more: ['Just a heads up, I may need a little more next time.', 'Would it be alright if I ordered a bit more going forward?'],
       ok: ['No problem at all, let me know!', 'Totally fine, thanks for telling me.', 'Okay, I\'ll check back later. Thanks!'],
       yes: ['Sure, I\'d be happy to try that.', 'That works, thank you!', 'Okay, why not. Thanks!'],
       nah: ['Thanks, but I\'ll wait for the usual.', 'That\'s kind, but no thank you.', 'I\'ll pass this time, thanks.'] },
@@ -1978,6 +1984,7 @@
       mid: ['it\'s ok i guess!!', 'mehhh not ur best lol', 'it\'s fine!!'],
       pgood: ['THESE ARE LEGIT 🔥', 'yesss worked perfect!!', 'omg exactly what i needed!!'],
       pbad: ['bro these were weak 😭', 'r these even real??', 'nahh barely felt it'],
+      more: ['next time MORE lol 🔥', 'ok i\'m def getting more next time!!'],
       ok: ['noooo ok 😩 lmk!!', 'damn okkk text me!!', 'ugh fine lol soon??'],
       yes: ['YES omg', 'bet bet bet!!', 'say less!! 🔥'],
       nah: ['nahh i want my usual!!', 'ew no lol', 'pass!! 😂'] },
@@ -1993,6 +2000,7 @@
       mid: ['it was ok I think', 'fine, ty', 'it was alright'],
       pgood: ['they worked, thank you', 'ok good, they were real. ty'],
       pbad: ['are these ok? they felt weak', 'sorry but these didn\'t feel right'],
+      more: ['um, is it ok if I get a bit more next time?', 'I might need more next time, if that\'s ok'],
       ok: ['oh ok sorry', 'it\'s fine, no worries', 'ok, text me? sorry'],
       yes: ['um ok, sure', 'if you think it\'s ok then yes', 'ok I\'ll try it'],
       nah: ['sorry, no, I\'ll wait', 'I\'d rather not, sorry', 'no thank you, sorry'] },
@@ -2008,6 +2016,7 @@
       mid: ['fine', 'ok', 'it works'],
       pgood: ['legit', 'good'],
       pbad: ['weak', 'fake?'],
+      more: ['more next time', 'bigger order next time'],
       ok: ['k', 'lmk', 'when'],
       yes: ['fine', 'ok', 'sure'],
       nah: ['no', 'pass', 'just the usual'] },
@@ -2023,6 +2032,7 @@
       mid: ['it was fine for the party', 'did the job', 'alright!'],
       pgood: ['these made the night 🥳', 'legit!! ty'],
       pbad: ['these were weak, nobody felt anything', 'kinda flat tbh'],
+      more: ['parties keep getting bigger 🎉 need more next time', 'next time more, the group chat grew lol'],
       ok: ['noo ok, lmk before the weekend', 'damn ok, soon?', 'ok we\'ll figure it out'],
       yes: ['sure!! anything for tonight', 'ok bet 🎉', 'yes let\'s try it'],
       nah: ['nah, gotta be the usual', 'no thanks, not for tonight', 'pass lol'] },
@@ -2038,6 +2048,7 @@
       mid: ['it was fine! not the best not the worst', 'decent! I\'d say a 6/10', 'it was ok, I\'m picky though'],
       pgood: ['these worked great, thank you!!', 'perfect, exactly what I needed for this week'],
       pbad: ['these didn\'t do much for me tbh', 'were these different? felt weaker'],
+      more: ['ok so my friends keep asking me to grab extra so next time it\'ll be more lol', 'heads up, I\'m gonna start getting more, long story'],
       ok: ['aw ok! let me know when you\'re back!', 'no worries, I\'ll survive lol', 'ok! text me, I\'ll be up'],
       yes: ['sure, I\'m always up for trying new things!', 'ooh ok yeah', 'why not, live a little lol'],
       nah: ['hmm I\'ll stick with my usual, I\'m a creature of habit', 'no thanks! I know what I like', 'ehh I\'ll wait'] },
@@ -2053,6 +2064,7 @@
       mid: ['whatever, it works', 'meh', 'it\'s fine I guess'],
       pgood: ['they work. good', 'fine, legit'],
       pbad: ['these are weak', 'not paying for weak stuff again'],
+      more: ['next time I need more. have it ready', 'gonna need more. don\'t run out'],
       ok: ['seriously? ok', 'ugh. when then', 'fine. text me'],
       yes: ['fine, whatever', 'ok, just hurry', 'sure, if it\'s faster'],
       nah: ['no, I want what I asked for', 'nope', 'not interested'] },
@@ -2177,6 +2189,28 @@
     }
   }
 
+  // How far someone's usual order of r can grow (see CLIENTS.growth); 0 = it doesn't.
+  function orderCap(c, r) {
+    const G = CLIENTS.growth; if (!G.tiers.includes(c.tier || 'user')) return 0;
+    const list = isWeed(r) ? CLIENTS.tiers[c.tier || 'user'].qty : PLUG[r] && PLUG[r].qty[c.tier || 'user'];
+    return list ? Math.max(...list) * G.capMult : 0;
+  }
+  // The next size up from q (never past the cap).
+  function orderUp(r, q, cap) {
+    const G = CLIENTS.growth;
+    const n = isWeed(r) ? (G.ladder.find((x) => x > q + 1e-9) || cap) : Math.max(q + 1, Math.round(q * G.step));
+    return Math.min(cap, n);
+  }
+  // After a full order at decent quality: count it, and every few orders their habit grows.
+  function growHabit(s, c, r) {
+    const cap = orderCap(c, r), u = (c.usual = c.usual || {}), now = u[r] || c.qty;
+    if (!cap || now >= cap) return false;
+    c.grown = c.grown || {}; c.grown[r] = (c.grown[r] || 0) + 1;
+    if (c.grown[r] % CLIENTS.growth.every) return false;
+    u[r] = orderUp(r, now, cap); delete c.next; // the next text asks for the new amount
+    if (Math.random() < 0.6) msg(c, false, say4(c, 'more'), s.now);
+    return true;
+  }
   // Sell a client their usual order (or whatever you have). One bust roll per sale.
   const fullOnly = (c) => c.tier === 'dealer' || c.tier === 'wholesale';
   function sellToClient(s, k, byRunner) {
@@ -2195,6 +2229,7 @@
     if (!s.clients.includes(c)) return 0; // busted: the cop is gone, and so is the deal
     serviceBy(s, 0.5 + 0.5 * Math.min(1, c.want / tierOf(c).patienceMs), TURF.serviceUp); rivalBy(s, c.d, -TURF.rivalDown); // quick answers count most
     c.want = 0; c.missed = 0; c.bought = (c.bought || 0) + 1; c.wait = rnd(...tierOf(c).returnMs);
+    if (qty >= c.qty - 1e-9 && s.purity[r] >= 0.6) growHabit(s, c, r); // they got it all and it was decent: they'll want more over time
     if (c.sickHold) { c.wait = c.wait * PRESS.sickBack + 24 * HOUR; delete c.sickHold; } // got sick: stays away much longer
     s.buzz = (s.buzz || 0) + 1; // word gets around
     // People notice what they smoke: fire gets talked about and they come back sooner; mids, not so much.
@@ -2789,7 +2824,7 @@
     s.lastSeen = now; s.now = now;
   }
 
-  const api = { VIBES, vibeOf, TURF, turfShare, turfPool, turfRoom, turfHave, turfFree, rivalAt, serviceOf, rivalWord, LAB, CHEM, labOk, labXp, labScale, labOut, labGear, labNeeds, stageUse, stageBlock, labBlock, startLab, labNext, collectLab, dumpLab, powN, addPow, chemCap, chemLeft, chemUnit, chemHas, chemItems, chemOrder, TIERS, STOCK, stockCap, stockLeft, takeIntro, supTier, runnerCut, setClosed, RUN, runStops, runCands, runMs, runBlock, startRun, sendRunner, sendBlock, freeRunners, stopsOf, unread, markRead, markAllRead, unreadCount, THANKS, RIDES, FOOT, VEHICLES, GAS, CITY_MPH, carMonth, carResale, carOk, carFor, tripMiles, gasCost, tripPlan, setOff, buyCarBlock, buyCar, assignCar, sellCar, carClock, ride, BANK, depositRisk, deposited, STOCK_KEYS, withStock, cityStock, funds, payFrom, deposit, withdraw, CARRY, carryCap, seizeChance, findChance, CITIES, CITY_KEYS, city, cityOpen, districtName, miles, travelMs, ticket, enterCity, travelBlock, travel, tripMs, enRoute, deliverBlock, deliver, TAX_YEAR, propertyTax, WATER_DAY, waterPerDay, placePrice, buyBlock, buyListing, buyPlaceBlock, buyPlace, LAWYERS, lawyerBlock, hireLawyer, lawyerClock, packPlace, withPlace, allPlaces, placeCount, placeName, goBlock, goPlace, settleEvictions, PLACE_JOBS, awake, morning, textIn, HOURS, FILLERS, PRESS, PILL_LOOK, addStock, pressPlan, riskWord, pressBlock, startPress, recipeBatch, proven, sickness, fillerName, pro, sexFor, cancelTask, shiftPaySoFar, STASH_L, stashL, stashCap, stashUsed, stashRoom, canStash, stashPut, stashTake, stashFit, SEEDS, MARKET, plugHas, unlockAt, unlockClock, grade, goods, streetMult, plugMkt, plugMaxFor, marketEvent, marketClock, plugClock, PLUG_REL, plugTrust, plugMood, plugMult, plugUnit, canFront, frontMax, takeFront, payPlug, nextText, awaySummary, upcoming, shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, bust, BUST, CASE, caseClock, caseLevel, lieLow, copChance, cutOff, clientName, refreshListings, cityListings, moveBlock, moveTo, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, districtOpen, newState, buy, byGram,
+  const api = { VIBES, vibeOf, orderCap, orderUp, growHabit, TURF, turfShare, turfPool, turfRoom, turfHave, turfFree, rivalAt, serviceOf, rivalWord, LAB, CHEM, labOk, labXp, labScale, labOut, labGear, labNeeds, stageUse, stageBlock, labBlock, startLab, labNext, collectLab, dumpLab, powN, addPow, chemCap, chemLeft, chemUnit, chemHas, chemItems, chemOrder, TIERS, STOCK, stockCap, stockLeft, takeIntro, supTier, runnerCut, setClosed, RUN, runStops, runCands, runMs, runBlock, startRun, sendRunner, sendBlock, freeRunners, stopsOf, unread, markRead, markAllRead, unreadCount, THANKS, RIDES, FOOT, VEHICLES, GAS, CITY_MPH, carMonth, carResale, carOk, carFor, tripMiles, gasCost, tripPlan, setOff, buyCarBlock, buyCar, assignCar, sellCar, carClock, ride, BANK, depositRisk, deposited, STOCK_KEYS, withStock, cityStock, funds, payFrom, deposit, withdraw, CARRY, carryCap, seizeChance, findChance, CITIES, CITY_KEYS, city, cityOpen, districtName, miles, travelMs, ticket, enterCity, travelBlock, travel, tripMs, enRoute, deliverBlock, deliver, TAX_YEAR, propertyTax, WATER_DAY, waterPerDay, placePrice, buyBlock, buyListing, buyPlaceBlock, buyPlace, LAWYERS, lawyerBlock, hireLawyer, lawyerClock, packPlace, withPlace, allPlaces, placeCount, placeName, goBlock, goPlace, settleEvictions, PLACE_JOBS, awake, morning, textIn, HOURS, FILLERS, PRESS, PILL_LOOK, addStock, pressPlan, riskWord, pressBlock, startPress, recipeBatch, proven, sickness, fillerName, pro, sexFor, cancelTask, shiftPaySoFar, STASH_L, stashL, stashCap, stashUsed, stashRoom, canStash, stashPut, stashTake, stashFit, SEEDS, MARKET, plugHas, unlockAt, unlockClock, grade, goods, streetMult, plugMkt, plugMaxFor, marketEvent, marketClock, plugClock, PLUG_REL, plugTrust, plugMood, plugMult, plugUnit, canFront, frontMax, takeFront, payPlug, nextText, awaySummary, upcoming, shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, bust, BUST, CASE, caseClock, caseLevel, lieLow, copChance, cutOff, clientName, refreshListings, cityListings, moveBlock, moveTo, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, districtOpen, newState, buy, byGram,
     sell, bustChance, productPrice, buyUpgrade, tick, catchUp };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);

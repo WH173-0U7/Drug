@@ -327,7 +327,8 @@
     let h = `<div class="chathead"><button class="back" data-chat="">‹</button>${avatar(c)}<div class="main"><b>${title(c)}</b><span class="sub">${c.saved ? c.phone + ' · ' : ''}<span class="tier t-${c.tier || 'user'}">${G.CLIENTS.tiers[c.tier || 'user'].name}</span> · ${G.districtName(s, c.d)}</span></div><button class="info ${infoOpen ? 'on' : ''}" data-info="1">i</button></div>`;
     // Profile: what you know about them.
     const got = Object.entries(c.got || {}).map(([x, n]) => G.amount(x, n)).join(', ') || 'nothing yet';
-    const facts = [['Prefers', prefs(c)], ...(c.met ? [['Vibe', G.VIBES[G.vibeOf(c)].name]] : []), ['Known since', when(c.since || s.now)], ['Orders', c.bought || 0], ['Spent', money(c.spent || 0)], ['Bought', got],
+    const habit = (() => { const r = G.itemOf(c), cap = G.orderCap(c, r), u = (c.usual || {})[r] || c.qty; return !cap ? 'Steady' : u >= cap ? 'At their max' : `Growing, up to ${G.amount(r, cap)}`; })();
+    const facts = [['Prefers', prefs(c)], ['Order size', habit], ...(c.met ? [['Vibe', G.VIBES[G.vibeOf(c)].name]] : []), ['Known since', when(c.since || s.now)], ['Orders', c.bought || 0], ['Spent', money(c.spent || 0)], ['Bought', got],
       ['Last deal', c.last ? ago(c.last) : 'never'], ['Ignored', `${c.missed || 0} of the last ${G.CLIENTS.maxMisses}`], ['Told no', `${c.turned || 0} time${c.turned === 1 ? '' : 's'}`], ['Referred', `${c.refs || 0} friend${c.refs === 1 ? '' : 's'}`]];
     if (c.vouch) facts.push(['Vouched by', (s.clients.find((x) => x.name === c.vouch) || { name: c.vouch }).saved ? c.vouch : 'a friend']);
     const flags = [...(c.flags || []).map((f) => `🚩 ${f}`), c.rumor ? `🚩 Street says ${G.pro(c).he} talks to cops` : ''].filter(Boolean);
@@ -1290,7 +1291,7 @@
       sec('help:sell', 'Selling', [
         `<b>Plug</b> (pinned in Messages): text an order, pay up front, it's dropped off in 2–4 h. Unlocks with REP, cheapest first: Xanax, LSD 55, Adderall 60, MDMA 65, meth 68, cocaine 72.`,
         `<b>Clients</b> text between 10 am and midnight and wait a few hours to a day. They only ask for what you're selling (switch it in Stash). Ignore them 3 times and they leave.`,
-        `<b>Buyers</b>: light users, heavy users, dealers (REP 40) and wholesale (REP 70). Bigger orders pay less per gram. ★ marks the ones you trust.`,
+        `<b>Buyers</b>: light users, heavy users, dealers (REP 40) and wholesale (REP 70). Bigger orders pay less per gram. Keep them happy (full orders, decent quality) and light users, heavy users and dealers order a bit more every few buys, up to double their tier's biggest order. ★ marks the ones you trust.`,
         `<b>How many</b> you can keep depends on your market (Messages › Contacts): each neighborhood has so many buyers and rival dealers want them too. Answer fast to grow your share.`,
         `<b>Delivering</b> takes 40–80 min on foot there and back; a vehicle is faster but costs gas and monthly bills. <b>Runs</b> cover several people in one neighborhood (up to 5 stops).`,
         `<b>Runners</b> deliver when you send them (Send in a chat, or pick who goes on a run) for ${Math.round(G.CREW.roles.runner.cut * 100)}% of each sale. Swamped? Tap 🟢 New clients to pause new numbers.`,
