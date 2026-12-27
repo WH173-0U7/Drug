@@ -88,6 +88,12 @@ Weed is grown, not cooked, and works like a real (time-compressed) grow:
 
 Shortest first harvest from a fresh pot: about 8 days (plant to bagged weed), less with gear; the starter 5 g and the side job carry you until then. Balance: a healthy pot makes ~100 g a week (~$1,000), so a 2-pot shack makes about $200 a day: real monthly rent and bills matter. Income was slowed on purpose (build 36) so bills on the real clock count. All timings are constants in `GROW` / `ACTIONS` in `src/game.js`.
 
+### The city grid (Maps, build 148, save v51)
+Owner's request: the map is a procedurally generated grid of blocks you can tap, and every block is something. The basics are in; more is meant to be built on it (territory features, gangs doing things).
+- **Layout:** `cityMap(s, cid)` builds a city from `s.mapSeed` + the city (nothing else is saved): 6 columns by 7 rows (8 in the big cities), a band of blocks per neighborhood (docks, downtown, uptown; side by side or stacked, either way round), and water at the edge or a river through town with bridges. Each city gets the airport (two blocks), 6 shops (`MAP_SHOPS`), the bank, a police station downtown, one rival gang hideout per neighborhood (`GANGS`, made-up names), the shack and the 7 buildings on the market (`NEARBY`). The rest is ordinary city (`FILL`), free for later.
+- **Who holds what:** `cityBlocks(s)` puts your places on their blocks. **Owner:** `you` = bought, so it's your territory (`territory(s)` counts them), `rent` = a hideout you rent, `gang`, `police` or nobody. Places from older saves with no fixed building take a free block.
+- **On screen:** `drawCity` in ui.js draws it once per layout; the blocks are buttons on top (`data-block`, shops open right away). The card under the map shows the block you tapped: go there, heat and case, how strong that neighborhood's gang is (`rivalAt`), or See listing. Renting and buying stay in the Listings app (owner's rule), which now shows each building's neighborhood.
+
 ### Bases (Maps)
 Your base sets the limits and drives progression. **Bills run on the real clock:** rent (the listed monthly amount) plus the metered power are billed together every **30 real days**. You start with the first month's rent paid, and moving in pays the first month at the new place. If you can't cover a bill, you owe the rest and it comes out of your cash automatically as money comes in. **Each place is billed on its own: rent (property tax if you own it), power, and water** (about 2.5 gal a day per growing plant at ~1.6¢/gal, `WATER_DAY` = $0.04). Power and water are only billed while something is growing there. **Still owing 30 days after a bill was due gets you evicted** (notice 7 days before). With several places you lose only that one: its pots and plants are sold for half, its gear goes to the place you're at, its crew comes with you, you grab its stash, and its debt follows you. With only one place you land back in the starter shack, extra pots (and their plants) are sold for half, crew you have no room for walk, Drip and Stash stay behind, gear that doesn't fit goes into storage, and what you owe still follows you. Home shows monthly rent, estimated power per month, power used so far and a countdown to the next bill. **Power:** gear that plugs in uses electricity while plants are growing, at real rates ($0.16/kWh), metered per real day: LED light $0.36, clip fan $0.08, portable AC $1.92, dehumidifier $0.58, carbon filter fan $0.38 per unit. Only the units your growing plants need run (spares stay unplugged). Pots, gear and stash stay at their own place.
 
@@ -97,7 +103,7 @@ Your base sets the limits and drives progression. **Bills run on the real clock:
 
 | Type (typical numbers) | Move-in | Rent / month | Pots | (old crew room, unused) | Equipment that fits | Lab space | Upgrade caps |
 |---|---|---|---|---|---|---|---|
-| Shack (start) | — | $500 | 2 | 0 | small gear (all Basics, timer, light, fan, meters, nutrients, rack, jars, sealer, bags) | no | Drip 1, Stash 1 |
+| Shack (start) | — | $500 | 2 | 0 | small gear (all Basics, timer, light, fan, meters, nutrients, rack, jars, sealer) | no | Drip 1, Stash 1 |
 | One-bed apartment | $5,000 | $1,400 | 4 (+4 per tent, 1 tent) | 1 | + tent, carbon filter, dehumidifier | no | Drip 1, Stash 2 |
 | House | $25,000 | $2,000 | 8 (+4 per tent, 2 tents) | 2 | + trimming machine, AC | no | Drip 3, Stash 3 |
 | Warehouse unit | $120,000 | $4,500 | 24 (+4 per tent, 4 tents) | 4 | all (+ CO2) | yes | Drip 4, Stash 5 |
@@ -128,8 +134,7 @@ Bulky gear **covers a set number of pots per unit**, so a bigger grow needs more
 | | Curing Jars (set) | $30 | 4 pots | weed sells up to 10% higher (share of pots covered) |
 | | Vacuum Sealer | $80 | | stock stays fresh; without it stored weed slowly goes stale (−3% quality per real day, down to 70%) |
 | | Trimming Machine | $250 | | trimming 3× faster (90s → 30s) |
-| Stealth | Smell-Proof Bags | $15 | | each sale to an undercover cop is 20% less likely to end in a bust |
-| | Carbon Filter + Fan | $150 | 8 pots | hides the grow smell: a police case builds up to 30% slower (share of pots covered) |
+| Stealth | Carbon Filter + Fan | $150 | 8 pots | hides the grow smell: a police case builds up to 30% slower (share of pots covered) |
 
 - **Drying quality:** buds dried without gear come out at 85% quality; a drying rack adds 7.5% and a dehumidifier 7.5% (100% with both). Quality sets price and REP.
 - Yield effects stack (multiply). Small gear fits anywhere; tents, carbon filter and dehumidifier need an apartment; trimming machine and AC a house; CO2 a warehouse.
@@ -277,7 +282,7 @@ A hiding spot at your place, measured in liters: shack 2 L, apartment 5 L, house
 - **The game is meant to take many months of real time (owner's request).** REP gains slow down the higher it gets (above 50, each sale's gain × ((100 − REP) ÷ 50)^1.5). A busy seller (~25 good sales a day) reaches about 55 in a month (Xanax, Atlanta), 60 in two, 70 in ~5 months, 75 in ~8, 80 in ~a year, 90 in ~2 years. Sickness costs 1 REP, a death 10.
 
 ### Heat (0 to 100): only a few sources, on purpose
-1. **Busts:** only when you sell to an undercover cop (never from time or heat alone). You lose that deal's product and get no payment, pay a fine of $200 + the deal's value (from cash on hand, never more than you have), and heat +20. **Nothing at home is touched.** Smell-Proof Bags make each risky sale 20% less likely to end in a bust. A runner who gets caught goes to jail instead (see Crew › Jail; you lose the deal, heat +10, no fine). Hiring an undercover cop: heat +20 and the police case jumps to 60.
+1. **Busts:** only when you sell to an undercover cop (never from time or heat alone). You lose that deal's product and get no payment, pay a fine of $200 + the deal's value (from cash on hand, never more than you have), and heat +20. **Nothing at home is touched.** A runner who gets caught goes to jail instead (see Crew › Jail; you lose the deal, heat +10, no fine). Hiring an undercover cop: heat +20 and the police case jumps to 60.
    - **Raids come from a police case** (`CASE`), not from busts: while heat is over 50 the case grows by (heat − 50) × 0.085 per real hour (up to 30% slower with Carbon Filters), and cools 1.5/hour under 50. Signs at 25 / 50 / 75 (Scanner shows Quiet / Being watched / Under investigation / Raid coming). At 100 they raid your **biggest grow** (most pots): that place's plants, pots, drying buds, equipment and upgrades (except the Hidden Stash) are seized, plus your product and supplies (all of them with one place, half with several); that place's growers are arrested; heat ≥ 80, case resets. The secret stash, cash, clients and runners are kept. A case never completes while you're away (it waits at 99.9). At heat 90 a raid takes about a day.
 2. **High reputation:** above 80 REP, a big name keeps heat at a floor of (REP − 80) × 3, max 60, minus 5 per Lawyer level. Heat creeps up to that floor at (REP − 80) × 0.6 per real hour and cools back down to it, never below. REP alone can't push heat past 60, so base raids need busts on top of a big name.
 3. **Deaths** from bad filler: +35 heat and −10 REP. (Can't happen right now, since weed can't be cut.)
@@ -350,7 +355,7 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 - The game was renamed from "Back Room" to Burner in build 31. Internal ids keep the old name on purpose: the app id `com.backroom.game` and signing key (so the new APK installs over the old one) and the save key `backroom-save` (so saves carry over).
 
 ## Status / where we left off
-- Current build: **147** (see `NOTES` in `src/version.js` for per-build changes).
+- Current build: **148** (see `NOTES` in `src/version.js` for per-build changes).
 - Tests pass (`node test.js`). Every feature is checked in headless Chromium at Nothing Phone 2 size (412×915) with touch: every app, grow room, clients, the ☰ menu and the update flow, no console errors.
 - The owner has the APK installed. It loads the GitHub Pages site and updates itself (menu / auto-update), so the APK only needs reinstalling for `android/` changes.
 - Not yet played start to finish in real time: the real-clock timings (7-day grow, clients every few days, monthly bills) need real playtesting.

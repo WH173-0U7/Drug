@@ -841,7 +841,7 @@
     const open = Object.keys(G.CITIES).filter((c) => G.cityOpen(s, c));
     if (!open.includes(qin.bcity)) qin.bcity = s.cityId;
     if (open.length > 1) h += `<div class="pad"><div class="qtyrow offer"><select data-q="bcity">${open.map((c) => `<option value="${c}" ${c === qin.bcity ? 'selected' : ''}>${G.CITIES[c].name}${c === s.cityId ? ' (here)' : ''}</option>`).join('')}</select></div></div>`;
-    const list = s.listings.map((L, k) => [L, k]).filter(([L]) => L.city === qin.bcity);
+    const list = s.listings.map((L, k) => [L, k]).filter(([L]) => L.city === qin.bcity).sort((a, b) => (b[0].id === listSel) - (a[0].id === listSel)); // the one you tapped on the map first
     h += label('On the market', `<span>${list.length} building${list.length === 1 ? '' : 's'}</span>`) + '<div class="list">';
     if (!list.length) h += empty('You have every building here. Give one up and it goes back on the market.');
     list.forEach(([L, k]) => {
@@ -849,7 +849,7 @@
       const extra = [T.lab ? 'lab space' : '', T.tools ? '' : 'fits all equipment'].filter(Boolean).join(' · ');
       const rent = btn(`data-move="${k}"`, why && why !== 'Need ' + money(G.moveIn(L)) ? why : `Rent ${bmoney(G.moveIn(L))}`, !why, 'sm');
       const buy = btn(`data-buylist="${k}"`, `Buy ${bmoney(G.buyTotal(price))}`, !bw, 'ghost sm');
-      h += item(L.name, `${L.pots} pots · crew ${L.crew}${extra ? ' · ' + extra : ''}<br>Rent ${bmoney(L.rentMonth)}/mo · or buy (tax ${bmoney(price * G.TAX_YEAR / 12)}/mo)<div class="rowctl">${rent}${buy}</div>`, '').replace('<div class="main">', bldArt(L.type, L.id) + '<div class="main">');
+      h += item(L.name, `${G.districtName2(L.city, G.lidHood(s, L.id))} · ${L.pots} pots · crew ${L.crew}${extra ? ' · ' + extra : ''}<br>Rent ${bmoney(L.rentMonth)}/mo · or buy (tax ${bmoney(price * G.TAX_YEAR / 12)}/mo)<div class="rowctl">${rent}${buy}</div>`, '', L.id === listSel ? 'picked' : '').replace('<div class="main">', bldArt(L.type, L.id) + '<div class="main">');
     });
     h += '</div><p class="empty">The rent price covers move-in, the first month and a deposit (one month, back when you move out; a raid costs you it). The buy price includes 3% closing costs. A new place is added to the ones you have; buying swaps rent for property tax (1.5% of the price a year).</p>';
     return h;
@@ -1034,7 +1034,6 @@
     jars: () => `${[[22, 14, 1], [2, 26, 0.8], [38, 26, 0.8]].map(([x, y, k]) => `<g transform="translate(${x} ${y}) scale(${k})"><path d="M2 12Q2 8 5 7H25Q28 8 28 12V38Q28 42 24 42H6Q2 42 2 38z" fill="url(#$g)" opacity=".6" stroke="#7fa6bd" stroke-width="1"/>${[[8, 34], [15, 36], [22, 34], [10, 27], [18, 28], [23, 26], [14, 21], [20, 20]].map(([a, b], q) => `<ellipse cx="${a}" cy="${b}" rx="5" ry="4.5" fill="${q % 2 ? '#6da243' : '#84b554'}"/><path d="M${a - 2} ${b - 1.5}l1.5.8M${a + 1} ${b + 1}l1.5-.6" stroke="#e0954a" stroke-width=".9"/>`).join('')}<path d="M5.5 13V36" stroke="#fff" stroke-width="2.2" stroke-linecap="round" opacity=".85"/><rect x="3" y="1" width="24" height="7" rx="1.8" fill="#c99a3a"/><path d="M4 3H26" stroke="#ffe6a0" stroke-width="1.2"/><path d="M4 5.5H26" stroke="#8a641c" stroke-width=".7"/></g>`).join('')}`,
     sealer: () => `<path d="M6 24Q6 18 12 18H52Q58 18 58 24V36H6z" fill="url(#$d)"/><path d="M9 23Q9 20 12.5 20H51" stroke="#aab3c0" stroke-width="1.2" fill="none"/><rect x="11" y="24" width="13" height="7" rx="1.5" fill="#59626f"/>${led(15, 27.5)}${led(20, 27.5, '#e0453a')}<rect x="28" y="25" width="25" height="4.5" rx="1.5" fill="#1a1e26"/><path d="M4 36H60V40H4z" fill="url(#$m)"/><path d="M10 40H54L56 60H8z" fill="#dfeaf2" opacity=".85"/><path d="M10 40H54" stroke="#8db0c6" stroke-width="2"/><path d="M9.5 44.5H54.5" stroke="#8db0c6" stroke-width="1" stroke-dasharray="2 1"/>${[[21, 53], [29, 51], [37, 53], [44, 51.5], [26, 56], [35, 57], [42, 57]].map(([x, y], q) => `<ellipse cx="${x}" cy="${y}" rx="5" ry="3.6" fill="${q % 2 ? '#6da243' : '#84b554'}"/>`).join('')}<path d="M13 47L12 57" stroke="#fff" stroke-width="2" stroke-linecap="round"/>`,
     trimmer: () => `<path d="M16 40L10 58M48 40L54 58" stroke="#59626f" stroke-width="3.5" stroke-linecap="round"/><path d="M10 28Q10 42 32 42T54 28z" fill="url(#$h)"/><ellipse cx="32" cy="28" rx="22" ry="8" fill="#dfe5ec" stroke="#59626f" stroke-width="1"/><ellipse cx="32" cy="28.5" rx="18" ry="6" fill="#59626f"/>${reps(9, (k) => `<path d="M${16 + k * 4} ${24.5 + Math.abs(4 - k) * 0.4}V${32.5 - Math.abs(4 - k) * 0.4}" stroke="#aab3c0" stroke-width="1"/>`)}<path d="M32 28L20 25L18 28zM32 28L44 31L46 28z" fill="#f4f6f9" stroke="#8d96a6" stroke-width=".4"/>${[[25, 24], [38, 25], [32, 22], [29, 29]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="4.2" ry="3.4" fill="#7fb04f"/><path d="M${x - 1.5} ${y - 1}l1.5 1" stroke="#e0954a" stroke-width=".8"/>`).join('')}<path d="M54 24V12H60" stroke="#59626f" stroke-width="2.5" fill="none"/><circle cx="59" cy="11" r="3.5" fill="#e0453a"/><path d="M24 48l3 3M32 47l-1 5M39 48l-3 4M28 55l3-1M36 56l-3-1" stroke="#5f9a3f" stroke-width="1.7" stroke-linecap="round"/>`,
-    bags: () => `<path d="M10 20H42V54Q42 58 38 58H14Q10 58 10 54z" fill="#23272f"/><path d="M10 20H42V29H10z" fill="#363c47"/><path d="M10 25.5H42" stroke="#7b8596" stroke-width="1.2"/><path d="M10 22.5H42" stroke="#4a5160" stroke-width=".8"/><path d="M13.5 32V53" stroke="#fff" stroke-width="2.5" opacity=".12" stroke-linecap="round"/><path d="M26 34l8 3v6q0 7-8 10-8-3-8-10v-6z" fill="#2fae76"/><path d="M22 43.5l3 3 5.5-6" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M32 12L58 18L52 50L42 48V20H31z" fill="#2f3540"/><path d="M32 12L58 18L56.5 26L42 22.5V20H31z" fill="#444c5a"/><path d="M31 17L57.3 23" stroke="#8d96a6" stroke-width="1"/>`,
     filter: () => `<path d="M8 18H40Q44 18 44 22V52Q44 56 40 56H8Q4 56 4 52V22Q4 18 8 18z" fill="#59626f"/>${reps(9, (r) => reps(9, (k) => `<circle cx="${7 + k * 4.25 + (r % 2) * 2}" cy="${22 + r * 3.9}" r="1.15" fill="#1d222b"/>`))}<path d="M8 19V55" stroke="#fff" stroke-width="3.5" opacity=".18"/><path d="M39 19V55" stroke="#000" stroke-width="7" opacity=".2"/><rect x="2" y="15" width="44" height="5" rx="2" fill="url(#$m)"/><rect x="2" y="54" width="44" height="5" rx="2" fill="url(#$m)"/><path d="M14 15V11H34V15z" fill="#8d96a6"/><path d="M24 11Q24 4 34 4H44" stroke="#cfd6df" stroke-width="8" fill="none"/><path d="M24 11Q24 4 34 4H44" stroke="#8d96a6" stroke-width="8" fill="none" stroke-dasharray="1 2.2"/><circle cx="51" cy="8" r="8" fill="url(#$d)"/><circle cx="51" cy="8" r="5.5" fill="#14181f"/>${reps(5, (k) => `<path d="M51 8L${(51 + 5 * Math.cos(k * 1.257)).toFixed(1)} ${(8 + 5 * Math.sin(k * 1.257)).toFixed(1)}" stroke="#8d96a6" stroke-width="1.8"/>`)}<path d="M52 26q4 3 0 6t0 6M58 28q4 3 0 6t0 6" stroke="#6fd0a0" stroke-width="1.7" fill="none" stroke-linecap="round"/>`,
     stash: () => `<rect x="8" y="8" width="48" height="48" rx="4" fill="url(#$d)"/><rect x="12" y="12" width="40" height="40" rx="2.5" fill="#4a5262" stroke="#1d222b" stroke-width="1"/><path d="M13.5 50V15Q13.5 13.5 15 13.5H50" stroke="#aab3c0" stroke-width="1" fill="none"/><circle cx="30" cy="32" r="10.5" fill="url(#$m)" stroke="#2a2f39" stroke-width="1"/>${reps(12, (k) => `<path d="M${(30 + 8 * Math.cos(k * 0.5236)).toFixed(1)} ${(32 + 8 * Math.sin(k * 0.5236)).toFixed(1)}L${(30 + 9.8 * Math.cos(k * 0.5236)).toFixed(1)} ${(32 + 9.8 * Math.sin(k * 0.5236)).toFixed(1)}" stroke="#2a2f39" stroke-width=".9"/>`)}<circle cx="30" cy="32" r="5" fill="url(#$d)"/><path d="M30 32V27.5" stroke="#ffd24a" stroke-width="1.3"/><path d="M46 25V39" stroke="url(#$h)" stroke-width="3" stroke-linecap="round"/><path d="M8 19h3v7H8zM8 38h3v7H8z" fill="#8d96a6"/><path d="M14 56v3M50 56v3" stroke="#1d222b" stroke-width="5"/>`,
     drip: () => `<path d="M2 16H62" stroke="#2a2f39" stroke-width="5"/><path d="M2 14.8H62" stroke="#6b7484" stroke-width="1.2"/>${[14, 32, 50].map((x) => `<rect x="${x - 3}" y="12" width="6" height="8" rx="1.5" fill="#e08a2f"/><path d="M${x} 20V26" stroke="#2a2f39" stroke-width="2.2"/><path d="M${x} 28q-3 4.5-3 6.5a3 3 0 0 0 6 0q0-2-3-6.5z" fill="#4fb0f0"/><path d="M${x - 1.5} 34.5a1.5 1.5 0 0 0 1 1.5" stroke="#fff" stroke-width=".8" fill="none"/>`).join('')}<path d="M4 50Q32 44 60 50V57Q60 59 58 59H6Q4 59 4 57z" fill="#4a3424"/><path d="M4 50Q32 44 60 50Q32 54 4 50z" fill="#6b4c34"/>${[23, 41].map((x) => `<path d="M${x} 49V41" stroke="#4f8a3a" stroke-width="1.7"/><path d="M${x} 45Q${x - 7} 45 ${x - 7} 38Q${x - 1} 39 ${x} 45zM${x} 43Q${x + 7} 43 ${x + 7} 36Q${x + 1} 37 ${x} 43z" fill="#66b04a"/>`).join('')}`,
@@ -1395,7 +1394,7 @@
     garden: [['Essentials', ['pot', 'soil', 'seedsnote', 'can', 'timer']], ['Lights & climate', ['light', 'fan', 'tent', 'ac', 'co2']], ['Plant care', ['hygro', 'ph', 'nutes']],
       ['Cutting', ['scissors', 'trimmer']], ['Drying & curing', ['rack', 'dehum', 'jars', 'sealer']], ['Odor control', ['filter']]],
     med: [['Pressing', ['press', 'mixer', 'stamps', 'dyes', 'testkit']], ['Fillers', ['bulk', 'binder', 'coat', 'fillnote']]],
-    corner: [['Selling', ['baggie', 'scale', 'bags']]],
+    corner: [['Selling', ['baggie', 'scale']]],
     pawn: [['Electronics', ['laptop']]],
     lab: [['Lab gear', ['reactor', 'mantle', 'vacfilter', 'hood', 'rotovap', 'oven', 'analyzer']], ['Finishing', ['capper', 'blotter', 'paper', 'caps']], ['Reagents', ['solv', 'wash', 'cat', 'chemnote']]],
   };
@@ -1832,114 +1831,138 @@
   }
 
   // ---- Maps: a drawn map of the city you're in, with a pin for each place you can go ----
-  // x/y are percent of the map. Shops sell instantly once you open them (no trip).
+  // Shops sell instantly once you open them (no trip).
   const SPOTS = {
-    places:  { icon: ico.pin, short: 'Home', x: 30, y: 44, hood: 'downtown', desc: () => `${G.allPlaces(s).filter((P) => (P.city || 'columbus') === s.cityId).length} of your places here · bills, base, go between them` },
-    garden:  { icon: ico.sprout, short: 'Hydro', x: 40, y: 66, hood: 'downtown', name: 'Green Thumb Hydro', desc: () => 'Pots, soil, lights, climate, drying, odor control' },
-    med:     { icon: ico.pill, short: 'Medical', x: 63, y: 32, hood: 'downtown', name: 'Westside Medical Supply', desc: () => 'Pill press, stamps, dyes, test kits, fillers' },
-    corner:  { icon: ico.store, short: 'Corner', x: 15, y: 62, hood: 'docks', name: 'Corner Mart', desc: () => 'Baggies and scales' },
-    lab:     { icon: ico.lab, short: 'Lab supply', x: 66, y: 64, hood: 'downtown', name: 'Apex Scientific Supply', desc: () => 'Lab gear, solvents, catalysts, blotter, capsules' },
-    pawn:    { icon: ico.money, short: 'Pawn', x: 27, y: 84, hood: 'docks', name: 'Cash & Pawn', desc: () => 'Used laptops' },
-    cars:    { icon: ico.car, short: 'Dealer', x: 83, y: 46, hood: 'uptown', name: 'Auto Sales', desc: () => 'Bikes, scooters, motorcycles and cars' },
-    airport: { icon: ico.plane, short: 'Airport', x: 86, y: 84, hood: '', name: 'Airport', desc: () => 'Flights to other cities, your flight bag' },
+    places:  { icon: ico.pin, short: 'Home', desc: () => `${G.allPlaces(s).filter((P) => (P.city || 'columbus') === s.cityId).length} of your places here · bills, base, go between them` },
+    garden:  { icon: ico.sprout, short: 'Hydro', name: 'Green Thumb Hydro', desc: () => 'Pots, soil, lights, climate, drying, odor control' },
+    med:     { icon: ico.pill, short: 'Medical', name: 'Westside Medical Supply', desc: () => 'Pill press, stamps, dyes, test kits, fillers' },
+    corner:  { icon: ico.store, short: 'Corner', name: 'Corner Mart', desc: () => 'Baggies and scales' },
+    lab:     { icon: ico.lab, short: 'Lab', name: 'Apex Scientific Supply', desc: () => 'Lab gear, solvents, catalysts, blotter, capsules' },
+    pawn:    { icon: ico.money, short: 'Pawn', name: 'Cash & Pawn', desc: () => 'Used laptops' },
+    cars:    { icon: ico.car, short: 'Dealer', name: 'Auto Sales', desc: () => 'Bikes, scooters, motorcycles and cars' },
+    airport: { icon: ico.plane, short: 'Airport', name: 'Airport', desc: () => 'Flights to other cities, your flight bag' },
   };
   const cityShort = () => G.city(s).name.split(',')[0];
   const spotName = (id) => (id === 'places' ? 'Your places' : id === 'cars' ? `${cityShort()} Auto Sales` : id === 'airport' ? `${cityShort()} Airport` : SPOTS[id].name);
   const spotBadge = (id) => (id === 'places' && (s.rent.owed || (s.others || []).some((P) => P.rent.owed > 0)) ? '!' : '');
-  // A realistic night street map, drawn once per city (seeded, so each city keeps its own layout):
-  // river with banks and a bridge, parks with trees, a street grid with building footprints,
-  // avenues and freeways with casings, a rail line, airport runways, street names, compass and scale.
-  const MAPC = {}, RIVERS = { columbus: 'Scioto River', atlanta: 'Chattahoochee', chicago: 'Chicago River', miami: 'Miami River', la: 'LA River', nyc: 'East River' };
-  const FWYS = { columbus: [70, 71], atlanta: [20, 75], chicago: [90, 94], miami: [395, 95], la: [10, 110], nyc: [78, 278] };
-  const STREETS = { columbus: ['Broad St', 'High St', 'Main St', 'Long St', '5th Ave'], atlanta: ['Peachtree St', 'Ponce de Leon', 'North Ave', 'Spring St', 'Edgewood Ave'], chicago: ['Madison St', 'State St', 'Lake St', 'Halsted St', 'Grand Ave'], miami: ['Flagler St', 'Biscayne Blvd', 'SW 8th St', 'NW 2nd Ave', 'Coral Way'], la: ['Sunset Blvd', 'Broadway', 'Olympic Blvd', 'Figueroa St', 'Wilshire Blvd'], nyc: ['Canal St', 'Broadway', 'Houston St', 'Bowery', 'Delancey St'] };
-  function mapSvg() {
-    const cid = s.cityId || 'columbus';
-    if (!MAPC[cid]) MAPC[cid] = buildMap(cid);
-    const hood = (d) => G.districtName(s, d);
-    return MAPC[cid].replace('%D1', hood('docks')).replace('%D2', hood('downtown')).replace('%D3', hood('uptown'));
+  // The city from above, drawn once per layout (G.cityMap): pavement, streets with lane lines, water with bridges or
+  // piers, and every block's own buildings, seen slightly from the south so walls and lit windows show.
+  const RIVERS = { columbus: 'Scioto River', atlanta: 'Chattahoochee', chicago: 'Chicago River', miami: 'Miami River', la: 'LA River', nyc: 'East River' };
+  const STREETS = { columbus: ['Broad St', 'High St'], atlanta: ['Peachtree St', 'Ponce de Leon'], chicago: ['Madison St', 'State St'], miami: ['Flagler St', 'Biscayne Blvd'], la: ['Sunset Blvd', 'Broadway'], nyc: ['Canal St', 'Broadway'] };
+  const MAPC = {};
+  function mapLay(M) { // where each block sits: street widths vary, wide avenues between neighborhoods, water in its gap
+    const R = G.seeded('lay' + M.seed), pad = 5, name = 13, st = () => 7 + Math.floor(R() * 3), n = M.vert ? M.cols : M.rows, cut = [2, n - 2], water = M.river ? (M.flip ? cut[1] : cut[0]) : M.flip ? n : 0, WW = M.river ? 27 : 25;
+    const gaps = (len, band) => { const g = []; for (let i = 0; i <= len; i++) g.push(i === 0 || i === len ? pad : st()); if (band) { for (const c of cut) g[c] = 13; g[water] += WW; } else g[0] += name; return g; }; // the neighborhood names run along the other side
+    const gx = gaps(M.cols, M.vert), gy = gaps(M.rows, !M.vert), W = 400, free = W - gx.reduce((a, b) => a + b, 0), wob = [...Array(M.cols)].map(() => 0.92 + R() * 0.16), sum = wob.reduce((a, b) => a + b, 0);
+    const X = [], Y = []; let p = 0; for (let i = 0; i < M.cols; i++) { p += gx[i]; const w = free * wob[i] / sum; X.push([p, w]); p += w; } p = 0; for (let j = 0; j < M.rows; j++) { p += gy[j]; const h = 50 + R() * 6; Y.push([p, h]); p += h; }
+    const H = p + gy[M.rows], at = M.vert ? X : Y, wg = (M.vert ? gx : gy)[water], w0 = water === 0 ? 0 : at[water - 1][0] + at[water - 1][1] + (water === n ? 1 : 4), w1 = water === n ? (M.vert ? W : H) : at[water][0] - (water === 0 ? 1 : 4);
+    return { W, H, X, Y, gx, gy, cut, water, wg, w0, w1, n };
   }
-  function buildMap(cid) {
-    let seed = [...cid].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) >>> 0;
-    const rnd = () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 4294967296);
-    const f = (n) => Math.round(n * 10) / 10;
-    // river: centre line from the left edge, under the Riverfront, out the bottom
-    const RV = [[-10, 214], [40, 212], [90, 226], [140, 238], [180, 262], [206, 300], [214, 320]];
-    const riverD = 'M' + RV.map((p) => p.join(' ')).join(' L');
-    const distSeg = (x, y, [ax, ay], [bx, by]) => { const dx = bx - ax, dy = by - ay, u = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))); return Math.hypot(x - ax - u * dx, y - ay - u * dy); };
-    const nearRiver = (x, y, w) => RV.some((p, i) => i && distSeg(x, y, RV[i - 1], p) < w);
-    const PARKS = [[300, 8, 96, 56], [128, 150, 30, 24], [20, 254, 60, 40]]; // x y w h
-    const inRect = (x, y, [rx, ry, rw, rh], m = 0) => x > rx - m && x < rx + rw + m && y > ry - m && y < ry + rh + m;
-    const AIR = [300, 220, 100, 80], DOME = [222, 214, 38, 28]; // airport; stadium
-    const FH = [[-10, 113], [120, 112], [240, 113], [297, 110], [410, 104]], FV = [[297, -10], [297, 110], [298, 170], [306, 214], [326, 238]];
-    const smooth = (P) => 'M' + P[0].join(' ') + P.slice(1).map((p, i) => { const q = P[i]; return ` Q${q[0]} ${q[1]} ${(q[0] + p[0]) / 2} ${(q[1] + p[1]) / 2}`; }).join('') + ` L${P[P.length - 1].join(' ')}`;
-    const FWY_H = smooth(FH), FWY_V = smooth(FV);
-    const nearLine = (L, x, y, w) => L.some((p, i) => i && distSeg(x, y, L[i - 1], p) < w), onFwy = (x, y) => nearLine(FH, x, y, 6) || nearLine(FV, x, y, 6);
-    const blocked = (x, y) => nearRiver(x, y, 13) || PARKS.some((P) => inRect(x, y, P, 1)) || inRect(x, y, AIR, 2) || inRect(x, y, DOME, 1) || onFwy(x, y);
-    // street grid: tighter downtown, looser outside
-    const xs = [], ys = [];
-    for (let x = 6; x < 400; x += (x > 90 && x < 290 ? 17 : 24) + Math.round(rnd() * 4)) xs.push(x);
-    for (let y = 6; y < 300; y += (y > 40 && y < 210 ? 16 : 22) + Math.round(rnd() * 4)) ys.push(y);
-    const near = (arr, v) => arr.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a));
-    const AX = [near(xs, 150), near(xs, 70)], AY = [near(ys, 60), near(ys, 168)];
-    let streets = '', bld = '', tall = '', blk = '', lots = '', roof = '', wins = '';
-    for (const x of xs.filter((x) => !AX.includes(x))) { let on = false; for (let y = 0; y <= 300; y += 4) { const ok = !nearRiver(x, y, 10) && !inRect(x, y, AIR) && !inRect(x, y, DOME) && !PARKS.slice(0, 1).some((P) => inRect(x, y, P)); if (ok && !on) { streets += `M${x} ${y}`; on = true; } else if (!ok && on) { streets += `V${y - 4}`; on = false; } } if (on) streets += 'V300'; }
-    for (const y of ys.filter((y) => !AY.includes(y))) { let on = false; for (let x = 0; x <= 400; x += 4) { const ok = !nearRiver(x, y, 10) && !inRect(x, y, AIR) && !inRect(x, y, DOME) && !PARKS.slice(0, 1).some((P) => inRect(x, y, P)); if (ok && !on) { streets += `M${x} ${y}`; on = true; } else if (!ok && on) { streets += `H${x - 4}`; on = false; } } if (on) streets += 'H400'; }
-    // buildings inside each block
-    for (let i = 0; i + 1 < xs.length; i++) for (let j = 0; j + 1 < ys.length; j++) {
-      const x0 = xs[i] + 2, x1 = xs[i + 1] - 2, y0 = ys[j] + 2, y1 = ys[j + 1] - 2, core = x0 > 100 && x1 < 290 && y0 > 40 && y1 < 210;
-      if (x1 - x0 < 5 || y1 - y0 < 5) continue;
-      if (!blocked(x0, y0) && !blocked(x1, y1) && !blocked(x0, y1) && !blocked(x1, y0)) {
-        const pad = `M${f(x0)} ${f(y0)}H${f(x1)}V${f(y1)}H${f(x0)}z`; blk += pad;
-        if (!core && rnd() < 0.1) { for (let x = x0 + 2; x < x1 - 1; x += 2.2) lots += `M${f(x)} ${f(y0 + 1.5)}v3M${f(x)} ${f(y1 - 4.5)}v3`; continue; } // a parking lot
-      }
-      const n = core ? 2 + Math.floor(rnd() * 3) : 1 + Math.floor(rnd() * 3);
-      for (let k = 0; k < n; k++) {
-        const w = Math.min(x1 - x0, 3 + rnd() * (core ? 9 : 7)), h = Math.min(y1 - y0, 3 + rnd() * (core ? 8 : 6));
-        const bx = x0 + rnd() * (x1 - x0 - w), by = y0 + rnd() * (y1 - y0 - h);
-        if (blocked(bx + w / 2, by + h / 2) || blocked(bx, by) || blocked(bx + w, by + h)) continue;
-        // most footprints are boxes, bigger ones often have a notch (L shape)
-        const L = w > 5.5 && h > 5 && rnd() < 0.5, d = L ? `M${f(bx)} ${f(by)}h${f(w * 0.5)}v${f(h * 0.45)}h${f(w * 0.5)}v${f(h * 0.55)}h${f(-w)}z` : `M${f(bx)} ${f(by)}h${f(w)}v${f(h)}h${f(-w)}z`;
-        if (core && rnd() < 0.45) { tall += d; if (w > 4 && h > 4) roof += `M${f(bx + 1)} ${f(by + 1)}h${f(w * 0.3)}v${f(h * 0.3)}h${f(-w * 0.3)}z`; } else bld += d;
-        for (let q = 0; q < (core ? 3 : 1); q++) if (rnd() < 0.55) wins += `M${f(bx + 0.6 + rnd() * (w - 1.8))} ${f(by + h - 0.8 - rnd() * h * 0.35)}h.8`;
-      }
+  const cellBox = (L, c) => { const [x, w] = L.X[c.x], [y, h] = L.Y[c.y], e = c.w > 1 ? L.X[c.x + 1][0] + L.X[c.x + 1][1] - x : w; return [x, y, e, h]; };
+  const SHOPC = { garden: '#2fbf71', med: '#4aa3ff', corner: '#ffb84d', lab: '#b39ddb', pawn: '#d4af37', cars: '#ff6b6b', airport: '#6fc3ff' };
+  function drawCity(M) {
+    const L = mapLay(M), R = G.seeded('art' + M.seed), f = (n) => Math.round(n * 10) / 10, rc = (x, y, w, h, c, r = 0, st = '') => `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}"${r ? ` rx="${r}"` : ''} class="${c}"${st}/>`;
+    // One building: shadow, front wall with windows, roof (z = how tall)
+    const bl = (x, y, w, h, z, roof, o = {}) => {
+      let g = rc(x + 2, y + 2, w + 1.5, h, 'sh', 1) + rc(x, y + h - z, w, z, 'wl', 0, o.c ? ` style="--c:${o.c}"` : '') + rc(x, y, w, h - z, roof, 0.6, o.c ? ` style="--c:${o.c}"` : '') + rc(x + 1, y + 1, w - 2, h - z - 2, 'par', 0.4);
+      const n = Math.max(1, Math.floor((w - 2) / 3)), rows = Math.floor((z - 1) / 2.6); let lit = '', dark = '';
+      for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) { const d = `M${f(x + 1.4 + i * ((w - 2.8) / n) + 0.3)} ${f(y + h - z + 1 + j * 2.6)}h1.5v1.4h-1.5z`; if (R() < 0.5) lit += d; else dark += d; }
+      g += `<path d="${lit}" class="wn"/><path d="${dark}" class="wd"/>`;
+      if (o.ac !== 0 && w > 9 && h - z > 8) for (let k = 0; k < (w > 18 ? 2 : 1); k++) g += rc(x + 2.5 + R() * (w - 8), y + 2 + R() * Math.max(0.1, h - z - 6), 3, 2.4, 'ac', 0.4);
+      return g;
+    };
+    const house = (x, y, w, h, k) => rc(x + 1.4, y + 1.6, w, h, 'sh', 1) + rc(x, y, w, h / 2, 'hr' + k) + rc(x, y + h / 2, w, h / 2, 'hr' + k + ' lo') + `<path d="M${f(x)} ${f(y + h / 2)}h${f(w)}" class="rdg"/>` + rc(x + w * 0.65, y + 1, 1.5, 1.8, 'ch') + (R() < 0.6 ? rc(x + w * 0.3, y + h - 0.6, 1.8, 1.2, 'wn') : '');
+    const tree = (x, y, r = 2) => `<circle cx="${f(x + 0.7)}" cy="${f(y + 0.9)}" r="${f(r)}" class="sh"/><circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" class="tr"/><circle cx="${f(x - r * 0.3)}" cy="${f(y - r * 0.3)}" r="${f(r * 0.55)}" class="tr hi"/>`;
+    const car = (x, y, a = 0, k = Math.floor(R() * 5)) => `<g transform="translate(${f(x)} ${f(y)})${a ? ` rotate(${a})` : ''}"><rect x="-2.3" y="-1.2" width="4.6" height="2.4" rx=".8" class="car c${k}"/><rect x="-.6" y="-.9" width="1.8" height="1.8" rx=".4" class="cg"/></g>`;
+    const park = (x, y, w, h) => { let l = ''; const n = Math.floor(w / 5); for (let i = 0; i <= n; i++) l += `M${f(x + i * (w / n))} ${f(y)}v6M${f(x + i * (w / n))} ${f(y + h)}v-6`; let c = ''; for (let i = 0; i < n; i++) { if (R() < 0.6) c += car(x + (i + 0.5) * (w / n), y + 3, 90); if (R() < 0.5) c += car(x + (i + 0.5) * (w / n), y + h - 3, 90); } return rc(x, y, w, h, 'asp', 1) + `<path d="${l}" class="ln"/>` + c; };
+    const shop = (x, y, w, h, c) => { const bh = h * 0.6; let aw = ''; for (let i = 0; i < Math.floor(w * 0.8 / 4); i += 2) aw += `M${f(x + 3 + i * 4)} ${f(y + bh + 1)}h4v2.4h-4z`; return rc(x, y, w, h, 'asp', 1) + bl(x + 2, y + 2, w - 4, bh, 7, 'rs', { c }) + `<path d="${aw}" class="awn" style="--c:${c}"/>` + [0.2, 0.42, 0.8].map((u) => (R() < 0.75 ? car(x + w * u, y + h - 5, 90) : '')).join(''); };
+    const ART = {
+      homes: (x, y, w, h) => { let g = rc(x, y, w, h, 'gr', 2); const n = 3, cw = w / n; for (let j = 0; j < 2; j++) for (let i = 0; i < n; i++) { g += house(x + i * cw + 2, y + (j ? h - 14 : 4), cw - 5, 10, Math.floor(R() * 4)); if (R() < 0.6) g += tree(x + i * cw + 3 + R() * (cw - 6), y + h / 2 + (R() - 0.5) * 6, 1.6 + R()); } return g; },
+      flats: (x, y, w, h) => { const a = w * 0.42, l = R() < 0.5; return rc(x, y, w, h, 'pv', 2) + bl(x + 3, y + 3, a, h - 7, 12, 'rf1') + bl(x + w - a - 3, y + (l ? 3 : h * 0.35), a, l ? h - 7 : h * 0.65 - 4, 9, 'rf2') + tree(x + w / 2, y + h - 6) + tree(x + w / 2, y + 8, 1.7); },
+      office: (x, y, w, h) => { const k = R(); return rc(x, y, w, h, 'pv', 2) + (k < 0.4 ? bl(x + 4, y + 3, w - 8, h - 6, 17, 'rf3') : k < 0.75 ? bl(x + 3, y + 3, w * 0.5, h - 6, 20, 'rf3') + bl(x + w * 0.5 + 5, y + 9, w * 0.5 - 8, h - 13, 11, 'rf1') : bl(x + 3, y + 4, w - 6, h * 0.46, 8, 'rf2') + bl(x + w * 0.22, y + h * 0.4, w * 0.56, h * 0.56, 15, 'rf3')); },
+      lot: (x, y, w, h) => park(x + 1, y + 1, w - 2, h - 2),
+      vacant: (x, y, w, h) => { let g = rc(x, y, w, h, 'dirt', 2) + `<rect x="${f(x + 2)}" y="${f(y + 2)}" width="${f(w - 4)}" height="${f(h - 4)}" class="fen"/>`; for (let i = 0; i < 7; i++) g += `<circle cx="${f(x + 5 + R() * (w - 10))}" cy="${f(y + 5 + R() * (h - 10))}" r="${f(0.6 + R())}" class="${R() < 0.5 ? 'tr' : 'rub'}"/>`; return g; },
+      yard: (x, y, w, h) => { let g = rc(x, y, w, h, 'asp', 1); for (let j = 0; j < 4; j++) for (let i = 0; i < 3; i++) if (R() < 0.8) { const a = x + 4 + i * ((w - 8) / 3), b = y + 4 + j * ((h - 8) / 4); g += rc(a + 1, b + 1, (w - 8) / 3 - 3, 6, 'sh') + rc(a, b, (w - 8) / 3 - 3, 6, 'ct' + Math.floor(R() * 4), 0.4) + `<path d="M${f(a + 2)} ${f(b)}v6M${f(a + 5)} ${f(b)}v6M${f(a + 8)} ${f(b)}v6" class="rib"/>`; } return g; },
+      works: (x, y, w, h) => { let g = rc(x, y, w, h, 'dirt', 1) + bl(x + 3, y + 7, w - 14, h - 11, 9, 'rf0', { ac: 0 }); for (let i = 1; i < 5; i++) g += `<path d="M${f(x + 3 + i * (w - 14) / 5)} ${f(y + 7)}v${f(h - 20)}" class="rib"/>`; return g + `<circle cx="${f(x + w - 6)}" cy="${f(y + 12)}" r="3.4" class="ch"/><circle cx="${f(x + w - 6)}" cy="${f(y + 12)}" r="1.6" class="wd"/><circle cx="${f(x + w - 6)}" cy="${f(y + 24)}" r="4" class="ac"/>`; },
+      park: (x, y, w, h) => { let g = rc(x, y, w, h, 'gr pk', 4) + `<path d="M${f(x)} ${f(y + h * 0.7)}Q${f(x + w * 0.4)} ${f(y + h * 0.3)} ${f(x + w)} ${f(y + h * 0.45)}M${f(x + w * 0.45)} ${f(y)}V${f(y + h)}" class="pth"/><ellipse cx="${f(x + w * 0.74)}" cy="${f(y + h * 0.72)}" rx="${f(w * 0.15)}" ry="${f(h * 0.13)}" class="pond"/>`; for (let i = 0; i < 12; i++) g += tree(x + 4 + R() * (w - 8), y + 4 + R() * (h - 8), 1.6 + R() * 1.5); return g; },
+      church: (x, y, w, h) => rc(x, y, w, h, 'gr', 2) + rc(x + w * 0.32 + 2, y + 6 + 2, w * 0.36, h - 14, 'sh') + rc(x + w * 0.32, y + 6, w * 0.18, h - 14, 'hr1') + rc(x + w * 0.5, y + 6, w * 0.18, h - 14, 'hr1 lo') + rc(x + w * 0.18, y + h * 0.34, w * 0.64, 7, 'hr1') + `<path d="M${f(x + w / 2)} ${f(y + h - 7)}v-7M${f(x + w / 2 - 2.4)} ${f(y + h - 11.6)}h4.8" class="crs"/>` + tree(x + 6, y + h - 7) + tree(x + w - 6, y + 7),
+      school: (x, y, w, h) => rc(x, y, w, h, 'gr', 2) + bl(x + 3, y + 3, w - 6, h * 0.42, 6, 'rf4') + rc(x + 4, y + h * 0.55, w * 0.42, h * 0.36, 'crt', 1) + `<path d="M${f(x + 4 + w * 0.21)} ${f(y + h * 0.55)}v${f(h * 0.36)}" class="ln"/>` + tree(x + w * 0.65, y + h * 0.7) + tree(x + w * 0.85, y + h * 0.8, 2.4),
+      diner: (x, y, w, h) => shop(x, y, w, h, '#c98f6b'), shops: (x, y, w, h) => rc(x, y, w, h, 'asp', 1) + bl(x + 2, y + 2, w - 4, h * 0.4, 6, 'rf2') + park(x + 3, y + h * 0.5, w - 6, h * 0.46), gas: (x, y, w, h) => rc(x, y, w, h, 'asp', 1) + bl(x + 3, y + 3, w * 0.4, h * 0.36, 5, 'rf4', { ac: 0 }) + rc(x + w * 0.3 + 1.5, y + h * 0.52 + 1.5, w * 0.55, h * 0.3, 'sh') + rc(x + w * 0.3, y + h * 0.52, w * 0.55, h * 0.3, 'cnp', 1) + car(x + w * 0.2, y + h * 0.7, 90),
+      police: (x, y, w, h) => rc(x, y, w, h, 'pv', 2) + bl(x + 3, y + 3, w - 6, h * 0.62, 9, 'rs', { c: '#3f7bff' }) + [0.18, 0.38, 0.62, 0.82].map((u) => car(x + w * u, y + h - 5, 90, 5)).join(''),
+      bank: (x, y, w, h) => { let g = rc(x, y, w, h, 'pv', 2) + bl(x + 5, y + 4, w - 10, h - 12, 8, 'rs', { c: '#e2b84a', ac: 0 }); for (let i = 0; i < 6; i++) g += rc(x + 7 + i * ((w - 15) / 5), y + h - 16, 1.4, 8, 'col'); return g + rc(x + 4, y + h - 8, w - 8, 2, 'col') + tree(x + 4, y + h - 3, 1.6) + tree(x + w - 4, y + h - 3, 1.6); },
+      gang: (x, y, w, h) => rc(x, y, w, h, 'dirt', 1) + bl(x + 4, y + 4, w - 18, h - 10, 9, 'rs', { c: '#b3303c', ac: 0 }) + `<path d="M${f(x + 7)} ${f(y + 8)}l5 4m0-4l-5 4M${f(x + 16)} ${f(y + h - 11)}q2-3 4 0t4 0" class="tag"/>` + rc(x + w - 11, y + 8, 7, 10, 'ct0', 0.5) + car(x + w - 8, y + h - 9, 90, 4),
+      shack: (x, y, w, h) => rc(x, y, w, h, 'dirt', 2) + house(x + w * 0.28, y + h * 0.26, w * 0.42, h * 0.4, 0) + `<path d="M${f(x + w * 0.33)} ${f(y + h * 0.36)}h6v4h-6z" class="ptc"/>` + tree(x + 7, y + 8, 3) + tree(x + w - 7, y + h - 9, 2.6) + rc(x + 5, y + h - 12, 6, 4, 'rub', 1),
+      b1: (x, y, w, h) => rc(x, y, w, h, 'pv', 2) + bl(x + 5, y + 3, w - 10, h - 8, 15, 'rf1') + tree(x + 4, y + h - 5, 1.8) + tree(x + w - 4, y + h - 5, 1.8),
+      b2: (x, y, w, h) => rc(x, y, w, h, 'gr', 2) + house(x + w * 0.2, y + h * 0.18, w * 0.6, h * 0.46, 1 + Math.floor(R() * 3)) + rc(x + w * 0.62, y + h * 0.64, 8, h * 0.36, 'asp') + car(x + w * 0.62 + 4, y + h * 0.82, 90) + tree(x + 6, y + h - 8, 2.8) + tree(x + w - 6, y + 7, 2.4),
+      b3: (x, y, w, h) => { let g = rc(x, y, w, h, 'asp', 1) + bl(x + 2, y + 3, w - 4, h * 0.72, 8, 'rf0', { ac: 0 }); for (let i = 1; i < 6; i++) g += `<path d="M${f(x + 2 + i * (w - 4) / 6)} ${f(y + 3)}v${f(h * 0.72 - 8)}" class="rib"/>`; for (let i = 0; i < 3; i++) g += rc(x + 7 + i * ((w - 14) / 3), y + h * 0.72 - 2.6, 7, 5, 'dr'); return g + rc(x + w * 0.5, y + h - 9, 12, 5, 'ct1', 0.6) + rc(x + w * 0.5 + 12.6, y + h - 8.6, 4, 4.2, 'ct3', 0.8); },
+      b4: (x, y, w, h) => { let g = rc(x, y, w, h, 'gr', 3), r = ''; for (let i = 0; i < 7; i++) r += `M${f(x + 3)} ${f(y + 4 + i * 3.4)}h${f(w * 0.48)}`; return g + `<path d="${r}" class="crop"/>` + house(x + w * 0.6, y + 5, w * 0.3, h * 0.4, 1) + house(x + w * 0.62, y + h * 0.62, w * 0.24, h * 0.24, 2) + `<circle cx="${f(x + w * 0.5)}" cy="${f(y + h * 0.75)}" r="3.6" class="ac"/>` + tree(x + 7, y + h - 8, 3) + tree(x + 16, y + h - 6, 2.3); },
+      airport: (x, y, w, h) => { const ry = y + h * 0.72, jet = (a, b, r, k = 1) => `<path class="jet" transform="translate(${f(a)} ${f(b)}) rotate(${r}) scale(${k})" d="M0-6l1.2 3.8 5.4 3.2v1.5l-5.4-1-.5 3.2 1.7 1.4v1h-4.8v-1l1.7-1.4-.5-3.2-5.4 1V1l5.4-3.2z"/>`; let d = ''; for (let i = 0; i < 9; i++) d += `M${f(x + 10 + i * (w - 20) / 9)} ${f(ry + 4)}h5`; return rc(x, y, w, h, 'gr', 2) + rc(x + 3, y + h * 0.48, w - 6, 5, 'asp') + rc(x + 3, ry, w - 6, 8, 'rwy', 1) + `<path d="${d}" class="ln"/>` + bl(x + w * 0.08, y + 3, w * 0.44, h * 0.36, 7, 'rs', { c: SHOPC.airport }) + rc(x + w * 0.56, y + 4, 4, h * 0.3, 'ch') + jet(x + w * 0.7, y + h * 0.24, 180) + jet(x + w * 0.86, y + h * 0.24, 180) + jet(x + w * 0.8, ry + 4, 90, 0.9); },
+    };
+    let g = rc(0, 0, L.W, L.H, 'gnd'), wt = '', mk = '', cr = '', nm = '';
+    // water, with bridges where streets cross it
+    const len = M.vert ? L.H : L.W, wr = (a, b, c, r = 0) => (M.vert ? rc(a, 0, b - a, L.H, c, r) : rc(0, a, L.W, b - a, c, r)), mid = (L.w0 + L.w1) / 2;
+    wt += wr(L.w0, L.w1, 'bnk') + wr(L.w0 + (L.water ? 1.6 : 0), L.w1 - (L.water === L.n ? 0 : 1.6), 'wat');
+    for (let i = 0; i < 46; i++) { const a = R() * len, b = L.w0 + 4 + R() * (L.w1 - L.w0 - 8), k = 3 + R() * 6; wt += `<path d="M${M.vert ? `${f(b)} ${f(a)}v${f(k)}` : `${f(a)} ${f(b)}h${f(k)}`}" class="rip"/>`; }
+    const cross = (M.vert ? L.Y : L.X).slice(1).map(([p], i) => p - (M.vert ? L.gy : L.gx)[i + 1] / 2);
+    if (M.river) { cross.forEach((p, i) => { if (i % 2) return; const q = L.w0 - 4, z = L.w1 + 4 - q; wt += M.vert ? rc(q, p - 3 + 1.5, z, 6, 'sh') + rc(q, p - 3.4, z, 6.8, 'brg') + `<path d="M${f(q)} ${f(p)}h${f(z)}" class="dsh"/>` : rc(p - 3 + 1.5, q, 6, z, 'sh') + rc(p - 3.4, q, 6.8, z, 'brg') + `<path d="M${f(p)} ${f(q)}v${f(z)}" class="dsh"/>`; }); }
+    else for (let i = 0; i < 4; i++) { const p = len * (0.14 + i * 0.24), a = L.water ? L.w0 - 1 : L.w1 - 13; wt += M.vert ? rc(a, p, 14, 3.4, 'pier') : rc(p, a, 3.4, 14, 'pier'); }
+    const stops = M.river ? cross.filter((p, i) => i % 2 === 0) : [0.14, 0.38, 0.62, 0.86].map((u) => len * u), calm = stops.slice(1).map((p, i) => (p + stops[i]) / 2), named = calm.pop();
+    for (const a of calm) { wt += `<path transform="translate(${M.vert ? f(mid) + ' ' + f(a) : f(a) + ' ' + f(mid + (R() - 0.5) * 6)})${M.vert ? '' : ' rotate(90)'}" d="M0-5q2.4 3 2.2 9h-4.4Q-2.4-2 0-5z" class="boat"/>`; }
+    // streets: lane lines on every gap, brighter on the avenues; a few cars
+    const lane = (vert, i, p, w, ave) => { const wet = (M.vert === vert) && i === L.water; if (wet) return; const a = (M.vert !== vert) ? [[0, L.w0 - 3], [L.w1 + 3, vert ? L.H : L.W]] : [[0, vert ? L.H : L.W]]; for (const [u, v] of a) if (v - u > 12) { mk += `<path d="M${vert ? `${f(p)} ${f(u)}V${f(v)}` : `${f(u)} ${f(p)}H${f(v)}`}" class="dsh ${ave ? 'ave' : ''}"/>`; for (let k = 0; k < (ave ? 4 : 1); k++) if (R() < 0.8) { const q = u + 8 + R() * (v - u - 16), s = R() < 0.5 ? 1 : -1, o = s * w * 0.24; cr += vert ? car(p + o, q, s > 0 ? -90 : 90) : car(q, p + o, s > 0 ? 0 : 180); } } };
+    L.X.slice(1).forEach(([x], i) => lane(true, i + 1, x - L.gx[i + 1] / 2, L.gx[i + 1], M.vert && L.cut.includes(i + 1))); L.Y.slice(1).forEach(([y], i) => lane(false, i + 1, y - L.gy[i + 1] / 2, L.gy[i + 1], !M.vert && L.cut.includes(i + 1)));
+    // the blocks
+    let bk = ''; for (const c of M.cells) { const [x, y, w, h] = cellBox(L, c); bk += `<g class="d-${c.d}">` + rc(x - 1, y - 1, w + 2, h + 2, 'swk', 3) + (c.kind === 'shop' ? (c.ref === 'airport' ? ART.airport(x + 1, y + 1, w - 2, h - 2) : c.ref === 'cars' ? shop(x + 1, y + 1, w - 2, h - 2, SHOPC.cars) + [0.16, 0.34, 0.52, 0.7].map((u) => car(x + w * u + 3, y + h - 7, 90)).join('') : shop(x + 1, y + 1, w - 2, h - 2, SHOPC[c.ref])) : (ART[c.kind === 'bld' ? 'b' + G.NEARBY[c.ref] : c.kind === 'home' ? 'shack' : c.kind === 'fill' ? c.ref : c.kind])(x + 1, y + 1, w - 2, h - 2)) + '</g>'; }
+    // names: neighborhoods along the side, two avenues, the water
+    const O = M.flip ? ['uptown', 'downtown', 'docks'] : ['docks', 'downtown', 'uptown'], B = M.vert ? L.X : L.Y, sp = [[0, L.cut[0] - 1], [L.cut[0], L.cut[1] - 1], [L.cut[1], L.n - 1]];
+    O.forEach((d, i) => { const a = B[sp[i][0]][0], b = B[sp[i][1]][0] + B[sp[i][1]][1], c = (a + b) / 2; nm += M.vert ? `<text x="${f(c)}" y="11.5" class="hn n-${d}">%${d}%</text>` : `<text transform="translate(11.5 ${f(c)}) rotate(-90)" class="hn n-${d}">%${d}%</text>`; });
+    const cid = M.seed.split(':')[2], av = L.cut.filter((c) => c !== L.water); (STREETS[cid] || STREETS.columbus).slice(0, av.length).forEach((t, i) => { const p = B[av[i]][0] - 6.5; nm += M.vert ? `<text transform="translate(${f(p + 2)} ${f(L.Y[2 + i * 2][0] + L.Y[2 + i * 2][1] / 2)}) rotate(-90)" class="snm">${t}</text>` : `<text x="${f(L.X[1 + i * 3][0] + L.X[1 + i * 3][1] / 2)}" y="${f(p + 2)}" class="snm">${t}</text>`; });
+    nm += M.vert ? `<text transform="translate(${f(mid + 2)} ${f(named)}) rotate(-90)" class="rnm">${RIVERS[cid] || 'River'}</text>` : `<text x="${f(named)}" y="${f(mid + 2)}" class="rnm">${RIVERS[cid] || 'River'}</text>`;
+    return { L, svg: `<svg class="cmap" viewBox="0 0 ${L.W} ${f(L.H)}" aria-hidden="true">${g}${wt}${mk}${cr}${bk}${nm}</svg>` };
+  }
+  const cityArt = (M) => MAPC[M.seed] || (MAPC[M.seed] = drawCity(M));
+  // The block you tapped: what it is and what you can do there.
+  let mapSel = null, listSel = '';
+  const GANGI = '<svg class="ei" viewBox="-12 -12 24 24"><path fill="currentColor" fill-rule="evenodd" d="M0-10.5q9.5 0 9.5 9 0 4.6-3.8 6.4V9.5H3V7H1.2v2.5h-2.4V7H-3v2.5h-2.7V4.900Q-9.500 3.100-9.500-1.500-9.500-10.500 0-10.500zM-4-3.200a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5zM4-3.200a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5z"/></svg>';
+  const BLK = { 1: 'Flat', 2: 'House', 3: 'Storage', 4: 'Farm' };
+  const BANKI = '<svg class="ei" viewBox="0 0 24 24"><path d="M2 9L12 2.500 22 9v1.800H2z" fill="#f0cd6a"/><path d="M4.500 11.500h2.800v6.500H4.500zM10.600 11.500h2.800v6.500h-2.800zM16.700 11.500h2.800v6.500h-2.800z" fill="#f7f1df"/><path d="M2 18.800h20v2.700H2z" fill="#f0cd6a"/></svg>';
+  const placeWarn = (P) => P.rent.off || P.rent.owed > 0;
+  const gangShort = (n) => n.replace(/^The /, '').replace(/ (Crew|Boys)$/, '');
+  function blockLook(c) { // its icon and the label on the map
+    if (c.place) return [ico.house, c.place.placeId === s.placeId ? 'You' : c.owner === 'you' ? 'Yours' : 'Hideout'];
+    if (c.kind === 'shop') return [SPOTS[c.ref].icon, SPOTS[c.ref].short];
+    if (c.kind === 'gang') return [GANGI, gangShort(c.name)];
+    if (c.kind === 'police') return [ico.siren, 'Police'];
+    if (c.kind === 'bank') return [BANKI, 'Bank'];
+    if (c.kind === 'bld') return ['', BLK[G.NEARBY[c.ref]]];
+    return ['', c.kind === 'home' ? 'Shack' : ''];
+  }
+  const blockSel = (B) => B.find((c) => c.id === mapSel) || B.find((c) => c.place && c.place.placeId === s.placeId) || B[0];
+  function blockCard(c) {
+    const hood = G.districtName(s, c.d), row = (art, name, line, act = '') => `<div class="list blkcard">${item(name, `${hood} · ${line}`, act).replace('<div class="main">', () => art + '<div class="main">')}</div>`, ic = (i, k) => `<span class="bki b-${k}">${i}</span>`, bd = (t, id) => bldArt(t, id);
+    if (c.place) {
+      const P = c.place, here = P.placeId === s.placeId, why = here ? '' : G.goBlock(s, P.placeId), gr = P.pots.filter((p) => p.state === 'growing').length, crew = G.crewIn(s, s.cityId).filter((w) => (w.at || s.placeId) === P.placeId).length;
+      const line = [P.owned ? '<b class="ok">Your territory</b>' : 'You rent it', gr ? `${gr} growing` : '', crew ? `${crew} crew` : ''].filter(Boolean).join(' · ') + (placeWarn(P) ? `<br><span class="warn">${ico.warn} owes ${money(P.rent.owed)} in bills</span>` : '');
+      return row(bd(P.base || 0, (P.prop && P.prop.lid) || 'p' + P.placeId), G.placeName(P), line, `<div class="btns col">${here ? '<span class="ok">Here</span>' : btn(`data-goplace="${P.placeId}"`, why || 'Go', !why, 'sm')}${btn('data-goto="maps:places"', 'Your places', true, 'ghost sm')}</div>`);
     }
-    // trees in parks
-    let trees = '';
-    for (const [px, py, pw, ph] of PARKS) for (let k = 0; k < pw * ph / 60; k++) { const x = px + 3 + rnd() * (pw - 6), y = py + 3 + rnd() * (ph - 6); if (!nearRiver(x, y, 12)) trees += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(1.2 + rnd() * 1.6)}"/>`; }
-    const fw = FWYS[cid] || FWYS.columbus, names = STREETS[cid] || STREETS.columbus, river = RIVERS[cid] || 'River';
-    // avenues run the whole map on grid lines; Main St ends at the freeway (the park is beyond it)
-    const AV = [[`M-10 ${AY[0]} H297`, names[2]], [`M${AX[0]} -10 V310`, names[1]], [`M-10 ${AY[1]} H410`, names[3]], [`M${AX[1]} -10 V310`, names[4]]];
-    let bridges = '';
-    for (const x of AX) { let y0 = null; for (let y = 150; y <= 310; y += 1) { const w = nearRiver(x, y, 13); if (w && y0 == null) y0 = y; if (!w && y0 != null) { bridges += `M${x} ${y0 - 2}V${y + 1}`; y0 = null; } } }
-    const rw = `<g class="runway"><rect x="314" y="236" width="80" height="7" rx="1" transform="rotate(-12 354 240)"/><rect x="330" y="262" width="62" height="6" rx="1" transform="rotate(-12 361 265)"/><path class="taxi" d="M328 238L392 224M326 252L390 238M322 262L336 268M340 251V262M368 245V256"/><rect x="306" y="226" width="22" height="14" rx="2" class="term"/><path class="term2" d="M310 240v7h4v-7M319 240v7h4v-7"/>${[[312, 251, 0], [321, 251, 0], [352, 246, 78], [376, 260, 78]].map(([x, y, a]) => `<path class="jet" transform="translate(${x} ${y}) rotate(${a})" d="M0-3.5l.8 2.3 3 1.8v.9l-3-.6-.3 1.9.9.8H-1.4l.9-.8-.3-1.9-3 .6v-.9l3-1.8z"/>`).join('')}</g>`;
-    const [gx, gy] = PARKS[0], dome = `<g class="dome"><rect x="${DOME[0] + 1}" y="${DOME[1] + 1}" width="${DOME[2] - 2}" height="${DOME[3] - 2}" rx="3" class="blk"/><ellipse cx="241" cy="228" rx="15.5" ry="10.5" class="tall"/><ellipse cx="241" cy="228" rx="12" ry="7.6" class="seat"/><rect x="233" y="223.5" width="16" height="9" rx="1.5" class="pitch"/><path d="M241 223.5v9M236 223.5v9M246 223.5v9" class="lines"/></g>`;
-    const green = `<g class="pk"><path class="path" d="M${gx} ${gy + 40}Q${gx + 24} ${gy + 26} ${gx + 48} ${gy + 34}T${gx + 96} ${gy + 20}M${gx + 30} ${gy}Q${gx + 38} ${gy + 20} ${gx + 34} ${gy + 56}"/><path class="pond" d="M${gx + 60} ${gy + 40}q8-7 17-3t6 9-14 5-9-11z"/><path class="ball" d="M${gx + 12} ${gy + 22}l-8-8q0-7 8-8 8 1 8 8z"/><path class="path" d="M22 272Q44 262 78 280M128 164Q142 158 158 170"/></g>`;
-    return `<svg class="mapsvg rmap" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      <defs><radialGradient id="vig" cx=".45" cy=".42" r=".75"><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient>
-        <filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-        ${AV.map((a, i) => `<path id="av${i}" d="${a[0]}"/>`).join('')}<path id="rvp" d="${riverD}"/></defs>
-      <rect width="400" height="300" class="land"/>
-      <rect x="${AIR[0]}" y="${AIR[1]}" width="${AIR[2]}" height="${AIR[3]}" class="apt"/>
-      ${PARKS.map(([x, y, w, h]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="5" class="park"/>`).join('')}<g class="tree">${trees}</g>
-      ${green}
-      <path class="bank" d="${riverD}"/><path class="river" d="${riverD}"/><path class="rvl" d="${riverD}"/><path class="rvl b" d="${riverD}"/>
-      <path class="blk" d="${blk}"/><path class="lots" d="${lots}"/><path class="st" d="${streets}"/>
-      <path class="bsh" d="${bld}${tall}"/><path class="bld" d="${bld}"/><path class="tside" d="${tall}"/><path class="bld tall" d="${tall}"/><path class="roof" d="${roof}"/><path class="wins" d="${wins}"/>
-      ${dome}
-      ${rw}
-      <path class="rail" d="M-10 196 C80 186 200 206 300 196 S380 180 410 178"/><path class="rail tie" d="M-10 196 C80 186 200 206 300 196 S380 180 410 178"/>
-      ${AV.map((a) => `<path class="avc" d="${a[0]}"/>`).join('')}${AV.map((a) => `<path class="av" d="${a[0]}"/>`).join('')}<path class="avd" d="${AV.map((a) => a[0]).join('')}"/>
-      <path class="brgc" d="${bridges}"/><path class="brg" d="${bridges}"/>
-      <g filter="url(#glow)"><path class="fwc" d="${FWY_H}"/><path class="fwc" d="${FWY_V}"/><path class="fw" d="${FWY_H}"/><path class="fw" d="${FWY_V}"/><path class="fwm" d="${FWY_H}${FWY_V}"/><path class="ramp" d="M287 110 C287 100 297 100 297 100 M307 110 C307 120 297 120 297 120 M297 100 C307 100 307 110 307 110 M297 120 C287 120 287 110 287 110"/></g>
-      <g class="cars"><path class="hd" transform="translate(-1 1.1)" d="${FWY_H}${FWY_V}"/><path class="tl" transform="translate(1.1 -1.1)" d="${FWY_H}${FWY_V}"/></g>
-      <g class="shield"><rect x="196" y="105" width="16" height="11" rx="3"/><text x="204" y="113.5">${fw[0]}</text><rect x="289" y="40" width="16" height="11" rx="3"/><text x="297" y="48.5">${fw[1]}</text></g>
-      ${AV.map((a, i) => (a[1] ? `<text class="sn" dy="-3"><textPath href="#av${i}" startOffset="${i === 1 ? '28%' : '62%'}">${a[1]}</textPath></text>` : '')).join('')}
-      <text class="rn"><textPath href="#rvp" startOffset="8%">${river}</textPath></text>
-      <text x="118" y="292" class="hl">%D1</text><text x="200" y="86" class="hl">%D2</text><text x="394" y="80" class="hl" style="text-anchor:end">%D3</text>
-      <rect width="400" height="300" fill="url(#vig)" pointer-events="none"/>
-      <g class="cmp" transform="translate(384 18)"><circle r="9"/><path d="M0 -7 L3 1 L0 -1 L-3 1Z" class="n"/><text y="17">N</text></g>
-      <g class="scl" transform="translate(10 290)"><path d="M0 -3V0H40V-3"/><text x="44" y="0">½ mi</text></g>
-    </svg>`;
+    if (c.kind === 'shop') return row(ic(SPOTS[c.ref].icon, 'shop'), spotName(c.ref), SPOTS[c.ref].desc(), btn(`data-sub="maps:${c.ref}"`, 'Go in', true, 'sm'));
+    if (c.kind === 'gang') { const rv = G.rivalAt(s, c.ref), w = G.rivalWord(rv); return row(ic(GANGI, 'gang'), c.name, `rival gang<br>Hold on the buyers here: <em class="rv rv-${w.toLowerCase()}">${w}</em>. Yours: ${G.turfHave(s, c.ref)} of ${G.turfPool(s, c.ref)}. Serve people well and theirs shrinks.`); }
+    if (c.kind === 'police') return row(ic(ico.siren, 'police'), 'Police station', `heat ${Math.round(s.heat)}${s.case > 0 ? ` · case on you ${Math.round(s.case)}%` : ' · no case on you'}`, btn('data-goto="scanner"', 'Scanner', true, 'ghost sm'));
+    if (c.kind === 'bank') return row(ic(BANKI, 'bank'), 'Bank', `${money(s.bank || 0)} in your account`, btn('data-goto="bank"', 'Go in', true, 'sm'));
+    if (c.lid) { const LL = (s.listings || []).find((x) => x.id === c.lid); if (LL) return row(bd(LL.type, LL.id), LL.name, `on the market<br>Rent ${bmoney(LL.rentMonth)}/mo, or buy at ${bmoney(LL.price)} to own the block`, btn(`data-goto="realty" data-lid="${LL.id}"`, 'See listing', true, 'sm')); }
+    if (c.kind === 'home') return row(bd(0, 'shack'), 'Boarded-up shack', 'nobody lives here');
+    return row(ic(ico.pin, 'fill'), c.name, "nothing here for you yet");
+  }
+  function mapHtml() {
+    if (!s.listings || !s.listings.length) G.refreshListings(s);
+    const M = G.cityMap(s), { L, svg } = cityArt(M), B = G.cityBlocks(s), sel = blockSel(B), pc = (a, b) => (Math.round(a / b * 1e4) / 100) + '%', terr = B.filter((c) => c.owner === 'you').length;
+    let h = `<div class="map grid" style="aspect-ratio:${L.W}/${Math.round(L.H)}">${svg.replace(/%(docks|downtown|uptown)%/g, (_, d) => G.districtName(s, d))}`;
+    for (const c of B) {
+      const [x, y, w, z] = cellBox(L, c), [i, t] = blockLook(c), here = c.place && c.place.placeId === s.placeId, k = c.place ? (c.owner === 'you' ? 'mine' : 'rent') : c.kind === 'bld' ? 'sale' : c.kind;
+      h += `<button class="cb k-${k} ${here ? 'here' : ''} ${c.id === sel.id ? 'on' : ''}" ${c.kind === 'shop' ? `data-sub="maps:${c.ref}"` : `data-block="${c.id}"`} style="left:${pc(x - 1, L.W)};top:${pc(y - 1, L.H)};width:${pc(w + 2, L.W)};height:${pc(z + 2, L.H)}" aria-label="${c.place ? G.placeName(c.place) : c.kind === 'shop' ? spotName(c.ref) : c.name || t}">${i ? `<span class="ci">${i}${c.place && placeWarn(c.place) ? '<i class="bd">!</i>' : ''}</span>` : ''}${t ? `<b>${t}</b>` : ''}</button>`;
+    }
+    h += `</div><div class="maplg"><span class="l-you">Yours</span><span class="l-sale">On the market</span><span class="l-gang">Gangs</span><span class="terr">Territory <b>${terr}</b> of ${B.length} blocks</span></div>`;
+    return h + blockCard(sel);
   }
 
   function mapsView() {
@@ -1950,10 +1973,8 @@
     const banner = STORE[at] ? `<div class="storefront" style="--sg:linear-gradient(135deg,${STORE[at][2]})"><span class="si">${SPOTS[at].icon}</span><div><b>${STORE[at][0]}</b><span>${STORE[at][1]}</span></div></div>` : '';
     if (at === 'cars') return banner + label('For sale', '<span>real models, about real prices</span>') + vehiclesHtml('sale');
     if (at !== 'map') return banner + gearHtml([at]);
-    const pin = (id) => { const P = SPOTS[id], bd = spotBadge(id);
-      return `<button class="pin ${id === 'places' ? 'home' : ''}" data-sub="maps:${id}" style="left:${P.x}%;top:${P.y}%"><span class="pi"><span class="e">${P.icon}</span>${bd ? `<i class="bd">${bd}</i>` : ''}</span><b>${P.short}</b></button>`; };
-    let h = `<div class="map">${mapSvg()}${Object.keys(SPOTS).map(pin).join('')}</div>`;
-    h += '<div class="list">' + Object.keys(SPOTS).map((id) => `<div class="chat spot" data-sub="maps:${id}"><span class="av spotic">${SPOTS[id].icon}</span><div class="main"><b>${spotName(id)}${spotBadge(id) ? ' <i class="badge">!</i>' : ''}</b><span class="sub">${SPOTS[id].desc()}</span></div><span class="time">${SPOTS[id].hood ? G.districtName(s, SPOTS[id].hood) : ''}</span></div>`).join('') + '</div>';
+    const near = Object.keys(SPOTS).map((id) => `<div class="chat spot" data-sub="maps:${id}"><span class="av spotic">${SPOTS[id].icon}</span><div class="main"><b>${spotName(id)}${spotBadge(id) ? ' <i class="badge">!</i>' : ''}</b><span class="sub">${SPOTS[id].desc()}</span></div><span class="time">${id === 'places' ? '' : G.districtName(s, G.spotHood(s, id))}</span></div>`).join('');
+    const h = mapHtml() + fold('maps:list', 'Shops and places', `<div class="list">${near}</div>`, false, `<span>${Object.keys(SPOTS).length} in ${cityShort()}</span>`);
     return h;
   }
 
@@ -2081,7 +2102,7 @@
     if (tab === 'msgs' && chatSel) return '';
     const extra = tab === 'grow' || tab === 'maps' || tab === 'stash' ? `<span class="place">${ico.pin} ${G.placeName(s)}</span>` : '';
     if (tab === 'maps' && sub.maps in SPOTS) // a spot on the map: ‹ goes back to the map
-      return `<div class="apptop"><button class="back" data-sub="maps:map" aria-label="Map">‹</button><h1 class="sm">${SPOTS[sub.maps].icon} ${spotName(sub.maps)}</h1>${SPOTS[sub.maps].hood ? `<span class="place">${G.districtName(s, SPOTS[sub.maps].hood)}</span>` : ''}</div>`;
+      return `<div class="apptop"><button class="back" data-sub="maps:map" aria-label="Map">‹</button><h1 class="sm">${SPOTS[sub.maps].icon} ${spotName(sub.maps)}</h1>${sub.maps !== 'places' ? `<span class="place">${G.districtName(s, G.spotHood(s, sub.maps))}</span>` : ''}</div>`;
     return `<div class="apptop"><button class="back" data-home="1" aria-label="Home">‹</button><h1>${APPS[tab][0]}</h1>${extra}</div>`;
   }
   function setTab(next) {
@@ -2151,8 +2172,10 @@
     }
     const ap = e.target.closest('[data-app],[data-home]');
     if (ap) { if (ap.dataset.app === 'maps') sub.maps = 'map'; if (ap.dataset.app) { const r = ap.getBoundingClientRect(), v = $('view').getBoundingClientRect(); $('view').style.transformOrigin = `${Math.round(r.left + r.width / 2 - v.left)}px ${Math.round(r.top + r.height / 2 - v.top)}px`; } setTab(ap.dataset.home ? 'phone' : ap.dataset.app); try { if (window.BurnerHaptics) window.BurnerHaptics.select(); } catch (err) {} render(); save(); return; }
+    const blk = e.target.closest('[data-block]'); if (blk) { mapSel = +blk.dataset.block; render(); return; }
     const sb = e.target.closest('[data-sub],[data-goto]');
     if (sb) {
+      listSel = sb.dataset.lid || ''; if (listSel) qin.bcity = s.cityId;
       const [key, v] = (sb.dataset.sub || sb.dataset.goto).split(':');
       if (v) sub[key] = v;
       if (sb.dataset.sub && key === 'maps') $('view').scrollTop = 0; // a pin opens its place from the top

@@ -182,8 +182,7 @@ const st = G.newState(); st.prod.weed = 100; G.tick(st, 24 * G.HOUR); assert(st.
 const st2 = G.newState(); st2.prod.weed = 100; st2.tools.sealer = 1; G.tick(st2, 24 * G.HOUR); assert.strictEqual(st2.purity.weed, 0.875, 'sealed: stays fresh');
 // stealth
 const e2 = G.newState(); e2.cash = 5000; e2.base = 2; e2.pots = Array.from({ length: 8 }, () => ({ state: 'empty', growth: 0, water: 0, health: 1 }));
-for (const t of ['bags', 'filter']) assert(G.buyTool(e2, t), t);
-{ const bz = G.newState(); bz.tools.bags = 1; const cop = { cop: true, bought: 0 }; assert(Math.abs(G.bustChance(bz, cop) - G.bustChance(G.newState(), cop) * 0.8) < 1e-9, 'smell-proof bags: fewer busts'); }
+for (const t of ['filter']) assert(G.buyTool(e2, t), t);
 { const f1 = G.newState(), f2 = G.newState(); f1.heat = f2.heat = 100; f2.tools.filter = 9; f2.base = 2; f2.pots = e2.pots; f1.pots = e2.pots; G.caseClock(f1, G.HOUR, true); G.caseClock(f2, G.HOUR, true);
   assert(Math.abs(f2.case - f1.case * 0.7) < 1e-6, 'carbon filter: the case builds 30% slower'); }
 e2.pots.push(...e2.pots.slice()); assert(G.coverage(e2, 'filter') < 1, 'filter too small for 16 pots'); e2.heat = 0;
@@ -1226,4 +1225,18 @@ console.log('ok flights');
   // moving out brings it along
   { const s = G.newState(); s.cash = 7000; s.listings = [{ type: 2, name: 'House · 1 Mill Ln', cost: 5000, price: 400000, rentMonth: 2000, pots: 10, crew: 2, expires: G.HOUR }]; G.moveTo(s, 0); const h = s.placeId; s.stash = { 'xanax#pow': 5 }; s.stashQ = { 'xanax#pow': { purity: 0.5, taint: 0, look: 0.85, brand: null } }; G.goPlace(s, 1); assert(G.moveOut(s, h) && G.powG(s, 'xanax') === 5 && near(s.pow.xanax.purity, 0.5) && !(s.prod.xanax > 0)); }
   console.log('ok powder');
+}
+{ // the city grid: every block is something, the same every time for a save, and your places sit on it
+  const at = (M, k) => M.cells.filter((c) => c.kind === k), seen = new Set();
+  for (let i = 1; i <= 300; i++) for (const cid in G.CITIES) { const s = { mapSeed: i * 7717, cityId: cid }, M = G.cityMap(s, cid), g = new Set(); M.cells.forEach((c) => { for (let k = 0; k < c.w; k++) { assert(!g.has(c.id + k) && c.x + k < M.cols); g.add(c.id + k); } }); assert.strictEqual(g.size, M.cols * M.rows, 'no holes');
+    assert(new Set(at(M, 'shop').map((c) => c.ref)).size === 7 && at(M, 'bld').length === G.NEARBY.length && at(M, 'police').length === 1 && at(M, 'bank').length === 1 && at(M, 'home').length === 1 && at(M, 'fill').length > 12 && at(M, 'fill').some((c) => c.ref === 'park')); assert.deepStrictEqual(at(M, 'gang').map((c) => c.d).sort(), ['docks', 'downtown', 'uptown'], 'a gang in every neighborhood'); assert(new Set(at(M, 'gang').map((c) => c.name)).size === 3); if (cid === 'columbus') seen.add(M.cells.map((c) => c.kind + c.ref).join()); }
+  assert(seen.size === 300, 'every seed is another city'); assert(G.newState().mapSeed > 0);
+  { const s = G.newState(); s.mapSeed = 42; s.bank = 3e6; const B = () => G.cityBlocks(s), mine = () => B().filter((c) => c.place); assert(mine().length === 1 && mine()[0].kind === 'home' && mine()[0].owner === 'rent' && G.territory(s) === 0, 'you start in the shack');
+    const n = B().filter((c) => c.lid).length; assert.strictEqual(n, 7); G.refreshListings(s); const L = s.listings.find((x) => x.type === 2), cell = B().find((c) => c.lid === L.id); assert(cell && G.lidHood(s, L.id) === cell.d); assert(G.buyListing(s, s.listings.indexOf(L)));
+    assert(G.territory(s) === 1 && B().find((c) => c.id === cell.id).owner === 'you' && B().filter((c) => c.lid).length === 6, 'bought: that block is yours'); assert(G.buyPlace(s, 1) && G.territory(s) === 2);
+    G.refreshListings(s); assert(G.moveTo(s, s.listings.findIndex((x) => x.type === 1 && x.city === 'columbus'))); assert(mine().length === 3 && G.territory(s) === 2, 'renting is a hideout, not territory');
+    const old = JSON.parse(JSON.stringify(G.packPlace(s))); for (let i = 0; i < 6; i++) s.others.push({ ...old, placeId: 50 + i, prop: { name: 'House · 9 Old Rd' }, owned: false }); s.others.push({ ...old, placeId: 70, prop: null }); s.others.push({ ...old, placeId: 80, city: 'nyc' }); assert(mine().length === 10 && new Set(mine().map((c) => c.id)).size === 10, 'older places get a free block each; other cities have their own'); assert(!mine().some((c) => ['shop', 'gang', 'police', 'bank'].includes(c.kind))); }
+  // an old save gets its city, and its money back for the smell-proof bags
+  { const o = JSON.parse(JSON.stringify(G.newState())); o.v = 50; delete o.mapSeed; o.bank = 100; o.tools.bags = 1; o.others = [{ ...JSON.parse(JSON.stringify(G.packPlace(o))), placeId: 2 }]; G.migrate(o); assert(o.v === G.VERSION && o.mapSeed > 0 && o.bank === 130 && !('bags' in o.tools) && !('bags' in o.others[0].tools) && !G.TOOLS.bags); }
+  console.log('ok city grid');
 }
