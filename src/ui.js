@@ -1144,7 +1144,7 @@
     let f = `<div class="pad prform"><div class="benchrow">${benchSvg()}<div class="prstats">${g ? `<div class="prout"><b>${G.grams(g)}</b> in the bowl</div>${prBar('Mixed', B.even, 'st', EVEN_WORD(B.even))}<div class="parts">${Object.keys(B.parts).map((k) => `<span><i style="background:${BENCH_COL[k]}"></i>${powName(k)} <b>${G.grams(B.parts[k])}</b></span>`).join('')}</div>` : '<div class="prout"><b>Empty bowl</b></div><span class="dim">Crush pills into powder, then pour it in with your fillers.</span>'}</div></div>`;
     const cr = drugs.filter((r) => s.prod[r] >= 1);
     f += step(1, 'Crush', 'pills become loose powder');
-    for (const r of cr) f += row(r, `${G.PLUG[r].name}`, `${Math.floor(s.prod[r])} ${plural(G.PLUG[r].unit)}`, qtyRow(`crush:${r}`, benchDef.crush(r), 1, 500, 1));
+    for (const r of cr) f += row(r, `${G.PLUG[r].name}`, cnt(Math.floor(s.prod[r]), G.PLUG[r].unit), qtyRow(`crush:${r}`, benchDef.crush(r), 1, 500, 1));
     if (!cr.length) f += '<div class="sub">No pills to crush. Order Xanax or Adderall from your plug.</div>';
     const pw = [...drugs.filter((r) => G.powG(s, r) > 0), ...Object.keys(G.FILLERS).filter((k) => s.ing[k] > 0)];
     f += step(2, 'Pour', "by weight; it can't come back out");
