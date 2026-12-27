@@ -24,12 +24,12 @@
     cat:        { name: 'Tirocene Catalyst', base: 180, fixed: true, lab: 'shop', unit: 'jar' },
     paper:      { name: 'Blank blotter sheet', base: 2, fixed: true, lab: 'shop', unit: 'sheet' }, // 100 tabs a sheet
     caps:       { name: 'Gel capsules (100)', base: 6,  fixed: true, lab: 'shop', unit: 'box' },
-    prex:       { name: 'Pyrazene-B',  base: 350,  fixed: true, lab: 'chem', unit: 'tin', for: 'xanax' },
-    prea:       { name: 'Phenoryl-A',  base: 300,  fixed: true, lab: 'chem', unit: 'tin', for: 'adderall' },
-    prem:       { name: 'Lumeryl-M',   base: 500,  fixed: true, lab: 'chem', unit: 'tin', for: 'mdma' },
+    prex:       { name: 'Pyrazene-B',  base: 350,  fixed: true, lab: 'chem', unit: 'drum', for: 'xanax' },
+    prea:       { name: 'Phenoryl-A',  base: 300,  fixed: true, lab: 'chem', unit: 'pail', for: 'adderall' },
+    prem:       { name: 'Lumeryl-M',   base: 500,  fixed: true, lab: 'chem', unit: 'jug', for: 'mdma' },
     prel:       { name: 'Calixine-L',  base: 2500, fixed: true, lab: 'chem', unit: 'vial', for: 'lsd' },
-    prec:       { name: 'Andeva Base', base: 1800, fixed: true, lab: 'chem', unit: 'brick', for: 'cocaine' },
-    prmt:       { name: 'Ferrocyl-T',  base: 400,  fixed: true, lab: 'chem', unit: 'tin', for: 'meth' },
+    prec:       { name: 'Andeva Base', base: 1800, fixed: true, lab: 'chem', unit: 'crate', for: 'cocaine' },
+    prmt:       { name: 'Ferrocyl-T',  base: 400,  fixed: true, lab: 'chem', unit: 'flask', for: 'meth' },
   };
 
   // Grow room (weed). Hands-on actions take real time and you can only do one at a time.

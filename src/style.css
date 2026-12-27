@@ -469,9 +469,10 @@ i.tt.t-user{color:#5fb3ff}i.tt.t-regular{color:#a77bff}i.tt.t-dealer{color:#ffb8
 .stashtotal{display:flex;justify-content:space-between;align-items:baseline;padding:4px 4px 10px;color:var(--dim);font-size:13px}
 .stashtotal b{font-size:20px;color:var(--ok)}
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.tile{display:flex;flex-direction:column;gap:4px;padding:12px;border:1px solid var(--line);border-radius:var(--r);background:var(--panel);box-shadow:var(--shadow);min-width:0}
+.tile{position:relative;text-align:left;display:flex;flex-direction:column;gap:4px;padding:12px;border:1px solid var(--line);border-radius:var(--r);background:var(--panel);box-shadow:var(--shadow);min-width:0}
 .tile.on{border-color:color-mix(in srgb,var(--acc) 55%,var(--line))}
 .tile.none{opacity:.7}
+.tile>.mk{position:absolute;top:12px;right:12px;margin:0}
 .tile .art{width:58px;height:58px;margin-bottom:0;filter:drop-shadow(0 2px 3px rgba(0,0,0,.25))}
 .art{display:inline-block;width:26px;height:26px;vertical-align:-7px;margin-right:6px;flex:none}
 .art svg{width:100%;height:100%;display:block}
@@ -718,8 +719,6 @@ html.light .rmap [fill="url(#vig)"]{opacity:.18}
 .prart .p1{width:70px;height:70px;left:22px;top:14px}
 .prart .p2{width:38px;height:38px;left:6px;top:50px;transform:rotate(-25deg);opacity:.9}
 .prart .p3{width:34px;height:34px;left:74px;top:6px;transform:rotate(30deg);opacity:.85}
-.pillsvg .emb{font:700 20px system-ui,sans-serif;text-anchor:middle;fill:rgba(0,0,0,.28)}
-.pillsvg .emb.hi{fill:rgba(255,255,255,.45)}
 .prstats{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
 .prout{font-size:13px;color:var(--dim)}.prout b{font-size:18px;color:var(--txt)}
 .prm{display:grid;grid-template-columns:58px 1fr auto;gap:8px;align-items:center;font-size:12px;color:var(--dim)}
@@ -788,16 +787,16 @@ html.light .rmap [fill="url(#vig)"]{opacity:.18}
 .gauge.scanner.lv2 .lcd .radio,.gauge.scanner.lv3 .lcd .radio{color:#ffb0a0;text-shadow:0 0 6px rgba(255,93,108,.5)}
 .av.lawyer{width:42px;height:42px;margin-right:10px;align-self:center}
 /* Line icons for Activity, Today and Settings (build 121) */
-.lico{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;display:block}
-.seg .lico{width:18px;height:18px;margin:0 auto}
+.ei.lico{width:18px;height:18px;display:block}
+.seg .ei.lico{width:19px;height:19px;margin:0 auto}
 .list.tl .logline .li{color:var(--dim)}.list.tl .c-sale .li{color:var(--ok)}.list.tl .c-heat .li{color:var(--bad)}.list.tl .c-client .li{color:var(--acc)}.list.tl .c-grow .li{color:#4caf50}.list.tl .c-crew .li,.list.tl .c-base .li{color:var(--warn)}
-.logline .li .lico{width:15px;height:15px}
-:is(.trow,#away) .ic .lico{width:17px;height:17px}
+.logline .li .ei.lico{width:18px;height:18px}
+:is(.trow,#away) .ic .ei.lico{width:20px;height:20px}
 :is(.trow,#away) .ic{color:var(--dim)}:is(.trow,#away) .ti-grow{color:#4caf50;background:color-mix(in srgb,#4caf50 18%,var(--panel2))}:is(.trow,#away) .ti-drop{color:#4da3ff;background:color-mix(in srgb,#4da3ff 18%,var(--panel2))}
 :is(.trow,#away) .ti-wilt,:is(.trow,#away) .ti-warn,:is(.trow,#away) .ti-heat{color:var(--bad);background:color-mix(in srgb,var(--bad) 18%,var(--panel2))}:is(.trow,#away) .ti-cut,:is(.trow,#away) .ti-box,:is(.trow,#away) .ti-base,:is(.trow,#away) .ti-crew{color:var(--warn);background:color-mix(in srgb,var(--warn) 16%,var(--panel2))}
 :is(.trow,#away) .ti-moon{color:#a77bff;background:color-mix(in srgb,#a77bff 18%,var(--panel2))}:is(.trow,#away) .ti-client{color:var(--acc);background:color-mix(in srgb,var(--acc) 18%,var(--panel2))}
 .trow .ic.av{width:30px;height:30px;border-radius:50%;font-size:11px;box-shadow:none}.trow .ic.av .flagdot{width:9px;height:9px}
-.setitem .sic{color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}.setitem .sic .lico{width:20px;height:20px;stroke-width:1.8}
+.setitem .sic{color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}.setitem .sic .ei.lico{width:23px;height:23px}
 .hero .hi{width:72px;height:72px;border-radius:50%;display:grid;place-items:center;margin:0 auto 8px;background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--acc) 30%,var(--panel2)),var(--panel2) 70%);box-shadow:0 0 0 6px color-mix(in srgb,var(--acc) 8%,transparent),0 0 0 12px color-mix(in srgb,var(--acc) 4%,transparent)}
 
 /* Polish pass (build 123): buttons in a row share a height, nothing spills past its card. */
