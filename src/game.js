@@ -827,13 +827,15 @@
     if (empty && w.brand) (s.brand = s.brand || {})[B.r] = w.brand; // the same pills back, still yours
   }
   // 2. Pour g grams of k (a drug's powder or a filler) into the bowl. It can't come back out.
+  const pourHave = (s, k) => (PRESS.drugs.includes(k) ? powG(s, k) : w2(s.ing[k] || 0));
   function pourBlock(s, k, g) {
     if (!has(s, 'press')) return 'Need a pill press';
     if (s.task) return 'Busy';
     const drug = PRESS.drugs.includes(k), B = s.bowl; g = w2(+g || 0);
     if (!drug && !FILLERS[k]) return 'Pick a powder';
     if (!(g > 0)) return 'How much?';
-    if (g > (drug ? powG(s, k) : w2(s.ing[k] || 0)) + 1e-9) return 'Not enough';
+    if (!(pourHave(s, k) > 0)) return 'Not enough';
+    if (g > pourHave(s, k) + 0.05 + 1e-9) return 'Not enough'; // the jar shows 0.1 g steps: asking for what it shows is fine
     if (drug && B && B.r && B.r !== k) return `${PLUG[B.r].name} in the bowl`;
     return bowlG(B) + g > PRESS.bowl + 1e-9 ? 'Bowl is full' : '';
   }
@@ -845,7 +847,7 @@
   }
   function pour(s, k, g) {
     if (pourBlock(s, k, g)) return false;
-    g = w2(+g);
+    g = Math.min(w2(+g), pourHave(s, k));
     const B = s.bowl || (s.bowl = { r: null, parts: {}, act: 0, tnt: 0, even: 1, stirs: 0, recipe: null });
     if (FILLERS[k]) s.ing[k] = w2(s.ing[k] - g);
     else {

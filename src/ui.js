@@ -1034,15 +1034,17 @@
   }
   const pc100 = (x) => Math.round(x * 100) + '%';
   const prLook = () => ({ stamp: qin['pr:stamp'] || 'plain', color: qin['pr:color'] || 'white', shape: qin['pr:shape'] || 'round' });
-  // Bench amounts: an empty box means "all of it" for crushing, pressing and measuring; pouring needs a weight.
-  const benchDef = { crush: (r) => Math.min(500, Math.floor(s.prod[r] || 0)), pour: () => 0, pressn: () => Math.min(G.PRESS.max, G.pillsIn(s.bowl)), meas: (id) => { const rec = (s.recipes || []).find((x) => x.id === +id); return rec ? Math.min(100, Math.floor(G.powG(s, rec.r) * 10) / 10) : 0; } };
+  // Bench amounts: an empty box means "all of it" (for pouring drug powder: all that fits). Fillers need a weight.
+  const busyWord = () => ({ crush: 'Crushing…', mix: 'Mixing…', press: 'Pressing…' }[s.task && s.task.kind] || 'Busy');
+  const benchDef = { crush: (r) => Math.min(500, Math.floor(s.prod[r] || 0)), pour: (k) => { if (!G.PRESS.drugs.includes(k)) return 0; const w = G.powG(s, k), room = Math.round((G.PRESS.bowl - G.bowlG(s.bowl)) * 100) / 100; return room > 0 ? Math.min(w, room) : w; }, pressn: () => Math.min(G.PRESS.max, G.pillsIn(s.bowl)), meas: (id) => { const rec = (s.recipes || []).find((x) => x.id === +id); return rec ? Math.min(100, Math.floor(G.powG(s, rec.r) * 10) / 10) : 0; } };
   function benchN(key) { const [kind, a] = key.split(':'), v = qin[key]; return v === '' || v == null ? benchDef[kind](a) : +v; }
   function benchLabel(kind, a, n) {
-    if (kind === 'crush') { const why = G.crushBlock(s, a, n); return [why && why !== 'Busy' ? why : `Crush ${n}<small>→ ${G.grams(n * G.PILL_G)}</small>`, !why]; }
-    if (kind === 'pour') { const why = G.pourBlock(s, a, n); return [!n || why === 'Busy' ? 'Pour' : why || `Pour<small>→ ${Math.floor((G.bowlG(s.bowl) + n) / G.PILL_G + 1e-6)} pills</small>`, !why]; }
-    if (kind === 'meas') { const rec = (s.recipes || []).find((x) => x.id === +a), why = rec ? G.measureBlock(s, rec, n) : 'Gone'; return [why && why !== 'Busy' ? why : `Measure<small>→ ${Math.floor(Object.values(G.recipeParts(rec, n)).reduce((x, y) => x + y, 0) / G.PILL_G + 1e-6)} pills</small>`, !why]; }
+    if (s.task) return [busyWord(), false];
+    if (kind === 'crush') { const why = G.crushBlock(s, a, n); return [why || `Crush ${n}<small>→ ${G.grams(n * G.PILL_G)}</small>`, !why]; }
+    if (kind === 'pour') { const why = G.pourBlock(s, a, n); return !n ? ['Type grams', true] : [why || `Pour<small>→ ${Math.floor((G.bowlG(s.bowl) + n) / G.PILL_G + 1e-6)} pills</small>`, !why]; }
+    if (kind === 'meas') { const rec = (s.recipes || []).find((x) => x.id === +a), why = rec ? G.measureBlock(s, rec, n) : 'Gone'; return [why || `Measure<small>→ ${Math.floor(Object.values(G.recipeParts(rec, n)).reduce((x, y) => x + y, 0) / G.PILL_G + 1e-6)} pills</small>`, !why]; }
     const why = G.pressBlock(s, { n }), named = (qin['pr:name'] || '').trim();
-    return [why && why !== 'Busy' ? why : `${named ? 'Press & save' : 'Press'} ${n}<small>${secs(G.ACTIONS.press.ms + n * G.PRESS.msPerPill)}</small>`, !why];
+    return [why || `${named ? 'Press & save' : 'Press'} ${n}<small>${secs(G.ACTIONS.press.ms + n * G.PRESS.msPerPill)}</small>`, !why];
   }
   // A drawn pill: shape, dye, logo pressed in, with a bit of light and shadow so it reads as a tablet.
   function pillSvg(d, k = 0) {
@@ -1116,9 +1118,10 @@
     if (!cr.length) f += '<div class="sub">No pills to crush. Order Xanax or Adderall from your plug.</div>';
     const pw = [...drugs.filter((r) => G.powG(s, r) > 0), ...Object.keys(G.FILLERS).filter((k) => s.ing[k] > 0)];
     f += step(2, 'Pour', "by weight; it can't come back out");
-    for (const k of pw) f += row(G.FILLERS[k] ? k : 'pow:' + k, powName(k), `${G.grams(G.FILLERS[k] ? s.ing[k] : G.powG(s, k))}${G.FILLERS[k] ? ` · ${G.FILLERS[k].tag}` : ''}`, qtyRow(`pour:${k}`, 'grams', 0, 500, 0.1));
+    for (const k of pw) f += row(G.FILLERS[k] ? k : 'pow:' + k, powName(k), `${G.grams(G.FILLERS[k] ? s.ing[k] : G.powG(s, k))}${G.FILLERS[k] ? ` · ${G.FILLERS[k].tag}` : ''}`, qtyRow(`pour:${k}`, benchDef.pour(k) || 'grams', 0, 500, 0.1));
+    if (B && B.r && pw.some((k) => drugs.includes(k) && k !== B.r)) f += `<div class="sub">One drug at a time: press the ${G.PLUG[B.r].name} or empty the bowl first.</div>`;
     if (!Object.keys(G.FILLERS).some((k) => s.ing[k] > 0)) f += '<div class="sub">No fillers: <a data-goto="maps:med">the medical supply store</a> or your plug.</div>';
-    f += step(3, 'Mix', mixer ? 'the mixer blends it in one go' : 'by hand: a few stirs, never perfect') + `<div class="btns">${btn('data-stir="1"', mw === 'Mixed' ? 'Mixed ✓' : mw && mw !== 'Busy' ? 'Nothing to mix' : mixer ? 'Run the mixer' : B && B.stirs ? 'Stir again' : 'Stir', !mw)}${g ? btn('data-dumpbowl="1"', delSel === 'bowl' ? 'Sure? Throw out' : 'Empty bowl', !s.task, delSel === 'bowl' ? 'danger sm' : 'ghost sm') : ''}</div>`;
+    f += step(3, 'Mix', mixer ? 'the mixer blends it in one go' : 'by hand: a few stirs, never perfect') + `<div class="btns">${btn('data-stir="1"', mw === 'Mixed' ? 'Mixed ✓' : mw === 'Busy' ? busyWord() : mw ? 'Nothing to mix' : mixer ? 'Run the mixer' : B && B.stirs ? 'Stir again' : 'Stir', !mw)}${g ? btn('data-dumpbowl="1"', delSel === 'bowl' ? 'Sure? Throw out' : 'Empty bowl', !s.task, delSel === 'bowl' ? 'danger sm' : 'ghost sm') : ''}</div>`;
     f += step(4, 'Press', `${G.PILL_G} g a pill; leftovers stay in the bowl`) + `<div class="prprev" id="prprev">${prPreview()}</div>
       <div class="prrow design">${sel('pr:stamp', Object.entries(G.PRESS.stamps).map(([v, t]) => [v, s.tools.stamps ? t : 'No logo (stamps)']), !!s.tools.stamps)}
       ${sel('pr:color', G.PRESS.colors.map((c) => [c, s.tools.dyes ? c[0].toUpperCase() + c.slice(1) : 'White (colors)']), !!s.tools.dyes)}
@@ -2067,7 +2070,7 @@
       else if (kind === 'chemo') { G.chemOrder(s, qin.chemr, n); $('view').scrollTop = 1e6; }
       else if (kind === 'stashin') G.stashPut(s, qin.stashr, n);
       else if (kind === 'crush') { if (G.crush(s, a, benchN(key))) qin[key] = ''; }
-      else if (kind === 'pour') { if (G.pour(s, a, benchN(key))) qin[key] = ''; }
+      else if (kind === 'pour') { if (!benchN(key)) { const q = document.querySelector(`input[data-q="${key}"]`); if (q) q.focus(); return; } if (G.pour(s, a, benchN(key))) qin[key] = ''; }
       else if (kind === 'pressn') { if (G.startPress(s, { ...prLook(), n: benchN(key) }, (qin['pr:name'] || '').trim() || null)) { qin['pr:name'] = ''; qin[key] = ''; } }
       else if (kind === 'meas') { const rec = (s.recipes || []).find((x) => x.id === +a);
         if (rec && G.measure(s, rec.id, benchN(key))) { Object.assign(qin, { [key]: '', 'pr:stamp': rec.stamp, 'pr:color': rec.color, 'pr:shape': rec.shape }); $('view').scrollTop = 0; } }
