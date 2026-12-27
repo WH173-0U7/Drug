@@ -575,10 +575,11 @@
   }
   const plugStock = () => Object.keys(G.PLUG).reduce((a, r) => a + G.total(s, r), 0);
   // Every kind of every drug you have as pick-list ids ('xanax', 'xanax#r3'), and their names. extra = ids from the secret stash.
-  const kindIds = (extra = []) => ['weed', ...Object.keys(G.PLUG).flatMap((r) => { const own = G.kinds(s, r).map((L) => G.rkOf(r, L.key)); return [...own, ...extra.filter((x) => G.baseOf(x) === r && !own.includes(x))]; })];
+  const kindIds = (extra = []) => ['weed', ...Object.keys(G.PLUG).flatMap((r) => { const own = [...G.kinds(s, r).map((L) => L.key), ...(G.PRESS.drugs.includes(r) && G.powG(s, r) > 0 ? ['pow'] : [])].map((k) => G.rkOf(r, k)); return [...own, ...extra.filter((x) => G.baseOf(x) === r && !own.includes(x))]; })];
   function kindNm(rk) {
     if (rk === 'weed') return 'Weed';
-    const r = G.baseOf(rk), key = G.kindKey(rk), q = (s.stashQ || {})[rk], L = G.lotOf(s, rk) || { key, brand: q && q.brand }, solo = key === 'o' && G.kinds(s, r).every((x) => x.key === 'o') && !Object.keys(s.stash || {}).some((x) => x !== r && G.baseOf(x) === r);
+    if (G.isPow(rk)) return powName(G.baseOf(rk));
+    const r = G.baseOf(rk), key = G.kindKey(rk), q = (s.stashQ || {})[rk], L = G.lotOf(s, rk) || { key, brand: q && q.brand }, solo = key === 'o' && G.kinds(s, r).every((x) => x.key === 'o') && !Object.keys(s.stash || {}).some((x) => x !== r && G.baseOf(x) === r && !G.isPow(x));
     return G.PLUG[r].name + (solo ? '' : ` · ${G.kindName(s, L)}`);
   }
   function baseHtml() {
@@ -664,14 +665,14 @@
   // Stash › Secret stash: a hiding spot measured in liters.
   function stashHtml() {
     const cap = G.stashCap(s), used = G.stashUsed(s), st = s.stash || {};
-    const nm = (r) => (r === 'cash' ? 'Cash' : kindNm(r)), amt = (r, n) => (r === 'cash' ? money(n) : G.amount(r, n));
+    const nm = (r) => (r === 'cash' ? 'Cash' : kindNm(r)), amt = (r, n) => (r === 'cash' ? money(n) : G.isPow(r) ? G.grams(n) : G.amount(r, n)), fine = (r) => r === 'weed' || G.isPow(r);
     const list = ['cash', ...kindIds(Object.keys(st))].filter((r) => st[r] > 0 || (r === 'cash' ? s.cash : (G.lotOf(s, r) || { n: 0 }).n) > 0);
     if (!list.includes(qin.stashr)) qin.stashr = list[0] || 'cash';
     const r = qin.stashr, inside = Object.keys(st).filter((k) => st[k] > 0);
     let b = `<div class="list"><div class="pad"><div class="bar thin"><i style="width:${Math.min(100, used / cap * 100)}%"></i></div>
       <span class="sub">${used.toFixed(2)} of ${cap} L. Safe from busts and raids; can't be sold or spent until you take it out (bills use the bank, then cash on hand).<br>100 g weed ≈ 2 L · 1,000 pills ≈ 0.5 L · $10k ≈ 0.55 L</span></div>`;
     b += inside.map((k) => item(`${nm(k)} <em>${amt(k, st[k])}</em>`, `${G.stashL(k, st[k]).toFixed(2)} L`, '')).join('');
-    if (list.length) b += `<div class="pad"><div class="qtyrow offer stashrow ${list.some((k) => k.includes('#')) ? 'kinds' : ''}"><select data-q="stashr">${list.map((k) => `<option value="${k}" ${k === r ? 'selected' : ''}>${nm(k)}</option>`).join('')}</select>${qtyRow('stashin', r === 'cash' ? 100 : 10, r === 'weed' ? 0.1 : 1, 1e7, r === 'weed' ? 0.1 : 1)}${btn('data-stashtake="1"', 'Take', !!st[r], 'ghost')}</div></div>`;
+    if (list.length) b += `<div class="pad"><div class="qtyrow offer stashrow ${list.some((k) => k.includes('#')) ? 'kinds' : ''}"><select data-q="stashr">${list.map((k) => `<option value="${k}" ${k === r ? 'selected' : ''}>${nm(k)}</option>`).join('')}</select>${qtyRow('stashin', r === 'cash' ? 100 : 10, fine(r) ? 0.1 : 1, 1e7, fine(r) ? 0.1 : 1)}${btn('data-stashtake="1"', 'Take', !!st[r], 'ghost')}</div></div>`;
     return fold('home:stash', 'Secret stash', b + '</div>', false, `<span>${used.toFixed(1)}/${cap} L${st.cash ? ' · ' + money(st.cash) : ''}</span>`);
   }
   // The flight bag as typed: { cash, r, n }, and what it risks.
@@ -714,9 +715,9 @@
       if (!can.includes(qin.bagr)) qin.bagr = can[0] || 'weed';
       if (qin.bagcash === undefined) qin.bagcash = ''; if (qin.bagn === undefined) qin.bagn = '';
       const nm = kindNm, B = bag();
-      let b = `<div class="list"><div class="pad"><span class="sub">Cash, product and supplies you don't pack stay here. Up to ${money(G.CARRY.safeCash)} cash is safe; more can get seized at the airport. You can pack up to ${G.CARRY.cap.weed} g of weed or ${G.CARRY.cap.unit} pills, but security may find it (a bust).</span>
+      let b = `<div class="list"><div class="pad"><span class="sub">Cash, product and supplies you don't pack stay here. Up to ${money(G.CARRY.safeCash)} cash is safe; more can get seized at the airport. You can pack up to ${G.CARRY.cap.weed} g of weed or ${G.CARRY.cap.unit} pills (${G.carryCap('xanax#pow')} g as powder), but security may find it (a bust).</span>
         <div class="qtyrow offer"><span class="dim">Cash</span><input class="qty" type="number" inputmode="decimal" min="0" step="100" value="${qin.bagcash}" placeholder="0" data-q="bagcash"></div>`;
-      if (can.length) b += `<div class="qtyrow offer"><select data-q="bagr">${can.map((k) => `<option value="${k}" ${k === qin.bagr ? 'selected' : ''}>${nm(k)} (${G.amount(k, G.lotOf(s, k).n)})</option>`).join('')}</select><input class="qty" type="number" inputmode="decimal" min="0" step="${qin.bagr === 'weed' ? 0.1 : 1}" value="${qin.bagn}" placeholder="0" data-q="bagn"></div>`;
+      if (can.length) b += `<div class="qtyrow offer"><select data-q="bagr">${can.map((k) => `<option value="${k}" ${k === qin.bagr ? 'selected' : ''}>${nm(k)} (${G.isPow(k) ? G.grams(G.lotOf(s, k).n) : G.amount(k, G.lotOf(s, k).n)})</option>`).join('')}</select><input class="qty" type="number" inputmode="decimal" min="0" step="${qin.bagr === 'weed' || G.isPow(qin.bagr) ? 0.1 : 1}" value="${qin.bagn}" placeholder="0" data-q="bagn"></div>`;
       b += `<span class="sub" id="bagrisk">${bagRisk()}</span></div></div>`;
       const far = G.allPlaces(s).filter((P) => (P.city || 'columbus') !== s.cityId);
       h += label('Flights', `<span>to your places</span>`) + '<div class="list">' + far.map((P) => { const tw = G.travelBlock(s, P.placeId, bag()), fare = G.ticket(s.cityId, P.city);
@@ -1065,6 +1066,11 @@
     h += '</div>';
     const stock = h;
     h = fold('stock:drugs', 'Drugs', stock, true, '<span>clients only ask for what you\'re selling</span>');
+    // Powder: yours like any product, but it has to be pressed before anyone buys it
+    const pw = G.PRESS.drugs.filter((r) => G.powG(s, r) > 0);
+    if (pw.length) h += fold('stock:pow', 'Powder', '<div class="list">' + pw.map((r) => { const P = s.pow[r], n = G.pillsIn({ parts: { [r]: G.powG(s, r) } });
+      return item(`${art('pow:' + r)}${powName(r)} <em>${G.grams(G.powG(s, r))}</em>`, `${Math.round(P.purity * 100)}% strength · ${s.tools.testkit || s.tools.analyzer ? G.riskWord(P.taint || 0) : 'untested'} · makes ${cnt(n, G.PLUG[r].unit)}`,
+        s.tools.press ? btn('data-goto="grow:press"', 'Press', true, 'ghost sm') : btn('data-goto="maps:med"', 'Get a press', true, 'ghost sm')); }).join('') + '</div>', true, "<span>can't be sold until it's pressed</span>");
     let sd = '<div class="list">';
     for (const r in G.SEEDS) {
       const S = G.SEEDS[r];
@@ -1259,8 +1265,6 @@
         <div class="btns">${btn('data-labgo="1"', why || 'Start batch', !why)}</div></div>`;
       h += fold('lab:new', 'New batch', f, true, `<span>${nm(r)} · ${batchWord(xp)}</span>`);
     }
-    const pw = Object.keys(G.LAB.drugs).filter((d) => G.powN(s, d) > 0);
-    if (pw.length) h += fold('lab:pow', 'Powder', '<div class="list">' + pw.map((d) => item(`${art('pow:' + d)}${nm(d)} powder <em>${G.grams(G.powG(s, d))}</em>`, `${s.tools.analyzer ? `${Math.round(s.pow[d].purity * 100)}% pure${s.pow[d].taint ? ' · <span class="warnt">toxic</span>' : ''}` : 'untested'}`, btn('data-goto="grow:press"', 'Press', true, 'ghost sm'))).join('') + '</div>', true, `<span>${pw.map((d) => nm(d)).join(', ')}</span>`);
     const sup = LAB_SUP.filter((k) => s.ing[k] > 0 || G.INGREDIENTS[k].lab === 'shop' || G.chemHas(s, k));
     h += fold('lab:sup', 'Supplies', '<div class="list">' + sup.map((k) => { const I = G.INGREDIENTS[k]; return item(`${art(k)}${I.name} <em>${s.ing[k] || 0}</em>`, `${plural(I.unit)} · ${I.lab === 'chem' ? `controlled, for ${nm(I.for)}` : 'lab supply store'}`, I.lab === 'chem' ? (s.chem ? btn('data-goto="msgs:@chem"', 'Text', true, 'ghost sm') : '') : btn('data-goto="maps:lab"', 'Store', true, 'ghost sm')); }).join('')
       + (s.chem ? '' : item('Precursors', `Controlled: only from a chem contact, who reaches out once you have lab space and REP ${G.CHEM.rep}.`, '', 'locked')) + '</div>', false, `<span>${cnt(sup.filter((k) => s.ing[k] > 0).length, 'kind')} on hand</span>`);

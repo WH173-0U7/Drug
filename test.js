@@ -1211,3 +1211,19 @@ console.log('ok flights');
     G.migrate(o); assert(o.v === G.VERSION && G.kinds(o, 'xanax')[0].key === 'r3' && G.kinds(o, 'adderall')[0].key === 'o'); const id = Object.keys(o.stash).find((x) => /^xanax#/.test(x)); assert(id && !o.stash.xanax && o.stash.adderall === 5 && G.stashTake(o, id, 5) && G.total(o, 'xanax') === 65 && G.kinds(o, 'xanax').length === 2); }
   console.log('ok kinds');
 }
+{ // powder is its own thing: counted in grams, can be hidden, packed or lost, never sold
+  const near = (a, b) => Math.abs(a - b) < 1e-6, mk = () => { const s = G.newState(); s.prod.xanax = 0; s.menu.xanax = true; s.tools.press = 1; s.stash = {}; G.addStock(s, 'xanax', 20, 1, 0, 0.85); s.pow = { xanax: { n: 100, purity: 0.8, taint: 0.01 } }; return s; };
+  { const s = mk(); assert(G.lotOf(s, 'xanax#pow').n === 50 && G.amount('xanax#pow', 12.5) === '12.5 g of Xanax powder' && !G.isPow('mdma#pow') && !G.isPow('xanax')); assert(G.total(s, 'xanax') === 20 && G.kinds(s, 'xanax').length === 1, 'not stock to sell');
+    const c = G.addClient(s, 'docks'); Object.assign(c, { item: 'xanax', items: ['xanax'], tier: 'user', qty: 4, want: 9 * G.HOUR, cop: false }); const k = s.clients.indexOf(c); assert(!G.pickKind(s, k, 'pow')); s.prod.xanax = 0; assert(G.deliverBlock(s, k) === 'Out of stock' && G.sellToClient(s, k) === 0 && G.powG(s, 'xanax') === 50); assert.strictEqual(G.crushBlock(s, 'xanax#pow', 5), 'Pick a drug'); }
+  // secret stash: by the gram, keeps its strength, same room as the pills it came from
+  { const s = mk(); assert(!G.stashPut(s, 'xanax#pow', 50.1) && G.stashPut(s, 'xanax#pow', 12.5)); assert(s.stash['xanax#pow'] === 12.5 && G.powG(s, 'xanax') === 37.5 && near(G.stashL('xanax#pow', 12.5), G.stashL('xanax', 25))); s.pow.xanax = { n: 25, purity: 0.4, taint: 0.03 };
+    assert(!G.stashTake(s, 'xanax#pow', 13) && G.stashTake(s, 'xanax#pow', 12.5)); assert(!('xanax#pow' in s.stash) && G.powG(s, 'xanax') === 25 && near(s.pow.xanax.purity, 0.6) && near(s.pow.xanax.taint, 0.02) && s.prod.xanax === 20, 'back in the jar, blended');
+    assert(G.stashPut(s, 'xanax#pow', 25) && G.powG(s, 'xanax') === 0 && G.lotOf(s, 'xanax#pow') === undefined && !G.stashPut(s, 'xanax#pow', 1)); G.baseRaid(s); assert(s.stash['xanax#pow'] === 25 && G.stashTake(s, 'xanax#pow', 25) && near(s.pow.xanax.purity, 0.6), 'a raid never finds it'); }
+  { const s = mk(); s.pow.xanax.n = 1e6; assert(G.stashPut(s, 'xanax#pow', G.stashRoom(s, 'xanax#pow')) && G.stashUsed(s) <= G.stashCap(s) + 1e-9 && !G.stashPut(s, 'xanax#pow', 1), 'only what fits'); }
+  // the flight bag, and what you left behind
+  { const s = mk(); s.bank = 1e4; s.others = [{ ...JSON.parse(JSON.stringify(G.packPlace(s))), placeId: 77, city: 'nyc', name: 'NYC' }]; assert.strictEqual(G.carryCap('xanax#pow'), 30); assert(/Too much/.test(G.travelBlock(s, 77, { r: 'xanax#pow', n: 31 }))); const R = Math.random; Math.random = () => 0.999; assert(G.travel(s, 77, { r: 'xanax#pow', n: 10.5 })); assert(/10\.5 g of Xanax powder/.test(s.log[0].msg)); while (s.task) G.tick(s, 60000); Math.random = R;
+    assert(s.cityId === 'nyc' && G.powG(s, 'xanax') === 10.5 && near(s.pow.xanax.purity, 0.8) && !(s.prod.xanax > 0)); assert(G.cityStock(s, 'columbus').goods.includes('39.5 g of Xanax powder')); }
+  // moving out brings it along
+  { const s = G.newState(); s.cash = 7000; s.listings = [{ type: 2, name: 'House · 1 Mill Ln', cost: 5000, price: 400000, rentMonth: 2000, pots: 10, crew: 2, expires: G.HOUR }]; G.moveTo(s, 0); const h = s.placeId; s.stash = { 'xanax#pow': 5 }; s.stashQ = { 'xanax#pow': { purity: 0.5, taint: 0, look: 0.85, brand: null } }; G.goPlace(s, 1); assert(G.moveOut(s, h) && G.powG(s, 'xanax') === 5 && near(s.pow.xanax.purity, 0.5) && !(s.prod.xanax > 0)); }
+  console.log('ok powder');
+}
