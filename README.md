@@ -250,8 +250,9 @@ Other code: `FILLERS`, `PRESS`, `pressPlan` (what the bowl would make), `sicknes
 | Velorin Base (`pbase`) | Plug, REP 62, max 30 g/order | $6 | same as real pills (110%) | better | none |
 | Sorvane, street name "sorv" (`booster`) | Plug, REP 57, max 4 g/order | $60 | 40 pills' worth | — | toxic |
 
-- **What comes out:** strength = active content per pill vs. a real pill; look = finish (filler share, stamp, color, evenness, plus a bonus for a convincing copy of the real pill: real imprint + right color and shape); risk per pill = toxicity + the strongest pills being over 130% strength, both worse the less even the bowl is. Pressed pills mix into that drug's stock (strength → purity, risk → taint, look → `s.look`), and plug deliveries mix back toward the real thing.
+- **What comes out:** strength = active content per pill vs. a real pill; look = finish (filler share, stamp, color, evenness, plus a bonus for a convincing copy of the real pill: real imprint + right color and shape); risk per pill = toxicity + the strongest pills being over 130% strength, both worse the less even the bowl is. Pressed pills are their own kind (below).
 - **Selling:** price × (0.4 + 0.6 × strength) × (1 + 0.25 × (look − 0.85)); REP from strength is capped at 100%. Each sale of risky stock can make the buyer sick: −3 REP, they text you about it and stay away much longer. 1 in 12 sicknesses is a death (the existing death rule: +35 heat, −25 REP, the client is gone).
+- **Kinds** (build 146, save v50, owner's request: pressed pills used to average into the plug's): originals (`o`), lab-made (`lab`), each recipe (`r3`), and unnamed batches by design and strength stay apart, each with its own count, strength, risk, look and design. One kind sits in the usual fields (`s.prod`, `purity`, `taint`, `look`, `brand`; `s.kind[r]` = which), the rest in `s.shelf[r]`; `withKind` runs a sale or price as if a kind were the only one, and `'xanax#r3'` names one kind in the press bench, secret stash and flight bag. Stash shows a Sell / Keep button per kind (`s.keep`). Clients get pressed first, then lab-made, then originals: the first kind that covers the order (`kindFor`), or the one you pick in their chat (`c.kind`, for that order; settled once someone is on the way). One order is never filled from two kinds. Powder still blends: it's one jar per drug.
 - **Recipes:** name a batch before pressing to save it (`rec.mix` = grams of each filler per 10 g of drug powder, + logo, color, shape). Each recipe has a Measure row: type the grams of drug powder and the whole mix is poured into an empty bowl. Pouring anything else in makes it a different batch. It tracks pills made, sold and sick reports; 50 sold with nobody sick = **Proven ✓**.
 
 ### Lab (Grow › Lab, build 112, save v42)
@@ -348,7 +349,7 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 - The game was renamed from "Back Room" to Burner in build 31. Internal ids keep the old name on purpose: the app id `com.backroom.game` and signing key (so the new APK installs over the old one) and the save key `backroom-save` (so saves carry over).
 
 ## Status / where we left off
-- Current build: **145** (see `NOTES` in `src/version.js` for per-build changes).
+- Current build: **146** (see `NOTES` in `src/version.js` for per-build changes).
 - Tests pass (`node test.js`). Every feature is checked in headless Chromium at Nothing Phone 2 size (412×915) with touch: every app, grow room, clients, the ☰ menu and the update flow, no console errors.
 - The owner has the APK installed. It loads the GitHub Pages site and updates itself (menu / auto-update), so the APK only needs reinstalling for `android/` changes.
 - Not yet played start to finish in real time: the real-clock timings (7-day grow, clients every few days, monthly bills) need real playtesting.

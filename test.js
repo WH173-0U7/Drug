@@ -803,7 +803,7 @@ console.log('ok flights');
   const rec = st.recipes[0]; assert.strictEqual(rec.mix.bulk, 10, 'recipe: 10 g of filler per 10 g of powder');
   G.cancelTask(st); near(G.bowlG(st.bowl), 20, 'back in the bowl'); near(G.pressPlan(st).strength, mixed.strength);
   assert(G.startPress(st, { n: 40 })); assert.strictEqual(st.bowl, null, 'bowl used up'); done(st);
-  assert(!st.task && st.prod.adderall === 80 && rec.batches === 1 && rec.pills === 40, 'pressed 40'); near(st.purity.adderall, (40 + 40 * mixed.strength) / 80, 'strength mixes into the stock');
+  assert(!st.task && G.total(st, 'adderall') === 80 && rec.batches === 1 && rec.pills === 40, 'pressed 40'); assert.deepStrictEqual(G.kinds(st, 'adderall').map((L) => [L.key, L.n]), [['r' + rec.id, 40], ['o', 40]], 'kept apart'); near(G.lotOf(st, 'adderall#r' + rec.id).purity, mixed.strength); near(G.lotOf(st, 'adderall').purity, 1, 'originals untouched');
   // a recipe measures out the same mix by weight
   assert(/Only/.test(G.measureBlock(st, rec, 25))); assert(G.measure(st, rec.id, 8)); near(st.bowl.parts.bulk, 8); near(st.bowl.parts.adderall, 8); assert.strictEqual(st.bowl.recipe, rec.id);
   assert.strictEqual(G.measureBlock(st, rec, 2), 'Bowl in use'); G.pour(st, 'binder', 1); assert.strictEqual(st.bowl.recipe, null, "changed it: not that recipe anymore");
@@ -880,7 +880,7 @@ console.log('ok flights');
   st.taint.adderall = 0; assert(G.crush(st, 'adderall', 10)); G.tick(st, st.task.remaining + 1000); assert(G.pour(st, 'adderall', 5) && G.pour(st, 'booster', 0.5));
   assert(G.startPress(st, { n: 11 }, '<b>Hot</b>')); G.tick(st, st.task.remaining + 1000);
   assert.strictEqual(st.recipes[0].name, 'bHot/b', 'no markup in names');
-  assert(st.brand.adderall && st.taint.adderall > 0);
+  assert(!st.brand.adderall && st.taint.adderall === 0, 'the originals stay clean'); st.prod.adderall = 0; G.tick(st, 1000); assert(st.prod.adderall === 11 && st.brand.adderall && st.taint.adderall > 0, 'originals gone: the pressed ones are next');
   st.prod.adderall = 0; G.tick(st, 1000); assert(!st.brand.adderall && st.taint.adderall === 0, 'sold out: design and risk forgotten');
   // cancel gives back pills with the risk they had
   G.addStock(st, 'adderall', 20, 1, 0.1, 0.5); const t0 = st.taint.adderall;
@@ -1181,4 +1181,33 @@ console.log('ok flights');
   { const o = JSON.parse(JSON.stringify(realStart())); o.v = 48; delete o.phone; delete o.left; delete o.deposit; delete o.ing.baggie; delete o.prices.baggie; delete o.pay.restock; o.others = [{ ...JSON.parse(JSON.stringify(G.packPlace(o))), placeId: 2 }]; delete o.others[0].left; delete o.others[0].deposit; o.cities = { nyc: G.newState() }; delete o.cities.nyc.ing.baggie;
     G.migrate(o); assert(o.v === G.VERSION && o.ing.baggie === 100 && o.cities.nyc.ing.baggie === 100 && o.phone.due > 0 && o.others[0].deposit === 0 && o.others[0].left && o.pay.restock === 'hand' && o.prices.baggie === 0.1); G.tick(o, 40 * D); }
   console.log('ok running costs');
+}
+{ // kinds: pressed pills, lab-made and originals stay apart; you choose what clients get
+  const near = (a, b) => Math.abs(a - b) < 1e-6, B1 = { stamp: 'star', color: 'blue', shape: 'oval', recipe: null }, B2 = { ...B1, color: 'pink' };
+  const mk = () => { const s = G.newState(); s.prod.xanax = 0; s.menu.xanax = true; G.addStock(s, 'xanax', 100, 1, 0, 0.85); G.addStock(s, 'xanax', 40, 0.5, 0.01, 0.6, 'r3', { ...B1, recipe: 3 }); G.addStock(s, 'xanax', 30, 0.7, 0, 0.8, 'lab'); s.recipes = [{ id: 3, name: 'Blues', r: 'xanax', mix: {}, sold: 0, sick: 0 }]; return s; };
+  const cl = (s, qty) => { const c = G.addClient(s, 'docks'); Object.assign(c, { item: 'xanax', items: ['xanax'], tier: 'user', qty, want: 9 * G.HOUR, cop: false }); return c; }, keys = (s) => G.kinds(s, 'xanax').map((L) => `${L.key}:${L.n}`).join(' ');
+  { const s = mk(); assert.strictEqual(keys(s), 'r3:40 lab:30 o:100'); assert(G.total(s, 'xanax') === 170 && s.prod.xanax === 100 && s.purity.xanax === 1 && s.taint.xanax === 0);
+    assert.deepStrictEqual(G.kinds(s, 'xanax').map((L) => G.kindName(s, L)), ['Blues', 'Lab-made', 'Original']);
+    G.addStock(s, 'xanax', 40, 1, 0.03, 0.6, 'r3'); const L = G.lotOf(s, 'xanax#r3'); assert(L.n === 80 && near(L.purity, 0.75) && near(L.taint, 0.02) && L.brand.recipe === 3, 'the same kind evens out'); G.addStock(s, 'xanax', 5, 1, 0, 0.85); assert(s.prod.xanax === 105);
+    G.addStock(s, 'xanax', 1, 0.5, 0, 0.5, G.brandKey(B1, 0.5), B1); G.addStock(s, 'xanax', 1, 0.9, 0, 0.5, G.brandKey(B1, 0.9), B1); G.addStock(s, 'xanax', 1, 0.5, 0, 0.5, G.brandKey(B2, 0.5), B2); assert.strictEqual(G.kinds(s, 'xanax').length, 6, 'another strength or design is another kind'); }
+  // which kind a client gets: pressed first, the first that covers the order, never what you keep, unless you pick it
+  { const s = mk(), c = cl(s, 4), k = s.clients.indexOf(c), key = () => (G.kindFor(s, c) || {}).key; assert.strictEqual(key(), 'r3'); c.qty = 50; assert.strictEqual(key(), 'o', 'enough for the order'); c.qty = 500; assert.strictEqual(key(), 'o', 'else the most there is'); c.qty = 4;
+    G.setKeep(s, 'xanax', 'r3', true); assert.strictEqual(key(), 'lab'); G.setKeep(s, 'xanax', 'lab', true); assert.strictEqual(key(), 'o'); G.setKeep(s, 'xanax', 'o', true); assert(key() === undefined && G.deliverBlock(s, k) === 'Kept back' && G.sellToClient(s, k) === 0 && G.total(s, 'xanax') === 170);
+    assert(!G.pickKind(s, k, 'nope') && G.pickKind(s, k, 'r3')); assert(key() === 'r3' && G.deliverBlock(s, k) === ''); G.setKeep(s, 'xanax', 'r3', false); G.setKeep(s, 'xanax', 'o', false);
+    // the price, the pills and the risk are that kind's
+    const cheap = G.clientPrice(s, c, 4); G.pickKind(s, k, 'o'); assert(G.clientPrice(s, c, 4) > cheap && keys(s) === 'r3:40 lab:30 o:100' && s.purity.xanax === 1, 'looking at a price changes nothing'); G.pickKind(s, k, 'r3');
+    assert(G.sellToClient(s, k) > 0); assert(G.lotOf(s, 'xanax#r3').n === 36 && s.prod.xanax === 100 && s.recipes[0].sold === 4, 'sold from the pressed ones'); assert(!c.kind, 'the pick was for that order'); }
+  // on the way: what they get is settled, and a run only counts each kind once
+  { const s = mk(); s.tools.scale = 1; s.clients = []; const a = cl(s, 30), b = cl(s, 30); s.clients = [a, b]; assert.strictEqual(G.runStops(s, 'docks').length, 2); assert(G.deliver(s, 0)); G.setKeep(s, 'xanax', 'r3', true); assert(G.kindFor(s, a).key === 'r3' && !G.pickKind(s, 0, 'o')); while (s.task) G.tick(s, G.MIN || 60000); assert.strictEqual(G.lotOf(s, 'xanax#r3').n, 10); }
+  // sold out: the next kind takes its place
+  { const s = mk(); s.prod.xanax = 0; G.tick(s, 1000); assert(keys(s) === 'r3:40 lab:30' && s.prod.xanax === 40 && near(s.purity.xanax, 0.5) && s.brand.xanax.recipe === 3); G.addStock(s, 'xanax', 10, 1, 0, 0.85); assert.strictEqual(keys(s), 'r3:40 lab:30 o:10', 'a delivery stays apart'); }
+  // crush, secret stash, flight bag and raids work by kind
+  { const s = mk(); s.tools.press = 1; assert(/Only 40/.test(G.crushBlock(s, 'xanax#r3', 41)) && G.crush(s, 'xanax#r3', 40)); assert.strictEqual(keys(s), 'lab:30 o:100'); G.cancelTask(s); assert.strictEqual(keys(s), 'r3:40 lab:30 o:100'); assert(G.crush(s, 'xanax#r3', 40)); while (s.task) G.tick(s, 1000); assert(near(s.pow.xanax.purity, 0.5) && near(s.pow.xanax.taint, 0.01)); }
+  { const s = mk(); s.stash = {}; assert(G.stashPut(s, 'xanax#r3', 15) && G.stashPut(s, 'xanax', 10)); assert.strictEqual(keys(s), 'r3:25 lab:30 o:90'); assert(!G.stashPut(s, 'xanax#r3', 26)); G.crush; s.shelf.xanax = s.shelf.xanax.filter((L) => L.key !== 'r3'); assert(G.stashTake(s, 'xanax#r3', 15) && G.stashTake(s, 'xanax', 10)); assert.strictEqual(keys(s), 'r3:15 lab:30 o:100'); assert(G.lotOf(s, 'xanax#r3').brand.recipe === 3 && near(G.lotOf(s, 'xanax#r3').purity, 0.5)); }
+  { const s = mk(); s.bank = 1e4; const o = JSON.parse(JSON.stringify(G.packPlace(s))); s.others = [{ ...o, placeId: 77, city: 'nyc', name: 'NYC' }]; assert(/Not that much/.test(G.travelBlock(s, 77, { r: 'xanax#r3', n: 41 }))); const R = Math.random; Math.random = () => 0.999; assert(G.travel(s, 77, { r: 'xanax#r3', n: 20 })); while (s.task) G.tick(s, 60000); Math.random = R; assert(s.cityId === 'nyc' && keys(s) === 'r3:20', keys(s)); assert(s.brand.xanax.recipe === 3 && G.cityStock(s, 'columbus').units >= 150, 'the rest stayed'); }
+  { const s = mk(); G.baseRaid(s); assert(G.kinds(s, 'xanax').every((L) => Number.isInteger(L.n)) && G.total(s, 'xanax') < 170); }
+  // an old save: what was mixed stays, as the pressed kind; plain stock is original
+  { const o = JSON.parse(JSON.stringify(G.newState())); o.v = 49; delete o.kind; delete o.shelf; delete o.keep; o.prod.xanax = 60; o.purity.xanax = 0.8; o.brand = { xanax: { ...B1, recipe: 3 } }; o.prod.adderall = 20; o.stash = { xanax: 5, adderall: 5 }; o.stashQ = { xanax: { purity: 0.6, taint: 0, look: 0.7, brand: B1 }, adderall: { purity: 1, taint: 0, look: 0.85, brand: null } };
+    G.migrate(o); assert(o.v === G.VERSION && G.kinds(o, 'xanax')[0].key === 'r3' && G.kinds(o, 'adderall')[0].key === 'o'); const id = Object.keys(o.stash).find((x) => /^xanax#/.test(x)); assert(id && !o.stash.xanax && o.stash.adderall === 5 && G.stashTake(o, id, 5) && G.total(o, 'xanax') === 65 && G.kinds(o, 'xanax').length === 2); }
+  console.log('ok kinds');
 }

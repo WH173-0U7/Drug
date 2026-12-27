@@ -500,7 +500,7 @@
     // Pinned card: who they are, how tight you are, and today's menu. Tap an item to put it in the order box.
     const goodsList = [...Object.keys(G.PLUG), ...Object.keys(G.SEEDS)].filter((r) => G.plugHas(s, r));
     if (!goodsList.includes(qin.plugr)) qin.plugr = goodsList[0];
-    const have = (r) => (G.FILLERS[r] ? G.grams(s.ing[r] || 0) : (G.SEEDS[r] ? s.ing[r] : s.prod[r]) || 0), nm = (r) => (G.PLUG[r] || G.SEEDS[r]).name, tr = Math.round(G.plugTrust(s));
+    const have = (r) => (G.FILLERS[r] ? G.grams(s.ing[r] || 0) : (G.SEEDS[r] ? s.ing[r] : G.total(s, r)) || 0), nm = (r) => (G.PLUG[r] || G.SEEDS[r]).name, tr = Math.round(G.plugTrust(s));
     const unitOf = (r) => (G.PLUG[r] ? G.PLUG[r].unit : G.SEEDS[r] && G.SEEDS[r].filler ? 'g' : 'seed');
     const menu = goodsList.map((r) => { const m = (s.market || {})[r]; return `<button class="pm ${qin.plugr === r ? 'on' : ''}" data-plugpick="${r}"><b>${art(r)}${nm(r)}</b><span>${money(G.plugCost(s, r, 1))}<small>/${unitOf(r)}</small>${m ? ` <em class="mk ${m.kind}">${m.kind === 'drought' ? '↑' : '↓'}</em>` : ''}</span><small>${G.STOCK[r] ? (G.stockLeft(s, r) > 0 ? `${G.stockLeft(s, r)} left this month` : '<b class="out">out till refill</b>') : `you have ${have(r)}`}</small></button>`; }).join('');
     const locked = Object.keys(G.PLUG).filter((r) => !G.plugHas(s, r)).map((r) => `${G.PLUG[r].name} at REP ${G.PLUG[r].rep}`);
@@ -520,7 +520,7 @@
   }
   function chatView(c, k) {
     if (G.unread(c)) c.readAt = s.now; // opening it reads it
-    const r = G.itemOf(c), have = s.prod[r] || 0, q = r === 'weed' ? Math.round(Math.min(c.qty, have) * 10) / 10 : Math.min(c.qty, Math.floor(have));
+    const r = G.itemOf(c), have = G.haveFor(s, c), q = r === 'weed' ? Math.round(Math.min(c.qty, have) * 10) / 10 : Math.min(c.qty, Math.floor(have));
     const rk = s.workers.findIndex((w) => w.task && w.task.kind === 'deliver' && G.stopsOf(w.task).includes(c.name));
     const trusted = (c.bought || 0) >= G.CREW.trustBuys, amt = (n) => (r === 'weed' ? G.grams(n) : n);
     let h = `<div class="chathead"><button class="back" data-chat="">‹</button>${avatar(c)}<div class="main"><b>${title(c)}</b><span class="sub">${c.saved ? c.phone + ' · ' : ''}<span class="tier t-${c.tier || 'user'}">${G.CLIENTS.tiers[c.tier || 'user'].name}</span> · ${G.districtName(s, c.d)}</span></div><button class="info ${infoOpen ? 'on' : ''}" data-info="1">i</button></div>`;
@@ -538,6 +538,11 @@
     h += threadHtml(c.msgs, c.name);
     // What you can do.
     const full = G.fullOnly(c), short = q < c.qty, acts = [];
+    // More than one kind of what they want (or it's all kept back)? Pick what they get.
+    if (c.want > 0 && r !== 'weed' && !carrier(c)) {
+      const ks = G.kinds(s, r).filter((L) => L.n >= 1), cur = G.kindFor(s, c);
+      if (ks.length > 1 || (ks.length && !cur)) acts.push(`<div class="kindpick"><span class="sub">${cur ? 'They get' : "You're keeping these back. Give one anyway?"}</span><span class="chips">${ks.map((L) => `<button class="chip ${cur && cur.key === L.key ? 'on' : ''}" data-pickkind="${k}:${L.key}">${pillChip(L.brand || G.PRESS.real[r])}${G.kindName(s, L)} ${Math.round(L.purity * 100)}% <em>${Math.floor(L.n)}</em></button>`).join('')}</span></div>`);
+    }
     const mine = s.task && s.task.kind === 'deliver' && G.stopsOf(s.task).includes(c.name), trip = G.tripMs(c, s), rideIcon = emo(G.ride(s).icon);
     if (rk >= 0) acts.push(`<span class="crew">${emo(G.ride(s, s.workers[rk].name).icon)} ${s.workers[rk].name} is on the way · <span data-live="wtask:${rk}"></span></span>`);
     else if (mine) acts.push(`<span class="crew">${rideIcon} You're on the way · <span data-live="tasktime"></span></span>`);
@@ -545,7 +550,7 @@
     else if (c.want > 0 && q > 0) {
       const why = G.deliverBlock(s, k), how = trip ? `${rideIcon} ${Math.round(trip / 60000)} min` : ico.box + ' ship';
       acts.push(full && short ? btn(`data-client="${k}"`, `Need ${amt(c.qty)} (have ${amt(q)})`, false)
-        : why === 'Need baggies' ? btn('data-goto="maps:corner"', 'Need baggies<small>get some at Corner Mart</small>', true, 'big') : btn(`data-client="${k}"`, why === 'Busy' ? `Busy · finish what you're doing` : `${trip ? 'Deliver' : 'Send'} ${short ? amt(q) : G.amount(r, c.qty)}<small>${money(G.orderPrice(s, c.d, q, r))} · ${how}</small>`, !why, 'big'));
+        : why === 'Need baggies' ? btn('data-goto="maps:corner"', 'Need baggies<small>get some at Corner Mart</small>', true, 'big') : btn(`data-client="${k}"`, why === 'Busy' ? `Busy · finish what you're doing` : `${trip ? 'Deliver' : 'Send'} ${short ? amt(q) : G.amount(r, c.qty)}<small>${money(G.clientPrice(s, c, q))} · ${how}</small>`, !why, 'big'));
       const run = trip && !why ? G.runStops(s, c.d, k) : [];
       if (run.length > 1) acts.push(btn(`data-run="${c.d}:${k}"`, `Run: ${run.length} stops<small>+${run.length - 1} waiting nearby · ${rideIcon} ${Math.round(G.runMs(s, c.d, run.length) / 60000)} min</small>`, true));
       const free = trip && !(full && short) && why !== 'Need baggies' ? G.freeRunners(s) : [];
@@ -553,7 +558,7 @@
       else if (free.length > 1) acts.push(btn(`data-run="${c.d}:${k}:${free[0].name}"`, `Send a runner<small>${free.length} free · pick who and where</small>`, true));
     }
     if (c.want > 0 && rk < 0 && !mine) {
-      if (flags.length && trip && !s.low && G.freeRunners(s).length && !(full && short) && q > 0) acts.push(`<span class="due fall">Worried it's a cop? Send a runner: they'd go to jail instead of you (bail ${money(G.bailFor(G.orderPrice(s, c.d, q, r), G.freeRunners(s)[0].arrests || 0))}).</span>`);
+      if (flags.length && trip && !s.low && G.freeRunners(s).length && !(full && short) && q > 0) acts.push(`<span class="due fall">Worried it's a cop? Send a runner: they'd go to jail instead of you (bail ${money(G.bailFor(G.clientPrice(s, c, q), G.freeRunners(s)[0].arrests || 0))}).</span>`);
       // Don't have it? Say so, or offer something else you've got (once per request).
       acts.push(btn(`data-decline="${k}"`, "I'm out", true, 'ghost'));
       const alt = ['weed', ...Object.keys(G.PLUG)].filter((x) => G.canOffer(s, k, x));
@@ -568,7 +573,14 @@
     acts.push(btn(`data-cutoff="${k}"`, cutSel === c.name ? 'Sure? Block' : 'Block', true, cutSel === c.name ? 'danger' : 'ghost'));
     return h + `<div class="actions">${acts.join('')}</div>`;
   }
-  const plugStock = () => Object.keys(G.PLUG).reduce((a, r) => a + (s.prod[r] || 0), 0);
+  const plugStock = () => Object.keys(G.PLUG).reduce((a, r) => a + G.total(s, r), 0);
+  // Every kind of every drug you have as pick-list ids ('xanax', 'xanax#r3'), and their names. extra = ids from the secret stash.
+  const kindIds = (extra = []) => ['weed', ...Object.keys(G.PLUG).flatMap((r) => { const own = G.kinds(s, r).map((L) => G.rkOf(r, L.key)); return [...own, ...extra.filter((x) => G.baseOf(x) === r && !own.includes(x))]; })];
+  function kindNm(rk) {
+    if (rk === 'weed') return 'Weed';
+    const r = G.baseOf(rk), key = G.kindKey(rk), q = (s.stashQ || {})[rk], L = G.lotOf(s, rk) || { key, brand: q && q.brand }, solo = key === 'o' && G.kinds(s, r).every((x) => x.key === 'o') && !Object.keys(s.stash || {}).some((x) => x !== r && G.baseOf(x) === r);
+    return G.PLUG[r].name + (solo ? '' : ` · ${G.kindName(s, L)}`);
+  }
   function baseHtml() {
     const B = G.base(s), next = G.BASES[(s.base || 0) + 1];
     let h = fold('home:base', 'Your base', `<div class="list"><div class="pad"><b>${ico.house} ${B.name}</b><span class="sub">${B.desc}</span>
@@ -652,14 +664,14 @@
   // Stash › Secret stash: a hiding spot measured in liters.
   function stashHtml() {
     const cap = G.stashCap(s), used = G.stashUsed(s), st = s.stash || {};
-    const nm = (r) => (r === 'cash' ? 'Cash' : r === 'weed' ? 'Weed' : G.PLUG[r].name), amt = (r, n) => (r === 'cash' ? money(n) : G.amount(r, n));
-    const list = ['cash', 'weed', ...Object.keys(G.PLUG)].filter((r) => st[r] > 0 || (r === 'cash' ? s.cash : s.prod[r]) > 0);
+    const nm = (r) => (r === 'cash' ? 'Cash' : kindNm(r)), amt = (r, n) => (r === 'cash' ? money(n) : G.amount(r, n));
+    const list = ['cash', ...kindIds(Object.keys(st))].filter((r) => st[r] > 0 || (r === 'cash' ? s.cash : (G.lotOf(s, r) || { n: 0 }).n) > 0);
     if (!list.includes(qin.stashr)) qin.stashr = list[0] || 'cash';
     const r = qin.stashr, inside = Object.keys(st).filter((k) => st[k] > 0);
     let b = `<div class="list"><div class="pad"><div class="bar thin"><i style="width:${Math.min(100, used / cap * 100)}%"></i></div>
       <span class="sub">${used.toFixed(2)} of ${cap} L. Safe from busts and raids; can't be sold or spent until you take it out (bills use the bank, then cash on hand).<br>100 g weed ≈ 2 L · 1,000 pills ≈ 0.5 L · $10k ≈ 0.55 L</span></div>`;
     b += inside.map((k) => item(`${nm(k)} <em>${amt(k, st[k])}</em>`, `${G.stashL(k, st[k]).toFixed(2)} L`, '')).join('');
-    if (list.length) b += `<div class="pad"><div class="qtyrow offer stashrow"><select data-q="stashr">${list.map((k) => `<option value="${k}" ${k === r ? 'selected' : ''}>${nm(k)}</option>`).join('')}</select>${qtyRow('stashin', r === 'cash' ? 100 : 10, r === 'weed' ? 0.1 : 1, 1e7, r === 'weed' ? 0.1 : 1)}${btn('data-stashtake="1"', 'Take', !!st[r], 'ghost')}</div></div>`;
+    if (list.length) b += `<div class="pad"><div class="qtyrow offer stashrow ${list.some((k) => k.includes('#')) ? 'kinds' : ''}"><select data-q="stashr">${list.map((k) => `<option value="${k}" ${k === r ? 'selected' : ''}>${nm(k)}</option>`).join('')}</select>${qtyRow('stashin', r === 'cash' ? 100 : 10, r === 'weed' ? 0.1 : 1, 1e7, r === 'weed' ? 0.1 : 1)}${btn('data-stashtake="1"', 'Take', !!st[r], 'ghost')}</div></div>`;
     return fold('home:stash', 'Secret stash', b + '</div>', false, `<span>${used.toFixed(1)}/${cap} L${st.cash ? ' · ' + money(st.cash) : ''}</span>`);
   }
   // The flight bag as typed: { cash, r, n }, and what it risks.
@@ -698,13 +710,13 @@
   function airportView() {
     let h = '';
     if (G.allPlaces(s).some((P) => (P.city || 'columbus') !== s.cityId)) { // what you take on the plane (everything else stays here)
-      const can = ['weed', ...Object.keys(G.PLUG)].filter((r) => s.prod[r] > 0);
+      const can = kindIds().filter((r) => G.lotOf(s, r).n > 0);
       if (!can.includes(qin.bagr)) qin.bagr = can[0] || 'weed';
       if (qin.bagcash === undefined) qin.bagcash = ''; if (qin.bagn === undefined) qin.bagn = '';
-      const nm = (r) => (r === 'weed' ? 'Weed' : G.PLUG[r].name), B = bag();
+      const nm = kindNm, B = bag();
       let b = `<div class="list"><div class="pad"><span class="sub">Cash, product and supplies you don't pack stay here. Up to ${money(G.CARRY.safeCash)} cash is safe; more can get seized at the airport. You can pack up to ${G.CARRY.cap.weed} g of weed or ${G.CARRY.cap.unit} pills, but security may find it (a bust).</span>
         <div class="qtyrow offer"><span class="dim">Cash</span><input class="qty" type="number" inputmode="decimal" min="0" step="100" value="${qin.bagcash}" placeholder="0" data-q="bagcash"></div>`;
-      if (can.length) b += `<div class="qtyrow offer"><select data-q="bagr">${can.map((k) => `<option value="${k}" ${k === qin.bagr ? 'selected' : ''}>${nm(k)} (${G.amount(k, s.prod[k])})</option>`).join('')}</select><input class="qty" type="number" inputmode="decimal" min="0" step="${qin.bagr === 'weed' ? 0.1 : 1}" value="${qin.bagn}" placeholder="0" data-q="bagn"></div>`;
+      if (can.length) b += `<div class="qtyrow offer"><select data-q="bagr">${can.map((k) => `<option value="${k}" ${k === qin.bagr ? 'selected' : ''}>${nm(k)} (${G.amount(k, G.lotOf(s, k).n)})</option>`).join('')}</select><input class="qty" type="number" inputmode="decimal" min="0" step="${qin.bagr === 'weed' ? 0.1 : 1}" value="${qin.bagn}" placeholder="0" data-q="bagn"></div>`;
       b += `<span class="sub" id="bagrisk">${bagRisk()}</span></div></div>`;
       const far = G.allPlaces(s).filter((P) => (P.city || 'columbus') !== s.cityId);
       h += label('Flights', `<span>to your places</span>`) + '<div class="list">' + far.map((P) => { const tw = G.travelBlock(s, P.placeId, bag()), fare = G.ticket(s.cityId, P.city);
@@ -1029,20 +1041,26 @@
   const gearArt = (id) => { const k = 'g:' + id; if (!(k in ARTC)) ARTC[k] = GEAR[id] ? svg64(`<defs>${GDEFS(id)}</defs><ellipse cx="32" cy="59" rx="24" ry="2.6" fill="#000" opacity=".2"/>` + GEAR[id]().replace(/url\(#\$/g, `url(#gr_${id}_`)) : artSvg(id); return ARTC[k] ? `<span class="gth">${ARTC[k]}</span>` : ''; };
   const withGear = (id, html) => html.replace('<div class="main">', () => gearArt(id) + '<div class="main">');
   function stockView() {
-    const worth = (r) => (s.prod[r] || 0) * street(r);
-    const shown = ['weed', ...Object.keys(G.PLUG).filter((r) => G.plugHas(s, r) || s.prod[r] > 0)];
+    const each = (r, L) => G.withKind(s, r, L.key, () => street(r)), worth = (r) => (r === 'weed' ? (s.prod.weed || 0) * street(r) : G.kinds(s, r).reduce((a, L) => a + L.n * each(r, L), 0));
+    const shown = ['weed', ...Object.keys(G.PLUG).filter((r) => G.plugHas(s, r) || G.total(s, r) > 0)];
     const total = shown.reduce((a, r) => a + worth(r), 0);
     let h = `<div class="stashtotal"><span>Worth on the street</span><b>~${money(total)}</b></div><div class="tiles">`;
-    const tile = (r, name, qty, sub, extra = '') => `<div class="tile ${G.selling(s, r) ? 'on' : ''} ${(s.prod[r] || 0) > 0 ? '' : 'none'}">${art(r)}${mtag(r)}<div class="tn"><b>${name}</b><em>${qty}</em></div><div class="tv">~${money(worth(r))}</div><div class="ts">${sub}${extra}</div>${sellBtn(r)}</div>`;
+    const tile = (r, name, qty, sub, extra = '', wide = false) => `<div class="tile ${wide ? 'wide' : ''} ${G.selling(s, r) ? 'on' : ''} ${(r === 'weed' ? s.prod.weed : G.total(s, r)) > 0 ? '' : 'none'}">${art(r)}${mtag(r)}<div class="tn"><b>${name}</b><em>${qty}</em></div><div class="tv">~${money(worth(r))}</div><div class="ts">${sub}${wide ? '' : extra}</div>${wide ? extra : ''}${sellBtn(r)}</div>`;
     const q = s.purity.weed;
     h += tile('weed', 'Weed', G.grams(s.prod.weed), `~${money(street('weed'))}/g · <em class="gr g-${gradeKey(q)}">${G.grade(q)}</em> ${Math.round(q * 100)}%`);
     const locked = [];
     for (const r in G.PLUG) {
-      if (!G.plugHas(s, r) && !(s.prod[r] > 0)) { locked.push(r); continue; }
+      const ks = G.kinds(s, r), L = ks[0];
+      if (!G.plugHas(s, r) && !L) { locked.push(r); continue; }
       const P = G.PLUG[r];
-      const br = (s.brand || {})[r], lk = (s.look || {})[r];
-      const pressed = br && s.prod[r] > 0 ? `<br>${pillChip(br)} ${Math.round(s.purity[r] * 100)}% · look ${Math.round((lk == null ? G.PILL_LOOK : lk) * 100)}%${s.tools.testkit ? ` · ${G.riskWord(s.taint[r] || 0)}` : ''}` : '';
-      h += tile(r, P.name, `${Math.floor(s.prod[r] || 0)}`, `<span class="nw">~${money(street(r))} a ${P.unit}</span> · <span class="nw">plug ${money(G.plugUnit(s, r))}</span>`, pressed);
+      const q = (L) => `${Math.round(L.purity * 100)}%${G.PRESS.drugs.includes(r) ? ` · look ${Math.round(L.look * 100)}%` : ''}${L.key !== 'o' && s.tools.testkit ? ` · ${G.riskWord(L.taint || 0)}` : ''}`;
+      if (ks.length > 1 || (L && !L.on)) { // each kind on its own row: sell it or keep it back
+        const rows = ks.map((L) => `<div class="krow">${G.PRESS.drugs.includes(r) ? pillChip(L.brand || G.PRESS.real[r]) : ''}<span class="kn"><b>${G.kindName(s, L)}</b><span>${q(L)} · ~${money(each(r, L))}</span></span><em>${Math.floor(L.n)}</em><button class="chip ${L.on ? 'on' : ''}" data-keep="${r}:${L.key}">${L.on ? '✓ Sell' : 'Keep'}</button></div>`).join('');
+        h += tile(r, P.name, `${Math.floor(G.total(s, r))}`, `<span class="nw">plug ${money(G.plugUnit(s, r))}</span> · ${ks.some((L) => L.on) ? 'clients get the top one first' : '<span class="warnt">all kept back: clients get none</span>'}`, `<div class="krows">${rows}</div>`, true);
+        continue;
+      }
+      const pressed = L && L.key !== 'o' ? `<br>${L.brand ? pillChip(L.brand) + ' ' : ''}${G.kindName(s, L)} ${q(L)}` : '';
+      h += tile(r, P.name, `${Math.floor(G.total(s, r))}`, `<span class="nw">~${money(street(r))} a ${P.unit}</span> · <span class="nw">plug ${money(G.plugUnit(s, r))}</span>`, pressed);
     }
     h += '</div>';
     const stock = h;
@@ -1072,7 +1090,7 @@
   const prLook = () => ({ stamp: qin['pr:stamp'] || 'plain', color: qin['pr:color'] || 'white', shape: qin['pr:shape'] || 'round' });
   // Bench amounts: an empty box means "all of it" (for pouring drug powder: all that fits). Fillers need a weight.
   const busyWord = () => ({ crush: 'Crushing…', mix: 'Mixing…', press: 'Pressing…' }[s.task && s.task.kind] || 'Busy');
-  const benchDef = { crush: (r) => Math.min(500, Math.floor(s.prod[r] || 0)), pour: (k) => { if (!G.PRESS.drugs.includes(k)) return 0; const w = G.powG(s, k), room = Math.round((G.PRESS.bowl - G.bowlG(s.bowl)) * 100) / 100; return room > 0 ? Math.min(w, room) : w; }, pressn: () => Math.min(G.PRESS.max, G.pillsIn(s.bowl)), meas: (id) => { const rec = (s.recipes || []).find((x) => x.id === +id); return rec ? Math.min(100, Math.floor(G.powG(s, rec.r) * 10) / 10) : 0; } };
+  const benchDef = { crush: (r) => Math.min(500, Math.floor((G.lotOf(s, r) || { n: 0 }).n)), pour: (k) => { if (!G.PRESS.drugs.includes(k)) return 0; const w = G.powG(s, k), room = Math.round((G.PRESS.bowl - G.bowlG(s.bowl)) * 100) / 100; return room > 0 ? Math.min(w, room) : w; }, pressn: () => Math.min(G.PRESS.max, G.pillsIn(s.bowl)), meas: (id) => { const rec = (s.recipes || []).find((x) => x.id === +id); return rec ? Math.min(100, Math.floor(G.powG(s, rec.r) * 10) / 10) : 0; } };
   function benchN(key) { const [kind, a] = key.split(':'), v = qin[key]; return v === '' || v == null ? benchDef[kind](a) : +v; }
   function benchLabel(kind, a, n) {
     if (s.task) return [busyWord(), false];
@@ -1148,9 +1166,9 @@
     const row = (k, name, sub, q) => `<div class="prrow"><span>${art(k)}<i class="prn">${name}<small>${sub}</small></i></span>${q}</div>`;
     const step = (n, name, note) => `<div class="prstep"><i>${n}</i><b>${name}</b><small>${note}</small></div>`;
     let f = `<div class="pad prform"><div class="benchrow">${benchSvg()}<div class="prstats">${g ? `<div class="prout"><b>${G.grams(g)}</b> in the bowl</div>${prBar('Mixed', B.even, 'st', EVEN_WORD(B.even))}<div class="parts">${Object.keys(B.parts).map((k) => `<span><i style="background:${BENCH_COL[k]}"></i>${powName(k)} <b>${G.grams(B.parts[k])}</b></span>`).join('')}</div>` : '<div class="prout"><b>Empty bowl</b></div><span class="dim">Crush pills into powder, then pour it in with your fillers.</span>'}</div></div>`;
-    const cr = drugs.filter((r) => s.prod[r] >= 1);
+    const cr = drugs.flatMap((r) => G.kinds(s, r).filter((L) => L.n >= 1).map((L) => G.rkOf(r, L.key)));
     f += step(1, 'Crush', 'pills become loose powder');
-    for (const r of cr) f += row(r, `${G.PLUG[r].name}`, cnt(Math.floor(s.prod[r]), G.PLUG[r].unit), qtyRow(`crush:${r}`, benchDef.crush(r), 1, 500, 1));
+    for (const r of cr) f += row(G.baseOf(r), (G.lotOf(s, r).brand ? pillChip(G.lotOf(s, r).brand) : '') + kindNm(r), `${cnt(Math.floor(G.lotOf(s, r).n), G.PLUG[G.baseOf(r)].unit)} · ${Math.round(G.lotOf(s, r).purity * 100)}%`, qtyRow(`crush:${r}`, benchDef.crush(r), 1, 500, 1));
     if (!cr.length) f += '<div class="sub">No pills to crush. Order Xanax or Adderall from your plug.</div>';
     const pw = [...drugs.filter((r) => G.powG(s, r) > 0), ...Object.keys(G.FILLERS).filter((k) => s.ing[k] > 0)];
     f += step(2, 'Pour', "by weight; it can't come back out");
@@ -1498,7 +1516,7 @@
     const ks = G.runCands(s, plan.d), firstK = s.clients.findIndex((c) => c.name === plan.first);
     plan.sel = plan.sel.filter((n) => ks.some((k) => s.clients[k].name === n)); // gone or taken by a runner: drop it
     const go = G.runStops(s, plan.d, firstK >= 0 && plan.sel.includes(plan.first) ? firstK : undefined, false, plan.sel), fits = new Set(go.map((k) => s.clients[k].name));
-    const total = go.reduce((a, k) => { const c = s.clients[k], r = G.itemOf(c); return a + G.orderPrice(s, c.d, Math.min(c.qty, s.prod[r] || 0), r); }, 0);
+    const total = go.reduce((a, k) => { const c = s.clients[k], r = G.itemOf(c); return a + G.clientPrice(s, c, Math.min(c.qty, G.haveFor(s, c))); }, 0);
     const runners = s.workers.filter((w) => w.role === 'runner');
     if (plan.who !== 'me' && !runners.some((w) => w.name === plan.who)) plan.who = 'me'; // let go or arrested
     const me = plan.who === 'me', rw = me ? null : runners.find((w) => w.name === plan.who);
@@ -1510,7 +1528,7 @@
       const c = s.clients[k], on = plan.sel.includes(c.name), r = G.itemOf(c), short = on && !fits.has(c.name);
       const flags = [...(c.flags || []).map((f) => `${ico.flag} ${f}`), c.rumor ? `${ico.flag} Street says ${G.pro(c).he} talks to cops` : ''].filter(Boolean);
       h += `<div class="item pick ${on ? 'on' : ''} ${flagged(c) ? 'risky' : ''}" data-rsel="${c.name}"><span class="tick">${on ? '✓' : ''}</span>${avatar(c)}<div class="main"><b>${title(c)} <i class="tt ${c.bought || c.met ? 't-' + (c.tier || 'user') : ''}">${c.bought || c.met ? G.CLIENTS.tiers[c.tier || 'user'].name : 'New'}</i></b>
-        <span class="sub">${G.amount(r, c.qty)} · ~${money(G.orderPrice(s, c.d, c.qty, r))} · <span data-live="client:${k}"></span> left${c.bought ? ` · ${c.bought} buy${c.bought === 1 ? '' : 's'}` : ''}</span>${flags.length ? `<span class="sub flagline">${flags.join(' · ')}</span>` : ''}${short ? '<span class="sub warn">Not enough stock or baggies (or over 5 stops): skipped</span>' : ''}</div></div>`;
+        <span class="sub">${G.amount(r, c.qty)}${r !== 'weed' && G.kinds(s, r).length > 1 && G.kindFor(s, c) ? ` (${G.kindName(s, G.kindFor(s, c))})` : ''} · ~${money(G.clientPrice(s, c, c.qty))} · <span data-live="client:${k}"></span> left${c.bought ? ` · ${c.bought} buy${c.bought === 1 ? '' : 's'}` : ''}</span>${flags.length ? `<span class="sub flagline">${flags.join(' · ')}</span>` : ''}${short ? '<span class="sub warn">Not enough stock or baggies (or over 5 stops): skipped</span>' : ''}</div></div>`;
     }
     h += '</div>';
     const why = me ? G.runBlock(s, plan.d) : G.sendBlock(s, plan.who, plan.d), whoK = me ? 'me' : plan.who;
@@ -2224,6 +2242,8 @@
     const sc = e.target.closest('[data-sellcar]'); if (sc) { const k = 'car' + sc.dataset.sellcar; if (sellSel === k) { G.sellCar(s, +sc.dataset.sellcar); sellSel = ''; } else sellSel = k; render(); save(); return; }
     const bp = e.target.closest('[data-buyplace],[data-buylist]');
     if (bp) { const pl = bp.dataset.buyplace; if (pl != null) G.buyPlace(s, +pl); else G.buyListing(s, +bp.dataset.buylist); render(); save(); return; }
+    const pk = e.target.closest('[data-pickkind]'); if (pk) { const [k, key] = pk.dataset.pickkind.split(':'); G.pickKind(s, +k, key); render(); save(); return; }
+    const kp = e.target.closest('[data-keep]'); if (kp) { const [r, key] = kp.dataset.keep.split(':'); G.setKeep(s, r, key, kp.classList.contains('on')); render(); save(); return; }
     const rf = e.target.closest('[data-refill]'); if (rf) { G.refill(s, rf.dataset.refill); render(); save(); return; }
     if (e.target.closest('[data-newnum]')) { G.newNumber(s); render(); save(); return; }
     const mo = e.target.closest('[data-moveout]'); if (mo) { const k = 'out' + mo.dataset.moveout; if (sellSel === k) { G.moveOut(s, +mo.dataset.moveout); sellSel = ''; } else sellSel = k; render(); save(); return; }

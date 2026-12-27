@@ -890,3 +890,10 @@ html.light body.onhome .app span,html.light body.onhome .lockclock b,html.light 
 .item.locked>.dim{max-width:92px;white-space:normal;text-align:right}
 /* Your places with three buttons (Go, Buy, Move out): they wrap instead of squeezing */
 .item:has([data-buyplace])>.btns.col{flex-wrap:wrap}.item:has([data-moveout])>.btns.col>*{flex:1 1 auto}
+
+/* Kinds of one drug: rows in its Stash tile, chips in a chat */
+.tiles{grid-auto-flow:dense}.tile.wide{grid-column:1/-1;display:grid;grid-template-columns:58px 1fr;column-gap:12px;align-items:center}.tile.wide>.art{grid-row:1/4}.tile.wide>.krows,.tile.wide>.chip{grid-column:1/-1}
+.stashrow.kinds{flex-wrap:wrap}.stashrow.kinds select{flex:1 1 100%}.prn .pill{margin-right:6px}
+.krows{display:grid;margin-top:8px}.krow{display:flex;align-items:center;gap:9px;padding:7px 0;border-top:1px solid var(--line)}
+.krow .kn{flex:1;min-width:0}.krow .kn b{font-size:13.5px;color:var(--txt);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.krow em{font-style:normal;font-weight:700;color:var(--txt);font-size:14px}.krow .chip{width:auto;margin:0;flex:none}
+.kindpick{flex:1 1 100%;display:grid;gap:6px}.kindpick .chips{display:flex;flex-wrap:wrap;gap:6px}.kindpick .chip{display:inline-flex;align-items:center;gap:6px;max-width:100%}.kindpick .chip em{font-style:normal;opacity:.7}

@@ -1,6 +1,6 @@
 // Game logic (no DOM here, so it can be tested in Node).
 (function (root) {
-  const VERSION = 49; // older saves are migrated, not wiped (see migrate)
+  const VERSION = 50; // older saves are migrated, not wiped (see migrate)
   // Everything runs on the real clock (no in-game days).
   const MIN = 60000, HOUR = 60 * MIN;
   const MARKET_MS = 10 * MIN;            // prices, demand and story events refresh this often
@@ -221,7 +221,7 @@
     nyc:      { name: 'New York, NY',    lat: 40.71, lon: -74.0,   rep: 75, rent: 2.4,  house: 3.5, weed: 1.2,  pills: 1.35, risk: 1.35, hoods: { docks: 'The Waterfront', downtown: 'Midtown', uptown: 'Lower East Side' } },
   };
   // Your cash on hand, product and supplies stay in the city where you left them (STOCK_KEYS); the bank is everywhere.
-  const STOCK_KEYS = ['cash', 'ing', 'prod', 'purity', 'taint', 'look', 'brand', 'pow', 'bowl', 'workers', 'jail']; // crew live in their city too
+  const STOCK_KEYS = ['cash', 'ing', 'prod', 'purity', 'taint', 'look', 'brand', 'pow', 'bowl', 'kind', 'shelf', 'keep', 'workers', 'jail']; // crew live in their city too
   const CITY_KEYS = ['clients', 'plug', 'heat', 'case', 'market', 'demand', 'walkIn', 'buzz', 'surge', 'low', 'rival', 'service', ...STOCK_KEYS];
   const city = (s) => CITIES[s.cityId || 'columbus'];
   const cityOpen = (s, id) => s.rep >= CITIES[id].rep || id === (s.cityId || 'columbus') || allPlaces(s).some((P) => (P.city || 'columbus') === id);
@@ -244,7 +244,7 @@
   }
   function emptyStock(C) { // nothing of yours there yet
     const n = newState();
-    C.cash = 0; C.look = {}; C.brand = {}; C.pow = {}; C.bowl = null; C.purity = n.purity; C.taint = n.taint;
+    C.cash = 0; C.look = {}; C.brand = {}; C.pow = {}; C.bowl = null; C.kind = {}; C.shelf = {}; C.keep = {}; C.purity = n.purity; C.taint = n.taint;
     C.ing = Object.fromEntries(Object.keys(n.ing).map((k) => [k, 0])); C.prod = Object.fromEntries(Object.keys(n.prod).map((k) => [k, 0]));
     return C;
   }
@@ -277,7 +277,7 @@
     }
   }
   // What's in another city: { cash, weed, units } (for the Cities list).
-  function cityStock(s, cid) { return withStock(s, cid, () => ({ cash: s.cash, weed: s.prod.weed || 0, units: Object.keys(PLUG).reduce((a, r) => a + (s.prod[r] || 0), 0), goods: Object.keys(PLUG).filter((r) => s.prod[r] >= 1).map((r) => amount(r, Math.floor(s.prod[r]))) })); }
+  function cityStock(s, cid) { return withStock(s, cid, () => ({ cash: s.cash, weed: s.prod.weed || 0, units: Object.keys(PLUG).reduce((a, r) => a + total(s, r), 0), goods: Object.keys(PLUG).filter((r) => total(s, r) >= 1).map((r) => amount(r, Math.floor(total(s, r)))) })); }
 
   // ---- Bank ----
   // One account you can reach from any city: deposit or withdraw cash where you are. Bills, the lawyer,
@@ -331,14 +331,14 @@
   // spot (civil forfeiture): up to $10k is safe, past that the risk climbs. You can also pack a little
   // product (an ounce of weed or 60 pills at most); if security finds it you're arrested at the airport.
   const CARRY = { safeCash: 10000, seizePer: 100000, seizeMax: 0.6, cap: { weed: 28, unit: 60 }, findBase: 0.03, findMax: 0.2 };
-  const carryCap = (r) => (r === 'weed' ? CARRY.cap.weed : PLUG[r] ? CARRY.cap.unit : 0);
+  const carryCap = (r) => (r === 'weed' ? CARRY.cap.weed : PLUG[baseOf(r)] ? CARRY.cap.unit : 0);
   const seizeChance = (c) => (c > CARRY.safeCash ? Math.min(CARRY.seizeMax, (c - CARRY.safeCash) / CARRY.seizePer) : 0);
   const findChance = (r, n) => (n > 0 && carryCap(r) ? CARRY.findBase + (CARRY.findMax - CARRY.findBase) * Math.min(1, n / carryCap(r)) : 0);
   // Your bag lands with you (or comes back out if the flight is off).
   function unpackBag(s, bag) {
     if (!bag) return;
     if (bag.cash) s.cash = c2(s.cash + bag.cash);
-    if (bag.r && bag.n > 0) { const empty = !(s.prod[bag.r] > 0); addStock(s, bag.r, bag.n, bag.purity, bag.taint, bag.look); if (empty && bag.brand) (s.brand = s.brand || {})[bag.r] = bag.brand; }
+    if (bag.r && bag.n > 0) addStock(s, bag.r, bag.n, bag.purity, bag.taint, bag.look, bag.key || (bag.brand ? brandKey(bag.brand, bag.purity) : 'o'), bag.brand);
   }
   function enterCity(s, id) {
     if (id === s.cityId) return;
@@ -362,7 +362,7 @@
     if (s.task) return 'Busy';
     if (funds(s) < fare) return 'Need ' + cash(fare);
     if (+b.cash > 0 && +b.cash > c2(s.cash - split(s, fare, payHow || 'bank').cash) + 1e-9) return 'Not that much cash';
-    if (+b.n > 0 && (!carryCap(b.r) || +b.n > carryCap(b.r) + 1e-9 || +b.n > (s.prod[b.r] || 0) + 1e-9)) return carryCap(b.r) && +b.n <= carryCap(b.r) ? 'Not that much' : 'Too much to pack';
+    if (+b.n > 0 && (!carryCap(b.r) || +b.n > carryCap(b.r) + 1e-9 || +b.n > onHand(s, b.r) + 1e-9)) return carryCap(b.r) && +b.n <= carryCap(b.r) ? 'Not that much' : 'Too much to pack';
     return '';
   }
   function travel(s, placeId, bag) {
@@ -370,10 +370,9 @@
     const to = allPlaces(s).find((x) => x.placeId === placeId).city || 'columbus', ms = travelMs(s.cityId, to), fare = spend(s, ticket(s.cityId, to));
     const b = bag || {}, carry = { cash: 0 };
     if (+b.n > 0) { // security screening: a packed bag can get you arrested at the airport
-      const r = b.r, n = r === 'weed' ? g1(+b.n) : Math.floor(+b.n);
+      const r = baseOf(b.r), n = r === 'weed' ? g1(+b.n) : Math.floor(+b.n), L = lotOf(s, b.r);
       if (n > 0) {
-        Object.assign(carry, { r, n, purity: s.purity[r] == null ? 1 : s.purity[r], taint: s.taint[r] || 0, look: (s.look || {})[r] == null ? PILL_LOOK : s.look[r], brand: (s.brand || {})[r] || null });
-        s.prod[r] = r === 'weed' ? g1(s.prod[r] - n) : s.prod[r] - n; cleanPool(s, r);
+        Object.assign(carry, { ...L, r, n }); takeLot(s, b.r, n);
         if (Math.random() < findChance(r, n)) {
           s.stats.raids++; const fine = c2(Math.min(s.cash, BUST.fineBase)); s.cash = c2(s.cash - fine); s.heat = Math.min(100, s.heat + BUST.heat);
           say(s, `BUSTED at the airport! Security found ${amount(r, n)} in your bag. It's gone, you paid a ${cash(fine)} fine and missed your flight (ticket lost). The heat is on.`, 'heat');
@@ -505,8 +504,8 @@
   const stashL = (r, n) => n * (r === 'cash' ? STASH_L.cash : r === 'weed' ? STASH_L.weed : STASH_L.unit);
   function stashCap(s) { return base(s).stash * (1 + (s.up.stash || 0)); }
   function stashUsed(s) { return Object.entries(s.stash || {}).reduce((a, [r, n]) => a + stashL(r, n), 0); }
-  const onHand = (s, r) => (r === 'cash' ? s.cash : s.prod[r] || 0);
-  const stashOk = (r) => r === 'cash' || r === 'weed' || !!PLUG[r];
+  const onHand = (s, r) => (r === 'cash' ? s.cash : (lotOf(s, r) || { n: 0 }).n); // r can name one kind (see Kinds): 'xanax#r3'
+  const stashOk = (r) => r === 'cash' || r === 'weed' || !!PLUG[baseOf(r)];
   // Most of r that fits in the free space.
   function stashRoom(s, r) { const free = Math.max(0, stashCap(s) - stashUsed(s)), n = free / stashL(r, 1); return r === 'cash' ? Math.floor(n * 100) / 100 : r === 'weed' ? Math.floor(n * 10) / 10 : Math.floor(n); }
   function canStash(s, r, n) { return stashOk(r) && n > 0 && n <= onHand(s, r) + 1e-9 && n <= stashRoom(s, r) + 1e-9 && (r === 'weed' || r === 'cash' || Number.isInteger(n)); }
@@ -514,10 +513,10 @@
     if (!canStash(s, r, n)) return false;
     s.stash = s.stash || {};
     if (r !== 'cash') { // what goes in keeps its quality (strength, risk, look, design)
-      const q = (s.stashQ = s.stashQ || {}), had = s.stash[r] || 0, old = q[r] || {}, mix = (a, b) => (had * (a == null ? b : a) + n * b) / (had + n);
-      q[r] = { purity: mix(old.purity, s.purity[r] == null ? 1 : s.purity[r]), taint: mix(old.taint, s.taint[r] || 0), look: mix(old.look, (s.look || {})[r] == null ? PILL_LOOK : s.look[r]), brand: (s.brand || {})[r] || old.brand || null };
+      const q = (s.stashQ = s.stashQ || {}), had = s.stash[r] || 0, old = q[r] || {}, mix = (a, b) => (had * (a == null ? b : a) + n * b) / (had + n), L = lotOf(s, r);
+      q[r] = { purity: mix(old.purity, L.purity), taint: mix(old.taint, L.taint), look: mix(old.look, L.look), brand: L.brand || old.brand || null };
     }
-    if (r === 'cash') s.cash = c2(s.cash - n); else s.prod[r] = g1(s.prod[r] - n);
+    if (r === 'cash') s.cash = c2(s.cash - n); else takeLot(s, r, n);
     s.stash[r] = r === 'cash' ? c2((s.stash[r] || 0) + n) : g1((s.stash[r] || 0) + n);
     return true;
   }
@@ -528,9 +527,8 @@
     if (s.stash[r] <= 0) delete s.stash[r];
     if (r === 'cash') s.cash = c2(s.cash + n);
     else {
-      const q = (s.stashQ || {})[r], empty = !(s.prod[r] > 0);
-      if (q) { addStock(s, r, n, q.purity, q.taint, q.look); if (empty && q.brand) (s.brand = s.brand || {})[r] = q.brand; }
-      else s.prod[r] = g1((s.prod[r] || 0) + n);
+      const q = (s.stashQ || {})[r] || poolOf(s, baseOf(r));
+      addStock(s, baseOf(r), n, q.purity, q.taint, q.look, kindKey(r), q.brand);
       if (!s.stash[r] && s.stashQ) delete s.stashQ[r];
     }
     return true;
@@ -538,7 +536,8 @@
   // After a move (or eviction) to a smaller place: what doesn't fit comes back out, bulkiest first.
   function stashFit(s) {
     let over = stashUsed(s) - stashCap(s);
-    for (const r of ['weed', ...Object.keys(PLUG), 'cash']) {
+    const bulky = (r) => (r === 'weed' ? 0 : r === 'cash' ? 2 : 1);
+    for (const r of Object.keys(s.stash || {}).sort((a, b) => bulky(a) - bulky(b))) {
       if (over <= 1e-9) break;
       const have = (s.stash || {})[r] || 0; if (!have) continue;
       const out = Math.min(have, Math.ceil(over / stashL(r, 1) * 100) / 100);
@@ -630,7 +629,7 @@
       for (const id in P.tools) { addRefill(s, id, +P.tools[id] || 0, leftOf(P, id)); s.tools[id] = (+s.tools[id] || 0) + (+P.tools[id] || 0); }
       withStock(s, P.city, () => { // its pots' resale and its stash stay in that city
         s.cash = c2(s.cash + pots * GROW.potCost * RESALE);
-        for (const r in P.stash) { if (r === 'cash') s.cash = c2(s.cash + P.stash.cash); else { const q = (P.stashQ || {})[r]; if (q) addStock(s, r, P.stash[r], q.purity, q.taint, q.look); else s.prod[r] = g1((s.prod[r] || 0) + P.stash[r]); } }
+        for (const r in P.stash) { if (r === 'cash') s.cash = c2(s.cash + P.stash.cash); else { const q = (P.stashQ || {})[r] || poolOf(s, baseOf(r)); addStock(s, baseOf(r), P.stash[r], q.purity, q.taint, q.look, kindKey(r), q.brand); } }
       });
       const near = allPlaces(s).find((X) => X.placeId !== P.placeId && (X.city || 'columbus') === (P.city || 'columbus')); // its growers move to another place in that city, or go home if there's none
       for (const w of crewIn(s, P.city)) if (w.at === P.placeId) { if (near) w.at = near.placeId; else w.shift = 0; if (w.task && w.task.at === P.placeId) w.task = null; }
@@ -853,9 +852,80 @@
     deathShare: 1 / 12, // of the people who get sick, this many die (heat +35, REP -10)
     provenSold: 50,  // pills sold from a recipe with nobody getting sick: it's proven
   };
-  // Mix new units into a product's pool: strength (purity), risk per unit (taint) and look are averaged.
-  function addStock(s, r, n, purity, taint, look) {
+  // ---- Kinds ----
+  // Pills you press (and what your lab makes) stay apart from the plug's originals. One kind of each drug sits in the
+  // usual fields (s.prod, purity, taint, look, brand; s.kind[r] = which) and the rest wait in s.shelf[r]:
+  // { key, n, purity, taint, look, brand }. key: 'o' original, 'lab' lab-made, 'r3' recipe 3, else the design and its
+  // strength. 'xanax#r3' names one kind (just 'xanax' = the originals). s.keep[r][key] = kept back: clients don't get
+  // it unless you pick it for them (c.kind). Pressed goes out before lab-made, and originals last.
+  const baseOf = (rk) => String(rk).split('#')[0], kindKey = (rk) => String(rk).split('#')[1] || 'o', rkOf = (r, key) => (key === 'o' ? r : `${r}#${key}`);
+  const kindNow = (s, r) => (s.kind || {})[r] || 'o';
+  const brandKey = (b, purity) => (b.recipe != null ? 'r' + b.recipe : [b.color || 'white', b.shape || 'round', b.stamp || 'plain', Math.round(purity * 20) * 5].join('-'));
+  const poolOf = (s, r) => ({ key: kindNow(s, r), n: s.prod[r] || 0, purity: s.purity[r] == null ? 1 : s.purity[r], taint: s.taint[r] || 0, look: Number.isFinite((s.look || {})[r]) ? s.look[r] : PILL_LOOK, brand: (s.brand || {})[r] || null });
+  const kindRank = (key) => (key === 'o' ? 2 : key === 'lab' ? 1 : 0);
+  function kinds(s, r) {
+    const all = [...(s.prod[r] > 0 ? [poolOf(s, r)] : []), ...((s.shelf || {})[r] || [])];
+    return all.map((L) => ({ ...L, on: !((s.keep || {})[r] || {})[L.key] })).sort((a, b) => kindRank(a.key) - kindRank(b.key) || a.key.localeCompare(b.key, 'en', { numeric: true }));
+  }
+  const total = (s, r) => kinds(s, r).reduce((a, L) => a + L.n, 0);
+  const lotOf = (s, rk) => { const r = baseOf(rk); return r === 'weed' ? poolOf(s, r) : kinds(s, r).find((L) => L.key === kindKey(rk)); };
+  function kindName(s, L) {
+    if (L.key === 'o') return 'Original'; if (L.key === 'lab') return 'Lab-made';
+    const b = L.brand || {}, rec = (s.recipes || []).find((x) => 'r' + x.id === L.key), up = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+    return rec ? rec.name : `${up(b.color || 'white')} ${b.shape || 'round'}`;
+  }
+  // Put this kind in the usual fields (the one that was there goes on the shelf).
+  function useKind(s, r, key) {
+    if (key === kindNow(s, r)) return s.prod[r] > 0;
+    const shelf = ((s.shelf = s.shelf || {})[r] = s.shelf[r] || []), i = shelf.findIndex((L) => L.key === key); if (i < 0) return false;
+    const L = shelf.splice(i, 1)[0]; if (s.prod[r] > 0) shelf.push(poolOf(s, r));
+    s.prod[r] = L.n; s.purity[r] = L.purity; s.taint[r] = L.taint; (s.look = s.look || {})[r] = L.look; (s.kind = s.kind || {})[r] = key;
+    s.brand = s.brand || {}; if (L.brand) s.brand[r] = L.brand; else delete s.brand[r];
+    return true;
+  }
+  // Run fn as if this kind were the only one (a sale, a price), then put things back.
+  function withKind(s, r, key, fn) {
+    const was = kindNow(s, r); if (key === was) return fn();
+    if (!useKind(s, r, key)) return 0;
+    try { return fn(); } finally { if (!useKind(s, r, was)) cleanPool(s, r); }
+  }
+  function takeLot(s, rk, n) {
+    const r = baseOf(rk), key = kindKey(rk);
+    if (r === 'weed' || key === kindNow(s, r)) { s.prod[r] = r === 'weed' ? g1(s.prod[r] - n) : Math.max(0, s.prod[r] - n); cleanPool(s, r); return; }
+    const L = s.shelf[r].find((x) => x.key === key); L.n -= n; s.shelf[r] = s.shelf[r].filter((x) => x.n > 0);
+  }
+  function setKeep(s, r, key, keep) { if (!PLUG[r]) return false; const K = ((s.keep = s.keep || {})[r] = s.keep[r] || {}); if (keep) K[key] = true; else delete K[key]; return true; }
+  // Which kind a client gets: the one you picked for them, else the first one you're selling that covers the order,
+  // else the biggest one you're selling. left = what's left of each kind while planning a run.
+  function kindFor(s, c, left = {}) {
+    const r = itemOf(c); if (isWeed(r)) return null;
+    const ks = kinds(s, r).map((L) => ({ ...L, n: left[rkOf(r, L.key)] ?? L.n })).filter((L) => L.n >= 1);
+    const mine = c.kind && c.kind.r === r && ks.find((L) => L.key === c.kind.key); if (mine) return mine;
+    const on = ks.filter((L) => L.on); return on.find((L) => L.n >= c.qty) || on.sort((a, b) => b.n - a.n)[0] || null;
+  }
+  const haveFor = (s, c) => (isWeed(itemOf(c)) ? s.prod.weed || 0 : (kindFor(s, c) || { n: 0 }).n);
+  const mostOf = (s, r) => (isWeed(r) ? s.prod.weed || 0 : Math.max(0, ...kinds(s, r).filter((L) => L.on).map((L) => L.n))); // the most one client could get
+  function pickKind(s, k, key) {
+    const c = s.clients[k]; if (!c || !(c.want > 0) || enRoute(s, c) || !kinds(s, itemOf(c)).some((L) => L.key === key)) return false;
+    c.kind = { r: itemOf(c), key }; return true;
+  }
+  // You're on your way with it: what each of them gets is settled now, whatever you switch later.
+  function packKinds(s, cs) { const left = {}; for (const c of cs) { const L = kindFor(s, c, left), r = itemOf(c); if (!L) continue; c.kind = { r, key: L.key }; left[rkOf(r, L.key)] = L.n - Math.min(L.n, c.qty); } }
+  // What this client would pay for qty, with the kind they'd get.
+  function clientPrice(s, c, qty) { const r = itemOf(c), L = kindFor(s, c), go = () => orderPrice(s, c.d, qty, r); return L ? withKind(s, r, L.key, go) : go(); }
+  // Add units to one kind of a product: strength (purity), risk per unit (taint) and look are averaged within it.
+  function addStock(s, r, n, purity, taint, look, key = 'o', brand = null) {
     if (!(s.prod[r] > 0)) cleanPool(s, r);
+    if (PLUG[r] && n > 0) {
+      if (s.prod[r] > 0 && kindNow(s, r) !== key) {
+        const shelf = ((s.shelf = s.shelf || {})[r] = s.shelf[r] || []); let L = shelf.find((x) => x.key === key);
+        if (!L) shelf.push(L = { key, n: 0, purity: 1, taint: 0, look: PILL_LOOK, brand: null });
+        const mix = (a, b) => (L.n * a + n * b) / (L.n + n);
+        L.purity = mix(L.purity, purity); L.taint = mix(L.taint, taint); L.look = mix(L.look, Number.isFinite(look) ? look : PILL_LOOK); L.n += n; if (brand) L.brand = brand;
+        return;
+      }
+      (s.kind = s.kind || {})[r] = key; if (brand) (s.brand = s.brand || {})[r] = brand;
+    }
     const have = Math.max(0, s.prod[r] || 0), tot = have + n;
     if (tot <= 0) return;
     s.look = s.look || {}; if (!Number.isFinite(look)) look = PILL_LOOK; // grams have no "look"
@@ -869,7 +939,7 @@
   function cleanPool(s, r) {
     if (s.prod[r] > 0) return;
     if (s.brand) delete s.brand[r];
-    if (PLUG[r]) { s.taint[r] = 0; (s.look = s.look || {})[r] = PILL_LOOK; }
+    if (PLUG[r]) { s.taint[r] = 0; (s.look = s.look || {})[r] = PILL_LOOK; s.kind = s.kind || {}; delete s.kind[r]; const next = kinds(s, r)[0]; if (next) { s.prod[r] = 0; if (next.key === 'o') s.kind[r] = '-'; useKind(s, r, next.key); } }
   }
   // Powder weights, to 0.01 g.
   const cnt = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`; // "1 day", "3 days"
@@ -904,23 +974,22 @@
   function crushBlock(s, r, n) {
     if (!has(s, 'press')) return 'Need a pill press';
     if (s.task) return 'Busy';
-    if (!PRESS.drugs.includes(r)) return 'Pick a drug';
+    if (!PRESS.drugs.includes(baseOf(r))) return 'Pick a drug';
     if (!Number.isInteger(n) || n < 1) return 'How many?';
-    return n > Math.floor(s.prod[r] || 0) ? `Only ${Math.floor(s.prod[r] || 0)}` : '';
+    return n > Math.floor(onHand(s, r)) ? `Only ${Math.floor(onHand(s, r))}` : '';
   }
-  function crush(s, r, n) {
-    if (crushBlock(s, r, n)) return false;
-    const was = { purity: s.purity[r] == null ? 1 : s.purity[r], taint: s.taint[r] || 0, look: (s.look || {})[r] == null ? PILL_LOOK : s.look[r], brand: (s.brand || {})[r] || null };
-    s.prod[r] = Math.max(0, s.prod[r] - n);
+  function crush(s, rk, n) { // rk = which kind
+    if (crushBlock(s, rk, n)) return false;
+    const r = baseOf(rk), { key, purity, taint, look, brand } = lotOf(s, rk), was = { key, purity, taint, look, brand };
+    takeLot(s, rk, n);
     const ms = ACTIONS.crush.ms + n * PRESS.crushMs;
     s.task = { kind: 'crush', pot: 0, remaining: ms, total: ms, at: s.placeId, batch: { r, n, was } };
     return true;
   }
   function finishCrush(s, t) { const B = t.batch; addPow(s, B.r, B.n, B.was.purity, B.was.taint); say(s, `Crushed ${amount(B.r, B.n)} into ${grams(B.n * PILL_G)} of powder.`, 'grow'); }
   function cancelCrush(s, t) {
-    const B = t.batch, w = B.was, empty = !(s.prod[B.r] > 0);
-    addStock(s, B.r, B.n, w.purity, w.taint, w.look);
-    if (empty && w.brand) (s.brand = s.brand || {})[B.r] = w.brand; // the same pills back, still yours
+    const B = t.batch, w = B.was;
+    addStock(s, B.r, B.n, w.purity, w.taint, w.look, w.key || (w.brand ? brandKey(w.brand, w.purity) : 'o'), w.brand); // the same pills back
   }
   // 2. Pour g grams of k (a drug's powder or a filler) into the bowl. It can't come back out.
   const pourHave = (s, k) => (PRESS.drugs.includes(k) ? powG(s, k) : w2(s.ing[k] || 0));
@@ -1032,12 +1101,12 @@
   const proven = (rec) => rec.sold >= PRESS.provenSold && !rec.sick;
   function finishPress(s, t) {
     const B = t.batch;
-    addStock(s, B.r, B.out, Math.min(1.25, B.strength), B.risk, B.look);
-    s.brand = s.brand || {}; s.brand[B.r] = { stamp: B.stamp, color: B.color, shape: B.shape, recipe: B.recipe };
+    const design = { stamp: B.stamp, color: B.color, shape: B.shape, recipe: B.recipe }, str = Math.min(1.25, B.strength), others = total(s, B.r) > 0;
+    addStock(s, B.r, B.out, str, B.risk, B.look, brandKey(design, str), design);
     const rec = B.recipe != null ? (s.recipes || []).find((x) => x.id === B.recipe) : null;
     if (rec) { rec.batches++; rec.pills += B.out; }
     s.stats.pressed = (s.stats.pressed || 0) + B.out;
-    say(s, `Pressed ${B.out} ${PLUG[B.r].name} ${PLUG[B.r].unit}s${rec ? ` (${rec.name})` : ''}: strength ${Math.round(B.strength * 100)}%.`, 'grow');
+    say(s, `Pressed ${B.out} ${PLUG[B.r].name} ${PLUG[B.r].unit}s${rec ? ` (${rec.name})` : ''}: strength ${Math.round(B.strength * 100)}%.${others ? ' Kept apart from your others: pick what to sell in Stash.' : ''}`, 'grow');
   }
   // Stopped: the powder that was in the press goes back in the bowl (you can't touch the bowl meanwhile).
   function cancelPress(s, t) {
@@ -1104,7 +1173,7 @@
     }
   }
 
-  function amount(r, q) { if (isWeed(r)) return grams(q); const P = PLUG[r]; return byGram(r) ? `${q} g of ${P.name.toLowerCase()}` : `${q} ${P.name} ${P.unit}${q === 1 ? '' : 's'}`; }
+  function amount(r, q) { r = baseOf(r); if (isWeed(r)) return grams(q); const P = PLUG[r]; return byGram(r) ? `${q} g of ${P.name.toLowerCase()}` : `${q} ${P.name} ${P.unit}${q === 1 ? '' : 's'}`; }
   // Bulk discount for pills and tabs (weed uses bulk()).
   function bulkUnits(n) { return n <= 5 ? 1 : n <= 20 ? 0.9 : n <= 100 ? 0.75 : 0.6; }
   const packMult = (n) => (PACKS.slice().reverse().find(([u]) => n >= u) || PACKS[0])[1];
@@ -1374,7 +1443,7 @@
       walkIn: 30 * MIN, // until the next client finds you on their own
       ing: { seeds: 0, pseeds: 0, soil: 0, baggie: 25, bulk: 0, binder: 0, coat: 0, booster: 0, pbase: 0, solv: 0, wash: 0, cat: 0, paper: 0, caps: 0, prex: 0, prea: 0, prem: 0, prel: 0, prec: 0, prmt: 0 },
       rival: { docks: 0.5, downtown: 0.5, uptown: 0.5, darkweb: 0.5 }, service: 0.6, // turf: rival dealers per neighborhood, how well you serve (see TURF)
-      look: {}, brand: {}, recipes: [], recipeId: 0, pow: {}, bowl: null, lab: null, chem: null, // drug powder (pills' worth), the mixing bowl, the lab batch here, chem contact // pressed pills: pool look, current design per drug, saved recipes
+      look: {}, brand: {}, kind: {}, shelf: {}, keep: {}, recipes: [], recipeId: 0, pow: {}, bowl: null, lab: null, chem: null, // drug powder (pills' worth), the mixing bowl, the lab batch here, chem contact // pressed pills: pool look, current design per drug, saved recipes
       unlocked: { xanax: true, seeds: true }, market: {}, stash: {}, case: 0, low: false,
       prod: { weed: 5, cocaine: 0, meth: 0, adderall: 0, xanax: 0, mdma: 0, lsd: 0 }, // a little starter stash to sell while your first plants grow
       purity: { weed: 0.875, cocaine: 1, meth: 1, adderall: 1, xanax: 1, mdma: 1, lsd: 1 },
@@ -1647,9 +1716,14 @@
       for (const C of Object.values(s.cities || {})) if (C.ing) C.ing.baggie = 100;
       s.v = 49;
     }
+    if (s.v === 49) { // pressed pills stay apart from the plug's (what was already mixed stays mixed, as your pressed kind)
+      for (const C of [s, ...Object.values(s.cities || {})]) { C.kind = {}; C.shelf = {}; C.keep = {}; for (const r in C.brand || {}) if (C.brand[r] && (C.prod || {})[r] > 0) C.kind[r] = brandKey(C.brand[r], C.purity[r] == null ? 1 : C.purity[r]); }
+      for (const P of [s, ...(s.others || [])]) for (const r in P.stashQ || {}) { const q = P.stashQ[r]; if (!PLUG[r] || !q.brand || !(P.stash || {})[r]) continue; const id = `${r}#${brandKey(q.brand, q.purity)}`; P.stash[id] = P.stash[r]; P.stashQ[id] = q; delete P.stash[r]; delete P.stashQ[r]; }
+      s.v = 50;
+    }
     // Repair: anything a save is missing (a crash mid-write, a field we forgot to migrate) comes from a fresh game.
     if (s.v === VERSION) {
-      for (const C of Object.values(s.cities || {})) { C.workers = C.workers || []; C.jail = C.jail || []; }
+      for (const C of Object.values(s.cities || {})) { C.workers = C.workers || []; C.jail = C.jail || []; C.kind = C.kind || {}; C.shelf = C.shelf || {}; C.keep = C.keep || {}; }
       for (const rec of s.recipes || []) for (const f in rec.mix || (rec.mix = {})) if (!Number.isFinite(rec.mix[f])) delete rec.mix[f]; // saved from a bowl with only a speck of drug powder
       for (const k in n) {
         if (s[k] === undefined || s[k] === null && n[k] !== null) s[k] = n[k];
@@ -1823,7 +1897,7 @@
     s.lab = null;
     if (L.failed) { say(s, 'Cleaned out the ruined batch.', 'grow'); return true; }
     const D = LAB.drugs[L.r], n = labOut(L), taint = L.toxic ? L.tox : 0;
-    if (D.out === 'powder') addPow(s, L.r, n, L.purity, taint); else addStock(s, L.r, n, L.purity, taint, D.look);
+    if (D.out === 'powder') addPow(s, L.r, n, L.purity, taint); else addStock(s, L.r, n, L.purity, taint, D.look, 'lab');
     s.stats.labs = (s.stats.labs || 0) + 1;
     say(s, `Collected ${D.out === 'powder' ? `${grams(n * PILL_G)} of ${PLUG[L.r].name} powder (press it in Grow › Press)` : `${n.toLocaleString('en-US')} ${byGram(L.r) ? `g of ${PLUG[L.r].name.toLowerCase()}` : `${PLUG[L.r].name} ${PLUG[L.r].unit}s`}`}.`, 'grow');
     return true;
@@ -1972,7 +2046,7 @@
   const selling = (s, r) => !!(s.menu && s.menu[r]);
   function setMenu(s, r, on) {
     if (!(r in PLUG) && r !== 'weed') return false;
-    if (on && r !== 'weed' && !plugHas(s, r) && !(s.prod[r] > 0)) return false; // can't advertise what you can't get
+    if (on && r !== 'weed' && !plugHas(s, r) && !(total(s, r) > 0)) return false; // can't advertise what you can't get
     s.menu[r] = !!on; return true;
   }
   // Word of mouth: every sale adds buzz, which fades by half every 3 real days. More buzz (and more REP)
@@ -2415,7 +2489,7 @@
             if (++c.missed >= CLIENTS.maxMisses) { s.clients.splice(s.clients.indexOf(c), 1); say(s, `${who(c)} stopped hitting you up: you don't sell what ${pro(c).he} uses.`, 'client'); break; }
             continue;
           }
-          c.want = tierOf(c).patienceMs; c.offered = false;
+          c.want = tierOf(c).patienceMs; delete c.kind; c.offered = false;
           const nx = c.next && on.includes(c.next.item) ? c.next : null; delete c.next; // what the phone notification already said
           c.item = nx ? nx.item : pick(on); c.qty = (c.usual && c.usual[c.item]) || c.qty;
           if (nx) msg(c, false, nx.text, s.now); else texts(s, c);
@@ -2463,6 +2537,14 @@
   // Sell a client their usual order (or whatever you have). One bust roll per sale.
   const fullOnly = (c) => c.tier === 'dealer' || c.tier === 'wholesale';
   function sellToClient(s, k, byRunner) {
+    const c = s.clients[k], r = c ? itemOf(c) : 'weed'; if (!c) return 0;
+    if (isWeed(r)) return sellOrder(s, k, byRunner);
+    const L = kindFor(s, c); if (!L) return 0;
+    const earn = withKind(s, r, L.key, () => sellOrder(s, k, byRunner));
+    cleanPool(s, r); if (!(c.want > 0)) delete c.kind;
+    return earn;
+  }
+  function sellOrder(s, k, byRunner) {
     const c = s.clients[k], r = c ? itemOf(c) : 'weed';
     if (!c || c.want <= 0 || !s.prod[r] || s.low) return 0;
     // Weed without a scale: you eyeball it and over-pour about 10%: the client pays for qty, your stock loses more.
@@ -2524,8 +2606,8 @@
   function canOffer(s, k, r, n) {
     const c = s.clients[k];
     if (!c || c.want <= 0 || c.offered || r === itemOf(c) || !(r in PLUG || isWeed(r))) return false;
-    if (n === undefined) return (s.prod[r] || 0) >= (fullOnly(c) ? offerAmount(c, r) : isWeed(r) ? 0.5 : 1);
-    return okAmount(r, n) && (s.prod[r] || 0) >= n;
+    if (n === undefined) return mostOf(s, r) >= (fullOnly(c) ? offerAmount(c, r) : isWeed(r) ? 0.5 : 1);
+    return okAmount(r, n) && mostOf(s, r) >= n;
   }
   function offer(s, k, r, n) {
     if (!canOffer(s, k, r, n)) return null;
@@ -2751,11 +2833,11 @@
       .sort(([a, i], [b, j]) => (i === first ? -1 : j === first ? 1 : a.want - b.want));
     for (const [c, k] of cand) {
       if (out.length >= RUN.max) break;
-      const r = itemOf(c), have = r in left ? left[r] : s.prod[r] || 0;
+      const r = itemOf(c), L = kindFor(s, c, left), id = L ? rkOf(r, L.key) : r, have = L ? L.n : isWeed(r) ? left[r] ?? (s.prod[r] || 0) : 0;
       const bags = packsFor(r, Math.min(have, c.qty));
       if (have < need(c) || packs < bags) continue;
       packs -= bags;
-      left[r] = have - Math.min(have, c.qty); out.push(k);
+      left[id] = have - Math.min(have, c.qty); out.push(k);
     }
     return out;
   }
@@ -2780,6 +2862,7 @@
     const ks = runStops(s, d, first, false, only), cs = ks.map((k) => s.clients[k]);
     if (!cs.length) return false;
     const car = tripPlan(s, cs[0], 'me').car, ms = setOff(s, cs[0], 'me') + (cs.length - 1) * RUN.stopMs;
+    packKinds(s, cs);
     s.task = { kind: 'deliver', client: cs[0].name, stops: cs.map((c) => c.name), remaining: ms, total: ms, at: null, car: car && !(car.shop > 0) ? car.id : null };
     for (const c of cs) msg(c, true, pick(OMW), s.now);
     return true;
@@ -2788,10 +2871,11 @@
     const c = s.clients[k], r = c ? itemOf(c) : 'weed';
     if (!c || c.want <= 0) return 'Not waiting';
     if (s.low) return 'Lying low';
-    if (!(s.prod[r] > 0)) return 'Out of stock';
+    const have = c.want > 0 ? haveFor(s, c) : 0;
+    if (!(have > 0)) return !isWeed(r) && total(s, r) > 0 ? 'Kept back' : 'Out of stock';
     if (DISTRICTS[c.d].laptop && !has(s, 'laptop')) return 'Needs a laptop';
     if (enRoute(s, c)) return 'On the way';
-    if (packsFree(s) < packsFor(r, Math.min(c.qty, s.prod[r]))) return 'Need baggies';
+    if (packsFree(s) < packsFor(r, Math.min(c.qty, have))) return 'Need baggies';
     if (tripMs(c, s) && s.task) return 'Busy';
     return '';
   }
@@ -2800,6 +2884,7 @@
     const c = s.clients[k];
     if (!tripMs(c, s)) return sellToClient(s, k) > 0; // ships
     const car = tripPlan(s, c, 'me').car, ms = setOff(s, c, 'me');
+    packKinds(s, [c]);
     s.task = { kind: 'deliver', client: c.name, remaining: ms, total: ms, at: null, car: car && !(car.shop > 0) ? car.id : null };
     msg(c, true, pick(OMW), s.now);
     return true;
@@ -2821,6 +2906,7 @@
     const w = runnerNamed(s, name), ks = runStops(s, d, first, false, only), cs = ks.map((k) => s.clients[k]);
     if (!cs.length) return false;
     const car = tripPlan(s, cs[0], w.name).car, ms = setOff(s, cs[0], w.name) + (cs.length - 1) * RUN.stopMs; // they walk unless you gave them a ride
+    packKinds(s, cs);
     w.task = { kind: 'deliver', client: cs[0].name, stops: cs.map((c) => c.name), remaining: ms, total: ms, car: car && !(car.shop > 0) ? car.id : null };
     for (const c of cs) msg(c, true, pick(OMW), s.now);
     say(s, `Sent ${w.name} to ${cs.length > 1 ? `${cs.length} people in ${districtName(s, d)}` : who(cs[0])}.`, 'crew');
@@ -2995,6 +3081,7 @@
   function baseRaid(s) {
     const keep = allPlaces(s).filter((P) => (P.city || 'columbus') === (s.city || 'columbus')).length > 1 ? 0.5 : 0; // the rest is at your other places in town
     s.prod = Object.fromEntries(Object.keys(s.prod).map((k) => [k, PLUG[k] ? Math.floor(s.prod[k] * keep) : g1(s.prod[k] * keep)]));
+    for (const k in s.shelf || {}) s.shelf[k] = s.shelf[k].map((L) => ({ ...L, n: Math.floor(L.n * keep) })).filter((L) => L.n > 0);
     for (const k in s.prod) cleanPool(s, k);
     s.drying = []; s.pots = [];
     if (s.task && !['scout', 'shift', 'deliver', 'travel'].includes(s.task.kind) && (s.task.at == null || s.task.at === s.placeId)) s.task = null;
@@ -3106,7 +3193,7 @@
   function advance(s, ms, offline) {
     refreshListings(s); // fixed buildings: the ones you don't have
     s.now = (s.now || Date.now()) + ms;
-    for (const r in PLUG) if (!(s.prod[r] > 0) && s.brand && s.brand[r]) cleanPool(s, r); // sold out: next stock starts fresh
+    for (const r in PLUG) if (!(s.prod[r] > 0) && ((s.brand && s.brand[r]) || (s.kind && s.kind[r]) || ((s.shelf || {})[r] || []).length)) cleanPool(s, r); // sold out: the next kind, or a fresh start
     rentClock(s, ms); lawyerClock(s, ms); phoneClock(s, ms); packClock(s); carClock(s, ms); jailClock(s, ms);
     for (const P of (s.others || []).slice()) withPlace(s, P, () => { rentClock(s, ms); crewClock(s, ms, false); growPots(s, ms, offline, true); labClock(s, ms, true); });
     settleEvictions(s);
@@ -3167,7 +3254,7 @@
     s.lastSeen = now; s.now = now;
   }
 
-  const api = { REFILL, leftOf, refillCost, refillBlock, refill, PACK, packsFor, packsFree, PHONE, phoneClock, lostByNumber, newNumberBlock, newNumber, moveIn, CLOSING, buyTotal, moveOutBlock, moveOutPlan, moveOut, payWith, payOptions, setPay, crewIn, crewCities, allCrew, allJail, withCity, enRoute, JAIL, bailFor, bailBlock, bailOut, leaveInJail, shiftAllCost, canBookAll, bookAll, VIBES, vibeOf, orderCap, orderUp, growHabit, TURF, turfShare, turfPool, turfRoom, turfHave, turfFree, rivalAt, serviceOf, rivalWord, LAB, CHEM, labOk, labXp, labScale, labOut, labGear, labNeeds, stageUse, stageBlock, labBlock, startLab, labNext, collectLab, dumpLab, powN, addPow, chemCap, chemLeft, chemUnit, chemHas, chemItems, chemOrder, TIERS, STOCK, stockCap, stockLeft, takeIntro, supTier, runnerCut, setClosed, RUN, runStops, runCands, runMs, runBlock, startRun, sendRunner, sendBlock, freeRunners, stopsOf, unread, markRead, markAllRead, unreadCount, THANKS, RIDES, FOOT, VEHICLES, GAS, CITY_MPH, carMonth, carResale, carOk, carFor, tripMiles, gasCost, tripPlan, setOff, buyCarBlock, buyCar, assignCar, sellCar, carClock, ride, BANK, depositRisk, deposited, STOCK_KEYS, withStock, cityStock, funds, payFrom, deposit, withdraw, CARRY, carryCap, seizeChance, findChance, CITIES, CITY_KEYS, city, cityOpen, districtName, miles, travelMs, ticket, enterCity, travelBlock, travel, tripMs, enRoute, deliverBlock, deliver, TAX_YEAR, propertyTax, WATER_DAY, waterPerDay, placePrice, buyBlock, buyListing, buyPlaceBlock, buyPlace, LAWYERS, lawyerBlock, hireLawyer, lawyerClock, packPlace, withPlace, allPlaces, placeCount, placeName, goBlock, goPlace, settleEvictions, PLACE_JOBS, awake, morning, textIn, HOURS, FILLERS, PRESS, PILL_LOOK, addStock, PILL_G, powG, bowlG, pillsIn, pressPlan, riskWord, crushBlock, crush, pourBlock, pour, mixBlock, stir, dumpBowl, pressBlock, startPress, recipeParts, measureBlock, measure, proven, sickness, fillerName, pro, sexFor, cancelTask, shiftPaySoFar, STASH_L, stashL, stashCap, stashUsed, stashRoom, canStash, stashPut, stashTake, stashFit, SEEDS, MARKET, plugHas, unlockAt, unlockClock, grade, goods, streetMult, plugMkt, plugMaxFor, marketEvent, marketClock, plugClock, PLUG_REL, plugTrust, plugMood, plugMult, plugUnit, canFront, frontMax, takeFront, payPlug, nextText, awaySummary, upcoming, shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, bust, BUST, CASE, caseClock, caseLevel, lieLow, copChance, cutOff, clientName, refreshListings, cityListings, moveBlock, moveTo, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, districtOpen, newState, buy, byGram,
+  const api = { brandKey, baseOf, kindKey, rkOf, kinds, total, lotOf, kindName, withKind, kindFor, haveFor, mostOf, pickKind, setKeep, clientPrice, REFILL, leftOf, refillCost, refillBlock, refill, PACK, packsFor, packsFree, PHONE, phoneClock, lostByNumber, newNumberBlock, newNumber, moveIn, CLOSING, buyTotal, moveOutBlock, moveOutPlan, moveOut, payWith, payOptions, setPay, crewIn, crewCities, allCrew, allJail, withCity, enRoute, JAIL, bailFor, bailBlock, bailOut, leaveInJail, shiftAllCost, canBookAll, bookAll, VIBES, vibeOf, orderCap, orderUp, growHabit, TURF, turfShare, turfPool, turfRoom, turfHave, turfFree, rivalAt, serviceOf, rivalWord, LAB, CHEM, labOk, labXp, labScale, labOut, labGear, labNeeds, stageUse, stageBlock, labBlock, startLab, labNext, collectLab, dumpLab, powN, addPow, chemCap, chemLeft, chemUnit, chemHas, chemItems, chemOrder, TIERS, STOCK, stockCap, stockLeft, takeIntro, supTier, runnerCut, setClosed, RUN, runStops, runCands, runMs, runBlock, startRun, sendRunner, sendBlock, freeRunners, stopsOf, unread, markRead, markAllRead, unreadCount, THANKS, RIDES, FOOT, VEHICLES, GAS, CITY_MPH, carMonth, carResale, carOk, carFor, tripMiles, gasCost, tripPlan, setOff, buyCarBlock, buyCar, assignCar, sellCar, carClock, ride, BANK, depositRisk, deposited, STOCK_KEYS, withStock, cityStock, funds, payFrom, deposit, withdraw, CARRY, carryCap, seizeChance, findChance, CITIES, CITY_KEYS, city, cityOpen, districtName, miles, travelMs, ticket, enterCity, travelBlock, travel, tripMs, enRoute, deliverBlock, deliver, TAX_YEAR, propertyTax, WATER_DAY, waterPerDay, placePrice, buyBlock, buyListing, buyPlaceBlock, buyPlace, LAWYERS, lawyerBlock, hireLawyer, lawyerClock, packPlace, withPlace, allPlaces, placeCount, placeName, goBlock, goPlace, settleEvictions, PLACE_JOBS, awake, morning, textIn, HOURS, FILLERS, PRESS, PILL_LOOK, addStock, PILL_G, powG, bowlG, pillsIn, pressPlan, riskWord, crushBlock, crush, pourBlock, pour, mixBlock, stir, dumpBowl, pressBlock, startPress, recipeParts, measureBlock, measure, proven, sickness, fillerName, pro, sexFor, cancelTask, shiftPaySoFar, STASH_L, stashL, stashCap, stashUsed, stashRoom, canStash, stashPut, stashTake, stashFit, SEEDS, MARKET, plugHas, unlockAt, unlockClock, grade, goods, streetMult, plugMkt, plugMaxFor, marketEvent, marketClock, plugClock, PLUG_REL, plugTrust, plugMood, plugMult, plugUnit, canFront, frontMax, takeFront, payPlug, nextText, awaySummary, upcoming, shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, bust, BUST, CASE, caseClock, caseLevel, lieLow, copChance, cutOff, clientName, refreshListings, cityListings, moveBlock, moveTo, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, districtOpen, newState, buy, byGram,
     sell, bustChance, productPrice, buyUpgrade, tick, catchUp };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);
