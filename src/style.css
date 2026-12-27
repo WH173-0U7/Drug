@@ -3,6 +3,7 @@
 :root{--bg:#0b0d12;--panel:#141821;--panel2:#1e2432;--line:#242b3a;--txt:#e9ecf2;--dim:#7f889b;--acc:#6c8cff;--acc-txt:#fff;--ok:#3ddc97;--ok-txt:#0b0d12;--warn:#ffb84d;--bad:#ff5d6c;--water:#4da3ff;
   --r:14px;--shadow:0 1px 0 rgba(255,255,255,.03) inset,0 6px 18px rgba(0,0,0,.25)}
 .light{--shadow:0 1px 2px rgba(16,24,40,.06),0 4px 14px rgba(16,24,40,.06)}
+html,body{overflow-x:clip}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:15px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none}
 body{display:flex;flex-direction:column}
 b{font-weight:600}

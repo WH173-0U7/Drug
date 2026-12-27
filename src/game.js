@@ -230,7 +230,7 @@
     try { return fn(); } finally { for (const k of STOCK_KEYS) { C[k] = s[k]; s[k] = here[k]; } }
   }
   // What's in another city: { cash, weed, units } (for the Cities list).
-  function cityStock(s, cid) { return withStock(s, cid, () => ({ cash: s.cash, weed: s.prod.weed || 0, units: Object.keys(PLUG).reduce((a, r) => a + (s.prod[r] || 0), 0) })); }
+  function cityStock(s, cid) { return withStock(s, cid, () => ({ cash: s.cash, weed: s.prod.weed || 0, units: Object.keys(PLUG).reduce((a, r) => a + (s.prod[r] || 0), 0), goods: Object.keys(PLUG).filter((r) => s.prod[r] >= 1).map((r) => amount(r, Math.floor(s.prod[r]))) })); }
 
   // ---- Bank ----
   // One account you can reach from any city: deposit or withdraw cash where you are. Bills, the lawyer,
@@ -514,7 +514,7 @@
     if (s.task && POT_JOBS.includes(s.task.kind) && s.task.pot >= keep) s.task = null;
     s.up.drip = 0; s.up.stash = 0;
     stashFit(s); // whatever doesn't fit the shack's hiding spot comes with you in a bag
-    say(s, `EVICTED from the ${from.toLowerCase()} for unpaid rent. You're back in a shack at the edge of town.${extra ? ` Sold ${extra} pots you had no room for.` : ''} You still owe ${cash(s.rent.owed)}.`, 'base');
+    say(s, `EVICTED from the ${from.toLowerCase()} for unpaid rent. You're back in a shack at the edge of town.${extra ? ` Sold ${cnt(extra, 'pot')} you had no room for.` : ''} You still owe ${cash(s.rent.owed)}.`, 'base');
   }
 
   // Lose a place for unpaid rent while you have others: its pots and plants are gone (sold for half),
@@ -540,7 +540,7 @@
       for (const w of s.workers) if (w.at === P.placeId) { w.at = s.placeId; if (w.task && w.task.at === P.placeId) w.task = null; }
       if (s.task && s.task.at === P.placeId) s.task = null;
       s.rent.owed = c2(s.rent.owed + P.rent.owed); // the debt follows you
-      say(s, `EVICTED from the ${placeLow(P)} for unpaid rent.${pots ? ` Its ${pots} pots were sold off.` : ''} You grabbed your stash and gear on the way out. You still owe ${cash(P.rent.owed)}.`, 'base');
+      say(s, `EVICTED from the ${placeLow(P)} for unpaid rent.${pots ? ` Its ${cnt(pots, 'pot')} ${pots === 1 ? 'was' : 'were'} sold off.` : ''} You grabbed your stash and gear on the way out. You still owe ${cash(P.rent.owed)}.`, 'base');
     }
   }
 
@@ -764,7 +764,8 @@
     if (!(s.prod[r] > 0)) cleanPool(s, r);
     const have = Math.max(0, s.prod[r] || 0), tot = have + n;
     if (tot <= 0) return;
-    s.look = s.look || {};
+    s.look = s.look || {}; if (!Number.isFinite(look)) look = PILL_LOOK; // grams have no "look"
+    if (!Number.isFinite(s.look[r])) s.look[r] = PILL_LOOK;
     s.purity[r] = (have * (s.purity[r] == null ? 1 : s.purity[r]) + n * purity) / tot;
     s.taint[r] = (have * (s.taint[r] || 0) + n * taint) / tot;
     s.look[r] = (have * (s.look[r] == null ? PILL_LOOK : s.look[r]) + n * look) / tot;
@@ -777,6 +778,7 @@
     if (PLUG[r]) { s.taint[r] = 0; (s.look = s.look || {})[r] = PILL_LOOK; }
   }
   // Powder weights, to 0.01 g.
+  const cnt = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`; // "1 day", "3 days"
   const w2 = (x) => Math.round(x * 100) / 100;
   const powG = (s, r) => w2(powN(s, r) * PILL_G); // grams of drug powder in the jar (stored as pills' worth)
   const bowlG = (B) => (B ? w2(Object.values(B.parts).reduce((a, x) => a + x, 0)) : 0);
@@ -893,6 +895,7 @@
     const out = { ...B, parts: {}, act: B.act * share, tnt: B.tnt * share };
     for (const k in B.parts) { out.parts[k] = w2(B.parts[k] * share); B.parts[k] = w2(B.parts[k] - out.parts[k]); if (B.parts[k] <= 0) delete B.parts[k]; }
     B.act -= out.act; B.tnt -= out.tnt;
+    if (!B.parts[B.r]) B.r = null; // the last speck of drug powder went into the press: what's left is only filler
     return out;
   }
   function startPress(s, d, saveAs) {
@@ -902,7 +905,7 @@
     let rec = B.recipe != null ? (s.recipes || []).find((x) => x.id === B.recipe) : null;
     if (saveAs) { // save it as a recipe: grams of filler per 10 g of drug powder, plus the look (name shown as HTML, so no markup)
       s.recipes = s.recipes || [];
-      const mix = {}; for (const f in FILLERS) if (B.parts[f]) mix[f] = w2((B.parts[f] / B.parts[B.r]) * 10);
+      const mix = {}; for (const f in FILLERS) if (B.parts[f]) mix[f] = w2((B.parts[f] / Math.max(0.01, B.parts[B.r] || 0)) * 10);
       rec = { id: (s.recipeId = (s.recipeId || 0) + 1), name: String(saveAs).replace(/[<>&"'`]/g, '').trim().slice(0, 24) || `Recipe ${s.recipeId}`, r: B.r, mix, ...design, batches: 0, pills: 0, sold: 0, sick: 0 };
       s.recipes.push(rec); B.recipe = rec.id;
     }
@@ -920,8 +923,8 @@
     if (!(powG(s, rec.r) > 0)) return 'No powder';
     if (!(g > 0)) return 'How much?';
     const parts = recipeParts(rec, g);
-    if (parts[rec.r] > powG(s, rec.r) + 1e-9) return `Only ${grams(powG(s, rec.r))}`;
-    for (const f in rec.mix) if ((parts[f] || 0) > w2(s.ing[f] || 0) + 1e-9) return `Need ${fillerName(f)}`;
+    if (parts[rec.r] > powG(s, rec.r) + 0.05 + 1e-9) return `Only ${grams(powG(s, rec.r))}`;
+    for (const f in rec.mix) if ((parts[f] || 0) > w2(s.ing[f] || 0) + 0.05 + 1e-9 || (parts[f] && !(s.ing[f] > 0))) return `Need ${fillerName(f)}`;
     return Object.values(parts).reduce((a, x) => a + x, 0) > PRESS.bowl ? 'Bowl is full' : '';
   }
   function measure(s, id, g) {
@@ -947,7 +950,7 @@
     const T = t.batch.took, B = s.bowl;
     if (!B) { s.bowl = T; return; }
     for (const k in T.parts) B.parts[k] = w2((B.parts[k] || 0) + T.parts[k]);
-    B.act += T.act; B.tnt += T.tnt;
+    B.act += T.act; B.tnt += T.tnt; B.r = B.r || T.r;
   }
   // A sale of pills that are risky: someone may get sick (or, rarely, die). Tracked on the recipe
   // the pills were pressed from, so you learn which recipes are safe.
@@ -971,7 +974,7 @@
   }
 
   // Plug goods in words: "20 Adderall pills", "10 weed seeds".
-  function goods(r, n) { return SEEDS[r] ? (SEEDS[r].filler ? `${n} g of ${SEEDS[r].name}` : `${n} ${SEEDS[r].name.toLowerCase()}`) : amount(r, n); }
+  function goods(r, n) { return SEEDS[r] ? (SEEDS[r].filler ? `${n} g of ${SEEDS[r].name}` : cnt(n, SEEDS[r].name.toLowerCase().replace(/s$/, ''))) : amount(r, n); }
 
   // ---- Market: droughts and floods ----
   // Now and then a product dries up in town (street price up, the plug charges more and has less) or
@@ -1070,6 +1073,7 @@
   // Your plug is a contact you text. One plug at a time; if this one ever gets burned, you'd need a new
   // one (newPlug), with a new name and number.
   const SLANG = { adderall: 'addy', xanax: 'bars', mdma: 'molly', lsd: 'tabs', meth: 'ice', cocaine: 'coke', seeds: 'seeds', pseeds: 'fem seeds', booster: 'sorv', pbase: 'velorin' };
+  const slangN = (r, n) => (n === 1 ? SLANG[r].replace(/(bar|tab|seed)s$/, '$1') : SLANG[r]);
   function newPlug(s) {
     const id = clientName(s);
     Object.assign(s.plug, { name: id.name, nick: id.nick, sex: id.sex, phone: id.phone, msgs: [], unread: true, since: s.now || Date.now(), trust: PLUG_REL.start, capTrust: null, idle: 0, debt: null, cut: false, front: null });
@@ -1098,12 +1102,12 @@
     if (!(PLUG[r] || SEEDS[r]) || !Number.isInteger(n) || n < 1 || n > TIERS[TIERS.length - 1].max) return false;
     lockCap(s);
     const cost = plugCost(s, r, n);
-    const q = byGram(r) ? `${n} g of ${SLANG[r]}` : `${n} ${SLANG[r]}`;
+    const q = byGram(r) ? `${n} g of ${SLANG[r]}` : `${n} ${slangN(r, n)}`;
     plugMsg(s, true, pick([`need ${q}`, `can you do ${q}?`, `${q}`, `${q} when you can`, `looking for ${q}`, `put me down for ${q}`]));
     if (!plugHas(s, r)) { plugSays(s, `can't get you ${SLANG[r]}. not yet`); return false; }
-    if (PLUG[r] && stockLeft(s, r) <= 0) { plugSays(s, `I'm tapped on ${SLANG[r]}. re-up in ${Math.max(1, Math.ceil((s.plug.restockAt - (s.now || Date.now())) / (24 * HOUR)))} days`); return false; }
+    if (PLUG[r] && stockLeft(s, r) <= 0) { plugSays(s, `I'm tapped on ${SLANG[r]}. re-up in ${cnt(Math.max(1, Math.ceil((s.plug.restockAt - (s.now || Date.now())) / (24 * HOUR))), 'day')}`); return false; }
     if (PLUG[r] && n < supTier(s).min && stockLeft(s, r) >= supTier(s).min) { plugSays(s, `I don't do small. ${supTier(s).min} minimum`); return false; }
-    if (n > plugMaxFor(s, r)) { plugSays(s, n > stockLeft(s, r) ? `can only get you ${plugMaxFor(s, r)} more ${SLANG[r]} this month` : `can't do that many. ${plugMaxFor(s, r)} max${mkt(s, r) ? ' right now' : ''}`); return false; }
+    if (n > plugMaxFor(s, r)) { plugSays(s, n > stockLeft(s, r) ? `can only get you ${plugMaxFor(s, r)} more ${slangN(r, plugMaxFor(s, r))} this month` : `can't do that many. ${plugMaxFor(s, r)} max${mkt(s, r) ? ' right now' : ''}`); return false; }
     if (s.plug.cut) { plugSays(s, `nah. not till I get my ${cash(s.plug.debt.amount)}`); return false; }
     s.plug.front = null;
     if (s.cash < cost) {
@@ -1173,7 +1177,7 @@
       if (o.eta > 0) continue;
       s.plug.orders.splice(s.plug.orders.indexOf(o), 1);
       if (SEEDS[o.item]) s.ing[o.item] = (s.ing[o.item] || 0) + o.qty; else addStock(s, o.item, o.qty, 1, 0, PILL_LOOK);
-      plugSays(s, pick(['outside', 'left it where we said', 'dropped. check the spot']) + ` (${o.qty} ${SLANG[o.item]})`);
+      plugSays(s, pick(['outside', 'left it where we said', 'dropped. check the spot']) + ` (${o.qty} ${slangN(o.item, o.qty)})`);
       say(s, `${s.plug.name || 'Your plug'} dropped off ${goods(o.item, o.qty)}.`, 'sale');
     }
   }
@@ -1218,7 +1222,7 @@
     growAlerts(s, out, 0, many ? ` at the ${placeLow(s)}` : '');
     (s.others || []).forEach((P, k) => k < 98 && withPlace(s, P, () => growAlerts(s, out, 10 * (k + 1), ` at the ${placeLow(s)}`)));
     s.plug.orders.forEach((o, i) => out.push({ kind: 'delivery', id: 4000 + i, ms: o.eta, title: s.plug.name || 'Your plug',
-      text: `${pick(['outside', 'dropped. check the spot', 'left it where we said'])} (${o.qty} ${SLANG[o.item]})` }));
+      text: `${pick(['outside', 'dropped. check the spot', 'left it where we said'])} (${o.qty} ${slangN(o.item, o.qty)})` }));
     if (s.chem) s.chem.orders.forEach((o, i) => i < 50 && out.push({ kind: 'delivery', id: 4200 + i, ms: o.eta, title: s.chem.name, text: `delivered. check the porch (${o.qty} ${INGREDIENTS[o.item].name})` }));
     const P = s.plug;
     if (P.debt && !P.cut && P.debt.nags === 0) out.push({ kind: 'delivery', id: 4100, ms: P.debt.due, title: P.name || 'Your plug', text: `it's been 3 days. where's my ${cash(P.debt.amount)}?` });
@@ -1531,6 +1535,7 @@
     }
     // Repair: anything a save is missing (a crash mid-write, a field we forgot to migrate) comes from a fresh game.
     if (s.v === VERSION) {
+      for (const rec of s.recipes || []) for (const f in rec.mix || (rec.mix = {})) if (!Number.isFinite(rec.mix[f])) delete rec.mix[f]; // saved from a bowl with only a speck of drug powder
       for (const k in n) {
         if (s[k] === undefined || s[k] === null && n[k] !== null) s[k] = n[k];
         else if (n[k] && typeof n[k] === 'object' && !Array.isArray(n[k]) && s[k] && typeof s[k] === 'object' && !Array.isArray(s[k])) for (const q in n[k]) if (s[k][q] === undefined) s[k][q] = n[k][q];
@@ -1735,7 +1740,7 @@
     if (s.chem.capTrust == null) s.chem.capTrust = s.chem.trust;
     const I = INGREDIENTS[k];
     chemMsg(s, true, `need ${n} ${n === 1 ? I.unit : I.unit + 's'} of ${I.name}`);
-    if (chemLeft(s, k) <= 0) { chemMsg(s, false, `out of ${I.name} till next month. ${Math.max(1, Math.ceil((s.chem.restockAt - (s.now || Date.now())) / (24 * HOUR)))} days`); return false; }
+    if (chemLeft(s, k) <= 0) { chemMsg(s, false, `out of ${I.name} till next month. ${cnt(Math.max(1, Math.ceil((s.chem.restockAt - (s.now || Date.now())) / (24 * HOUR))), 'day')}`); return false; }
     if (n > chemLeft(s, k)) { chemMsg(s, false, `can only do ${chemLeft(s, k)} more this month`); return false; }
     const cost = c2(chemUnit(s, k) * n);
     if (s.cash < cost) { chemMsg(s, false, `that's ${cash(cost)}. money first, always`); return false; }
@@ -1913,6 +1918,7 @@
     if (POT_JOBS.includes(kind) && allTasks(s).some((t) => t.pot === i && POT_JOBS.includes(t.kind))) return 'Taken';
     if (kind === 'trim' && s.drying.filter((d) => d.remaining <= 0).length <= allTasks(s).filter((t) => t.kind === 'trim').length) return !s.tools.scissors ? 'Need scissors' : 'Nothing dry';
     const p = s.pots[i];
+    if (POT_JOBS.includes(kind) && !p) return 'No pot';
     switch (kind) {
       case 'fill': return p.state !== 'empty' ? 'Not empty' : s.ing.soil < GROW.soilPerPot - 1e-9 ? 'Need soil' : '';
       case 'plant': return p.state !== 'soil' ? 'No soil' : s.ing.seeds < 1 && !(s.ing.pseeds >= 1) ? 'Need seeds' : '';

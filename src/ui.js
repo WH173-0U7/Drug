@@ -15,6 +15,7 @@
   const $ = (id) => document.getElementById(id);
   const money = G.cash; // $1,234.56
   // Money on a button: whole dollars from $1,000 ($9,500), millions short ($1.67M), so price buttons stay narrow.
+  const cnt = (n, one) => `${n} ${n === 1 ? one : plural(one)}`;
   const plural = (u) => (/(x|s|ch|sh)$/.test(u) ? u + 'es' : u + 's');
   const bmoney = (n) => n >= 1e6 ? '$' + (Math.round(n / 1e4) / 100).toLocaleString('en-US') + 'M' : n >= 1000 ? '$' + Math.round(n).toLocaleString('en-US') : money(n);
   let wiped = false, eraseSel = false;
@@ -475,9 +476,9 @@
     const unitOf = (r) => (G.PLUG[r] ? G.PLUG[r].unit : G.SEEDS[r] && G.SEEDS[r].filler ? 'g' : 'seed');
     const menu = goodsList.map((r) => { const m = (s.market || {})[r]; return `<button class="pm ${qin.plugr === r ? 'on' : ''}" data-plugpick="${r}"><b>${art(r)}${nm(r)}</b><span>${money(G.plugCost(s, r, 1))}<small>/${unitOf(r)}</small>${m ? ` <em class="mk ${m.kind}">${m.kind === 'drought' ? '↑' : '↓'}</em>` : ''}</span><small>${G.STOCK[r] ? (G.stockLeft(s, r) > 0 ? `${G.stockLeft(s, r)} left this month` : '<b class="out">out till refill</b>') : `you have ${have(r)}`}</small></button>`; }).join('');
     const locked = Object.keys(G.PLUG).filter((r) => !G.plugHas(s, r)).map((r) => `${G.PLUG[r].name} at REP ${G.PLUG[r].rep}`);
-    const card = `<div class="plugcard"><div class="pctier"><b>${G.supTier(s).name}</b><span>${G.supTier(s).min > 1 ? `${G.supTier(s).min}+ per order · ` : ''}refills in ${Math.max(1, Math.ceil((P.restockAt - s.now) / (24 * G.HOUR)))} days</span></div><div class="pcrow"><div class="pctrust"><span>Trust</span><div class="tbar"><i style="width:${tr}%"></i></div><b>${tr}</b></div><span class="mood m-${G.plugMood(s).toLowerCase()}">${G.plugMood(s)}</span></div>
+    const card = `<div class="plugcard"><div class="pctier"><b>${G.supTier(s).name}</b><span>${G.supTier(s).min > 1 ? `${G.supTier(s).min}+ per order · ` : ''}refills in ${cnt(Math.max(1, Math.ceil((P.restockAt - s.now) / (24 * G.HOUR))), 'day')}</span></div><div class="pcrow"><div class="pctrust"><span>Trust</span><div class="tbar"><i style="width:${tr}%"></i></div><b>${tr}</b></div><span class="mood m-${G.plugMood(s).toLowerCase()}">${G.plugMood(s)}</span></div>
       <div class="pmenu">${menu}</div>${locked.length ? `<span class="sub pclock">${ico.lock} ${locked.join(' · ')}</span>` : ''}</div>`;
-    h += fold('plug:card', "Today's menu", card, false, `<span>${goodsList.length} items · trust ${tr}</span>`);
+    h += fold('plug:card', "Today's menu", card, false, `<span>${cnt(goodsList.length, 'item')} · trust ${tr}</span>`);
     h += threadHtml(P.msgs, PLUG_CHAT);
     const acts = [];
     P.orders.forEach((o, k) => acts.push(`<span class="due">${ico.box} ${G.goods(o.item, o.qty)} · <span data-live="plug:${k}"></span></span>`));
@@ -681,7 +682,7 @@
       let b = '<div class="list">';
       for (const id in G.CITIES) {
         const C = G.CITIES[id], n = G.allPlaces(s).filter((P) => (P.city || 'columbus') === id).length, ok = G.cityOpen(s, id);
-        const st = id !== s.cityId && s.cities && s.cities[id] && s.cities[id].prod ? G.cityStock(s, id) : null, left = st ? [st.cash > 0 ? money(st.cash) : '', st.weed > 0 ? G.grams(st.weed) : '', st.units > 0 ? `${st.units} pills/tabs` : ''].filter(Boolean).join(' · ') : '';
+        const st = id !== s.cityId && s.cities && s.cities[id] && s.cities[id].prod ? G.cityStock(s, id) : null, left = st ? [st.cash > 0 ? money(st.cash) : '', st.weed > 0 ? G.grams(st.weed) : '', st.goods.length > 2 ? `${st.goods.length} other products` : st.goods.join(', ')].filter(Boolean).join(' · ') : '';
         b += item(`${id === s.cityId ? ico.pin + ' ' : ''}${C.name}`, `Rent ${lvl(C.rent)} · weed ${lvl(C.weed)} · pills ${lvl(C.pills)} · police ${lvl(C.risk)}${id !== s.cityId ? ` · ${ico.plane} ${hm(G.travelMs(s.cityId, id))}` : ''}${left ? `<br>Left there: ${left}` : ''}`,
           id === s.cityId ? '<span class="ok">Here</span>' : n ? `<span class="dim">${n} place${n > 1 ? 's' : ''}</span>` : ok ? '<span class="dim">Open</span>' : `<span class="dim">REP ${C.rep}</span>`, ok ? '' : 'locked');
       }
@@ -1041,8 +1042,8 @@
   function benchLabel(kind, a, n) {
     if (s.task) return [busyWord(), false];
     if (kind === 'crush') { const why = G.crushBlock(s, a, n); return [why || `Crush ${n}<small>→ ${G.grams(n * G.PILL_G)}</small>`, !why]; }
-    if (kind === 'pour') { const why = G.pourBlock(s, a, n); return !n ? ['Type grams', true] : [why || `Pour<small>→ ${Math.floor((G.bowlG(s.bowl) + n) / G.PILL_G + 1e-6)} pills</small>`, !why]; }
-    if (kind === 'meas') { const rec = (s.recipes || []).find((x) => x.id === +a), why = rec ? G.measureBlock(s, rec, n) : 'Gone'; return [why || `Measure<small>→ ${Math.floor(Object.values(G.recipeParts(rec, n)).reduce((x, y) => x + y, 0) / G.PILL_G + 1e-6)} pills</small>`, !why]; }
+    if (kind === 'pour') { const why = G.pourBlock(s, a, n); return !n ? ['Type grams', true] : [why || `Pour<small>→ ${cnt(Math.floor((G.bowlG(s.bowl) + n) / G.PILL_G + 1e-6), 'pill')}</small>`, !why]; }
+    if (kind === 'meas') { const rec = (s.recipes || []).find((x) => x.id === +a), why = rec ? G.measureBlock(s, rec, n) : 'Gone'; return [why || `Measure<small>→ ${cnt(Math.floor(Object.values(G.recipeParts(rec, n)).reduce((x, y) => x + y, 0) / G.PILL_G + 1e-6), 'pill')}</small>`, !why]; }
     const why = G.pressBlock(s, { n }), named = (qin['pr:name'] || '').trim();
     return [why || `${named ? 'Press & save' : 'Press'} ${n}<small>${secs(G.ACTIONS.press.ms + n * G.PRESS.msPerPill)}</small>`, !why];
   }
@@ -1102,7 +1103,7 @@
     const art = `<div class="prart"><span class="p2">${pillSvg(look, 2)}</span><span class="p3">${pillSvg(look, 3)}</span><span class="p1">${pillSvg(look, 1)}</span></div>`;
     if (!P.out || !s.bowl.r) return `<div class="prbig">${art}<div class="prstats"><span class="dim">${s.bowl && !s.bowl.r ? 'Only filler in the bowl: add drug powder.' : `Every pill takes ${G.PILL_G} g out of the bowl.`}</span></div></div>`;
     const risk = s.tools.testkit ? `<b class="rk rk-${G.riskWord(P.risk).split(' ')[0].toLowerCase()}">${G.riskWord(P.risk)}</b>` : '<span class="dim">unknown (test kits)</span>';
-    return `<div class="prbig">${art}<div class="prstats"><div class="prout"><b>${P.out}</b> pills in the bowl</div>${prBar('Strength', P.strength, 'st')}${prBar('Look', P.look, 'lk')}<div class="prm"><span>Risk</span>${risk}</div></div></div>`;
+    return `<div class="prbig">${art}<div class="prstats"><div class="prout"><b>${P.out}</b> pill${P.out === 1 ? '' : 's'} in the bowl</div>${prBar('Strength', P.strength, 'st')}${prBar('Look', P.look, 'lk')}<div class="prm"><span>Risk</span>${risk}</div></div></div>`;
   }
   const powName = (k) => (G.FILLERS[k] ? G.fillerName(k) : `${G.PLUG[k].name} powder`);
   function pressView() {
@@ -1209,7 +1210,7 @@
     if (pw.length) h += fold('lab:pow', 'Powder', '<div class="list">' + pw.map((d) => item(`${art('pow:' + d)}${nm(d)} powder <em>${G.grams(G.powG(s, d))}</em>`, `${s.tools.analyzer ? `${Math.round(s.pow[d].purity * 100)}% pure${s.pow[d].taint ? ' · <span class="warnt">toxic</span>' : ''}` : 'untested'}`, btn('data-goto="grow:press"', 'Press', true, 'ghost sm'))).join('') + '</div>', true, `<span>${pw.map((d) => nm(d)).join(', ')}</span>`);
     const sup = LAB_SUP.filter((k) => s.ing[k] > 0 || G.INGREDIENTS[k].lab === 'shop' || G.chemHas(s, k));
     h += fold('lab:sup', 'Supplies', '<div class="list">' + sup.map((k) => { const I = G.INGREDIENTS[k]; return item(`${art(k)}${I.name} <em>${s.ing[k] || 0}</em>`, `${plural(I.unit)} · ${I.lab === 'chem' ? `controlled, for ${nm(I.for)}` : 'lab supply store'}`, I.lab === 'chem' ? (s.chem ? btn('data-goto="msgs:@chem"', 'Text', true, 'ghost sm') : '') : btn('data-goto="maps:lab"', 'Store', true, 'ghost sm')); }).join('')
-      + (s.chem ? '' : item('Precursors', `Controlled: only from a chem contact, who reaches out once you have lab space and REP ${G.CHEM.rep}.`, '', 'locked')) + '</div>', false, `<span>${sup.filter((k) => s.ing[k] > 0).length} kinds on hand</span>`);
+      + (s.chem ? '' : item('Precursors', `Controlled: only from a chem contact, who reaches out once you have lab space and REP ${G.CHEM.rep}.`, '', 'locked')) + '</div>', false, `<span>${cnt(sup.filter((k) => s.ing[k] > 0).length, 'kind')} on hand</span>`);
     h += fold('lab:gear', 'Gear', '<div class="list">' + LAB_GEAR.map((t) => withGear(t, item(`${G.TOOLS[t].name}${t === 'reactor' && s.tools.reactor ? ` <em>${s.tools.reactor}/${G.LAB.maxReactors}</em>` : ''}`, G.TOOLS[t].desc, s.tools[t] && t !== 'reactor' ? '<span class="ok">✓</span>' : btn('data-goto="maps:lab"', 'Store', true, 'ghost sm')))).join('') + '</div>', false, `<span>${LAB_GEAR.filter((t) => s.tools[t]).length}/${LAB_GEAR.length}</span>`);
     return h;
   }
@@ -1223,11 +1224,11 @@
     let h = `<div class="chathead"><button class="back" data-chat="">‹</button>${chemAvatar()}<div class="main"><b>${C.name}</b><span class="sub">${C.phone} · <span class="tier">Chem</span></span></div></div>`;
     const items = G.chemItems(s), tr = Math.round(C.trust);
     if (!items.includes(qin.chemr)) qin.chemr = items[0];
-    const menu = items.map((k) => { const I = G.INGREDIENTS[k], left = G.chemLeft(s, k); return `<button class="pm ${qin.chemr === k ? 'on' : ''}" data-chempick="${k}"><b>${art(k)}${I.name}</b><span>${money(G.chemUnit(s, k))}<small>/${I.unit}</small></span><small>for ${G.PLUG[I.for].name} · ${left > 0 ? `${left} left this month` : '<b class="out">out till refill</b>'}</small></button>`; }).join('');
+    const menu = items.map((k) => { const I = G.INGREDIENTS[k], left = G.chemLeft(s, k); return `<button class="pm ${qin.chemr === k ? 'on' : ''}" data-chempick="${k}"><b>${art(k)}${I.name}</b><span>${money(G.chemUnit(s, k))}<small>/${I.unit}</small></span><small>for ${G.PLUG[I.for].name}${left > 0 ? ` · ${left} left this month` : '<b class="out">out till refill</b>'}</small></button>`; }).join('');
     const locked = Object.keys(G.CHEM.stock).filter((k) => !G.chemHas(s, k)).map((k) => `${G.INGREDIENTS[k].name} once you sell ${G.PLUG[G.INGREDIENTS[k].for].name}`);
-    const card = `<div class="plugcard"><div class="pctier"><b>Lab supplier</b><span>paid up front · refills in ${Math.max(1, Math.ceil((C.restockAt - s.now) / (24 * G.HOUR)))} days</span></div><div class="pcrow"><div class="pctrust"><span>Trust</span><div class="tbar"><i style="width:${tr}%"></i></div><b>${tr}</b></div></div>
+    const card = `<div class="plugcard"><div class="pctier"><b>Lab supplier</b><span>paid up front · refills in ${cnt(Math.max(1, Math.ceil((C.restockAt - s.now) / (24 * G.HOUR))), 'day')}</span></div><div class="pcrow"><div class="pctrust"><span>Trust</span><div class="tbar"><i style="width:${tr}%"></i></div><b>${tr}</b></div></div>
       <div class="pmenu">${menu || '<span class="sub">Nothing you can use yet.</span>'}</div>${locked.length ? `<span class="sub pclock">${ico.lock} ${locked.join(' · ')}</span>` : ''}</div>`;
-    h += fold('chem:card', 'Precursors', card, false, `<span>${items.length} items · trust ${tr}</span>`);
+    h += fold('chem:card', 'Precursors', card, false, `<span>${cnt(items.length, 'item')} · trust ${tr}</span>`);
     h += threadHtml(C.msgs, CHEM_CHAT);
     const acts = [];
     C.orders.forEach((o) => acts.push(`<span class="due">${ico.box} ${o.qty} ${G.INGREDIENTS[o.item].name} · ~${Math.max(1, Math.round(o.eta / G.HOUR))}h</span>`));
@@ -1438,7 +1439,7 @@
         const fit = ids.filter((id) => !(id in G.TOOLS) || G.toolFits(s, id));
         later.push(...ids.filter((id) => !fit.includes(id)));
         const gear = fit.filter((id) => id in G.TOOLS), owned = gear.filter((id) => +s.tools[id] > 0).length;
-        if (fit.length) h += fold(`shop:${name}`, name, '<div class="list">' + fit.map(row).join('') + '</div>', n === 0, `<span>${gear.length ? `${owned}/${gear.length} owned` : `${fit.length} items`}</span>`);
+        if (fit.length) h += fold(`shop:${name}`, name, '<div class="list">' + fit.map(row).join('') + '</div>', n === 0, `<span>${gear.length ? `${owned}/${gear.length} owned` : cnt(fit.length, 'item')}</span>`);
       });
       if (later.length) h += fold('shop:later', 'Needs a bigger place', '<div class="list">' + later.map(row).join('') + '</div>', false, `<span>${later.length}</span>`);
       return h;

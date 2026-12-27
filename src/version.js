@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 139;
+self.BUILD = 140;
 self.NOTES = [
+  {"build": 140, "notes": ["Bug fixes: recipes saved from a nearly used-up bowl no longer get broken amounts, and measuring a recipe accepts the exact amount shown on the jar.", "The home screen no longer shifts sideways for a moment when you go back to it.", "The airport names what you left in other cities, and texts say \"1 seed\" and \"1 day\" properly."]},
   {"build": 139, "notes": ["Pouring powder is clearer: leave the box empty to pour all of a drug's powder. For fillers, tap Type grams.", "Bench buttons now say why they're waiting, like Crushing… or Busy.", "Typing the exact amount shown on a jar no longer says Not enough."]},
   {"build": 138, "notes": ["Xanax, Adderall, MDMA, LSD and cocaine are redrawn.", "Every lab supply now has its own container: a drum, a pail, a glass jug, a metal flask, vials in a case and a crate.", "The pills you press look like real tablets, with your logo stamped into them. Before, some phones showed the bolt and heart logos as emoji.", "Activity, the Today card and Settings use color icons, and labels on bottles and bags no longer run off the edge. Drought and Flood tags sit in the corner of the Stash cards."]},
   {"build": 137, "notes": ["Every tool and piece of gear has its own picture in the shops, the press and lab lists and Upgrades.", "The emoji icons in the menus are replaced by a matching drawn set. Clients still text you real emoji.", "The map has more in it: city blocks, building shadows and lit windows, a stadium, park paths and a pond, planes at the airport and traffic on the freeways."]},
