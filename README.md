@@ -143,6 +143,14 @@ It's an illegal business, so you can't hire strangers: **only trusted clients** 
 - Let someone go with **Let go** (tap twice).
 - Your crew keeps working while the app is closed.
 
+### Running costs (build 145)
+- **Refills** (`REFILL`, `s.left[id]` per place): nutrients and CO2 last 14 days of growing at full use, a carbon filter 90 (it also wears while ripe plants wait). At zero the gear does nothing (`covered`/`coverage`). A plant's nutrient and CO2 bonus counts only the growth it was fed for (`p.fed`, `p.gas`). Keep a refill under half the gear's price, or selling and rebuying gets cheaper.
+- **Baggies** (`ing.baggie`, `PACK`): required for every client sale, 1 per 28 g or 50 pills. Orders on the way have theirs set aside (`packsFree`).
+- **Restock** (`s.pay.restock`: hand / auto) buys refills and baggies on its own, paid like bills.
+- **Phone** (`PHONE`, `s.phone`): $30 a month. Unpaid: the client clock stops until there's money. New number (Scanner, $45, once a month): halves the case, drops clients with under 3 buys and no open order.
+- **Deposit** (`P.deposit`, `moveIn`): a month's rent on top of move-in for new leases. Back to the bank on `moveOut` (less metered power and water) or when you buy the place; lost to a raid, and to an eviction (it goes toward the debt).
+- **Closing costs** (`CLOSING`, `buyTotal`): 3% on top of any property price.
+
 ### Moving apps (build 144)
 Hold a home screen app (450 ms) to start arranging, then drag it. Within the grid or the dock the others shift; between them two apps swap, so the dock always has 4. Done, back, home or an empty spot ends it. The order is per phone (localStorage `homeApps`, not in the save); `homeLayout()` repairs old or broken ones and adds new apps to the end of the grid. Reset: Settings › Appearance. A new app only needs `APPS` plus `GRID`.
 
@@ -340,7 +348,7 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 - The game was renamed from "Back Room" to Burner in build 31. Internal ids keep the old name on purpose: the app id `com.backroom.game` and signing key (so the new APK installs over the old one) and the save key `backroom-save` (so saves carry over).
 
 ## Status / where we left off
-- Current build: **144** (see `NOTES` in `src/version.js` for per-build changes).
+- Current build: **145** (see `NOTES` in `src/version.js` for per-build changes).
 - Tests pass (`node test.js`). Every feature is checked in headless Chromium at Nothing Phone 2 size (412×915) with touch: every app, grow room, clients, the ☰ menu and the update flow, no console errors.
 - The owner has the APK installed. It loads the GitHub Pages site and updates itself (menu / auto-update), so the APK only needs reinstalling for `android/` changes.
 - Not yet played start to finish in real time: the real-clock timings (7-day grow, clients every few days, monthly bills) need real playtesting.

@@ -5,6 +5,8 @@ const assert = require('assert');
 { const noon = new Date(2026, 5, 1, 12, 0, 0).getTime(); let t = noon; Date.now = () => t; }
 // the real start: $200, a closet, 5 g to sell, and room for a first client
 { const st = G.newState(); assert.strictEqual(st.prod.weed, 5); assert.strictEqual(st.cash, 200); assert(G.addClient(st, 'docks'), 'starter stash brings a first client'); }
+// Baggies and the phone plan have their own tests at the end: everything else starts well stocked with the plan paid.
+const realStart = G.newState; G.newState = () => { const st = realStart(); st.ing.baggie = 1e6; st.phone.due = 1e15; return st; };
 // the rest of the tests start from an empty stash
 const realNewState = G.newState; G.newState = () => { const x = realNewState(); x.prod.weed = 0; return x; };
 // cocaine and meth: plug products sold by the gram (the old cooking and cutting are gone)
@@ -258,7 +260,7 @@ assert.deepStrictEqual(G.cityListings('columbus'), G.cityListings('columbus'), '
 { const t = G.newState(); t.cash = 1e5; G.tick(t, 1000); const id = t.listings[0].id; assert(G.moveTo(t, 0)); G.tick(t, 1000);
   assert(!t.listings.some((L) => L.id === id) && t.listings.length === 6, 'rented: off the market'); }
 bs.listings[0] = { type: 1, name: 'One-bed apartment · 12 Elm St', cost: 1600, rentMonth: 1300, pots: 5, crew: 1, expires: G.HOUR };
-bs.cash = 1599; assert.strictEqual(G.moveBlock(bs, 0), 'Need $1,600.00'); bs.cash = 1600; assert(G.moveTo(bs, 0));
+bs.cash = 2899; assert.strictEqual(G.moveBlock(bs, 0), 'Need $2,900.00'); bs.cash = 2900; /* move-in + a month's deposit */ assert(G.moveTo(bs, 0));
 assert.strictEqual(G.base(bs).id, 'apartment'); assert.strictEqual(bs.cash, 0); assert.strictEqual(G.maxPots(bs), 5); assert.strictEqual(G.base(bs).rentMonth, 1300);
 assert.strictEqual(G.placeCount(bs), 2, 'renting adds a place: the shack is still yours');
 assert(G.buyUpgrade(Object.assign(bs, { cash: 1e4 }), 'stash'), 'apartment raises the cap');
@@ -289,9 +291,9 @@ console.log('ok bases');
   G.tick(m, G.HOUR); assert.strictEqual(G.placeCount(m), 1, 'shack lost'); assert.strictEqual(m.placeId, apt, 'still at the apartment');
   assert(m.tools.light >= 2 && m.workers[0].at === apt && m.rent.owed >= 500, 'gear, crew and debt carried over'); assert(m.log.some((l) => /EVICTED/.test(l.msg)));
   // evicted from the place you're at: you land at another one
-  m.listings = [{ type: 1, name: 'One-bed apartment · 3 Oak Dr', cost: 100, rentMonth: 1300, pots: 5, crew: 1, expires: G.HOUR }]; m.cash = 100; m.rent.owed = 0;
-  assert(G.moveTo(m, 0)); const oak = m.placeId; m.rent.owed = 900; m.rent.late = 31 * D; m.cash = 0;
-  G.tick(m, G.HOUR); assert(G.placeCount(m) === 1 && m.placeId === apt && m.rent.owed >= 900);
+  m.listings = [{ type: 1, name: 'One-bed apartment · 3 Oak Dr', cost: 100, rentMonth: 1300, pots: 5, crew: 1, expires: G.HOUR }]; m.cash = 1400; m.rent.owed = 0;
+  assert(G.moveTo(m, 0)); const oak = m.placeId; m.rent.owed = 1900; m.rent.late = 31 * D; m.cash = 0;
+  G.tick(m, G.HOUR); assert(G.placeCount(m) === 1 && m.placeId === apt && Math.abs(m.rent.owed - 600) < 1, 'debt follows, less the $1,300 deposit');
   // raid: police hit the biggest grow; with other places you keep half your product
   const z = G.newState(); z.cash = 1e5; z.prod.weed = 100; z.listings = [{ type: 2, name: 'House · 1 Mill Ln', cost: 100, rentMonth: 2000, pots: 10, crew: 2, expires: G.HOUR }];
   assert(G.moveTo(z, 0)); z.pots = Array(4).fill(0).map(() => ({ state: 'empty', growth: 0, water: 0, health: 1 }));
@@ -335,7 +337,7 @@ console.log('ok bases');
   const b = G.newState(), D = 24 * G.HOUR; b.prod.weed = 0;
   assert(G.BASES.every((B, i) => B.price >= 40 * B.rentMonth && (i === 0 || B.price > G.BASES[i - 1].cost * 2)), 'buying costs far more than moving in');
   b.listings = [{ type: 1, name: 'One-bed apartment · 9 Oak Dr', cost: 5000, price: 240000, rentMonth: 1400, pots: 4, crew: 1, expires: G.HOUR }];
-  b.cash = 239999; assert.strictEqual(G.buyBlock(b, 0), 'Need $240,000.00'); b.cash = 250000;
+  b.cash = 247199; assert.strictEqual(G.buyBlock(b, 0), 'Need $247,200.00'); b.cash = 257200; /* 3% closing costs */
   assert(G.buyListing(b, 0)); assert(b.owned && b.cash === 10000 && G.placeCount(b) === 2 && !b.others[0].owned);
   b.tools.timer = 1; b.tools.light = 1; b.pots = [{ state: 'growing', growth: 0.1, water: 1, health: 1 }];
   b.others[0].rent.due = 1e15; // ignore the shack's bills here
@@ -349,7 +351,7 @@ console.log('ok bases');
   // empty owned place: only the property tax
   b.pots = []; const c0 = b.cash; G.tick(b, 31 * D); assert.strictEqual(b.cash, c0 - 300);
   // buy a place you rent (the shack, from away)
-  const shack = b.others[0]; shack.rent.due = G.MONTH_MS; b.cash = G.placePrice(shack) - 1; assert(/^Need/.test(G.buyPlaceBlock(b, shack.placeId)));
+  const shack = b.others[0]; shack.rent.due = G.MONTH_MS; b.cash = G.buyTotal(G.placePrice(shack)) - 1; assert(/^Need/.test(G.buyPlaceBlock(b, shack.placeId)));
   b.cash += 1; assert(G.buyPlace(b, shack.placeId)); assert(b.others[0].owned && b.cash === 0); assert.strictEqual(G.buyPlaceBlock(b, shack.placeId), 'Owned');
   // v30 save: everything rented
   const o = G.newState(); o.v = 30; delete o.owned; delete o.rent.water; G.migrate(o); assert(o.v === G.VERSION && o.owned === false && o.rent.water === 0);
@@ -1130,10 +1132,53 @@ console.log('ok flights');
   const o = (cash, bank, buy, keep) => { const s = mk(cash, bank); s.pay.buy = buy; return G.payOptions(s, 100, keep).join(); };
   assert.deepStrictEqual([o(500, 500, 'ask'), o(500, 50, 'ask'), o(50, 500, 'ask'), o(60, 60, 'ask'), o(500, 500, 'cash'), o(50, 500, 'cash'), o(500, 500, 'bank'), o(500, 50, 'bank'), o(500, 500, 'ask', 450)], ['cash,bank', 'cash', 'bank', 'both', 'cash', 'bank', 'bank', 'cash', 'bank']);
   for (const first of ['cash', 'bank']) { const s = mk(5000, 5000); assert(G.setPay(s, 'bills', first) === undefined && s.pay.bills === first); s.rent.due = 1000; G.tick(s, 2000); assert(s[first] < 5000 && s[first === 'cash' ? 'bank' : 'cash'] === 5000, 'bills from ' + first); }
-  { const s = mk(100, 100); G.setPay(s, 'buy', 'nonsense'); G.setPay(s, 'zzz', 'cash'); assert.deepStrictEqual(s.pay, { buy: 'ask', bills: 'bank' }); }
+  { const s = mk(100, 100); G.setPay(s, 'buy', 'nonsense'); G.setPay(s, 'zzz', 'cash'); assert.deepStrictEqual(s.pay, { buy: 'ask', bills: 'bank', restock: 'hand' }); }
   { const s = mk(1000, 1000); s.others.push({ ...JSON.parse(JSON.stringify(G.allPlaces(s)[0])), placeId: 9, city: 'nyc' }); const f = G.ticket('columbus', 'nyc'); // a packed bag and a cash ticket have to fit in your cash together
     assert(pay('cash', () => G.travelBlock(s, 9, { cash: 1000 })) === 'Not that much cash' && !pay('bank', () => G.travelBlock(s, 9, { cash: 1000 }))); assert(pay('cash', () => G.travel(s, 9, { cash: 100 })) && Math.abs(s.cash - (900 - f)) < 0.01 && s.bank === 1000); }
   { const s = mk(10, 1e5); G.tick(s, 1000); assert(!G.plugOrder(s, 'xanax', 50) && s.bank === 1e5, 'the plug wants cash'); }
-  const old = JSON.parse(JSON.stringify(G.newState())); old.v = 47; delete old.pay; assert.deepStrictEqual(G.migrate(old).pay, { buy: 'ask', bills: 'bank' });
+  const old = JSON.parse(JSON.stringify(G.newState())); old.v = 47; delete old.pay; assert.deepStrictEqual(G.migrate(old).pay, { buy: 'ask', bills: 'bank', restock: 'hand' });
   console.log('ok paying');
+}
+{ // running costs: refills, baggies, the phone plan, deposits, closing costs, moving out
+  const D = 24 * G.HOUR, near = (a, b, e = 0.02) => Math.abs(a - b) < e, L2 = (o) => ({ type: 2, name: 'House · 1 Mill Ln', cost: 5000, price: 400000, rentMonth: 2000, pots: 10, crew: 2, expires: G.HOUR, ...o });
+  const grow = (s, days) => { for (let h = 0; h < days * 24; h++) { s.pots.forEach((p) => { p.water = 1; }); G.tick(s, G.HOUR); } };
+  // every refill costs less than selling the used one and buying it new
+  for (const id in G.REFILL) assert(G.REFILL[id].cost < G.TOOLS[id].cost / 2 && G.TOOLS[id].covers, id);
+  { const s = G.newState(); s.bank = 1e4; s.tools.timer = 1; assert(G.buyTool(s, 'nutes')); s.pots = Array(2).fill(0).map(() => ({ state: 'growing', growth: 0, water: 1, health: 1, fed: 0, gas: 0 }));
+    grow(s, 3); assert(near(G.leftOf(s, 'nutes'), 1 - 3 / 14 / 3), 'two of six pots: a third of the speed'); assert(near(G.yieldAt(s, 0), 1.15), 'fed so far');
+    s.left.nutes = 0.0001; grow(s, 1); assert(G.leftOf(s, 'nutes') === 0 && !G.covered(s, 'nutes', 0) && G.coverage(s, 'nutes') === 0); assert(s.log.some((l) => /nutrients.* ran out/.test(l.msg)));
+    const y = G.yieldAt(s, 0); assert(y < 1.15 && y > 1.1, 'keeps the part it was fed for: ' + y); grow(s, 1); assert(G.yieldAt(s, 0) < y);
+    assert.strictEqual(G.refillCost(s, 'nutes'), 22); const b = s.bank; assert(G.refill(s, 'nutes') && s.bank === b - 22 && G.leftOf(s, 'nutes') === 1); assert.strictEqual(G.refillBlock(s, 'nutes'), 'Full'); assert(!G.refill(s, 'nutes') && !G.refill(s, 'co2') && !G.refill(s, 'light'));
+    s.left.nutes = 0; assert(G.buyTool(s, 'nutes') === false || near(G.leftOf(s, 'nutes'), 0.5), 'a new kit evens out');
+    G.setPay(s, 'restock', 'auto'); s.left.nutes = 0.0001; const c = s.bank + s.cash; grow(s, 1); assert(G.leftOf(s, 'nutes') > 0.9 && s.bank + s.cash < c, 'auto refill'); }
+  { const s = G.newState(); s.base = 2; s.tools.filter = 1; s.pots = [{ state: 'growing', growth: 1, water: 0, health: 1 }]; assert(G.coverage(s, 'filter') === 1); G.tick(s, D); assert(G.leftOf(s, 'filter') < 1, 'a ripe plant still smells'); s.left.filter = 0; assert(G.coverage(s, 'filter') === 0);
+    s.pots = []; s.left.filter = 0.5; G.tick(s, D); assert(G.leftOf(s, 'filter') === 0.5, 'nothing growing: nothing used'); }
+  // a plant from before the update keeps the bonus for what it already grew
+  { const s = G.newState(); s.tools.timer = s.tools.nutes = 1; s.pots = [{ state: 'growing', growth: 0.5, water: 1, health: 1 }]; assert(near(G.yieldAt(s, 0), 1.15)); G.tick(s, G.HOUR); assert(near(G.yieldAt(s, 0), 1.15)); }
+  // baggies: needed for every sale, set aside for orders on their way
+  { const s = realStart(); assert(s.ing.baggie === 25); s.prod.weed = 500; s.tools.scale = 1; s.menu.weed = true; for (let i = 0; i < 3; i++) G.addClient(s, 'docks'); s.clients = s.clients.slice(0, 3); const [a, b] = s.clients; assert(a && b);
+    s.clients.forEach((c) => Object.assign(c, { item: 'weed', tier: 'user', qty: 3.5, want: 9 * G.HOUR, cop: false })); a.qty = 60;
+    assert.strictEqual(G.packsFor('weed', 60), 3); assert.strictEqual(G.packsFor('weed', 28), 1); assert.strictEqual(G.packsFor('xanax', 51), 2);
+    s.ing.baggie = 2; assert.strictEqual(G.deliverBlock(s, 0), 'Need baggies'); assert.strictEqual(G.deliverBlock(s, 1), ''); assert(G.sellToClient(s, 0) === 0 && a.want > 0, 'no baggies, no sale');
+    s.ing.baggie = 0; assert.strictEqual(G.runBlock(s, 'docks'), 'Need baggies'); assert(!G.deliver(s, 1));
+    s.ing.baggie = 4; assert.strictEqual(G.runStops(s, 'docks').length, 2, 'only as many stops as you have baggies for'); assert(G.deliver(s, 0)); assert.strictEqual(G.packsFree(s), 1); assert(G.sellToClient(s, 0) > 0 && s.ing.baggie === 1);
+    s.task = null; assert(G.sellToClient(s, 1) > 0 && s.ing.baggie === 0); assert(s.log.some((l) => /last baggie/.test(l.msg)));
+    assert(G.buy(s, 'baggie', 100) && s.ing.baggie === 100); s.ing.baggie = 5; G.setPay(s, 'restock', 'auto'); G.tick(s, 1000); assert(s.ing.baggie === 105, 'auto restock'); G.setPay(s, 'restock', 'junk'); assert(s.pay.restock === 'auto'); }
+  // phone plan: billed monthly, cut off when you're broke (nobody loses patience), back on once there's money
+  { const s = realStart(); s.pots = []; s.rent.due = 1e15; s.cash = 100; s.prod.weed = 0; G.tick(s, 31 * D); assert(s.cash === 70 && !s.phone.off); s.cash = 10; G.tick(s, 30 * D); assert(s.phone.off && s.cash === 10); s.prod.weed = 50; G.addClient(s, 'docks'); const c = s.clients[0]; c.want = 5 * G.MIN; const n = s.clients.length; G.tick(s, G.HOUR); assert(c.want === 5 * G.MIN && s.clients.length === n, 'line is dead');
+    assert.strictEqual(G.newNumberBlock(s), 'Phone is off'); s.cash = 40; G.tick(s, 1000); assert(!s.phone.off && s.cash === 10 && s.phone.due > 29 * D); }
+  // a new number: half the case, new faces lose touch, regulars and open orders stay, once a month
+  { const s = G.newState(); s.cash = 500; s.case = 80; s.prod.weed = 50; for (let i = 0; i < 3; i++) G.addClient(s, 'docks'); s.clients = s.clients.slice(0, 3); s.clients.forEach((c) => { c.want = 0; c.bought = 0; }); s.clients[1].bought = 5; s.clients[2].want = G.HOUR; const keep = s.clients.slice(1).map((c) => c.name);
+    assert(G.newNumber(s)); assert(s.case === 40 && s.cash === 455); assert.deepStrictEqual(s.clients.map((c) => c.name), keep); assert(/^Again in 30d/.test(G.newNumberBlock(s)) && !G.newNumber(s)); s.now += 31 * D; assert(!G.newNumberBlock(s)); }
+  // deposit: paid on top, back when you move out (less power and water), kept after a raid
+  { const s = G.newState(); s.cash = 7000; s.bank = 0; s.listings = [L2()]; assert(G.moveIn(s.listings[0]) === 7000 && G.moveTo(s, 0) && s.cash === 0 && s.deposit === 2000); const house = s.placeId; assert(s.others[0].deposit === 0);
+    s.tools.light = 1; s.tools.nutes = 1; s.left.nutes = 0.5; s.pots = [{ state: 'growing', growth: 0.2, water: 1, health: 1 }]; s.stash = { cash: 100 }; s.rent.power = 50; assert.strictEqual(G.moveOutBlock(s, house), 'Go to another place first'); assert.strictEqual(G.moveOutBlock(s, 77), 'Gone');
+    s.workers = [{ name: 'Gr', role: 'grower', at: house, shift: 0, task: null }]; G.goPlace(s, 1); const o = s.others[0]; o.rent.owed = 5; assert.strictEqual(G.moveOutBlock(s, house), 'Pay what you owe first'); o.rent.owed = 0; assert.strictEqual(G.moveOutBlock(s, 1), 'Go to another place first');
+    assert(G.moveOut(s, house)); assert(G.placeCount(s) === 1 && near(s.bank, 1950) && s.cash === 104 && s.tools.light === 1 && G.leftOf(s, 'nutes') === 0.5 && s.workers[0].at === 1, 'deposit, stash, gear and crew back'); assert.strictEqual(G.moveOutBlock(s, 1), 'Your only place'); G.tick(s, 1000); }
+  { const s = G.newState(); s.cash = 7000; s.listings = [L2()]; G.moveTo(s, 0); G.baseRaid(s); assert(s.deposit === 0 && s.log.some((l) => /landlord kept your \$2,000\.00 deposit/.test(l.msg))); }
+  { const s = G.newState(); s.cash = 7000; s.bank = 0; s.listings = [L2()]; G.moveTo(s, 0); s.bank = 412000; assert(G.buyPlace(s, s.placeId) && s.bank === 2000 && s.owned && !s.deposit, '3% closing, deposit back'); assert.strictEqual(G.moveOutBlock(s, s.placeId), 'Owned'); }
+  // an old save
+  { const o = JSON.parse(JSON.stringify(realStart())); o.v = 48; delete o.phone; delete o.left; delete o.deposit; delete o.ing.baggie; delete o.prices.baggie; delete o.pay.restock; o.others = [{ ...JSON.parse(JSON.stringify(G.packPlace(o))), placeId: 2 }]; delete o.others[0].left; delete o.others[0].deposit; o.cities = { nyc: G.newState() }; delete o.cities.nyc.ing.baggie;
+    G.migrate(o); assert(o.v === G.VERSION && o.ing.baggie === 100 && o.cities.nyc.ing.baggie === 100 && o.phone.due > 0 && o.others[0].deposit === 0 && o.others[0].left && o.pay.restock === 'hand' && o.prices.baggie === 0.1); G.tick(o, 40 * D); }
+  console.log('ok running costs');
 }

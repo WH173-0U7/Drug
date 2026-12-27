@@ -201,7 +201,7 @@
   let armed = '', armTimer = 0;
   const confirmOn = () => { try { return localStorage.getItem('confirmBuy') !== '0'; } catch (e) { return true; } };
   const btn = (attr, text, ok = true, cls = '') => (ok && armed && attr === armed ? payBtns(attr, cls) || `<button class="act danger ${cls.replace(/\bghost\b/, '')}" ${attr}>Confirm · ${text}</button>` : `<button class="act ${cls}" ${attr} ${ok ? '' : 'disabled'}>${text}</button>`);
-  const BUY_ATTRS = ['data-tool', 'data-pot', 'data-up', 'data-lawyer', 'data-move', 'data-travel', 'data-qgo', 'data-front', 'data-bank', 'data-bail', 'data-buycar', 'data-buyplace', 'data-buylist'];
+  const BUY_ATTRS = ['data-refill', 'data-newnum', 'data-tool', 'data-pot', 'data-up', 'data-lawyer', 'data-move', 'data-travel', 'data-qgo', 'data-front', 'data-bank', 'data-bail', 'data-buycar', 'data-buyplace', 'data-buylist'];
   const BIG_BUYS = /^data-(buycar|buyplace|buylist)=/; // always ask twice, whatever the setting
   function buyKey(el) { // the button's attr as btn() wrote it, if it spends money
     const a = BUY_ATTRS.find((x) => el.hasAttribute(x)); if (!a) return '';
@@ -216,8 +216,8 @@
     const m = key.match(/^data-(\w+)="(.*)"$/); if (!m) return null;
     const [, a, v] = m, L = s.listings || [], P = a === 'buyplace' && G.allPlaces(s).find((x) => x.placeId === +v), J = a === 'bail' && G.allJail(s).find((x) => x.name === v), q = v.split(':');
     const far = a === 'travel' && G.allPlaces(s).find((x) => x.placeId === +v);
-    const c = a === 'tool' ? G.TOOLS[v].cost : a === 'pot' ? G.GROW.potCost : a === 'up' ? G.UPGRADES[v].cost(s.up[v]) : a === 'lawyer' ? (G.LAWYERS[+qin.lawyer] || {}).month : a === 'move' ? (L[v] || {}).cost : a === 'buylist' ? L[v] && (L[v].price || G.BASES[L[v].type].price)
-      : a === 'buyplace' ? P && G.placePrice(P) : a === 'buycar' ? G.VEHICLES[v].price : a === 'bail' ? J && J.bail : a === 'travel' ? far && G.ticket(s.cityId, far.city || 'columbus') : a === 'qgo' && q[0] === 'buy' ? s.prices[q[1]] * +qin[v] : 0;
+    const c = a === 'refill' ? G.refillCost(s, v) : a === 'newnum' ? G.PHONE.change : a === 'tool' ? G.TOOLS[v].cost : a === 'pot' ? G.GROW.potCost : a === 'up' ? G.UPGRADES[v].cost(s.up[v]) : a === 'lawyer' ? (G.LAWYERS[+qin.lawyer] || {}).month : a === 'move' ? L[v] && G.moveIn(L[v]) : a === 'buylist' ? L[v] && G.buyTotal(L[v].price || G.BASES[L[v].type].price)
+      : a === 'buyplace' ? P && G.buyTotal(G.placePrice(P)) : a === 'buycar' ? G.VEHICLES[v].price : a === 'bail' ? J && J.bail : a === 'travel' ? far && G.ticket(s.cityId, far.city || 'columbus') : a === 'qgo' && q[0] === 'buy' ? s.prices[q[1]] * +qin[v] : 0;
     return c > 0 ? c : null;
   }
   const payOpts = (key, c) => G.payOptions(s, c, /^data-travel/.test(key) ? +qin.bagcash || 0 : 0);
@@ -229,8 +229,8 @@
     return `<span class="paypick">${o.map((h) => `<button class="act danger ${k}" ${attr} data-pay="${h}" aria-label="Pay ${amt} with ${h}">${h === 'cash' ? 'Cash' : 'Bank'}<small>${amt}</small></button>`).join('')}</span>`;
   }
   // Paying: how you pay when you buy, and what bills come out of first (Bank app and Settings › Gameplay).
-  const PAY_TXT = { ask: 'Ask', cash: 'Cash', bank: 'Bank' };
-  const payRows = () => [['buy', 'Buying things', 'Ask lets you pick each time', ['ask', 'cash', 'bank']], ['bills', 'Bills, gas and repairs', 'Paid on their own, from this first', ['cash', 'bank']]].map(([k, t, d, o]) => `<div class="payrow"><span class="main"><b>${t}</b><span class="sub">${d}</span></span><span class="seg payseg">${o.map((v) => `<button class="${s.pay[k] === v ? 'on' : ''}" data-payset="${k}:${v}">${PAY_TXT[v]}</button>`).join('')}</span></div>`).join('') + '<p class="empty paynote">If one is short, the other covers it. Your suppliers and crew only take cash.</p>';
+  const PAY_TXT = { ask: 'Ask', cash: 'Cash', bank: 'Bank', hand: 'By hand', auto: 'Auto' };
+  const payRows = () => [['buy', 'Buying things', 'Ask lets you pick each time', ['ask', 'cash', 'bank']], ['bills', 'Bills, gas and repairs', 'Paid on their own, from this first', ['cash', 'bank']], ['restock', 'Refills and baggies', 'Auto buys more when you run out', ['hand', 'auto']]].map(([k, t, d, o]) => `<div class="payrow"><span class="main"><b>${t}</b><span class="sub">${d}</span></span><span class="seg payseg">${o.map((v) => `<button class="${s.pay[k] === v ? 'on' : ''}" data-payset="${k}:${v}">${PAY_TXT[v]}</button>`).join('')}</span></div>`).join('') + '<p class="empty paynote">If one is short, the other covers it. Your suppliers and crew only take cash.</p>';
   const empty = (t) => `<p class="empty">${t}</p>`;
   // A friendly empty screen: big icon, a title, one line, maybe one button.
   const hero = (icon, title, line, button = '') => `<div class="hero"><div class="hi">${icon}</div><b>${title}</b><span>${line}</span>${button}</div>`;
@@ -545,10 +545,10 @@
     else if (c.want > 0 && q > 0) {
       const why = G.deliverBlock(s, k), how = trip ? `${rideIcon} ${Math.round(trip / 60000)} min` : ico.box + ' ship';
       acts.push(full && short ? btn(`data-client="${k}"`, `Need ${amt(c.qty)} (have ${amt(q)})`, false)
-        : btn(`data-client="${k}"`, why === 'Busy' ? `Busy · finish what you're doing` : `${trip ? 'Deliver' : 'Send'} ${short ? amt(q) : G.amount(r, c.qty)}<small>${money(G.orderPrice(s, c.d, q, r))} · ${how}</small>`, !why, 'big'));
+        : why === 'Need baggies' ? btn('data-goto="maps:corner"', 'Need baggies<small>get some at Corner Mart</small>', true, 'big') : btn(`data-client="${k}"`, why === 'Busy' ? `Busy · finish what you're doing` : `${trip ? 'Deliver' : 'Send'} ${short ? amt(q) : G.amount(r, c.qty)}<small>${money(G.orderPrice(s, c.d, q, r))} · ${how}</small>`, !why, 'big'));
       const run = trip && !why ? G.runStops(s, c.d, k) : [];
       if (run.length > 1) acts.push(btn(`data-run="${c.d}:${k}"`, `Run: ${run.length} stops<small>+${run.length - 1} waiting nearby · ${rideIcon} ${Math.round(G.runMs(s, c.d, run.length) / 60000)} min</small>`, true));
-      const free = trip && !(full && short) ? G.freeRunners(s) : [];
+      const free = trip && !(full && short) && why !== 'Need baggies' ? G.freeRunners(s) : [];
       if (free.length === 1) acts.push(btn(`data-send="${free[0].name}|${k}"`, `Send ${free[0].name.split(' ')[0]}<small>keeps ${Math.round(G.runnerCut(s, free[0]) * 100)}% · ${emo(G.ride(s, free[0].name).icon)} ${Math.round(G.runMs(s, c.d, 1, free[0].name) / 60000)} min</small>`, true));
       else if (free.length > 1) acts.push(btn(`data-run="${c.d}:${k}:${free[0].name}"`, `Send a runner<small>${free.length} free · pick who and where</small>`, true));
     }
@@ -619,7 +619,8 @@
     const b = gauge + `<div class="list"><div class="pad">${bare ? '' : `<div class="bar thin heat"><i style="width:${Math.round(s.heat)}%"></i></div>`}
       <span class="sub">Heat ${Math.round(s.heat)}/100 · Police: <b>${CASE_TXT[lv]}</b>${hot ? ' (a case builds while heat is over 50)' : lv ? ' (going cold)' : ''}.<br>
       Busts only cost the deal and a fine. Raids hit your place when a case is complete; your secret stash is never found. Heat comes from busts, deaths, a big name (REP over 80) and big cash deposits; a Lawyer cools it faster.</span></div>
-      ${item(s.low ? 'Lying low' : 'Lie low', s.low ? 'No deals at all (you or runners). Heat cools 3× faster. Clients still text; they\'ll wait or move on.' : 'Stop dealing for a while: heat cools 3× faster.', `<button class="chip ${s.low ? 'on' : ''}" data-low="1">${s.low ? '✓ On' : 'Off'}</button>`)}</div>`;
+      ${item(s.low ? 'Lying low' : 'Lie low', s.low ? 'No deals at all (you or runners). Heat cools 3× faster. Clients still text; they\'ll wait or move on.' : 'Stop dealing for a while: heat cools 3× faster.', `<button class="chip ${s.low ? 'on' : ''}" data-low="1">${s.low ? '✓ On' : 'Off'}</button>`)}
+      ${numberRow()}</div>`;
     if (bare) return b;
     return fold('home:heat', 'Heat & cops', b, lv >= 2, `<span>${Math.round(s.heat)} · ${CASE_TXT[lv]}${s.low ? ' · lying low' : ''}</span>`);
   }
@@ -678,13 +679,17 @@
       const here = P.placeId === s.placeId, info = here ? { max: G.maxPots(s), rent: G.base(s).rentMonth } : G.withPlace(s, others.find((o) => o.placeId === P.placeId), () => ({ max: G.maxPots(s), rent: G.base(s).rentMonth }));
       const ready = P.pots.filter((p) => G.plantStage(p) === 'ready').length, grow = P.pots.filter((p) => p.state === 'growing').length;
       const crew = G.crewIn(s, P.city).filter((w) => (w.at || s.placeId) === P.placeId).length, why = G.goBlock(s, P.placeId);
-      const bits = [`${P.pots.length}/${info.max} pots`, grow ? `${grow} growing${ready ? ` (${ready} ready)` : ''}` : '', P.drying.length ? `${P.drying.length} drying` : '', crew ? `${crew} crew` : '', P.owned ? `<b>Owned</b> · tax ${money(G.propertyTax(P))}/mo` : `rent ${money(info.rent)}/mo`].filter(Boolean).join(' · ');
+      const bits = [`${P.pots.length}/${info.max} pots`, grow ? `${grow} growing${ready ? ` (${ready} ready)` : ''}` : '', P.drying.length ? `${P.drying.length} drying` : '', crew ? `${crew} crew` : '', P.owned ? `<b>Owned</b> · tax ${money(G.propertyTax(P))}/mo` : `rent ${money(info.rent)}/mo${P.deposit ? ` · ${money(P.deposit)} deposit` : ''}`].filter(Boolean).join(' · ');
       const warn = P.rent.off ? `<br><span class="warn">${ico.warn} Power and water shut off: owes ${money(P.rent.owed)}</span>` : P.rent.owed ? `<br><span class="warn">${ico.warn} owes ${money(P.rent.owed)} in bills</span>` : '';
       const bw = G.buyPlaceBlock(s, P.placeId);
-      const buy = P.owned || bw === 'Pay what you owe first' ? '' : btn(`data-buyplace="${P.placeId}"`, `Buy ${bmoney(G.placePrice(P))}`, !bw, 'ghost sm');
+      const buy = P.owned || bw === 'Pay what you owe first' ? '' : btn(`data-buyplace="${P.placeId}"`, `Buy ${bmoney(G.buyTotal(G.placePrice(P)))}`, !bw, 'ghost sm');
       const far = (P.city || 'columbus') !== s.cityId, tw = far ? G.travelBlock(s, P.placeId, bag()) : '';
       const go = here ? '<span class="ok">Here</span>' : far ? btn(`data-travel="${P.placeId}"`, tw && tw !== 'Need ' + money(G.ticket(s.cityId, P.city)) ? tw : `${ico.plane} ${hm(G.travelMs(s.cityId, P.city))} · ${money(G.ticket(s.cityId, P.city))}`, !tw, 'ghost') : btn(`data-goplace="${P.placeId}"`, why || 'Go', !why, 'ghost');
-      h += item(`${here ? ico.pin + ' ' : ''}${G.placeName(P)}`, (multiCity ? `${G.CITIES[P.city || 'columbus'].name} · ` : '') + bits + warn, buy ? `<div class="btns col">${go}${buy}</div>` : go).replace('<div class="main">', bldArt(P.base || 0, (P.prop && P.prop.lid) || 'p' + P.placeId) + '<div class="main">');
+      // Moving out: the first tap says what you get back and what you lose.
+      const out = !here && !P.owned && !G.moveOutBlock(s, P.placeId), sure = out && sellSel === 'out' + P.placeId, M = G.moveOutPlan(P), lose = [grow ? cnt(grow, 'plant') : '', P.drying.length ? `${P.drying.length} drying` : '', P.lab ? 'the lab batch' : ''].filter(Boolean).join(', ');
+      const mv = out ? btn(`data-moveout="${P.placeId}"`, sure ? 'Sure?' : 'Move out', true, sure ? 'danger sm' : 'ghost sm') : '';
+      const say = sure ? `<br><span class="warnt">${M.dep ? `You get ${money(M.back)} back.` : 'No deposit on this lease.'}${lose ? ` You lose ${lose}.` : ''} Gear and stash come with you.</span>` : '';
+      h += item(`${here ? ico.pin + ' ' : ''}${G.placeName(P)}`, (multiCity ? `${G.CITIES[P.city || 'columbus'].name} · ` : '') + bits + warn + say, buy ? `<div class="btns col">${go}${buy}${mv}</div>` : go).replace('<div class="main">', bldArt(P.base || 0, (P.prop && P.prop.lid) || 'p' + P.placeId) + '<div class="main">');
     });
     h += '</div>';
     return h;
@@ -829,11 +834,11 @@
     list.forEach(([L, k]) => {
       const T = G.BASES[L.type], why = G.moveBlock(s, k), bw = G.buyBlock(s, k), price = L.price || T.price;
       const extra = [T.lab ? 'lab space' : '', T.tools ? '' : 'fits all equipment'].filter(Boolean).join(' · ');
-      const rent = btn(`data-move="${k}"`, why && why !== 'Need ' + money(L.cost) ? why : `Rent ${bmoney(L.cost)}`, !why, 'sm');
-      const buy = btn(`data-buylist="${k}"`, `Buy ${bmoney(price)}`, !bw, 'ghost sm');
+      const rent = btn(`data-move="${k}"`, why && why !== 'Need ' + money(G.moveIn(L)) ? why : `Rent ${bmoney(G.moveIn(L))}`, !why, 'sm');
+      const buy = btn(`data-buylist="${k}"`, `Buy ${bmoney(G.buyTotal(price))}`, !bw, 'ghost sm');
       h += item(L.name, `${L.pots} pots · crew ${L.crew}${extra ? ' · ' + extra : ''}<br>Rent ${bmoney(L.rentMonth)}/mo · or buy (tax ${bmoney(price * G.TAX_YEAR / 12)}/mo)<div class="rowctl">${rent}${buy}</div>`, '').replace('<div class="main">', bldArt(L.type, L.id) + '<div class="main">');
     });
-    h += '</div><p class="empty">Renting pays move-in up front (the first month is included). A new place is added to the ones you have; buying swaps rent for property tax (1.5% of the price a year).</p>';
+    h += '</div><p class="empty">The rent price covers move-in, the first month and a deposit (one month, back when you move out; a raid costs you it). The buy price includes 3% closing costs. A new place is added to the ones you have; buying swaps rent for property tax (1.5% of the price a year).</p>';
     return h;
   }
 
@@ -919,6 +924,7 @@
     meth: svg64(zipBag(`<defs>${lgr('ame', [[0, '#fff'], [0.5, '#c5ebfa'], [1, '#7fc0dc']], 1)}</defs>` + [[20, 50, 8, -18], [31, 52, 9, 8], [43, 50, 8, 26], [25, 42, 8, 32], [37, 43, 9, -14], [46, 41, 6, 10], [18, 40, 5, -6], [31, 34, 7, 16], [41, 34, 5, -30]].map(([x, y, r, a]) => `<g transform="translate(${x} ${y}) rotate(${a})"><path d="M${-r} ${-r * 0.25}L${-r * 0.35} ${-r * 0.62}L${r * 0.75} ${-r * 0.42}L${r} ${r * 0.12}L${r * 0.3} ${r * 0.6}L${-r * 0.75} ${r * 0.45}z" fill="url(#ame)" stroke="#6fb3d0" stroke-width=".5" stroke-linejoin="round"/><path d="M${-r} ${-r * 0.25}L${-r * 0.1} ${-r * 0.05}L${r} ${r * 0.12}M${-r * 0.1} ${-r * 0.05}L${r * 0.3} ${r * 0.6}M${-r * 0.1} ${-r * 0.05}L${-r * 0.35} ${-r * 0.62}" stroke="#fff" stroke-width=".6" fill="none" opacity=".9"/></g>`).join(''), 'amb')),
     seeds: svg64(`<defs><radialGradient id="as1" cx=".35" cy=".28" r=".85"><stop offset="0" stop-color="#d9c29a"/><stop offset=".55" stop-color="#9a7c55"/><stop offset="1" stop-color="#5e452c"/></radialGradient></defs>${SH}${cseed(20, 40, -38, 1, 'as1')}${cseed(43, 38, 30, 1.05, 'as1')}${cseed(32, 24, 8, 0.95, 'as1')}${cseed(32, 48, 82, 0.95, 'as1')}`),
     pseeds: svg64(`<defs><radialGradient id="ap1" cx=".35" cy=".28" r=".85"><stop offset="0" stop-color="#ffe9a6"/><stop offset=".55" stop-color="#c79a3c"/><stop offset="1" stop-color="#7a5715"/></radialGradient></defs><ellipse cx="32" cy="52" rx="24" ry="6" fill="#5a2a6e"/><ellipse cx="32" cy="50.5" rx="24" ry="6" fill="#7d3f96"/><ellipse cx="32" cy="50" rx="19" ry="4" fill="#5a2a6e" opacity=".5"/>${cseed(21, 36, -28, 1.15, 'ap1')}${cseed(42, 36, 26, 1.15, 'ap1')}<path d="M50 8l1.8 4.7L56.5 14.5l-4.7 1.8L50 21l-1.8-4.7-4.7-1.8 4.7-1.8zM14 13l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z" fill="#ffe27a"/>`),
+    baggie: svg64(`${SH}<defs>${lgr('abg', [[0, '#fff'], [1, '#b9d6ea']], 1)}</defs><g transform="rotate(-9 26 36)"><rect x="9" y="16" width="29" height="37" rx="2.5" fill="#9fc3da" opacity=".75"/></g><g transform="rotate(7 38 36)"><rect x="21" y="13" width="31" height="41" rx="2.5" fill="url(#abg)" opacity=".92"/><rect x="21" y="13" width="31" height="6" rx="2" fill="#d8423f"/><path d="M21 21.5h31" stroke="#6f9db9" stroke-width="1"/><path d="M26 27l3 20M45 25l-2 12" stroke="#fff" stroke-width="2" opacity=".8" stroke-linecap="round"/></g>`),
     soil: svg64(`${SH}<defs>${lgr('aso', [[0, '#3a2413'], [0.2, '#8a5f3a'], [0.5, '#74492a'], [1, '#3d2613']])}</defs><path d="M12.5 19q2-5 1-8 9 2.5 18.5 1.5T50.5 11q-1 3 1 8 3.5 17 .5 34-1 3-5 3-15 1.2-30 0-4 0-5-3-3-17 .5-34z" fill="url(#aso)"/><path d="M13.5 11q9 2.5 18.5 1.5T50.5 11q-.6 2.5 0 5-9 2-18.5 1.8T13.3 16q.8-2.5.2-5z" fill="#2c1a0d"/><path d="M14 15.5q9 2.5 18 2.3t18-2.3" stroke="#c9a27a" stroke-width=".8" stroke-dasharray="1.6 1.2" fill="none"/>
       <path d="M16 23q3 13 .5 29M48 23q-3 12-.5 28M21 53q4-3 5-1M42 53q-3-3-5-1" stroke="rgba(0,0,0,.28)" stroke-width="1" fill="none"/><rect x="19" y="24" width="26" height="22" rx="3" fill="#f1e8d0"/><rect x="19" y="24" width="26" height="6.5" rx="3" fill="#3d8a45"/><text x="32" y="29" font-size="4.8" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" fill="#fff">SOIL MIX</text><path d="M32 45v-7M32 40q-6 .5-7-5.5 6-.3 7 5.5zM32 38q.5-6 7-6-.5 6.5-7 6z" fill="#4caf50" stroke="#2e7d38" stroke-width=".8"/><path d="M18 21q2 12 .8 24" stroke="rgba(255,255,255,.22)" stroke-width="2" fill="none" stroke-linecap="round"/>`),
   };
@@ -1367,7 +1373,7 @@
     garden: [['Essentials', ['pot', 'soil', 'seedsnote', 'can', 'timer']], ['Lights & climate', ['light', 'fan', 'tent', 'ac', 'co2']], ['Plant care', ['hygro', 'ph', 'nutes']],
       ['Cutting', ['scissors', 'trimmer']], ['Drying & curing', ['rack', 'dehum', 'jars', 'sealer']], ['Odor control', ['filter']]],
     med: [['Pressing', ['press', 'mixer', 'stamps', 'dyes', 'testkit']], ['Fillers', ['bulk', 'binder', 'coat', 'fillnote']]],
-    corner: [['Selling', ['scale', 'bags']]],
+    corner: [['Selling', ['baggie', 'scale', 'bags']]],
     pawn: [['Electronics', ['laptop']]],
     lab: [['Lab gear', ['reactor', 'mantle', 'vacfilter', 'hood', 'rotovap', 'oven', 'analyzer']], ['Finishing', ['capper', 'blotter', 'paper', 'caps']], ['Reagents', ['solv', 'wash', 'cat', 'chemnote']]],
   };
@@ -1432,6 +1438,11 @@
     realty: () => realtorView(),
     msgs: () => msgsView(),
   };
+  // Gear that runs out: what's left and a refill button (shops).
+  function refillBit(id) {
+    const L = G.leftOf(s, id), why = G.refillBlock(s, id), pct = L > 0 && L < 0.01 ? 1 : Math.round(L * 100);
+    return { txt: `<br><span class="${L <= 0 ? 'warn' : L < 0.2 ? 'warnt' : ''}">${L <= 0 ? 'Empty: does nothing until refilled' : `${pct}% left`}</span>`, btn: why === 'Full' ? '' : btn(`data-refill="${id}"`, `${G.REFILL[id].verb} ${money(G.refillCost(s, id))}`, !why, 'sm') };
+  }
   // Gear and supplies for sale at a shop on the map, by section.
   function gearHtml(groups) {
       let h = '';
@@ -1441,14 +1452,15 @@
         if (!G.toolFits(s, id)) return item(T.name, `${money(T.cost)} · ${T.desc}${n ? `<br>${n} in storage` : ''}`, `<span class="dim">Needs ${baseFor(id).name.toLowerCase()}</span>`, 'locked');
         // Sell back used (half price), two taps.
         const sellB = n ? btn(`data-sellgear="${id}"`, sellSel === id ? 'Sure?' : `Sell ${bmoney(T.cost / 2)}`, true, sellSel === id ? 'danger sm' : 'ghost sm') : '';
+        const fill = G.REFILL[id] && n ? refillBit(id) : null;
         if (!T.covers && id !== 'tent') return item(T.name, `${money(T.cost)} · ${T.desc}`, n ? `<div class="btns col"><span class="ok">Owned ✓</span>${sellB}</div>` : btn(`data-tool="${id}"`, 'Buy', G.funds(s) >= T.cost));
-        const cov = T.covers ? `<br>Each covers ${T.covers} pots${T.power ? ` · power ${money(T.power)}/day while running` : ''} · ${Math.min(s.pots.length, n * T.covers)}/${s.pots.length} of your pots covered` : `<br>${n}/${max} tents fit here`;
-        return item(`${T.name} <em>${n}${T.covers ? '' : '/' + max}</em>`, `${money(T.cost)} each · ${T.desc}${cov}`, `<div class="btns col">${n >= max ? '<span class="ok">Enough ✓</span>' : btn(`data-tool="${id}"`, '+1', G.funds(s) >= T.cost)}${sellB}</div>`);
+        const cov = T.covers ? `<br>Each covers ${T.covers} pots${T.power ? ` · power ${money(T.power)}/day while running` : ''} · ${Math.min(s.pots.length, n * T.covers)}/${s.pots.length} of your pots covered${fill ? fill.txt : ''}` : `<br>${n}/${max} tents fit here`;
+        return item(`${T.name} <em>${n}${T.covers ? '' : '/' + max}</em>`, `${money(T.cost)} each · ${T.desc}${cov}`, `<div class="btns col">${n >= max ? '<span class="ok">Enough ✓</span>' : btn(`data-tool="${id}"`, '+1', G.funds(s) >= T.cost)}${fill ? fill.btn : ''}${sellB}</div>`);
       };
       const supply = (id) => {
         const I = G.INGREDIENTS[id], p = s.prices[id];
-        const have = I.unit ? `a ${I.unit} · have ${s.ing[id] || 0}` : id in G.FILLERS ? `have ${G.grams(s.ing[id] || 0)} · ${G.FILLERS[id].note}` : id === 'soil' ? `${s.ing.soil} bag${s.ing.soil === 1 ? '' : 's'} · fills 2 pots` : `have ${s.ing[id]}`;
-        return item(I.name, `${money(p)}${id in G.FILLERS ? ' a gram' : ''} · ${have}`, id in G.FILLERS ? qtyRow(`buy:${id}`, id === 'coat' ? 1 : 25, 1, 999, 1) : qtyRow(`buy:${id}`, 1, 1, 99, 1));
+        const have = I.unit ? `a ${I.unit} · have ${s.ing[id] || 0}` : id in G.FILLERS ? `have ${G.grams(s.ing[id] || 0)} · ${G.FILLERS[id].note}` : id === 'baggie' ? `have ${s.ing.baggie || 0} · every order needs at least one, big ones more` : id === 'soil' ? `${s.ing.soil} bag${s.ing.soil === 1 ? '' : 's'} · fills 2 pots` : `have ${s.ing[id]}`;
+        return item(I.name, `${money(p)}${id in G.FILLERS ? ' a gram' : ''} · ${have}`, id in G.FILLERS ? qtyRow(`buy:${id}`, id === 'coat' ? 1 : 25, 1, 999, 1) : id === 'baggie' ? qtyRow('buy:baggie', 100, 1, 999, 1) : qtyRow(`buy:${id}`, 1, 1, 99, 1));
       };
       const plain = (id) => {
         if (id === 'pot') {
@@ -1498,11 +1510,11 @@
       const c = s.clients[k], on = plan.sel.includes(c.name), r = G.itemOf(c), short = on && !fits.has(c.name);
       const flags = [...(c.flags || []).map((f) => `${ico.flag} ${f}`), c.rumor ? `${ico.flag} Street says ${G.pro(c).he} talks to cops` : ''].filter(Boolean);
       h += `<div class="item pick ${on ? 'on' : ''} ${flagged(c) ? 'risky' : ''}" data-rsel="${c.name}"><span class="tick">${on ? '✓' : ''}</span>${avatar(c)}<div class="main"><b>${title(c)} <i class="tt ${c.bought || c.met ? 't-' + (c.tier || 'user') : ''}">${c.bought || c.met ? G.CLIENTS.tiers[c.tier || 'user'].name : 'New'}</i></b>
-        <span class="sub">${G.amount(r, c.qty)} · ~${money(G.orderPrice(s, c.d, c.qty, r))} · <span data-live="client:${k}"></span> left${c.bought ? ` · ${c.bought} buy${c.bought === 1 ? '' : 's'}` : ''}</span>${flags.length ? `<span class="sub flagline">${flags.join(' · ')}</span>` : ''}${short ? '<span class="sub warn">Not enough stock (or over 5 stops): skipped</span>' : ''}</div></div>`;
+        <span class="sub">${G.amount(r, c.qty)} · ~${money(G.orderPrice(s, c.d, c.qty, r))} · <span data-live="client:${k}"></span> left${c.bought ? ` · ${c.bought} buy${c.bought === 1 ? '' : 's'}` : ''}</span>${flags.length ? `<span class="sub flagline">${flags.join(' · ')}</span>` : ''}${short ? '<span class="sub warn">Not enough stock or baggies (or over 5 stops): skipped</span>' : ''}</div></div>`;
     }
     h += '</div>';
     const why = me ? G.runBlock(s, plan.d) : G.sendBlock(s, plan.who, plan.d), whoK = me ? 'me' : plan.who;
-    const goTxt = go.length ? `${me ? 'Go' : `Send ${plan.who.split(' ')[0]}`} · ${go.length} stop${go.length > 1 ? 's' : ''}<small>~${money(total)}${me ? '' : ` (keeps ${Math.round(G.runnerCut(s, rw) * 100)}%)`} · ${emo(G.ride(s, me ? undefined : plan.who).icon)} ${Math.round(G.runMs(s, plan.d, go.length, whoK) / 60000)} min</small>` : 'Pick at least one';
+    const goTxt = go.length ? `${me ? 'Go' : `Send ${plan.who.split(' ')[0]}`} · ${go.length} stop${go.length > 1 ? 's' : ''}<small>~${money(total)}${me ? '' : ` (keeps ${Math.round(G.runnerCut(s, rw) * 100)}%)`} · ${emo(G.ride(s, me ? undefined : plan.who).icon)} ${Math.round(G.runMs(s, plan.d, go.length, whoK) / 60000)} min</small>` : why === 'Need baggies' ? why : 'Pick at least one';
     h += `<div class="chatacts"><div class="acts">${btn('data-rungo="1"', goTxt, go.length > 0 && (!why || why === 'Nobody to deliver to'), 'big')}${why === 'Busy' ? '<span class="due">Finish what you\'re doing first, or send a runner</span>' : why === 'Out on a run' ? `<span class="due">${plan.who} is out on a run</span>` : ''}</div></div>`;
     return h;
   }
@@ -1785,6 +1797,7 @@
       else if (k === 'dry' && s.drying[+i]) el.textContent = secs(s.drying[+i].remaining);
       else if (k === 'hhmm') { const v = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M/i, ''); if (el.textContent !== v) el.textContent = v; }
       else if (k === 'lawyerdue') el.textContent = secs(s.lawyerDue || 0);
+      else if (k === 'phonedue') el.textContent = secs(s.phone.due);
       else if (k === 'rentdue') el.textContent = secs(s.rent.due);
       else if (k === 'plugdebt' && s.plug.debt) el.textContent = secs(s.plug.debt.due);
       else if (k === 'plug' && s.plug.orders[+i]) el.textContent = secs(s.plug.orders[+i].eta);
@@ -1999,6 +2012,10 @@
     if (dead) rows.push(row('wilt', `${pl(dead, 'plant')} died`, 'clear the pot to use it again', go('grow:pots', 'Clear', true)));
     if (trim) rows.push(row('cut', `${pl(trim, 'batch')} dried`, 'ready to trim and bag', go('grow:drying', 'Trim')));
     if (s.plug.orders.length) rows.push(row('box', 'Plug drop-off', `${s.plug.orders.map((o) => G.goods(o.item, o.qty)).join(', ')} · in <span data-live="plug:0"></span>`));
+    if (s.phone.off) rows.push(row('warn', 'Your phone is cut off', `nobody can text you until the ${money(G.PHONE.month)} plan is paid`, go('bank', 'Bank', true)));
+    const outOf = s.pots.some((p) => p.state === 'growing') ? Object.keys(G.REFILL).filter((id) => G.units(s, id) && G.leftOf(s, id) <= 0) : [];
+    if (outOf.length) rows.push(row('grow', `Out of ${outOf.map((id) => G.REFILL[id].name).join(', ')}`, 'refill it to get the benefit back', go('maps:garden', 'Store', true)));
+    const bags = G.packsFree(s); if (bags < 10) rows.push(row('box', bags ? `${bags === 1 ? '1 baggie' : bags + ' baggies'} left` : 'Out of baggies', bags ? 'every order needs at least one' : "you can't sell until you get more", go('maps:corner', 'Store', true)));
     if (s.rent.owed) rows.push(row('warn', `You owe ${money(s.rent.owed)} in bills`, s.rent.off ? 'power and water are shut off' : `paid from ${s.pay.bills === 'cash' ? 'cash, then the bank' : 'the bank, then cash'}`, go('bank', 'Bank', true)));
     else if (s.rent.due < 3 * 24 * 3600000) rows.push(row('base', 'Bills due in <span data-live="rentdue"></span>', `${money(s.owned ? G.propertyTax(s) : G.base(s).rentMonth)} + power & water, from ${s.pay.bills === 'cash' ? 'your cash' : 'the bank'}`));
     const lv = G.caseLevel(s);
@@ -2021,12 +2038,18 @@
     const why = G.taskBlock(s, 'shift');
     return label('Side job') + '<div class="list">' + item('Work a shift', `4 h of your time · +${money(G.ACTIONS.shift.pay)}. For when you're broke.`, btn('data-task="shift:0"', why ? 'Busy' : `${ico.work} ${hm(G.ACTIONS.shift.ms)}`, !why)) + '</div>';
   }
+  // Scanner: swap the burner's number.
+  function numberRow() {
+    const why = G.newNumberBlock(s), n = G.lostByNumber(s).length;
+    return item('New number', `Halves the police case here, once a month. ${n ? `${cnt(n, 'client')} who barely know${n === 1 ? 's' : ''} you will lose touch.` : 'All your clients would keep in touch.'}`, btn('data-newnum="1"', why || `Swap ${money(G.PHONE.change)}`, !why, 'sm'));
+  }
   // Bank › Bills: what comes out of the account each month.
   function billsHtml() {
     const amt = s.owned ? G.propertyTax(s) : G.base(s).rentMonth, L = G.LAWYERS[s.up.lawyer || 0], cars = s.cars || [];
     let h = label('Monthly bills') + '<div class="list">';
     h += item(`${ico.house} ${G.placeName(s)}`, `${s.owned ? 'Property tax' : 'Rent'} + power & water · ${s.rent.owed ? `<span class="warn">owes ${money(s.rent.owed)}</span>` : 'next in <span data-live="rentdue"></span>'}`, `<span class="dim">${money(amt)}</span>`);
     (s.others || []).forEach((P) => { h += item(`${ico.house} ${G.placeName(P)}`, P.rent.owed ? `<span class="warn">owes ${money(P.rent.owed)}</span>` : 'paid up', ''); });
+    h += item(`${ico.phone} Phone plan`, s.phone.off ? '<span class="warn">cut off until it\'s paid</span>' : 'next in <span data-live="phonedue"></span>', `<span class="dim">${money(G.PHONE.month)}</span>`);
     if (s.up.lawyer) h += item(`${ico.law} ${L.name}`, 'next in <span data-live="lawyerdue"></span>', `<span class="dim">${money(L.month)}</span>`);
     const cm = cars.reduce((a, c) => a + G.carMonth(G.VEHICLES[c.model]), 0);
     if (cars.length) h += item(`${ico.car} ${cars.length} vehicle${cars.length > 1 ? 's' : ''}`, 'insurance, registration & upkeep', `<span class="dim">${money(cm)}</span>`);
@@ -2201,6 +2224,9 @@
     const sc = e.target.closest('[data-sellcar]'); if (sc) { const k = 'car' + sc.dataset.sellcar; if (sellSel === k) { G.sellCar(s, +sc.dataset.sellcar); sellSel = ''; } else sellSel = k; render(); save(); return; }
     const bp = e.target.closest('[data-buyplace],[data-buylist]');
     if (bp) { const pl = bp.dataset.buyplace; if (pl != null) G.buyPlace(s, +pl); else G.buyListing(s, +bp.dataset.buylist); render(); save(); return; }
+    const rf = e.target.closest('[data-refill]'); if (rf) { G.refill(s, rf.dataset.refill); render(); save(); return; }
+    if (e.target.closest('[data-newnum]')) { G.newNumber(s); render(); save(); return; }
+    const mo = e.target.closest('[data-moveout]'); if (mo) { const k = 'out' + mo.dataset.moveout; if (sellSel === k) { G.moveOut(s, +mo.dataset.moveout); sellSel = ''; } else sellSel = k; render(); save(); return; }
     const ps = e.target.closest('[data-payset]'); if (ps) { G.setPay(s, ...ps.dataset.payset.split(':')); render(); renderUpdate(); save(); return; }
     const gp = e.target.closest('[data-goplace]'); if (gp) { G.goPlace(s, +gp.dataset.goplace); render(); save(); return; }
     const mv = e.target.closest('[data-move]'); if (mv) { G.moveTo(s, +mv.dataset.move); render(); save(); return; }
