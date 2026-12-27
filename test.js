@@ -1057,3 +1057,10 @@ console.log('ok flights');
     assert((c.sex === 'f' ? G.CLIENTS.female : G.CLIENTS.male).includes(f), `${c.name} fits ${c.sex}`); assert(f !== l, c.name); s.clients = []; }
   console.log('ok names fit');
 }
+{ // crew: book every off-shift grower at once, all or nothing
+  const s = G.newState(); s.cash = 100; s.workers = ['A B', 'C D', 'E F'].map((name, i) => ({ name, sex: 'm', role: i === 2 ? 'runner' : 'grower', shift: 0, task: null }));
+  assert.strictEqual(G.shiftAllCost(s, 4), 120); assert(!G.bookAll(s, 4) && s.cash === 100, "can't pay for both: nobody is booked");
+  assert(G.bookAll(s, 3)); assert(s.cash === 10 && s.workers[0].shift === 3 * G.HOUR && s.workers[1].shift === 3 * G.HOUR && !s.workers[2].shift, 'both growers, not the runner');
+  assert(!G.canBookAll(s, 1), 'nobody left off shift');
+  console.log('ok crew booking');
+}

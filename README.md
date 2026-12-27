@@ -31,7 +31,7 @@ The game is laid out like a burner phone (`src/ui.js`: `APPS`, `phoneView`, `app
 | **Maps** (dock) | A drawn map of the city (`mapsView`, `SPOTS`, `mapSvg`; a list of the same spots under it). Pins: **Your places** (base, bills, go between them), **Airport** (flights to your places, flight bag, cities), and shops that sell instantly: **Green Thumb Hydro** (grow, harvest, odor gear), **Westside Medical Supply** (press gear, fillers), **Corner Mart** (scale, baggies), **Cash & Pawn** (laptop), **Auto Sales** (vehicles). ‹ on a spot goes back to the map. What each shop sells: `SHOP` in ui.js. |
 | **Bank** | Deposit / withdraw, cash-report warnings, monthly bills (each place, lawyer, vehicles), and a side job (a 4 h legit shift) while cash plus bank is under $500. |
 | **Garage** | Vehicles you own (who drives, sell); the dealer is on the map. |
-| **Crew** | Book shifts, let people go. |
+| **Crew** | Two departments (build 135, `crewView`): Growers grouped by the place they are working at, then off shift, with "Book all" (`bookAll`); Runners grouped by out or free. One row per person; tap for their ID card (stats, book hours, let go). |
 | **Scanner** | Heat, the police case, lie low, and the Lawyer. |
 | **Listings** (`realty`) | The only place to rent or buy buildings (`realtorView`), with a city picker once more than one is open. |
 | **Upgrades** (`shop`) | Upgrades to your place. |
@@ -142,6 +142,7 @@ It's an illegal business, so you can't hire strangers: **only trusted clients** 
 - Your crew keeps working while the app is closed.
 
 ### Clients
+- **Portrait detail (build 135):** who someone is (skin, hair color, style, clothes, glasses, beard) comes from the first random stream `R`; extra detail (jaw, age, haircut variant, clothes cut) from `R2`. Add new detail with `R2` so known faces never change.
 - **Portraits follow gender (`faceSvg(name, kind, sex)`, build 133, owner's request):** always pass the person's `sex`. `HAIR_F` / `HAIR_M` hold the styles; beards, stubble and heavy brows are men only, lashes and lip color women only. New names come only from `CLIENTS.male` / `CLIENTS.female` (`unisex` is kept to read old saves).
 - **Habits grow (`CLIENTS.growth`, `orderCap`, `orderUp`, `growHabit`; build 132, owner's request):** every 3 full orders of a product at decent quality (purity ≥ 0.6), a light user, heavy user or dealer steps their usual amount up: weed along a ladder (1, 2, 3.5, 5, 7, 10, 14, 21, 28, 42, 56 … g), pills and grams about +25%. Cap = 2× the biggest normal order for their tier (weed: 7 g light, 28 g heavy, 224 g dealer). Wholesale stays put. Counted in `c.grown[r]`; they sometimes text it in their voice (`VIBES[].more`). The client info shows Order size (Growing, up to X / At their max / Steady).
 - **Personalities (`VIBES`, `vibeOf`):** every client texts in one of 8 voices (Laid-back, Polite, Hyper, Nervous, Blunt, Party, Chatty, Impatient) from first text to last: asks, follow-ups halfway through the wait (`nudge`), giving up, thanks, reviews, and replies to "I'm out" and offers. Stored as `c.vibe` on new clients; older saves derive it from the name. Cops get voices the same way (no tell). Shown as Vibe in the client info once you've met.
@@ -324,7 +325,7 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 - The game was renamed from "Back Room" to Burner in build 31. Internal ids keep the old name on purpose: the app id `com.backroom.game` and signing key (so the new APK installs over the old one) and the save key `backroom-save` (so saves carry over).
 
 ## Status / where we left off
-- Current build: **134** (see `NOTES` in `src/version.js` for per-build changes).
+- Current build: **135** (see `NOTES` in `src/version.js` for per-build changes).
 - Tests pass (`node test.js`). Every feature is checked in headless Chromium at Nothing Phone 2 size (412×915) with touch: every app, grow room, clients, the ☰ menu and the update flow, no console errors.
 - The owner has the APK installed. It loads the GitHub Pages site and updates itself (menu / auto-update), so the APK only needs reinstalling for `android/` changes.
 - Not yet played start to finish in real time: the real-clock timings (7-day grow, clients every few days, monthly bills) need real playtesting.

@@ -192,9 +192,9 @@
   const navHist = []; let navAt = '', navBack = false, navArmed = false, navExit = 0; // back-button history (see goBack)
   let chatSel = '', infoOpen = false; // which chat is open; whether its profile is expanded
   const hue = (t) => [...t].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 360, 7);
-  // Drawn portraits, seeded by name so a person always looks the same: skin tone, hair style and color, brows,
-  // eyes, mouth, and sometimes glasses, a beard, a cap or beanie, a hoodie or an earring, on a background in
-  // their color. The plug gets a gold chain; the chem contact gets safety glasses.
+  // Drawn portraits, seeded by name so a person always looks the same. The first picks (skin, hair, clothes, style,
+  // glasses, beard…) come from R; finer detail (face shape, age, haircut variant, clothes cut) from R2, so adding
+  // detail there never changes who someone is. The plug gets a gold chain; the chem contact gets safety glasses.
   const FACES = {};
   const SKIN = ['#f6d3b3', '#eabf98', '#d6a273', '#b97f52', '#8d5a36', '#613d24'], HAIR = ['#1b1512', '#3a2618', '#6b4426', '#a8743c', '#d9b26a', '#8a8f99', '#7a2e1e'];
   const CLOTH = ['#2f6fd0', '#2e7d4f', '#8a2a24', '#3a4050', '#c9a227', '#6b3fa0', '#e8e2d0', '#1d2230', '#d0632f'];
@@ -202,70 +202,163 @@
   const HAIR_F = ['long', 'long', 'long', 'long', 'pony', 'pony', 'bob', 'bob', 'curlyL', 'curlyL', 'bun', 'beanie'];
   const HAIR_M = ['crop', 'crop', 'crop', 'buzz', 'buzz', 'part', 'part', 'curlyS', 'cap', 'cap', 'beanie', 'bald', 'bald'];
   const IRIS = ['#3b2414', '#3b2414', '#5a3a1e', '#5a3a1e', '#2f5a7a', '#3d6b3a', '#6b5a2a'];
+  const mixc = (a, b, t) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
   function faceSvg(name, kind, sex) {
     const key = name + '|' + (kind || '') + '|' + (sex || ''); if (FACES[key]) return FACES[key];
     let h = 7; for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    let h2 = (h ^ 0x5bd1e995) >>> 0;
     const R = () => ((h = (h * 1103515245 + 12345) >>> 0) / 4294967296), pick = (a) => a[Math.floor(R() * a.length)];
+    const R2 = () => ((h2 = (h2 * 1664525 + 1013904223) >>> 0) / 4294967296), pick2 = (a) => a[Math.floor(R2() * a.length)]; for (let i = 0; i < 4; i++) R2();
     const fem = sex ? sex === 'f' : R() < 0.5;
     const hu = hue(name), skin = pick(SKIN), hair = fem && R() < 0.9 ? pick(HAIR.filter((x) => x !== '#8a8f99')) : pick(HAIR), cloth = pick(CLOTH), id = 'f' + Object.keys(FACES).length;
     const style = kind === 'lawyer' ? (fem ? pick(['bun', 'bob', 'long']) : pick(['part', 'crop', 'buzz'])) : pick(fem ? HAIR_F : HAIR_M);
     const glasses = kind === 'chem' || R() < 0.16, beard = !fem && R() < 0.28, stubble = !fem && !beard && R() < 0.25, hoodie = kind ? false : R() < 0.25;
     const earring = R() < (fem ? 0.45 : 0.1), smile = R() < 0.5, necklace = fem && !hoodie && R() < 0.3, iris = pick(IRIS);
-    const headR = fem ? 11 + R() * 1 : 12 + R() * 1.2, L = 32 - headR, Rt = 32 + headR, shade = 'rgba(0,0,0,.14)';
-    const sheen = `<path d="M${(26.5).toFixed(1)} 14.6Q31 12.6 36.5 14" stroke="#fff" stroke-opacity=".2" stroke-width="1.4" fill="none" stroke-linecap="round"/>`;
-    let back = '', front = '', mid = ''; // mid: hair over the shoulders, in front of the body
-    if (style === 'crop') front = `<path d="M${L} 26Q${L} 12 32 12.5Q${Rt} 12 ${Rt} 26Q${Rt - 2} 18 32 18.5Q24 18 ${L} 26Z" fill="${hair}"/>` + sheen;
-    else if (style === 'buzz') front = `<path d="M${L + 0.5} 24Q${L} 13 32 13.5Q${Rt} 13 ${Rt - 0.5} 24Q32 17 ${L + 0.5} 24Z" fill="${hair}" opacity=".75"/>`;
-    else if (style === 'part') front = `<path d="M${L} 25Q${L - 0.5} 11 32 11.2Q${Rt + 0.5} 11 ${Rt} 25Q${Rt - 1} 17.5 35 16.6Q28 15.6 ${L} 25Z" fill="${hair}"/><path d="M27.5 12.2Q26.6 14.6 25.4 17" stroke="rgba(0,0,0,.28)" stroke-width=".9" fill="none" stroke-linecap="round"/>` + sheen;
-    else if (style === 'pixie') front = `<path d="M${L - 0.5} 27Q${L - 1} 11.5 32 11.5Q${Rt + 1} 11.5 ${Rt + 0.5} 25Q${Rt - 2} 18 33 19.5Q27 21.5 ${L + 1} 23.5Z" fill="${hair}"/>` + sheen;
-    else if (style === 'long') { back = `<path d="M${L - 2} 22Q${L - 3.5} 46 ${L + 1.5} 48H${Rt - 1.5}Q${Rt + 3.5} 46 ${Rt + 2} 22Z" fill="${hair}"/>`; mid = `<path d="M${L - 1.5} 24Q${L - 4.5} 42 ${L - 2} 55Q${L + 3.5} 53 ${L + 2.5} 38Q${L + 1.5} 30 ${L + 1} 26Z" fill="${hair}"/><path d="M${Rt + 1.5} 24Q${Rt + 4.5} 42 ${Rt + 2} 55Q${Rt - 3.5} 53 ${Rt - 2.5} 38Q${Rt - 1.5} 30 ${Rt - 1} 26Z" fill="${hair}"/>`; front = `<path d="M${L - 1} 30Q${L - 1.5} 11 32 11.2Q${Rt + 1.5} 11 ${Rt + 1} 30Q${Rt} 18 36 17Q30 21 ${L + 1} 25Z" fill="${hair}"/>` + sheen; }
-    else if (style === 'pony') { back = `<path d="M${Rt - 4} 16Q${Rt + 13} 17 ${Rt + 8} 46Q${Rt + 6} 34 ${Rt + 1} 29Q${Rt - 1} 25 ${Rt - 3} 23Z" fill="${hair}"/>`; front = `<path d="M${L} 26Q${L} 12 32 12.3Q${Rt} 12 ${Rt} 26Q${Rt - 3} 16.5 32 16.6Q${L + 3} 16.5 ${L} 26Z" fill="${hair}"/><circle cx="${Rt - 1}" cy="17.5" r="1.4" fill="${pick(['#d0632f', '#2f6fd0', '#e8e2d0', '#c03a6a'])}"/>` + sheen; }
-    else if (style === 'bob') { back = `<path d="M${L - 3} 22Q${L - 4.5} 40 ${L + 0.5} 42H${Rt - 0.5}Q${Rt + 4.5} 40 ${Rt + 3} 22Z" fill="${hair}"/>`; mid = `<path d="M${L - 3} 26Q${L - 4} 40 ${L + 0.5} 42Q${L + 3} 40 ${L + 1.5} 30Z" fill="${hair}"/><path d="M${Rt + 3} 26Q${Rt + 4} 40 ${Rt - 0.5} 42Q${Rt - 3} 40 ${Rt - 1.5} 30Z" fill="${hair}"/>`; front = `<path d="M${L - 1.2} 31Q${L - 1.5} 10.8 32 10.8Q${Rt + 1.5} 10.8 ${Rt + 1.2} 31Q${Rt} 21 ${Rt - 3} 20H${L + 3}Q${L} 21 ${L - 1.2} 31Z" fill="${hair}"/>` + sheen; }
-    else if (style === 'bun') { back = `<circle cx="32" cy="9" r="6.5" fill="${hair}"/>`; mid = `<path d="M${L + 0.5} 22Q${L - 1.5} 30 ${L + 0.5} 35" stroke="${hair}" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M${Rt - 0.5} 22Q${Rt + 1.5} 30 ${Rt - 0.5} 35" stroke="${hair}" stroke-width="1.6" fill="none" stroke-linecap="round"/>`; front = `<path d="M${L} 26Q${L} 12.5 32 13Q${Rt} 12.5 ${Rt} 26Q${Rt - 3} 17 32 17Q${L + 3} 17 ${L} 26Z" fill="${hair}"/>` + sheen; }
-    else if (style === 'curlyL' || style === 'curlyS') {
-      const big = style === 'curlyL', n = big ? 13 : 10, r0 = big ? 4.4 : 3.3; let c = '';
-      if (big) for (const [x, y] of [[L - 2, 30], [L - 1, 37], [Rt + 2, 30], [Rt + 1, 37], [L - 2.5, 23], [Rt + 2.5, 23]]) back += `<circle cx="${x.toFixed(1)}" cy="${y}" r="4.6" fill="${hair}"/>`;
-      for (let k = 0; k < n; k++) { const a = Math.PI * ((big ? 0.92 : 1.02) + k * (big ? 1.16 : 0.96) / n), r = headR + (big ? 1 : 0.2); c += `<circle cx="${(32 + Math.cos(a) * r).toFixed(1)}" cy="${(25 + Math.sin(a) * r * 0.95).toFixed(1)}" r="${r0}" fill="${hair}"/>`; }
-      front = c;
+    const w = fem ? 10.6 + R() * 0.8 : 11.4 + R() * 1, L = 32 - w, T = 32 + w, n1 = (x) => +x.toFixed(1);
+    const older = hair === '#8a8f99' || kind === 'lawyer' || R2() < 0.18, dark = SKIN.indexOf(skin) >= 3;
+    const sk = { lo: mixc(skin, '#5a2414', 0.3), deep: mixc(skin, '#2a0f08', 0.5), hi: mixc(skin, '#ffffff', 0.35) };
+    const hd = mixc(hair, '#000000', 0.4), hl = mixc(hair, dark ? '#c9a080' : '#ffe6c0', hair === '#1b1512' ? 0.22 : 0.3);
+    const P = (d, f, x = '') => `<path d="${d}" fill="${f}" ${x}/>`, S = (d, c, sw, x = '') => `<path d="${d}" stroke="${c}" stroke-width="${sw}" fill="none" stroke-linecap="round" ${x}/>`;
+    const H = `url(#${id}h)`;
+    // The head: jaw shape and chin.
+    const jaw = pick2(fem ? [[0.62, 40], [0.55, 40.6], [0.7, 39.6]] : [[0.74, 40.4], [0.82, 40], [0.66, 41.2]]), jx = w * jaw[0], chin = jaw[1];
+    const head = `M${n1(L)} 25C${n1(L)} 15.5 ${n1(32 - w * 0.6)} 12 32 12S${n1(T)} 15.5 ${n1(T)} 25C${n1(T)} 30 ${n1(32 + w * 0.95)} 33 ${n1(32 + jx)} 36.6Q${n1(32 + jx * 0.55)} ${chin} 32 ${chin}T${n1(32 - jx)} 36.6C${n1(32 - w * 0.95)} 33 ${n1(L)} 30 ${n1(L)} 25Z`;
+    // Hair: back (behind the head), mid (over the shoulders), fp (the front, also casts a soft shadow on the forehead).
+    let back = '', mid = '', front = '', fp = '';
+    const strands = (a) => a.map(([d, c, o]) => S(d, c === 1 ? hl : hd, 0.7, `opacity="${o || 0.5}"`)).join('');
+    if (style === 'crop') {
+      const v = R2();
+      if (dark && v < 0.6) { // tight curls with a fade
+        fp = `M${n1(L + 0.2)} 21Q${n1(L - 0.4)} 10 32 9.8Q${n1(T + 0.4)} 10 ${n1(T - 0.2)} 21Q${n1(T - 1.6)} 17.4 32 17.2T${n1(L + 0.2)} 21Z`;
+        front = P(`M${n1(L)} 26V20Q${n1(L + 1)} 17 ${n1(L + 2.4)} 17.5L${n1(L + 1.2)} 24ZM${n1(T)} 26V20Q${n1(T - 1)} 17 ${n1(T - 2.4)} 17.5L${n1(T - 1.2)} 24Z`, hair, 'opacity=".5"') + P(fp, H)
+          + [[25, 13], [29, 11.8], [33, 12.4], [37, 12], [40, 14.2], [23.6, 16], [27, 15], [31, 14.8], [35, 15.2], [38.6, 16.2]].map(([x, y]) => S(`M${x - 1} ${y}q1 -1.3 2 0`, hl, 0.6, 'opacity=".55"')).join('');
+      } else { // short on the sides, textured on top
+        fp = `M${n1(L + 0.4)} 22.5C${n1(L - 0.8)} 13 24 8.8 33 9C${n1(T - 2)} 9.4 ${n1(T + 1)} 15 ${n1(T - 0.4)} 22.5Q${n1(T - 1.4)} 18.4 ${n1(T - 3)} 16.6Q35 18.6 30.4 16.6Q27 18.8 ${n1(L + 2.6)} 17.4Q${n1(L + 1)} 19 ${n1(L + 0.4)} 22.5Z`;
+        front = P(`M${n1(L - 0.1)} 27V19L${n1(L + 2.4)} 17.5L${n1(L + 1.2)} 25ZM${n1(T + 0.1)} 27V19L${n1(T - 2.4)} 17.5L${n1(T - 1.2)} 25Z`, hair, 'opacity=".7"') + P(fp, H) + strands([['M25 16.6Q25.5 12.6 29 10.6', 1], ['M29.5 16Q30 12.6 33.5 10.4', 1, 0.6], ['M34.5 16.6Q35.6 13.6 38 12', 1], ['M27.4 17Q28 13.4 31 11', 0], ['M38.5 16.2Q39.6 14.6 40.4 14.4', 0]]);
+      }
+    } else if (style === 'buzz') {
+      fp = `M${n1(L + 0.1)} 25Q${n1(L - 0.4)} 11.4 32 11.2T${n1(T - 0.1)} 25Q${n1(T - 0.8)} 19 ${n1(T - 2.6)} 17.4Q36 15.8 32 15.8T${n1(L + 2.6)} 17.4Q${n1(L + 0.8)} 19 ${n1(L + 0.1)} 25Z`;
+      front = P(fp, hair, 'opacity=".78"') + S(`M${n1(L + 3.4)} 15.4Q32 9.6 ${n1(T - 3.4)} 15.4`, hl, 1.2, 'opacity=".28"');
+    } else if (style === 'part') {
+      fp = `M${n1(L)} 25C${n1(L - 1.8)} 13 25 8.4 34 8.8C${n1(T + 0.4)} 9.4 ${n1(T + 1.4)} 17 ${n1(T)} 25Q${n1(T - 0.8)} 19.4 ${n1(T - 3)} 17Q32 17.4 26.4 14.4Q${n1(L + 1.4)} 17.4 ${n1(L)} 25Z`;
+      front = P(fp, H) + S('M26.4 14.4Q26.8 11.6 28.8 9.8', sk.lo, 0.8, 'opacity=".8"') + strands([['M28.4 14.6Q33 11 39.6 12.6', 1, 0.6], ['M29.8 15.6Q35 12.8 41 15', 1], ['M32 16.4Q37 14.6 41.6 17.6', 0], [`M25 14.2Q22.8 15.8 ${n1(L + 1)} 20`, 1]]);
+    } else if (style === 'long') {
+      const wave = R2() < 0.45, side = R2() < 0.5, e = wave ? 3 : 0;
+      back = P(`M${n1(L - 2)} 22C${n1(L - 4 - e)} 34 ${n1(L - 2)} 44 ${n1(L - 1)} 52H${n1(T + 1)}C${n1(T + 2)} 44 ${n1(T + 4 + e)} 34 ${n1(T + 2)} 22Z`, hd);
+      const lock = (x, d) => (wave ? `M${n1(x)} 22C${n1(x - d * 3.4)} 28 ${n1(x - d * 0.6)} 33 ${n1(x - d * 3.8)} 38S${n1(x - d * 0.8)} 47 ${n1(x - d * 3.4)} 57Q${n1(x + d * 2)} 57 ${n1(x + d * 4)} 52C${n1(x + d * 1.4)} 46 ${n1(x + d * 4.6)} 42 ${n1(x + d * 1.8)} 36Q${n1(x + d * 0.4)} 30 ${n1(x + d * 1.4)} 23Z` : `M${n1(x)} 22C${n1(x - d * 2.6)} 32 ${n1(x - d * 2.8)} 46 ${n1(x - d * 1.6)} 58Q${n1(x + d * 3)} 57 ${n1(x + d * 4)} 53C${n1(x + d * 3.4)} 44 ${n1(x + d * 1.4)} 36 ${n1(x + d * 1.4)} 23Z`);
+      mid = P(lock(L - 0.2, 1), H) + P(lock(T + 0.2, -1), H) + [[L, 1], [T, -1]].map(([x, d]) => S(`M${n1(x - d * 0.6)} 28C${n1(x - d * 1.8)} 38 ${n1(x - d * 0.6)} 46 ${n1(x)} 55`, hl, 0.8, 'opacity=".5"') + S(`M${n1(x + d * 0.8)} 32C${n1(x)} 40 ${n1(x + d * 1.8)} 47 ${n1(x + d * 2)} 54`, hd, 0.8, 'opacity=".6"')).join('');
+      fp = side ? `M${n1(L - 0.8)} 29C${n1(L - 2.6)} 13 25 8.6 33 8.8C${n1(T + 0.6)} 9.2 ${n1(T + 2.6)} 17 ${n1(T + 0.8)} 29Q${n1(T - 0.2)} 21 ${n1(T - 3.4)} 17.4Q33 17.6 27.6 12.4Q${n1(L + 2)} 18 ${n1(L - 0.8)} 29Z`
+        : `M${n1(L - 0.8)} 29C${n1(L - 2.8)} 13 25.4 8.6 32 8.6S${n1(T + 2.8)} 13 ${n1(T + 0.8)} 29Q${n1(T - 0.4)} 18.4 32 12.6Q${n1(L + 0.4)} 18.4 ${n1(L - 0.8)} 29Z`;
+      front = P(fp, H) + strands(side ? [['M28.6 12Q35 13 41 18', 1, 0.6], ['M29.6 10.6Q37 10.6 42 16', 1], [`M26.4 12.6Q22.4 16.4 ${n1(L + 0.4)} 23`, 1], ['M27.6 12.4Q27.8 10.6 28.6 9.4', 0, 0.9]] : [['M33.6 11.8Q39 14.4 41.6 20', 1, 0.6], ['M30.4 11.8Q25 14.4 22.4 20', 1, 0.6], ['M32 12.6V9', 0, 0.9], ['M35 10.4Q40.4 12.4 43 18', 0], ['M29 10.4Q23.6 12.4 21 18', 0]]);
+    } else if (style === 'pony') {
+      back = P(`M${n1(T - 5)} 13C${n1(T + 8)} 10 ${n1(T + 11)} 24 ${n1(T + 7.4)} 34S${n1(T + 7)} 46 ${n1(T + 3)} 50C${n1(T + 4)} 42 ${n1(T + 1)} 36 ${n1(T + 1.6)} 28S${n1(T - 1)} 19 ${n1(T - 5)} 18Z`, H) + S(`M${n1(T - 1)} 14.6C${n1(T + 7)} 15 ${n1(T + 7)} 26 ${n1(T + 5)} 34T${n1(T + 4.4)} 46`, hl, 0.8, 'opacity=".55"') + S(`M${n1(T)} 17C${n1(T + 5)} 19 ${n1(T + 3.6)} 28 ${n1(T + 3)} 36`, hd, 0.8, 'opacity=".6"');
+      fp = `M${n1(L)} 26C${n1(L - 1.8)} 13.4 25 9 32 9S${n1(T + 1.8)} 13.4 ${n1(T)} 26Q${n1(T - 1.4)} 17.4 32 15.2T${n1(L)} 26Z`;
+      front = P(fp, H) + strands([[`M${n1(L + 2)} 19Q26 12.4 40 12`, 1, 0.6], ['M26 15.8Q32 12.2 42 14.4', 1], [`M${n1(L + 1.4)} 17Q26 10.6 38 10.6`, 0], ['M31 15Q37 13.6 42.4 17', 0]]) + `<rect x="${n1(T - 3.4)}" y="12.6" width="3.4" height="4.6" rx="1.6" fill="${pick2(['#d0632f', '#2f6fd0', '#e8e2d0', '#c03a6a'])}" transform="rotate(38 ${n1(T - 1.7)} 15)"/>` + S(`M${n1(L + 0.2)} 24Q${n1(L - 1)} 29 ${n1(L + 0.6)} 33.6`, hair, 1);
+    } else if (style === 'bob') {
+      const bangs = R2() < 0.5;
+      back = P(`M${n1(L - 2.6)} 21C${n1(L - 5)} 32 ${n1(L - 3)} 40 ${n1(L - 0.4)} 42.6H${n1(T + 0.4)}C${n1(T + 3)} 40 ${n1(T + 5)} 32 ${n1(T + 2.6)} 21Z`, hd);
+      mid = [[L, 1], [T, -1]].map(([x, d]) => P(`M${n1(x - d * 1.4)} 22C${n1(x - d * 4.8)} 31 ${n1(x - d * 3.4)} 39 ${n1(x - d * 0.6)} 43Q${n1(x + d * 3.4)} 42 ${n1(x + d * 4.4)} 39.4C${n1(x + d * 1.4)} 36 ${n1(x + d * 0.8)} 30 ${n1(x + d * 1.4)} 23Z`, H) + S(`M${n1(x - d * 1.4)} 27C${n1(x - d * 3)} 33 ${n1(x - d * 1.6)} 38 ${n1(x + d * 1)} 41.6`, hl, 0.8, 'opacity=".5"')).join('');
+      fp = bangs ? `M${n1(L - 1.2)} 29C${n1(L - 3)} 13 25 8.4 32 8.4S${n1(T + 3)} 13 ${n1(T + 1.2)} 29Q${n1(T - 0.2)} 24 ${n1(T - 1.6)} 21.4Q32 23 ${n1(L + 1.6)} 21.4Q${n1(L + 0.2)} 24 ${n1(L - 1.2)} 29Z` : `M${n1(L - 1.2)} 29C${n1(L - 3)} 13 25 8.4 32 8.4S${n1(T + 3)} 13 ${n1(T + 1.2)} 29Q${n1(T - 0.6)} 21 ${n1(T - 3)} 18Q34 18.4 28 12.6Q${n1(L + 1)} 19 ${n1(L - 1.2)} 29Z`;
+      front = P(fp, H) + strands(bangs ? [['M25 21.4Q25 15 29 11', 1], ['M30 22V13', 1], ['M35 22Q35 16 34 12', 0], ['M39.4 21.4Q40 16 37 11.6', 1], ['M27.6 21.8Q27.6 16 31 11', 0]] : [['M29 12.4Q35.6 13.6 41.6 19', 1, 0.6], ['M30 10.8Q38 11 42.4 17', 1], [`M26.8 13Q23 17 ${n1(L)} 24`, 1]]);
+    } else if (style === 'bun') {
+      back = `<circle cx="32" cy="7.6" r="6" fill="${H}"/>` + S('M28 6.4Q32 2.6 36 6.4M28.4 9.6Q32 5.6 36.4 9', hl, 0.7, 'opacity=".5"');
+      fp = `M${n1(L)} 26C${n1(L - 1.4)} 13.6 25 9.6 32 9.6S${n1(T + 1.4)} 13.6 ${n1(T)} 26Q${n1(T - 1.6)} 17.6 32 15.6T${n1(L)} 26Z`;
+      front = P(fp, H) + strands([[`M${n1(L + 2)} 18.6Q26 13.4 31 10.4`, 1], [`M${n1(T - 2)} 18.6Q38 13.4 33 10.4`, 1], ['M27 16Q30 13 31.6 10.6', 0], ['M37 16Q34 13 32.4 10.6', 0]]) + S(`M${n1(L + 0.4)} 23Q${n1(L - 1.2)} 29.6 ${n1(L + 0.8)} 34.6`, hair, 1.1) + S(`M${n1(T - 0.4)} 23Q${n1(T + 1.2)} 29.6 ${n1(T - 0.8)} 34.6`, hair, 1.1);
+    } else if (style === 'curlyL' && dark && R2() < 0.5) { // braids
+      const br = (x, y0, y1, o) => { let b = ''; for (let y = y0; y < y1; y += 2.8) b += `<ellipse cx="${n1(x + Math.sin(y / 6) * 0.6)}" cy="${n1(y)}" rx="1.6" ry="1.9" fill="${o ? hd : H}" stroke="${hd}" stroke-width=".35"/>`; return b; };
+      back = [L - 2.4, L + 0.6, T - 0.6, T + 2.4].map((x) => br(x, 22, 50, 1)).join(''); mid = [[L - 1, 57], [L + 2, 54], [T + 1, 57], [T - 2, 54]].map(([x, y]) => br(x, 31, y)).join('');
+      fp = `M${n1(L - 0.6)} 28C${n1(L - 2.4)} 13 25 8.8 32 8.8S${n1(T + 2.4)} 13 ${n1(T + 0.6)} 28Q${n1(T - 0.6)} 18.4 32 14.6T${n1(L - 0.6)} 28Z`;
+      front = P(fp, H) + [-8, -5, -2, 2, 5, 8].map((x) => S(`M${n1(32 + x * 0.5)} 9.6Q${n1(32 + x * 1.1)} 13 ${n1(32 + x * 1.25)} ${n1(15 + Math.abs(x) * 0.45)}`, hd, 0.7, 'opacity=".9"')).join('');
+    } else if (style === 'curlyL' || style === 'curlyS') {
+      const big = style === 'curlyL', n = big ? 15 : 12, r0 = big ? 4.2 : 3.1; let c = '', g = '';
+      if (big) for (const [x, y] of [[L - 2.4, 24], [L - 2.8, 30], [L - 2, 36], [L, 41], [T + 2.4, 24], [T + 2.8, 30], [T + 2, 36], [T, 41]]) back += `<circle cx="${n1(x)}" cy="${y}" r="4.4" fill="${hd}"/>`, mid += S(`M${n1(x - 1.6)} ${y + 0.8}q1.6 -3 3.4 -0.4`, hl, 0.8, 'opacity=".5"');
+      for (let k = 0; k < n; k++) { const a = Math.PI * ((big ? 0.94 : 1.04) + k * (big ? 1.12 : 0.92) / (n - 1)), r = w + (big ? 1 : 0), x = 32 + Math.cos(a) * r, y = 24 + Math.sin(a) * r; c += `<circle cx="${n1(x)}" cy="${n1(y)}" r="${r0}" fill="${H}"/>`; g += S(`M${n1(x - 1.4)} ${n1(y + 0.4)}q1.2 -2.2 2.8 -0.6`, k % 2 ? hl : hd, 0.7, 'opacity=".6"'); }
+      fp = `M${n1(L)} 24Q${n1(L)} 12 32 11.4T${n1(T)} 24Q${n1(T - 2)} 18.6 ${n1(T - 4)} 18.4Q36.6 16.4 33.6 18T27.6 17.8T${n1(L + 2)} 19.4Z`;
+      front = P(fp, H) + c + g;
+    } else if (style === 'cap') {
+      const cd = mixc(cloth, '#000000', 0.35), ch = mixc(cloth, '#ffffff', 0.25);
+      front = P(`M${n1(L)} 28V20L${n1(L + 2.2)} 20L${n1(L + 1.2)} 26ZM${n1(T)} 28V20L${n1(T - 2.2)} 20L${n1(T - 1.2)} 26Z`, hair, 'opacity=".75"')
+        + P(`M${n1(L - 0.8)} 21.4C${n1(L - 0.8)} 12 25.4 8.6 32 8.6S${n1(T + 0.8)} 12 ${n1(T + 0.8)} 21.4Q32 17.6 ${n1(L - 0.8)} 21.4Z`, `url(#${id}k)`) + S(`M32 8.8V18.6M26 9.8Q23.4 14 23.4 19.6M38 9.8Q40.6 14 40.6 19.6`, cd, 0.6, 'opacity=".6"') + `<circle cx="32" cy="8.6" r="1" fill="${cd}"/>`
+        + P(`M${n1(L - 1.4)} 21.6Q32 15.8 ${n1(T + 1.4)} 21.6Q${n1(T + 1.6)} 24 ${n1(T - 0.4)} 23.4Q32 19.6 ${n1(L + 0.4)} 23.4Q${n1(L - 1.6)} 24 ${n1(L - 1.4)} 21.6Z`, cd) + S(`M${n1(L - 0.4)} 21.2Q32 16.2 ${n1(T + 0.4)} 21.2`, ch, 0.7, 'opacity=".7"')
+        + `<rect x="29.4" y="11.6" width="5.2" height="4.4" rx="1" fill="${ch}" opacity=".9"/><path d="M30.6 14.8l1.4 -2.2 1.4 2.2" stroke="${cd}" stroke-width=".7" fill="none"/>`;
+      fp = `M${n1(L - 1)} 23.6Q32 19.6 ${n1(T + 1)} 23.6V26Q32 22 ${n1(L - 1)} 26Z`;
+    } else if (style === 'beanie') {
+      const bc = pick2(['#2a2e36', '#8a2a24', '#c9a227', '#2e7d4f', '#c03a6a']), bd = mixc(bc, '#000000', 0.35), bh = mixc(bc, '#ffffff', 0.25);
+      if (fem) mid = P(`M${n1(L - 0.6)} 21C${n1(L - 3)} 32 ${n1(L - 3)} 42 ${n1(L - 1)} 52Q${n1(L + 2.6)} 51 ${n1(L + 3.6)} 48C${n1(L + 1)} 40 ${n1(L + 1)} 30 ${n1(L + 1.6)} 22Z`, H) + P(`M${n1(T + 0.6)} 21C${n1(T + 3)} 32 ${n1(T + 3)} 42 ${n1(T + 1)} 52Q${n1(T - 2.6)} 51 ${n1(T - 3.6)} 48C${n1(T - 1)} 40 ${n1(T - 1)} 30 ${n1(T - 1.6)} 22Z`, H);
+      else front = P(`M${n1(L)} 28V21L${n1(L + 1.8)} 21L${n1(L + 1.2)} 26ZM${n1(T)} 28V21L${n1(T - 1.8)} 21L${n1(T - 1.2)} 26Z`, hair, 'opacity=".7"');
+      front += P(`M${n1(L - 0.8)} 20C${n1(L - 0.6)} 9 26 6.8 32 6.8S${n1(T + 0.6)} 9 ${n1(T + 0.8)} 20Z`, bc) + [24, 28, 32, 36, 40].map((x) => S(`M${n1(32 + (x - 32) * 0.55)} 7.6Q${x} 12 ${n1(32 + (x - 32) * 1.12)} 18`, bd, 0.7, 'opacity=".6"')).join('')
+        + `<rect x="${n1(L - 1.4)}" y="17.2" width="${n1(2 * w + 2.8)}" height="5.4" rx="2.4" fill="${bd}"/>` + Array.from({ length: 11 }, (_, k) => S(`M${n1(L + 0.4 + (k * (2 * w - 0.8)) / 10)} 18.4v3`, bh, 0.6, 'opacity=".45"')).join('') + S(`M${n1(L + 3)} 13Q25 9 30 8.2`, bh, 1, 'opacity=".5"');
+      fp = `M${n1(L - 1)} 22H${n1(T + 1)}V24.4H${n1(L - 1)}Z`;
+    } else front = S('M27 15.4Q30 13.4 33.4 13.8', '#ffffff', 1.8, 'opacity=".35"') + (older ? P(`M${n1(L)} 27Q${n1(L - 0.4)} 22 ${n1(L + 1.8)} 19L${n1(L + 1.4)} 26ZM${n1(T)} 27Q${n1(T + 0.4)} 22 ${n1(T - 1.8)} 19L${n1(T - 1.4)} 26Z`, hair, 'opacity=".7"') : ''); // bald
+    // The face.
+    const eyeY = 26.8, hid = ['bald', 'cap', 'beanie'].includes(style), browC = hid && hair !== '#8a8f99' ? '#2e1f15' : mixc(hair, '#1b1008', 0.35);
+    const tilt = R2() * 0.8 - 0.3, big = R2() * 0.3;
+    const brow = (x, o) => (fem ? P(`M${n1(x - o * 2.5)} ${n1(eyeY - 3.2)}Q${n1(x + o * 0.8)} ${n1(eyeY - 5.5 - tilt)} ${n1(x + o * 3)} ${n1(eyeY - 3.5 - tilt)}Q${n1(x + o * 0.6)} ${n1(eyeY - 4.5 - tilt)} ${n1(x - o * 2.5)} ${n1(eyeY - 3.2)}Z`, browC, `stroke="${browC}" stroke-width=".35" stroke-linejoin="round"`)
+      : P(`M${n1(x - o * 2.7)} ${n1(eyeY - 2.7)}L${n1(x - o * 2.5)} ${n1(eyeY - 4.1)}Q${n1(x + o * 1)} ${n1(eyeY - 5 - tilt)} ${n1(x + o * 3.1)} ${n1(eyeY - 3.1 - tilt)}Q${n1(x + o * 0.6)} ${n1(eyeY - 3.9 - tilt)} ${n1(x - o * 2.7)} ${n1(eyeY - 2.7)}Z`, browC, `stroke="${browC}" stroke-width=".4" stroke-linejoin="round"`));
+    const eye = (x, o) => { const ry = (fem ? 1.55 : 1.3) + big, lens = `M${n1(x - 2.3)} ${eyeY + 0.2}Q${x} ${n1(eyeY - ry * 1.6)} ${n1(x + 2.3)} ${eyeY}Q${x} ${n1(eyeY + ry * 1.35)} ${n1(x - 2.3)} ${eyeY + 0.2}Z`;
+      return `<ellipse cx="${x}" cy="${n1(eyeY - 0.4)}" rx="3.4" ry="2.5" fill="${sk.deep}" opacity=".16"/>` + P(lens, '#f7f4ee') + `<clipPath id="${id}e${o}"><path d="${lens}"/></clipPath><g clip-path="url(#${id}e${o})"><circle cx="${x + 0.1}" cy="${eyeY - 0.1}" r="1.45" fill="${iris}"/><circle cx="${x + 0.1}" cy="${eyeY - 0.1}" r=".7" fill="#0d0806"/><path d="M${x - 3} ${n1(eyeY - 1.5)}h6v1h-6z" fill="#000" opacity=".22"/></g><circle cx="${x + 0.6}" cy="${n1(eyeY - 0.65)}" r=".42" fill="#fff"/>`
+        + S(`M${n1(x - 2.4)} ${eyeY + 0.2}Q${x} ${n1(eyeY - ry * 1.65)} ${n1(x + 2.4)} ${eyeY}`, '#1c100a', fem ? 0.85 : 0.65) + S(`M${n1(x - 2)} ${n1(eyeY - 1.6)}Q${x} ${n1(eyeY - ry - 1.7)} ${n1(x + 2)} ${n1(eyeY - 1.7)}`, sk.deep, 0.45, 'opacity=".55"') + S(`M${n1(x - 1.6)} ${n1(eyeY + 1.5)}Q${x} ${n1(eyeY + 2.1)} ${n1(x + 1.6)} ${n1(eyeY + 1.4)}`, sk.deep, 0.4, `opacity="${older ? 0.5 : 0.25}"`)
+        + (fem ? S(`M${n1(x + o * 2.2)} ${eyeY}l${o * 1.1} -0.9M${n1(x + o * 1.5)} ${n1(eyeY - 1)}l${o * 0.7} -0.7`, '#1c100a', 0.45) : ''); };
+    const nw = fem ? 1.5 : 1.95 + (dark ? 0.25 : 0), ny = 32;
+    const nose = P(`M32.4 ${eyeY - 0.4}L${n1(32 + nw)} ${ny - 0.4}Q32.8 ${ny + 0.9} 32 ${ny + 0.7}Z`, sk.deep, 'opacity=".15"') + S(`M31.5 ${eyeY}V${ny - 1.8}`, sk.hi, 0.9, 'opacity=".45"') + S(`M${n1(32 - nw)} ${ny - 0.2}Q${n1(32 - nw + 0.2)} ${ny + 0.8} ${n1(32 - 0.7)} ${ny + 0.5}Q32 ${ny + 1.1} 32.7 ${ny + 0.5}Q${n1(32 + nw - 0.2)} ${ny + 0.8} ${n1(32 + nw)} ${ny - 0.2}`, sk.deep, 0.65, 'opacity=".75"');
+    const lip = fem ? mixc(skin, pick2(['#b3203f', '#a8324a', '#c0485a']), 0.62) : mixc(skin, '#8a3a30', 0.45), lipD = mixc(lip, '#3a0a10', 0.45), my = 35.6, mw = fem ? 3.1 : 3.5;
+    const mouth = smile
+      ? P(`M${32 - mw} ${my - 0.5}Q32 ${my + 0.5} ${32 + mw} ${my - 0.5}Q32 ${my + 3.4} ${32 - mw} ${my - 0.5}Z`, '#5a1a18') + P(`M${n1(32 - mw + 0.6)} ${n1(my - 0.25)}Q32 ${my + 0.6} ${n1(32 + mw - 0.6)} ${n1(my - 0.25)}Q32 ${my + 1.9} ${n1(32 - mw + 0.6)} ${n1(my - 0.25)}Z`, '#fbf8f2') + S(`M${n1(32 - mw + 0.5)} ${my + 0.4}Q32 ${my + 3.1} ${n1(32 + mw - 0.5)} ${my + 0.4}`, lip, fem ? 1 : 0.7) + S(`M${32 - mw} ${my - 0.5}Q${32 - 1} ${n1(my - 0.4)} 32 ${n1(my + 0.05)}Q33 ${n1(my - 0.4)} ${32 + mw} ${my - 0.5}`, fem ? lip : lipD, fem ? 0.9 : 0.6) + S(`M${n1(32 - mw - 1)} ${my - 1.6}Q${n1(32 - mw - 1.2)} ${my - 0.4} ${n1(32 - mw - 0.5)} ${my + 0.4}M${n1(32 + mw + 1)} ${my - 1.6}Q${n1(32 + mw + 1.2)} ${my - 0.4} ${n1(32 + mw + 0.5)} ${my + 0.4}`, sk.deep, 0.45, 'opacity=".4"')
+      : P(`M${32 - mw} ${my}Q30.8 ${my - 1.3} 32 ${my - 0.7}Q33.2 ${my - 1.3} ${32 + mw} ${my}Z`, mixc(lip, '#3a0a10', 0.15), fem ? '' : 'opacity=".8"') + P(`M${32 - mw} ${my}H${32 + mw}Q32 ${my + (fem ? 2.7 : 2)} ${32 - mw} ${my}Z`, lip, fem ? '' : 'opacity=".75"') + S(`M${32 - mw} ${my}Q32 ${my + 0.3} ${32 + mw} ${my}`, lipD, 0.55) + S(`M31 ${my + 1.2}h2`, '#ffffff', 0.5, 'opacity=".35"');
+    const ear = (x, d) => `<ellipse cx="${n1(x)}" cy="28" rx="2.1" ry="3.1" fill="${skin}"/>` + S(`M${n1(x + d * 0.9)} 26Q${n1(x - d * 0.6)} 26.6 ${n1(x)} 29.6`, sk.deep, 0.55, 'opacity=".5"');
+    const nk = fem ? 3.9 : 5.2;
+    const neck = P(`M${32 - nk} 34V43Q${32 - nk - 1} 46 ${32 - nk - 5} 47.4L32 56L${32 + nk + 5} 47.4Q${32 + nk + 1} 46 ${32 + nk} 43V34Z`, skin) + P(`M${32 - nk} 38.5Q32 ${chin + 6} ${32 + nk} 38.5V41.5Q32 ${chin + 9} ${32 - nk} 41.5Z`, sk.deep, 'opacity=".38"') + S('M27.4 48.6Q30 49.4 31 50.4M36.6 48.6Q34 49.4 33 50.4', sk.deep, 0.6, 'opacity=".35"');
+    let face = ear(L + 0.2, -1) + ear(T - 0.2, 1) + P(head, skin) + `<g clip-path="url(#${id}f)"><path d="${head}" fill="url(#${id}s)"/>`
+      + P(`M${n1(T + 1)} 14V41H34Q${n1(T - 3.4)} 37 ${n1(T - 2.6)} 28Q${n1(T - 3)} 20 ${n1(T + 1)} 14Z`, sk.deep, 'opacity=".16"') + `<ellipse cx="${n1(L + 4.6)}" cy="31.4" rx="4" ry="3" fill="url(#${id}r)" opacity="${fem ? 0.5 : 0.25}"/><ellipse cx="${n1(T - 4.6)}" cy="31.4" rx="4" ry="3" fill="url(#${id}r)" opacity="${fem ? 0.5 : 0.25}"/>`
+      + S(`M${n1(L + 3)} 29.6Q${n1(L + 5)} 29 ${n1(L + 6.4)} 29.8`, sk.hi, 1.2, 'opacity=".35"') + S('M29 19.6Q32 18.6 35 19.6', sk.hi, 1.6, 'opacity=".28"') + S(`M30.6 ${n1(chin - 1.5)}Q32 ${n1(chin - 1)} 33.4 ${n1(chin - 1.5)}`, sk.hi, 1, 'opacity=".3"')
+      + (fp ? `<path d="${fp}" fill="${sk.deep}" opacity=".32" transform="translate(.5 1.5)"/>` : '')
+      + (stubble ? P(`M${n1(L)} 28Q${n1(L + 3.4)} 33 27.4 33.4Q32 32.2 36.6 33.4Q${n1(T - 3.4)} 33 ${n1(T)} 28V42H${n1(L)}Z`, '#20150e', 'opacity=".24"') : '')
+      + (older ? S('M28 20.6Q32 19.8 36 20.6M28.6 22.2Q32 21.6 35.4 22.2', sk.deep, 0.45, `opacity="${fem ? 0.22 : 0.4}"`) + S(`M29 ${ny}Q27.4 33.6 27.2 35.2M35 ${ny}Q36.6 33.6 36.8 35.2`, sk.deep, 0.5, `opacity="${fem ? 0.2 : 0.45}"`) : '') + '</g>'
+      + eye(27.2, -1) + eye(36.8, 1) + brow(27.2, -1) + brow(36.8, 1) + nose;
+    if (beard) {
+      const bc = hid || style === 'buzz' ? (hair === '#8a8f99' ? hair : '#2e1f15') : hair, bl = mixc(bc, '#ffe6c0', 0.25), v = R2();
+      const full = `M${n1(L)} 27Q${n1(L + 1.6)} 31.6 ${n1(L + 4.2)} 32.8Q28.6 32.6 32 32.9Q35.4 32.6 ${n1(T - 4.2)} 32.8Q${n1(T - 1.6)} 31.6 ${n1(T)} 27Q${n1(T + 0.6)} 36 ${n1(32 + jx + 0.8)} 39.4Q32 ${chin + 4.6} ${n1(32 - jx - 0.8)} 39.4Q${n1(L - 0.6)} 36 ${n1(L)} 27Z`;
+      const goat = `M27.4 33.6Q29.6 32.4 32 32.9Q34.4 32.4 36.6 33.6Q37.6 37.4 36 40.6Q32 ${chin + 3} 28 40.6Q26.4 37.4 27.4 33.6Z`;
+      if (v < 0.6) face += P(full, bc) + [[-6, 38], [-3.4, 40], [0, 41], [3.4, 40], [6, 38], [-8, 34.6], [8, 34.6]].map(([x, y]) => S(`M${n1(32 + x)} ${y}q${n1(-x * 0.06)} 1.4 ${n1(-x * 0.16)} 2.2`, bl, 0.6, 'opacity=".45"')).join('');
+      else if (v < 0.85) face += P(goat, bc) + S('M30 39.4q.3 1.2 .8 1.8M34 39.4q-.3 1.2 -.8 1.8', bl, 0.6, 'opacity=".45"');
+      else face += P('M27.6 34.6Q28.6 32.6 32 33.1Q35.4 32.6 36.4 34.6Q34 34.9 32 34.4Q30 34.9 27.6 34.6Z', bc, `stroke="${bc}" stroke-width=".5"`);
+      if (v < 0.85) face += P(`M28 ${my}Q32 ${my - 1.8} 36 ${my}Q32 ${my + 3.4} 28 ${my}Z`, sk.lo);
     }
-    else if (style === 'cap') front = `<path d="M${L - 0.5} 22Q${L} 11.5 32 11.5Q${Rt} 11.5 ${Rt + 0.5} 22Z" fill="${cloth}"/><path d="M34 21.5H${Rt + 9}Q${Rt + 9} 24 ${Rt + 2} 24H${L}V21.5Z" fill="${cloth}"/><path d="M${L} 21.5H${Rt + 9}" stroke="${shade}" stroke-width="1"/><circle cx="32" cy="12" r="1" fill="${shade}"/>`;
-    else if (style === 'beanie') front = (fem ? `<path d="M${L - 1.5} 22Q${L - 3} 38 ${L + 0.5} 40H${L + 3}V22Z" fill="${hair}"/><path d="M${Rt + 1.5} 22Q${Rt + 3} 38 ${Rt - 0.5} 40H${Rt - 3}V22Z" fill="${hair}"/>` : '') + `<path d="M${L - 1} 23Q${L} 9 32 9Q${Rt} 9 ${Rt + 1} 23Z" fill="${pick(['#2a2e36', '#8a2a24', '#c9a227', '#2e7d4f', '#c03a6a'])}"/><rect x="${L - 1.5}" y="20" width="${2 * headR + 3}" height="4.5" rx="2" fill="${shade}"/><circle cx="32" cy="8.5" r="2.4" fill="#e8e2d0"/>`;
-    // bald: no hair
-    const eyeY = 27, browC = style === 'bald' || style === 'cap' || style === 'beanie' ? '#3a2618' : hair;
-    const brow = (x, s, out) => fem
-      ? `<path d="M${x - 2.6} ${eyeY - 3.4 + s}Q${x + out * 0.6} ${eyeY - 5.4 + s} ${x + 2.6} ${eyeY - 3.9 + s}" stroke="${browC}" stroke-width="1" fill="none" stroke-linecap="round"/>`
-      : `<path d="M${x - 2.8} ${eyeY - 3.4 + s}Q${x} ${eyeY - 4.6 + s} ${x + 2.8} ${eyeY - 3.6 + s}" stroke="${browC}" stroke-width="1.7" fill="none" stroke-linecap="round"/>`;
-    const eye = (x, out) => `<ellipse cx="${x}" cy="${eyeY}" rx="2.1" ry="${fem ? 1.6 : 1.45}" fill="#fff"/><circle cx="${x + 0.2}" cy="${eyeY}" r="1.15" fill="${iris}"/><circle cx="${x + 0.2}" cy="${eyeY}" r=".55" fill="#120c08"/><circle cx="${x + 0.6}" cy="${eyeY - 0.5}" r=".35" fill="#fff"/>`
-      + (fem ? `<path d="M${x + out * 1.9} ${eyeY - 0.9}l${out * 1.1} -0.9" stroke="#1a120c" stroke-width=".8" stroke-linecap="round"/><path d="M${x - 2.1} ${eyeY - 0.4}Q${x} ${eyeY - 2.1} ${x + 2.1} ${eyeY - 0.4}" stroke="#1a120c" stroke-width=".7" fill="none"/>` : '');
-    const neck = fem ? `<path d="M24.5 44.6Q32 53 39.5 44.6" fill="${skin}" stroke="${shade}" stroke-width=".8"/>` : `<path d="M26 44.5L32 51L38 44.5" fill="${skin}" stroke="${shade}" stroke-width=".8"/><path d="M26 44.5L29 48.5M38 44.5L35 48.5" stroke="${shade}" stroke-width="1"/>`;
-    const body = hoodie
-      ? `<path d="M7 64Q8 45 32 43Q56 45 57 64Z" fill="${cloth}"/><path d="M19 47Q22 39 32 39Q42 39 45 47Q38 44 32 44Q26 44 19 47Z" fill="${cloth}"/><path d="M19 47Q22 39 32 39Q42 39 45 47" stroke="${shade}" stroke-width="1.2" fill="none"/><path d="M29 48v7M35 48v7" stroke="#e8e2d0" stroke-width=".9"/>`
-      : (fem ? `<path d="M9 64Q10 47 32 45Q54 47 55 64Z" fill="${cloth}"/>` : `<path d="M6 64Q7 46 32 44Q57 46 58 64Z" fill="${cloth}"/>`) + neck + (necklace ? `<path d="M26.5 46Q32 52.5 37.5 46" stroke="#e8c45a" stroke-width=".8" fill="none"/><circle cx="32" cy="50.2" r=".9" fill="#e8c45a"/>` : '');
-    const mouth = fem
-      ? (smile ? `<path d="M28.6 35Q32 38.6 35.4 35Q32 36.2 28.6 35Z" fill="#b5485a"/><path d="M29.4 35.3Q32 36.6 34.6 35.3" stroke="#fff" stroke-opacity=".5" stroke-width=".6" fill="none"/>` : `<path d="M29.2 35.6Q32 34.6 34.8 35.6Q32 37.4 29.2 35.6Z" fill="#b5485a"/>`)
-      : (smile ? `<path d="M28.4 35.4Q32 38.2 35.6 35.4" stroke="#7a3428" stroke-width="1.2" fill="none" stroke-linecap="round"/>` : `<path d="M29 36H35" stroke="#7a3428" stroke-width="1.1" stroke-linecap="round"/>`);
-    let face = `<rect x="${fem ? 28 : 27}" y="35" width="${fem ? 8 : 10}" height="10" rx="3" fill="${skin}"/><rect x="${fem ? 28 : 27}" y="38" width="${fem ? 8 : 10}" height="4" fill="${shade}"/>`
-      + `<circle cx="${L}" cy="28.5" r="2.6" fill="${skin}"/><circle cx="${Rt}" cy="28.5" r="2.6" fill="${skin}"/>`
-      + (fem ? `<ellipse cx="32" cy="26" rx="${headR}" ry="${headR + 1.8}" fill="${skin}"/><ellipse cx="32" cy="26" rx="${headR}" ry="${headR + 1.8}" fill="url(#${id}s)"/>`
-        : `<path d="M${L} 24Q${L} ${12.5} 32 12.5Q${Rt} 12.5 ${Rt} 24V29Q${Rt - 1} 38.5 32 39.2Q${L + 1} 38.5 ${L} 29Z" fill="${skin}"/><path d="M${L} 24Q${L} ${12.5} 32 12.5Q${Rt} 12.5 ${Rt} 24V29Q${Rt - 1} 38.5 32 39.2Q${L + 1} 38.5 ${L} 29Z" fill="url(#${id}s)"/>`)
-      + brow(27, 0, -1) + brow(37, R() < 0.3 ? -0.6 : 0, 1) + eye(27, -1) + eye(37, 1)
-      + `<path d="M32 28.5Q31 31.5 30.6 32.4Q32 33.2 33.4 32.4" stroke="${shade}" stroke-width=".9" fill="none" stroke-linecap="round"/>`
-      + mouth
-      + `<ellipse cx="25.5" cy="32" rx="2" ry="1.2" fill="#e8806a" opacity="${fem ? 0.3 : 0.14}"/><ellipse cx="38.5" cy="32" rx="2" ry="1.2" fill="#e8806a" opacity="${fem ? 0.3 : 0.14}"/>`;
-    if (stubble) face += `<path d="M${L + 0.6} 29Q${L + 1.5} 39 32 39.2Q${Rt - 1.5} 39 ${Rt - 0.6} 29Q${Rt - 3} 34.5 32 34.6Q${L + 3} 34.5 ${L + 0.6} 29Z" fill="#2a1d14" opacity=".16"/>`;
-    if (beard) face += `<path d="M${L + 0.5} 28Q${L + 1} 41.5 32 42Q${Rt - 1} 41.5 ${Rt - 0.5} 28Q${Rt - 3} 35 36 34.2Q32 33.4 28 34.2Q${L + 3} 35 ${L + 0.5} 28Z" fill="${['bald', 'cap', 'beanie', 'buzz'].includes(style) ? '#3a2618' : hair}" opacity=".92"/><path d="M28.6 35.6Q32 37.4 35.4 35.6" stroke="#5a2a20" stroke-width="1" fill="none"/>`;
+    face += mouth;
     if (glasses) face += kind === 'chem'
-      ? `<path d="M${L + 1} 24.5H${Rt - 1}V30Q37 31.5 32 29.5Q27 31.5 ${L + 1} 30Z" fill="rgba(170,220,255,.35)" stroke="#e8e2d0" stroke-width="1.1"/>`
-      : `<g fill="rgba(200,230,255,.18)" stroke="#1a1d23" stroke-width="1"><rect x="23.4" y="24.4" width="7.2" height="5.4" rx="2"/><rect x="33.4" y="24.4" width="7.2" height="5.4" rx="2"/></g><path d="M30.6 26.4H33.4" stroke="#1a1d23" stroke-width=".9"/>`;
-    if (earring) face += fem ? `<circle cx="${L - 0.3}" cy="31.6" r="1.1" fill="#e8c45a"/><circle cx="${Rt + 0.3}" cy="31.6" r="1.1" fill="#e8c45a"/>` : `<circle cx="${Rt + 0.3}" cy="31.5" r="1" fill="#e8c45a"/>`;
-    const extra = kind === 'lawyer' ? `<path d="M7 64Q8 46 32 44Q56 46 57 64Z" fill="#2a2f3d"/><path d="M26 44.5L32 54L38 44.5Z" fill="#f2f2f2"/><path d="M32 47L30 50L32 62L34 50Z" fill="${pick(['#8a2a24', '#2f4a7a', '#4a2f6a'])}"/><path d="M26 44.5L30 58M38 44.5L34 58" stroke="#1d2230" stroke-width="1.4"/>` : kind === 'plug' ? '<path d="M23 47Q32 55 41 47" stroke="#e8c45a" stroke-width="1.6" fill="none" stroke-dasharray="1.6 .8"/>' : '';
-    const svg = `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><radialGradient id="${id}b" cx=".5" cy=".35" r=".75"><stop offset="0" stop-color="hsl(${hu} 55% 62%)"/><stop offset="1" stop-color="hsl(${(hu + 40) % 360} 50% 34%)"/></radialGradient>
-      <radialGradient id="${id}s" cx=".38" cy=".3" r=".9"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".16"/></radialGradient>
-      <clipPath id="${id}c"><rect width="64" height="64"/></clipPath></defs><g clip-path="url(#${id}c)"><rect width="64" height="64" fill="url(#${id}b)"/>${back}${body}${extra}${mid}${face}${front}</g></svg>`;
+      ? P(`M${n1(L + 0.4)} 23.4Q32 21.8 ${n1(T - 0.4)} 23.4V29Q${n1(T - 4)} 32 33.6 29.6Q32 28.4 30.4 29.6Q${n1(L + 4)} 32 ${n1(L + 0.4)} 29Z`, 'rgba(170,220,255,.3)', 'stroke="#dfe7f0" stroke-width="1.1"') + S('M24.6 28.4L28 24M35 28.6L38.4 24', '#ffffff', 1, 'opacity=".55"')
+      : (() => { const rd = R2() < 0.4, fr = pick2(['#1a1d23', '#1a1d23', '#5a3a1e', '#b9975a']); return `<g fill="rgba(200,230,255,.16)" stroke="${fr}" stroke-width="1">` + (rd ? '<circle cx="27.1" cy="27" r="3.7"/><circle cx="36.9" cy="27" r="3.7"/>' : '<path d="M23.2 24.2h7.6l-.5 4.4q-.2 1.4-1.6 1.4h-3.8q-1.2 0-1.4-1.4zM33.2 24.2h7.6l-.3 4.4q-.2 1.4-1.4 1.4h-3.8q-1.4 0-1.6-1.4z"/>') + `</g>` + S(`M30.8 25.6Q32 24.8 33.2 25.6M23.2 25.6L${n1(L)} 26M40.8 25.6L${n1(T)} 26`, fr, 0.9) + S('M25 28.2l2 -2.8M35 28.2l2 -2.8', '#ffffff', 0.7, 'opacity=".55"'); })();
+    if (earring) face += fem ? `<g fill="none" stroke="#e8c45a" stroke-width=".8"><circle cx="${n1(L - 0.6)}" cy="33" r="1.6"/><circle cx="${n1(T + 0.6)}" cy="33" r="1.6"/></g>` : `<circle cx="${n1(T + 0.4)}" cy="30.6" r=".95" fill="#f2dc8a" stroke="#a8842a" stroke-width=".3"/>`;
+    // Clothes: a hoodie, or a tee, a shirt collar, a jacket (women: a blouse, a tank with a cardigan).
+    const cd = mixc(cloth, '#000000', 0.35), ch = mixc(cloth, '#ffffff', 0.28), C = `url(#${id}k)`, cut = pick2(['tee', 'collar', 'jacket']);
+    const sh = fem ? 'M8 64C8.6 53 14 50 25 46.6Q32 50 39 46.6C50 50 55.4 53 56 64Z' : 'M4 64C4.6 52 11 49 24.6 45.6Q32 50 39.4 45.6C53 49 59.4 52 60 64Z';
+    const folds = S('M15 64Q15.6 58 17.6 55M49 64Q48.4 58 46.4 55', cd, 0.8, 'opacity=".7"') + S(fem ? 'M12 54.6Q17 50.6 23 48.6' : 'M8.6 53.6Q14 49.6 22 47.4', ch, 0.9, 'opacity=".5"');
+    let body;
+    if (kind === 'lawyer') {
+      const tie = pick2(['#8a2a24', '#2f4a7a', '#4a2f6a']), suit = pick2(['#2a2f3d', '#33302e', '#1f2a44']), sd = mixc(suit, '#000000', 0.4), sl = mixc(suit, '#ffffff', 0.16);
+      body = P(sh, suit) + neck + P(`M${fem ? 26 : 25.4} 44.8L32 52L${fem ? 38 : 38.6} 44.8L42 48L36 64H28L22 48Z`, '#f2f2ef') + S('M25.6 45.4L29.4 51.6L32 50.4L34.6 51.6L38.4 45.4', '#c4c8d0', 0.7)
+        + (fem ? S('M32 52V64', '#c4c8d0', 0.6) : P('M30.6 51.4H33.4L34 54L33.6 64H30.4L30 54Z', tie) + S('M30.2 54H33.8', mixc(tie, '#000000', 0.4), 0.7) + S('M30.6 58l3 -1.6M30.6 61.4l3 -1.6', mixc(tie, '#ffffff', 0.4), 0.5))
+        + P('M22.6 47.2L18 52L22.6 54L20.6 56.4L28.6 64H30L24.6 51ZM41.4 47.2L46 52L41.4 54L43.4 56.4L35.4 64H34L39.4 51Z', sl, `stroke="${sd}" stroke-width=".7" stroke-linejoin="round"`) + P('M44.6 58.4l4 -.8v1.6l-3.6 .8z', '#f2f2ef');
+    } else if (hoodie) {
+      body = P(sh, C) + folds + neck + P('M17.6 51C17 42 24 41.6 26.4 43.4L32 50.6L37.6 43.4C40 41.6 47 42 46.4 51Q40 55.6 32 56Q24 55.6 17.6 51ZM26.6 44Q27.6 49.4 32 53Q36.4 49.4 37.4 44Q35.6 47 32 50.2Q28.4 47 26.6 44Z', C, `fill-rule="evenodd" stroke="${cd}" stroke-width=".8"`)
+        + S('M20 50Q26 54 32 54.2Q38 54 44 50', cd, 0.7, 'opacity=".7"') + S('M28 54.6Q27.4 58 28 61.6M36 54.6Q36.6 58 36 60.4', '#efe9da', 1) + `<path d="M27.5 61.4h1.2v2h-1.2zM35.4 60.2h1.2v2h-1.2z" fill="#b9bec8"/>`;
+    } else if (cut === 'collar') {
+      body = P(sh, C) + folds + neck + P(`M25.2 45L32 53.4L28.4 57.4L20.4 48.6Q22.6 45.8 25.2 45ZM38.8 45L32 53.4L35.6 57.4L43.6 48.6Q41.4 45.8 38.8 45Z`, ch, `stroke="${cd}" stroke-width=".6" stroke-linejoin="round"`) + S('M32 53.6V64', cd, 0.7) + `<circle cx="33.4" cy="57.6" r=".7" fill="${cd}"/><circle cx="33.4" cy="62" r=".7" fill="${cd}"/>`;
+    } else if (cut === 'jacket') {
+      const tee = cloth === '#e8e2d0' ? '#3a4050' : '#ece8df';
+      body = P(sh, C) + neck + P(fem ? 'M24.4 47Q32 57 39.6 47L42 49L38 64H26L22 49Z' : 'M24 46.4Q32 54.6 40 46.4L42.4 48.6L38.4 64H25.6L21.6 48.6Z', tee) + S(fem ? 'M24.6 47.2Q32 57 39.4 47.2' : 'M24.2 46.6Q32 54.6 39.8 46.6', mixc(tee, '#000000', 0.25), 0.8)
+        + P('M22.6 46.4Q18 47.6 18.6 50L26 64H28.4Q24.6 55 22.6 46.4ZM41.4 46.4Q46 47.6 45.4 50L38 64H35.6Q39.4 55 41.4 46.4Z', ch, `stroke="${cd}" stroke-width=".7" stroke-linejoin="round"`) + folds;
+    } else body = P(sh, C) + folds + neck.replace(/L32 56L/, `L32 ${fem ? 53 : 50.6}L`) + (fem ? P('M24.4 47Q32 59.6 39.6 47L41 47.6Q32 62.4 23 47.6Z', cd) : P('M23.8 46.4Q32 55.4 40.2 46.4L41.8 47.2Q32 58.2 22.2 47.2Z', cd));
+    if (necklace) body += S('M26.8 47Q32 55.4 37.2 47', '#e8c45a', 0.7) + '<circle cx="32" cy="51.6" r="1" fill="#f2dc8a" stroke="#a8842a" stroke-width=".3"/>';
+    if (kind === 'plug') body += S('M23.6 47Q32 61 40.4 47', '#a8842a', 2.2) + S('M23.6 46.8Q32 60.4 40.4 46.8', '#f2dc8a', 1.3, 'stroke-dasharray="1.5 .7"');
+    const svg = `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><radialGradient id="${id}b" cx=".35" cy=".25" r=".95"><stop offset="0" stop-color="hsl(${hu} 48% 66%)"/><stop offset=".6" stop-color="hsl(${(hu + 20) % 360} 42% 42%)"/><stop offset="1" stop-color="hsl(${(hu + 40) % 360} 45% 22%)"/></radialGradient>
+      <radialGradient id="${id}s" cx=".36" cy=".3" r=".85"><stop offset="0" stop-color="#fff" stop-opacity=".2"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="${sk.deep}" stop-opacity=".4"/></radialGradient>
+      <radialGradient id="${id}r"><stop offset="0" stop-color="#e0604a" stop-opacity=".7"/><stop offset="1" stop-color="#e0604a" stop-opacity="0"/></radialGradient><linearGradient id="${id}h" x1=".2" x2=".7" y1="0" y2="1"><stop offset="0" stop-color="${mixc(hair, hl, 0.6)}"/><stop offset=".45" stop-color="${hair}"/><stop offset="1" stop-color="${hd}"/></linearGradient><linearGradient id="${id}k" x1=".1" x2=".8" y1="0" y2="1"><stop offset="0" stop-color="${mixc(cloth, '#ffffff', 0.14)}"/><stop offset="1" stop-color="${mixc(cloth, '#000000', 0.32)}"/></linearGradient>
+      <clipPath id="${id}c"><rect width="64" height="64"/></clipPath><clipPath id="${id}f"><path d="${head}"/></clipPath></defs><g clip-path="url(#${id}c)"><rect width="64" height="64" fill="url(#${id}b)"/>${back}${body}${face}${mid}${front}</g></svg>`;
     return (FACES[key] = svg);
   }
   // Avatars: a silhouette until you've saved them; a drawn portrait after. A ring in the buyer's tier color once you know it, a red dot if flagged.
-  const SILHOUETTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="4.2"/><path d="M3.5 21c.8-4.3 4.2-6.6 8.5-6.6s7.7 2.3 8.5 6.6z"/></svg>';
+  const SILHOUETTE = '<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="silb" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#59647c"/><stop offset="1" stop-color="#2b3242"/></linearGradient><linearGradient id="silp" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#c3cbda"/><stop offset="1" stop-color="#8590a6"/></linearGradient></defs><rect width="64" height="64" fill="url(#silb)"/><path d="M6 64C7 52 14 49 25 46L26 41H38L39 46C50 49 57 52 58 64Z" fill="url(#silp)"/><path d="M26 40Q32 46 38 40V43Q32 49 25.6 43.6Z" fill="#2b3242" opacity=".45"/><path d="M20.5 25C20.5 15.5 25.6 11 32 11S43.5 15.5 43.5 25C43.5 34 38 41 32 41S20.5 34 20.5 25Z" fill="url(#silp)"/></svg>';
   const avatar = (c) => { const known = c.bought || c.met, ring = known ? ` ring-${c.tier || 'user'}` : '', flag = (c.flags && c.flags.length) || c.rumor ? '<i class="flagdot"></i>' : '';
     return c.saved ? `<span class="av face${ring}">${faceSvg(c.name, '', c.sex)}${flag}</span>` : `<span class="av unknown${ring}">${SILHOUETTE}${flag}</span>`; };
   const title = (c) => (c.saved ? `${c.name}${c.nick ? ` <em>“${c.nick}”</em>` : ''}` : c.phone);
@@ -278,6 +371,7 @@
     if (kind === 'plug') { const c = ok && Number.isInteger(n) && n <= G.plugMaxFor(s, a) ? G.plugCost(s, a, n) : 0; return [c ? `Order<small>${money(c)}</small>` : 'Order', !!c && s.cash >= c]; }
     if (kind === 'buy') { const c = ok && Number.isInteger(n) ? s.prices[a] * n : 0; return [c ? `Buy<small>${money(c)}</small>` : 'Buy', !!c && s.cash >= c]; }
     if (kind === 'shift') { const k = s.workers.findIndex((w) => w.name === b), h = n; const c = ok && Number.isInteger(h) ? G.shiftCost(s, k, h) : 0; return [c ? `${s.workers[k] && s.workers[k].shift > 0 ? 'Add' : 'Book'} ${h} h<small>${money(c)}</small>` : 'Book', !!c && G.canBook(s, k, h)]; }
+    if (kind === 'shiftall') { const c = ok && Number.isInteger(n) ? G.shiftAllCost(s, n) : 0; return [c ? `Book ${n} h<small>${money(c)}</small>` : 'Book', !!c && G.canBookAll(s, n)]; }
     if (kind === 'stashin') return ['Stash', G.canStash(s, qin.stashr, n)];
     if (['crush', 'pour', 'pressn', 'meas'].includes(kind)) return benchLabel(kind, a, benchN(key));
     if (kind === 'plugo') { // live price check before you text the order
@@ -1256,30 +1350,43 @@
       <p class="sub">Each neighborhood only has so many buyers, and rival dealers want them too. Answer fast and deliver to grow your share; leave people hanging and rivals take them. Higher REP grows it too.</p></div>`;
     return fold('msgs:turf', 'Your market', body, false, `<span>${have}/${room} clients · service ${svWord.toLowerCase()}</span>`);
   }
-  // Crew app: who works for you, their shifts.
+  // Crew app: two departments. Growers grouped by where they're working, runners by out or free. Each person is one
+  // row; tap it for their ID card with their stats and controls.
+  let crewOpen = '';
+  function crewDoing(w, k) {
+    const cl = w.task && s.clients.find((c) => c.name === w.task.client);
+    if (w.task) return `${w.task.kind === 'deliver' ? 'Delivering to ' + (cl ? G.who(cl) : w.task.client) + (G.stopsOf(w.task).length > 1 ? ` +${G.stopsOf(w.task).length - 1} more` : '') : G.ACTIONS[w.task.kind].name} · <span data-live="wtask:${k}"></span>`;
+    if (w.role === 'runner') return s.low ? 'Lying low with you' : `${w.runs || 0} ${w.runs === 1 ? 'delivery' : 'deliveries'} · earned ${money(w.earned || 0)}`;
+    return w.shift > 0 ? (!s.tools.can && s.pots.some((p) => p.state === 'growing') ? 'Needs a watering can' : 'All caught up') : `${money(G.CREW.roles.grower.wagePerHour)}/h, not booked`;
+  }
+  function crewRow(w, k) {
+    const runner = w.role === 'runner', open = crewOpen === w.name, R = G.CREW.roles;
+    const pill = w.role === 'runner' ? (w.task ? '<span class="cst go">Out</span>' : '<span class="cst">Free</span>') : w.shift > 0 ? `<span class="cst go"><span data-live="shift:${k}"></span></span>` : '<span class="cst off">Off</span>';
+    const av = avatar({ name: w.name, sex: w.sex, saved: true, met: true, tier: (s.clients.find((c) => c.name === w.name) || {}).tier || 'regular' });
+    let h = `<button class="crow${open ? ' on' : ''}" data-crewopen="${w.name}" aria-expanded="${open}">${av}<span class="cmain"><b>${w.name}</b><span class="sub">${crewDoing(w, k)}</span></span>${pill}<i class="chev">${open ? '⌄' : '›'}</i></button>`;
+    if (!open) return h;
+    const st = runner ? [[w.runs || 0, 'deliveries'], [money(w.earned || 0), 'earned'], [`${Math.round(G.runnerCut(s, w) * 100)}%`, 'cut']]
+      : [[money(R.grower.wagePerHour), 'per hour'], [w.shift > 0 ? `<span data-live="shift:${k}"></span>` : 'Off', 'shift left'], [w.task ? 'Working' : 'Idle', 'status']];
+    const no = String(1000 + ((w.name.length * 7919 + k * 131) % 9000));
+    const ctl = `${runner ? '' : qtyRow(`shift:${k}:${w.name}`, 4, 1, G.CREW.maxShiftH, 1)}${btn(`data-fire="${k}"`, fireSel === w.name ? 'Sure? Let go' : 'Let go', true, fireSel === w.name ? 'danger sm' : 'ghost sm')}`;
+    return h + `<div class="idcard r-${w.role}"><div class="idstrip"><span>CREW ID</span><span>${R[w.role].name.toUpperCase()} · #${no}</span></div><div class="idstats">${st.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('')}</div><div class="idctl">${ctl}</div></div>`;
+  }
   function crewView() {
-    const R = G.CREW.roles, pc = Math.round(R.runner.cut * 100);
-    let h = '<div class="list">';
-    if (!s.workers.length) h += hero('👥', 'No crew yet', `Saved contacts you trust (★, ${G.CREW.trustBuys}+ buys) can be hired from their chat. <b>Grower</b>: ${money(R.grower.wagePerHour)}/h for grow chores. <b>Runner</b>: delivers when you send them, for ${pc}% of each sale.`, btn('data-goto="msgs:contacts"', 'Contacts'));
-    s.workers.forEach((w, k) => {
-      const runner = w.role === 'runner', cl = w.task && s.clients.find((c) => c.name === w.task.client);
-      const doing = w.task ? `${ICON[w.task.kind]} ${w.task.kind === 'deliver' ? 'Delivering to ' + (cl ? G.who(cl) : w.task.client) + (G.stopsOf(w.task).length > 1 ? ` +${G.stopsOf(w.task).length - 1} more` : '') : G.ACTIONS[w.task.kind].name} · <span data-live="wtask:${k}"></span>` : runner ? (s.low ? 'Lying low with you' : 'Free · send them from a chat or a run') : w.shift > 0 ? (!s.tools.can && s.pots.some((p) => p.state === 'growing') ? 'Needs a watering can' : 'Nothing to do right now') : 'Off';
-      const pay = runner ? `${Math.round(G.runnerCut(s, w) * 100)}% cut <em>${w.runs || 0} deliveries · earned ${money(w.earned || 0)}</em>` : `${money(R.grower.wagePerHour)}/h <em>${R.grower.desc}</em>`;
-      const where = !runner && (s.others || []).length ? ` · ${G.placeName(G.allPlaces(s).find((P) => P.placeId === (w.at || s.placeId)) || s)}${w.shift > 0 ? '' : ' (books where you are)'}` : '';
-      // An ID card per crew member: role strip, photo, stats, what they're doing, then their controls.
-      const st = runner ? [[w.runs || 0, 'deliveries'], [money(w.earned || 0), 'earned'], [`${Math.round(G.runnerCut(s, w) * 100)}%`, 'cut']]
-        : [[money(R.grower.wagePerHour), 'per hour'], [w.shift > 0 ? `<span data-live="shift:${k}"></span>` : 'Off', 'shift left'], [w.task ? 'Working' : 'Idle', 'status']];
-      const ctl = `${runner ? '' : qtyRow(`shift:${k}:${w.name}`, 4, 1, G.CREW.maxShiftH, 1)}${btn(`data-fire="${k}"`, fireSel === w.name ? 'Sure? Let go' : 'Let go', true, fireSel === w.name ? 'danger sm' : 'ghost sm')}`;
-      const no = String(1000 + ((w.name.length * 7919 + k * 131) % 9000));
-      h += `</div><div class="idcard r-${w.role}"><div class="idstrip"><span>CREW ID</span><span>${R[w.role].name.toUpperCase()} · #${no}</span></div>
-        <div class="idbody">${avatar({ name: w.name, sex: w.sex, saved: true, met: true, tier: (s.clients.find((c) => c.name === w.name) || {}).tier || 'regular' })}<div class="idmain"><b>${w.name}</b><span class="sub">${!runner && w.shift > 0 ? 'On shift · ' : ''}${doing}${where}</span></div></div>
-        <div class="idstats">${st.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('')}</div><div class="idctl">${ctl}</div></div><div class="list">`;
-    });
-    const notes = [];
-    if (s.workers.some((w) => w.role === 'grower')) notes.push('Growers: type hours and book, paid up front. They finish the job in hand when the shift ends.');
-    if (s.workers.some((w) => w.role === 'runner')) notes.push(`Runners only go when you send them: Send in a client's chat, or pick who goes on a run. They keep ${pc}% of each sale; you get the rest. They stop while you lie low.`);
-    if (notes.length) h += `<p class="empty crewnote">${notes.join('<br>')}</p>`;
-    return h + '</div>';
+    const R = G.CREW.roles, pc = Math.round(R.runner.cut * 100), W = s.workers.map((w, k) => [w, k]);
+    if (!W.length) return hero('👥', 'No crew yet', `Saved contacts you trust (★, ${G.CREW.trustBuys}+ buys) can be hired from their chat. <b>Grower</b>: ${money(R.grower.wagePerHour)}/h for grow chores. <b>Runner</b>: delivers when you send them, for ${pc}% of each sale.`, btn('data-goto="msgs:contacts"', 'Contacts'));
+    const gr = W.filter(([w]) => w.role !== 'runner'), rn = W.filter(([w]) => w.role === 'runner'), on = gr.filter(([w]) => w.shift > 0), off = gr.filter(([w]) => !(w.shift > 0)), out = rn.filter(([w]) => w.task), free = rn.filter(([w]) => !w.task);
+    const group = (name, list) => (list.length ? `<div class="chead"><span>${name}</span><span>${list.length}</span></div>${list.map(([w, k]) => crewRow(w, k)).join('')}` : '');
+    const canHire = s.clients.filter((c, k) => c.saved && G.canHire(s, k)).length, room = G.CREW.max - W.length;
+    const hire = (what) => `<div class="chire"><span>${room <= 0 ? `Crew is full (${G.CREW.max})` : canHire ? `${canHire} trusted contact${canHire === 1 ? '' : 's'} you could hire` : `Hire contacts with ${G.CREW.trustBuys}+ buys (★)`}</span>${room > 0 ? btn('data-goto="msgs:contacts"', `Find a ${what}`, true, 'ghost sm') : ''}</div>`;
+    // Growers: on shift by place, then off shift (book them all at once).
+    const places = [...new Set(on.map(([w]) => w.at || s.placeId))], pname = (id) => G.placeName(G.allPlaces(s).find((P) => P.placeId === id) || s);
+    let g = places.map((id) => group(`On shift · ${pname(id)}`, on.filter(([w]) => (w.at || s.placeId) === id))).join('') + group('Off shift', off);
+    if (off.length > 1) g += `<div class="cbook"><span>Book all ${off.length} here<small>paid up front, they come to ${G.placeName(s)}</small></span>${qtyRow('shiftall', 4, 1, G.CREW.maxShiftH, 1)}</div>`;
+    let h = `<div class="ctop"><div><b>${on.length}<small>/${gr.length}</small></b><span>growers on shift</span></div><div><b>${out.length}<small>/${rn.length}</small></b><span>runners out</span></div><div><b>${W.length}<small>/${G.CREW.max}</small></b><span>crew</span></div></div>`;
+    h += fold('crew:grow', 'Growers', `<div class="list cdept d-grower">${g || empty('Nobody yet. Growers fill, plant, water, harvest and trim on their own during a paid shift.')}${hire('grower')}</div>`, true, `<span>${gr.length ? `${on.length} on shift · ${off.length} off` : 'none'}</span>`);
+    h += fold('crew:run', 'Runners', `<div class="list cdept d-runner">${group('Out on a run', out) + group(s.low ? 'Lying low' : 'Free to send', free) || empty(`Nobody yet. Runners sell for you: they deliver when you send them, for ${pc}% of each sale.`)}${hire('runner')}</div>`, true, `<span>${rn.length ? `${out.length} out · ${free.length} free` : 'none'}</span>`);
+    h += fold('crew:how', 'How crew works', `<div class="list"><p class="empty crewnote">Growers: type hours and book, paid up front. They work at the place you're in when you book them, and finish the job in hand when the shift ends.<br>Runners only go when you send them: Send in a client's chat, or pick who goes on a run. They keep ${pc}% of each sale; you get the rest. They stop while you lie low.</p></div>`, false);
+    return h;
   }
   // Upgrades: one card each with level pips (filled = owned, hollow = this place allows, dim = needs a bigger place)
   // and what the next level changes, now → next.
@@ -1728,6 +1835,8 @@
     if (sg) { const id = sg.dataset.sellgear; if (sellSel === id) { if (id === 'pot') G.sellPot(s); else G.sellTool(s, id); sellSel = ''; } else sellSel = id; render(); save(); return; }
     const co = e.target.closest('[data-cutoff]');
     if (co) { const c = s.clients[ck(co.dataset.cutoff)]; if (c && cutSel === c.name) { G.cutOff(s, ck(co.dataset.cutoff)); cutSel = ''; } else cutSel = c ? c.name : ''; render(); save(); return; }
+    const cw = e.target.closest('[data-crewopen]');
+    if (cw) { crewOpen = crewOpen === cw.dataset.crewopen ? '' : cw.dataset.crewopen; fireSel = ''; render(); return; }
     const hs = e.target.closest('[data-hiresel],[data-hire],[data-fire]');
     if (hs) {
       if (hs.dataset.hiresel) hireSel = hs.dataset.hiresel;
@@ -1759,6 +1868,7 @@
       const key = qg.dataset.qgo, [kind, a, b] = key.split(':'), n = +qin[key];
       if (kind === 'plug') G.plugOrder(s, a, n);
       else if (kind === 'buy') G.buy(s, a, n);
+      else if (kind === 'shiftall') G.bookAll(s, n);
       else if (kind === 'shift') G.bookShift(s, s.workers.findIndex((w) => w.name === b), n);
       else if (kind === 'plugo') { G.plugOrder(s, qin.plugr, n); $('view').scrollTop = 1e6; }
       else if (kind === 'chemo') { G.chemOrder(s, qin.chemr, n); $('view').scrollTop = 1e6; }
@@ -1769,7 +1879,7 @@
       else if (kind === 'meas') { const rec = (s.recipes || []).find((x) => x.id === +a);
         if (rec && G.measure(s, rec.id, benchN(key))) { Object.assign(qin, { [key]: '', 'pr:stamp': rec.stamp, 'pr:color': rec.color, 'pr:shape': rec.shape }); $('view').scrollTop = 0; } }
       else if (kind === 'offer') { G.offer(s, s.clients.findIndex((c) => c.name === b), qin[`ofr:${b}`], n); $('view').scrollTop = 1e6; }
-      if (['buy', 'plug', 'plugo', 'chemo', 'shift', 'stashin', 'offer'].includes(kind)) qin[key] = ''; // done: empty again
+      if (['buy', 'plug', 'plugo', 'chemo', 'shift', 'shiftall', 'stashin', 'offer'].includes(kind)) qin[key] = ''; // done: empty again
       render(); save(); return;
     }
     const tv = e.target.closest('[data-travel]'); if (tv) { if (G.travel(s, +tv.dataset.travel, bag())) { qin.bagcash = ''; qin.bagn = ''; } render(); save(); return; }
