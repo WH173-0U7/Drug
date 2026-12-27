@@ -117,13 +117,63 @@
   }
   const POT_SVG = (soil) => `<svg class="potsvg" viewBox="0 0 64 64" aria-hidden="true"><g transform="translate(0 -10)">${potArt(0, soil)}</g></svg>`;
   const NEXT = { empty: 'fill', soil: 'plant', seedling: 'water', vegetative: 'water', flowering: 'water', ready: 'harvest', dead: 'clear' };
-  const ICON = { press: '💊', crush: '🥣', mix: '🥄', fill: '🪴', plant: '🌱', water: '💧', harvest: '✂️', trim: '✂️', clear: '🗑️', scout: '🔎', deliver: '🚶', browse: '📱', shift: '💼', travel: '✈️' };
+  // Small color icons (24×24, build 137) used inline in place of emoji, so they look the same on every phone.
+  // ico.pin etc. are HTML strings sized by the text around them (.ei); emo(e) maps an emoji from game.js to one.
+  // Chat bubbles keep real emoji: people type those.
+  const wheelIc = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#1a1d23"/><circle cx="${x}" cy="${y}" r="${r * 0.5}" fill="#c3cad5"/>`;
+  const carIc = (c, roof) => `<path d="${roof}" fill="${c}"/><path d="M1.5 17.5v-4q0-1.6 1.7-1.8L20 11.7q2.5.4 2.5 2.3v3.5z" fill="${c}"/><path d="M1.5 15.5h21v2h-21z" fill="#000" opacity=".25"/>`;
+  const EI = {
+    pin: '<path d="M12 22.5Q4.5 14.5 4.5 9.2a7.5 7.5 0 0 1 15 0Q19.5 14.5 12 22.5z" fill="#e8433f"/><path d="M12 22.5Q19.5 14.5 19.5 9.2A7.5 7.5 0 0 0 12 1.7z" fill="#000" opacity=".14"/><circle cx="12" cy="9.2" r="3" fill="#fff"/><path d="M7 8.5q.4-3.2 3.4-4.4" stroke="#ffb3ae" stroke-width="1.3" fill="none" stroke-linecap="round"/>',
+    drop: '<path d="M12 1.8Q4.8 10.5 4.8 15a7.2 7.2 0 0 0 14.4 0Q19.2 10.5 12 1.8z" fill="#3aa0ee"/><path d="M12 1.8Q19.2 10.5 19.2 15A7.2 7.2 0 0 1 12 22.2z" fill="#1f7bc9" opacity=".6"/><path d="M8 14.5a4.3 4.3 0 0 0 2.8 4.2" stroke="#d8f0ff" stroke-width="1.7" fill="none" stroke-linecap="round"/>',
+    heart: '<path d="M12 21.5Q2 14.2 2 8.3A5.3 5.3 0 0 1 12 5.8 5.3 5.3 0 0 1 22 8.3Q22 14.2 12 21.5z" fill="#ec3f55"/><path d="M12 21.5Q22 14.2 22 8.3a5.3 5.3 0 0 0-5.3-5.3Q20 9.5 12 21.5z" fill="#b8243c" opacity=".65"/><path d="M5 9q-.2-2.8 2.5-3.3" stroke="#ffc2ca" stroke-width="1.6" fill="none" stroke-linecap="round"/>',
+    lock: '<path d="M7 11V7.5a5 5 0 0 1 10 0V11" stroke="#8d96a6" stroke-width="2.6" fill="none"/><rect x="4" y="10" width="16" height="12" rx="2.5" fill="#f0b43a"/><path d="M4 17.5h16v2a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 19.5z" fill="#c4861c" opacity=".6"/><circle cx="12" cy="15" r="1.7" fill="#5a3d0c"/><path d="M12 15v3.2" stroke="#5a3d0c" stroke-width="1.6" stroke-linecap="round"/>',
+    box: '<path d="M2 7.5L12 3l10 4.5v10L12 22 2 17.5z" fill="#c9935a"/><path d="M12 12v10l10-4.5v-10z" fill="#9a6a3a"/><path d="M2 7.5L12 3l10 4.5L12 12z" fill="#e6bb86"/><path d="M6.7 5.4L16.8 9.9v3.6l2-.9V9L8.8 4.5z" fill="#f6e2b8"/>',
+    shake: '<path d="M1 7l4.5-2 3.5 8-4.5 2.5z" fill="#2f6fd0"/><path d="M23 7l-4.5-2-3.5 8 4.5 2.5z" fill="#2f9e5f"/><path d="M6 6.5l5.5-.5 6.5 6.5-2 4.5-3.5 2.5L6 13.5z" fill="#e9b48c"/><path d="M18 6.5L12.5 6 8.5 10q1 2 3.5.5l1.5-1 5 5L20.5 12z" fill="#c98a5e"/><path d="M9.5 15.5l1.8-1.8M11.3 17.3l1.8-1.8M13.5 18.6l1.5-1.5" stroke="#a86c42" stroke-width="1.1" stroke-linecap="round"/>',
+    owed: '<rect x="1.5" y="4.5" width="17" height="10.5" rx="1.5" fill="#3aa055"/><rect x="3" y="6" width="14" height="7.5" rx=".8" fill="none" stroke="#b5e8c0" stroke-width=".9"/><circle cx="10" cy="9.8" r="2.3" fill="#d3f5da"/><circle cx="17.5" cy="16.5" r="6" fill="#e0453a"/><path d="M17.5 13v6.5M14.8 17l2.7 2.8 2.7-2.8" stroke="#fff" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+    warn: '<path d="M10.3 3.2q1.7-2.6 3.4 0l8.5 15q1.2 2.6-1.7 2.8H3.5Q.6 20.8 1.8 18.2z" fill="#f5b52e"/><path d="M12 2q1 .1 1.7 1.2l8.5 15q1.2 2.6-1.7 2.8H12z" fill="#d48f12" opacity=".45"/><path d="M12 8v5.5" stroke="#3a2a06" stroke-width="2.3" stroke-linecap="round"/><circle cx="12" cy="17.3" r="1.4" fill="#3a2a06"/>',
+    house: '<path d="M16.5 3.5h3V9h-3z" fill="#9c5a45"/><path d="M4 11h16v10.5H4z" fill="#f2ead8"/><path d="M12 11h8v10.5h-8z" fill="#000" opacity=".07"/><path d="M.8 12L12 2l11.2 10-1.5 1.5L12 5l-9.7 8.5z" fill="#c8453a"/><rect x="9.8" y="14.5" width="4.4" height="7" fill="#7a4a2c"/><rect x="5.5" y="14" width="3" height="3" fill="#7fb8e6"/><rect x="15.5" y="14" width="3" height="3" fill="#7fb8e6"/>',
+    plane: '<path d="M22.5 2.2q1 2.2-2 5.2l-4 4 2.5 8.8-2 1.7-4.3-7-4 3.8.3 2.8-1.3 1.2-2-3.6L2 17l1.2-1.3 2.8.3 3.8-4-7-4.3 1.7-2L13.3 8.2l4-4q3-3 5.2-2z" fill="#dfe7f0" stroke="#6b7a90" stroke-width=".7" stroke-linejoin="round"/><path d="M20.5 3.5L6.5 17.5" stroke="#3a86e0" stroke-width="1.4"/>',
+    flag: '<path d="M5 2v20.5" stroke="#7b8596" stroke-width="2.2" stroke-linecap="round"/><path d="M6 3q4-1.5 7.5 0t7.5 0v10.5q-4 1.5-7.5 0T6 13.5z" fill="#e8433f"/><path d="M13.5 3q3.5 1.5 7.5 0v10.5q-4 1.5-7.5 0z" fill="#b82a2a" opacity=".6"/>',
+    hat: '<path d="M4 15.5Q4 6 12 6t8 9.5z" fill="#f5b52e"/><path d="M12 6q8 0 8 9.5h-4Q16 8.5 12 6z" fill="#c98a12" opacity=".5"/><path d="M10 5h4v8h-4z" fill="#ffd978"/><rect x="1.5" y="15" width="21" height="3.5" rx="1.7" fill="#e09a1a"/>',
+    walk: '<circle cx="13" cy="3.8" r="2.7" fill="#e9b48c"/><path d="M10.3 3.4Q10.5.8 13.3.8t2.6 2.6q-2.6-.8-5.6 0z" fill="#3a2a20"/><path d="M12.5 14L15 17.5 15.8 22.5M11.5 14L10 18.5 6.5 21.8" stroke="#2f4f86" stroke-width="2.9" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M12.8 8.5L12 14.5" stroke="#3a86e0" stroke-width="5" stroke-linecap="round"/><path d="M12 8.5L8 10.5 7 13.5M14 8.8L16 12l3 1.2" stroke="#5fa0f0" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+    car: carIc('#e0453a', 'M5 12.2L7.8 7.3Q8.2 6.5 9.2 6.5h5.5q1.2 0 2 .9l3.5 4.8z') + '<path d="M6.8 11.7L8.7 8.1h2.8v3.6zM12.7 8.1h2l2.8 3.6h-4.8z" fill="#cfe6f7"/><path d="M21 13.5h1.5v1.5H21z" fill="#fff3b8"/>' + wheelIc(6.5, 17.5, 2.6) + wheelIc(17.5, 17.5, 2.6),
+    suv: carIc('#3a78c4', 'M2.5 12.2V7.5Q2.6 5.5 4.5 5.5h9.8q1.2 0 2 .9l3.7 5.8z') + '<path d="M4.3 11.2V7.3h4.2v3.9zM9.7 7.3h4.2l2.6 3.9H9.7z" fill="#cfe6f7"/><path d="M21 13.5h1.5v1.5H21z" fill="#fff3b8"/>' + wheelIc(6.5, 17.5, 2.9) + wheelIc(17.5, 17.5, 2.9),
+    truck: carIc('#c0392b', 'M10 12.2V6.8q0-1.3 1.3-1.3h3.2q1.2 0 1.9.9l3.6 5.8z') + '<path d="M11.7 11.2V7.3h2.6l2.5 3.9z" fill="#cfe6f7"/><path d="M1.5 11h8.5v1.3H1.5z" fill="#59626f"/><path d="M21 13.5h1.5v1.5H21z" fill="#fff3b8"/>' + wheelIc(6, 17.5, 2.9) + wheelIc(18, 17.5, 2.9),
+    bike: '<g fill="none"><circle cx="5.5" cy="15.5" r="4.2" stroke="#59626f" stroke-width="1.7"/><circle cx="18.5" cy="15.5" r="4.2" stroke="#59626f" stroke-width="1.7"/><path d="M5.5 15.5L9 8.5h7l2.5 7M9 8.5l2.8 7H5.5M11.8 15.5L16 8.5 15.3 6" stroke="#2fae76" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/><path d="M7 7.8h3.5M15.3 6h3" stroke="#59626f" stroke-width="1.9" stroke-linecap="round"/></g>',
+    scooter: '<path d="M3 16.5q0-4.5 4.5-4.5h4.5l1.5 4h3L17 7h2.5l1 9.5q-2 2-4.5 2H3z" fill="#3fb8a8"/><path d="M3.5 11.5q1-2 4-1.7l4.8.2v2H3.5z" fill="#7a4326"/><path d="M15.5 5.5h4" stroke="#2a2f39" stroke-width="1.7" stroke-linecap="round"/><circle cx="19.5" cy="8" r="1.3" fill="#fff3b8"/>' + wheelIc(6, 18.5, 2.8) + wheelIc(19, 18.5, 2.8),
+    moto: '<path d="M4 11q3-1 6 .5h5l2-3.5" stroke="#23272f" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M9 10.5Q11 6.8 16 7.5l.5 3.5-6 1.7z" fill="#c8303c"/><path d="M8 12h7l1 4.5H8.5z" fill="#8d96a6"/><path d="M5 17l5-3M16.5 7.5L19 17M15.5 5.5l3 .5" stroke="#59626f" stroke-width="1.7" stroke-linecap="round"/><path d="M5 18.5h9" stroke="#c3cad5" stroke-width="1.5"/><circle cx="18.3" cy="8.5" r="1.5" fill="#fff3b8"/>' + wheelIc(5, 17.5, 3.6) + wheelIc(19, 17.5, 3.6),
+    cut: '<path d="M19 2.5L10 14M5 2.5L14 14" stroke="#aab3c0" stroke-width="2.6" stroke-linecap="round"/><path d="M19 2.5l-7 9M5 2.5l7 9" stroke="#eef2f7" stroke-width=".9"/><circle cx="7" cy="18" r="3.3" fill="none" stroke="#e8593a" stroke-width="2.3"/><circle cx="17" cy="18" r="3.3" fill="none" stroke="#e8593a" stroke-width="2.3"/><circle cx="12" cy="11.8" r="1.1" fill="#59626f"/>',
+    sprout: '<path d="M12 21v-9" stroke="#4f8a3a" stroke-width="2.2" stroke-linecap="round"/><path d="M12 13.5Q2.5 13.5 1.8 5 11 4.5 12 13.5z" fill="#5fb04a"/><path d="M12 11.5Q12.5 3 22 3 21.8 11.5 12 11.5z" fill="#86cf62"/><path d="M12 13.3Q8 9 4 6.8M12.3 11.3Q15.5 7.5 19.5 5" stroke="#2f6b2a" stroke-width=".9" fill="none" opacity=".6"/><path d="M4.5 22.5q7.5-4.5 15 0z" fill="#7a5638"/>',
+    potted: '<path d="M12 13V8" stroke="#4f8a3a" stroke-width="1.8"/><path d="M12 11Q4 11 4 4.5 11.5 4 12 11zM12 9.5Q12.5 2.5 20 2 20 9.5 12 9.5z" fill="#66b84e"/><path d="M4.5 12.5h15v3h-15z" fill="#d8703f"/><path d="M6 15.5h12l-1.5 7h-9z" fill="#b8552c"/><path d="M12 15.5h6l-1.5 7H12z" fill="#000" opacity=".14"/>',
+    timer: '<path d="M10 1h4v3h-4z" fill="#59626f"/><path d="M18.5 4.5l2 2" stroke="#59626f" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="13" r="9.3" fill="#59626f"/><circle cx="12" cy="13" r="7.3" fill="#fff"/><path d="M12 13V5.7A7.3 7.3 0 0 1 19.3 13z" fill="#ff8a5a"/><path d="M12 13V8" stroke="#2a2f39" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="13" r="1.4" fill="#2a2f39"/>',
+    leaf: '<path d="M12 22.5V13" stroke="#3f7a30" stroke-width="1.6"/><g fill="#5cab45"><path d="M12 15Q8.5 8 12 1q3.5 7 0 14z"/><path d="M12 15.5Q5 11.5 4 4.5q7 3 8 11zM12 15.5Q19 11.5 20 4.5q-7 3-8 11z"/><path d="M12 16Q5.5 16.5 1 12q7-1.5 11 4zM12 16Q18.5 16.5 23 12q-7-1.5-11 4z"/><path d="M12 16.5Q8.5 20.5 4 20q3-4 8-3.5zM12 16.5q3.5 4 8 3.5-3-4-8-3.5z"/></g><path d="M12 15V4M12 15.5L6 7.5M12 15.5l6-8" stroke="#2f6b2a" stroke-width=".8"/>',
+    chat: '<path d="M4 3h16q2.5 0 2.5 2.5v9Q22.5 17 20 17h-9l-6 5v-5H4q-2.5 0-2.5-2.5v-9Q1.5 3 4 3z" fill="#35c07f"/><circle cx="7.5" cy="10" r="1.5" fill="#fff"/><circle cx="12" cy="10" r="1.5" fill="#fff"/><circle cx="16.5" cy="10" r="1.5" fill="#fff"/>',
+    phone: '<rect x="6" y="1" width="12" height="22" rx="2.6" fill="#2a2f39"/><rect x="7.5" y="3.5" width="9" height="15.5" rx=".8" fill="#4da3ff"/><path d="M7.5 3.5h6L7.5 13z" fill="#fff" opacity=".3"/><rect x="9.3" y="7" width="5.4" height="1.3" rx=".6" fill="#fff"/><rect x="9.3" y="9.7" width="3.6" height="1.3" rx=".6" fill="#fff"/><path d="M10.5 21h3" stroke="#8d96a6" stroke-width="1.2" stroke-linecap="round"/>',
+    pill: '<g transform="rotate(-42 12 12)"><path d="M12 7H6.5a5 5 0 0 0 0 10H12z" fill="#e8433f"/><path d="M12 7h5.5a5 5 0 0 1 0 10H12z" fill="#f4efe2"/><path d="M12 14h9.8a5 5 0 0 1-4.3 3H6.5a5 5 0 0 1-4.3-3z" fill="#000" opacity=".14"/><path d="M6 9.2h12" stroke="#fff" stroke-width="1.3" opacity=".75" stroke-linecap="round"/></g>',
+    crush: '<path d="M13 12L19.5 1.8q2.5.2 2.8 2.4L16 13z" fill="#cfd6df" stroke="#7b8596" stroke-width=".7"/><path d="M2 11h20q0 7-5 9.5l1 2H6l1-2Q2 18 2 11z" fill="#9aa4b4"/><path d="M12 11h10q0 7-5 9.5l1 2h-6z" fill="#000" opacity=".13"/><ellipse cx="12" cy="11" rx="10" ry="2.5" fill="#dfe5ec"/><ellipse cx="11" cy="11.2" rx="7" ry="1.5" fill="#fbf7ea"/>',
+    mix: '<path d="M2 11h20q0 9-7 10.5H9Q2 20 2 11z" fill="#8fb4e0"/><path d="M12 11h10q0 9-7 10.5h-3z" fill="#000" opacity=".13"/><ellipse cx="12" cy="11" rx="10" ry="2.6" fill="#e3eefa"/><path d="M5 11q3.5-2.5 7 0t7 0" stroke="#fff" stroke-width="1.8" fill="none"/><path d="M13 11.5L19.5 2" stroke="#b8834e" stroke-width="2.5" stroke-linecap="round"/>',
+    trash: '<path d="M9 2.5h6v2H9z" fill="#59626f"/><rect x="3" y="4" width="18" height="3" rx="1.3" fill="#8d96a6"/><path d="M4.5 8h15l-1.3 13q-.2 1.7-2 1.7H7.8q-1.8 0-2-1.7z" fill="#aab3c0"/><path d="M12 8h7.5l-1.3 13q-.2 1.7-2 1.7H12z" fill="#000" opacity=".12"/><path d="M8.8 10.5l.5 9.5M12 10.5V20M15.2 10.5l-.5 9.5" stroke="#59626f" stroke-width="1.3" stroke-linecap="round"/>',
+    find: '<path d="M15.5 15.5L21.5 21.5" stroke="#8a5a34" stroke-width="3.6" stroke-linecap="round"/><circle cx="10" cy="10" r="7.3" fill="#bfe0f5" stroke="#59626f" stroke-width="2.2"/><path d="M5.8 9.5q.5-3.5 4-4" stroke="#fff" stroke-width="1.7" fill="none" stroke-linecap="round"/>',
+    work: '<path d="M8.5 6V4.5Q8.5 3 10 3h4q1.5 0 1.5 1.5V6" stroke="#59402a" stroke-width="1.8" fill="none"/><rect x="1.5" y="6" width="21" height="15" rx="2.5" fill="#a06a3c"/><path d="M1.5 13h21v5.5q0 2.5-2.5 2.5H4q-2.5 0-2.5-2.5z" fill="#7d4f2a"/><rect x="10" y="11.5" width="4" height="3.5" rx=".8" fill="#f0c45a"/>',
+    sick: '<circle cx="12" cy="12" r="10.3" fill="#a8cc4a"/><path d="M12 1.7a10.3 10.3 0 0 1 0 20.6Q18 17 18 11T12 1.7z" fill="#7a9e28" opacity=".45"/><path d="M6.5 8.5l3 1.3M17.5 8.5l-3 1.3" stroke="#44590f" stroke-width="1.6" stroke-linecap="round"/><circle cx="8.5" cy="11.5" r="1.3" fill="#2f3d0a"/><circle cx="15.5" cy="11.5" r="1.3" fill="#2f3d0a"/><path d="M7.5 17q1.5-1.7 3 0t3 0 3 0" stroke="#2f3d0a" stroke-width="1.6" fill="none" stroke-linecap="round"/>',
+    on: '<circle cx="12" cy="12" r="8.5" fill="#2fc07a"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17Q17 16 17 11.5T12 3.5z" fill="#1a8a52" opacity=".5"/><path d="M7 10.5q.6-3 3.5-3.7" stroke="#c6ffe0" stroke-width="1.6" fill="none" stroke-linecap="round"/>',
+    law: '<path d="M12 3v18M6 21.5h12" stroke="#b8842a" stroke-width="2" stroke-linecap="round"/><path d="M3.5 6.5Q8 6.5 12 4.5q4 2 8.5 2" stroke="#d9a441" stroke-width="1.9" fill="none" stroke-linecap="round"/><path d="M4.5 6.5L1.5 14h6zM19.5 6.5l-3 7.5h6z" fill="none" stroke="#8d96a6" stroke-width=".9"/><path d="M1 14h7q-.5 3.5-3.5 3.5T1 14zM16 14h7q-.5 3.5-3.5 3.5T16 14z" fill="#e8b84e"/>',
+    crew: '<circle cx="16.5" cy="8" r="3.3" fill="#c98a5e"/><path d="M11 21q0-8 5.5-8t6 8z" fill="#2f9e5f"/><circle cx="8.5" cy="7.5" r="4" fill="#e9b48c"/><path d="M4.5 7q.2-4 4-4t4 4q-4-1.8-8 0z" fill="#4a3020"/><path d="M1 21.5Q1 13 8.5 13t7.5 8.5z" fill="#3a78d0"/>',
+    moon: '<path d="M20.5 15.5A9.5 9.5 0 1 1 9.5 2.5a8 8 0 0 0 11 13z" fill="#f2cf5a"/><path d="M20.5 15.5A9.5 9.5 0 0 1 4 17.5q8 3 16.5-2z" fill="#c9962a" opacity=".6"/><path d="M15 4h4l-4 4.5h4" stroke="#9fb4d6" stroke-width="1.5" fill="none" stroke-linejoin="round" stroke-linecap="round"/>',
+    store: '<path d="M3 10h18v11.5H3z" fill="#f2ead8"/><rect x="5" y="13" width="7" height="5.5" fill="#7fb8e6"/><rect x="14" y="13" width="5" height="8.5" fill="#59626f"/><path d="M2.5 3h19L23 9.5H1z" fill="#e8433f"/><path d="M6.3 3h3.8l-.6 6.5H5zM13.9 3h3.8L19 9.5h-4.5z" fill="#fff"/><path d="M1 9.5h4.4q-.3 2.5-2.2 2.5T1 9.5zM9.8 9.5h4.4Q14 12 12 12t-2.2-2.5zM18.6 9.5H23Q22.7 12 20.8 12t-2.2-2.5z" fill="#c62f2c"/><path d="M5.4 9.5h4.4Q9.5 12 7.6 12T5.4 9.5zM14.2 9.5h4.4q-.3 2.5-2.2 2.5t-2.2-2.5z" fill="#e6e0d2"/>',
+    lab: '<path d="M9 2h6v6.5l6 10.7q1.5 3-1.5 3h-15q-3 0-1.5-3L9 8.5z" fill="#dcecf7" stroke="#7b93a8" stroke-width="1"/><path d="M6.6 13.5h10.8l3.2 5.9q1 2-1 2H4.4q-2 0-1-2z" fill="#9a6fe8"/><circle cx="9.5" cy="17.5" r="1.2" fill="#e0d0ff"/><circle cx="14" cy="16" r=".9" fill="#e0d0ff"/><circle cx="13.3" cy="19.2" r="1" fill="#e0d0ff"/><path d="M8 1.8h8" stroke="#59626f" stroke-width="1.9" stroke-linecap="round"/>',
+    money: '<path d="M8.5 6L6.5 1.8q2.7 1.3 5.5 0t5.5 0L15.5 6z" fill="#c9a25a"/><path d="M8.5 7h7Q22 12 22 17.3q0 5-5 5H7q-5 0-5-5Q2 12 8.5 7z" fill="#d9b36a"/><path d="M12 7h3.5Q22 12 22 17.3q0 5-5 5h-5z" fill="#a87c34" opacity=".45"/><rect x="7.8" y="5.5" width="8.4" height="2" rx="1" fill="#8a5a2a"/><path d="M14.7 12.3q-1-1.2-2.7-1.2-2.6 0-2.6 1.9 0 1.6 2.6 2t2.7 2.1q0 1.9-2.7 1.9-1.9 0-2.9-1.3M12 9.8v10.5" stroke="#4a3210" stroke-width="1.5" fill="none" stroke-linecap="round"/>',
+  };
+  const ico = {}; for (const k in EI) ico[k] = `<svg class="ei" viewBox="0 0 24 24" aria-hidden="true">${EI[k]}</svg>`;
+  const EMO = { '🚶': 'walk', '🚲': 'bike', '🛵': 'scooter', '🏍️': 'moto', '🚗': 'car', '🚘': 'car', '🚙': 'suv', '🛻': 'truck', '😴': 'moon' };
+  const emo = (e) => ico[EMO[e]] || e;
+  const ICON = { press: ico.pill, crush: ico.crush, mix: ico.mix, fill: ico.potted, plant: ico.sprout, water: ico.drop, harvest: ico.cut, trim: ico.cut, clear: ico.trash, scout: ico.find, deliver: ico.walk, browse: ico.phone, shift: ico.work, travel: ico.plane };
   const VERB = { press: 'Press', crush: 'Crush', mix: 'Mix', fill: 'Fill', plant: 'Plant', water: 'Water', harvest: 'Harvest', trim: 'Trim', clear: 'Clear', scout: 'Find', browse: 'Browse', shift: 'Work' };
   const sub = { msgs: 'chats', shop: 'dealing', menu: 'home', log: 'all', grow: 'pots', maps: 'map' }; // sub-tab per screen
   let hireSel = '', fireSel = '', cutSel = '', sellSel = '', buySel = '', delSel = 0; // open Hire options / pending 'Let go' confirm (no browser dialogs: the Android app can't show them)
   // Which crew member (index) is working on pot i, if any.
   const crewOn = (i) => s.workers.findIndex((w) => w.task && w.task.pot === i && w.task.kind !== 'deliver' && w.task.kind !== 'trim');
-  const crewTag = (k) => `<span class="crew">👷 ${s.workers[k].name} · ${G.ACTIONS[s.workers[k].task.kind].name.split(' ')[0]} <span data-live="wtask:${k}"></span></span>`;
+  const crewTag = (k) => `<span class="crew">${ico.hat} ${s.workers[k].name} · ${G.ACTIONS[s.workers[k].task.kind].name.split(' ')[0]} <span data-live="wtask:${k}"></span></span>`;
 
   // Small building blocks: section label, a row, a segmented control.
   const label = (t, extra = '<span></span>') => `<div class="lbl"><span>${t}</span>${extra}</div>`;
@@ -438,14 +488,14 @@
     const menu = goodsList.map((r) => { const m = (s.market || {})[r]; return `<button class="pm ${qin.plugr === r ? 'on' : ''}" data-plugpick="${r}"><b>${art(r)}${nm(r)}</b><span>${money(G.plugCost(s, r, 1))}<small>/${unitOf(r)}</small>${m ? ` <em class="mk ${m.kind}">${m.kind === 'drought' ? '↑' : '↓'}</em>` : ''}</span><small>${G.STOCK[r] ? (G.stockLeft(s, r) > 0 ? `${G.stockLeft(s, r)} left this month` : '<b class="out">out till refill</b>') : `you have ${have(r)}`}</small></button>`; }).join('');
     const locked = Object.keys(G.PLUG).filter((r) => !G.plugHas(s, r)).map((r) => `${G.PLUG[r].name} at REP ${G.PLUG[r].rep}`);
     const card = `<div class="plugcard"><div class="pctier"><b>${G.supTier(s).name}</b><span>${G.supTier(s).min > 1 ? `${G.supTier(s).min}+ per order · ` : ''}refills in ${Math.max(1, Math.ceil((P.restockAt - s.now) / (24 * G.HOUR)))} days</span></div><div class="pcrow"><div class="pctrust"><span>Trust</span><div class="tbar"><i style="width:${tr}%"></i></div><b>${tr}</b></div><span class="mood m-${G.plugMood(s).toLowerCase()}">${G.plugMood(s)}</span></div>
-      <div class="pmenu">${menu}</div>${locked.length ? `<span class="sub pclock">🔒 ${locked.join(' · ')}</span>` : ''}</div>`;
+      <div class="pmenu">${menu}</div>${locked.length ? `<span class="sub pclock">${ico.lock} ${locked.join(' · ')}</span>` : ''}</div>`;
     h += fold('plug:card', "Today's menu", card, false, `<span>${goodsList.length} items · trust ${tr}</span>`);
     h += threadHtml(P.msgs, PLUG_CHAT);
     const acts = [];
-    P.orders.forEach((o, k) => acts.push(`<span class="due">📦 ${G.goods(o.item, o.qty)} · <span data-live="plug:${k}"></span></span>`));
-    if (P.intro) acts.push(`<div class="intro-offer"><span>🤝 Meet a ${G.TIERS[P.intro].name.toLowerCase()}: ~${G.TIERS[P.intro].stock}× stock, ${Math.round((1 - G.TIERS[P.intro].price) * 100)}% cheaper, ${G.TIERS[P.intro].min}+ per order. ${P.name.split(' ')[0]} is out of the picture after.</span><div class="btns">${btn('data-intro="1"', 'Put me on')}${btn('data-intro="0"', 'Not yet', true, 'ghost')}</div></div>`);
+    P.orders.forEach((o, k) => acts.push(`<span class="due">${ico.box} ${G.goods(o.item, o.qty)} · <span data-live="plug:${k}"></span></span>`));
+    if (P.intro) acts.push(`<div class="intro-offer"><span>${ico.shake} Meet a ${G.TIERS[P.intro].name.toLowerCase()}: ~${G.TIERS[P.intro].stock}× stock, ${Math.round((1 - G.TIERS[P.intro].price) * 100)}% cheaper, ${G.TIERS[P.intro].min}+ per order. ${P.name.split(' ')[0]} is out of the picture after.</span><div class="btns">${btn('data-intro="1"', 'Put me on')}${btn('data-intro="0"', 'Not yet', true, 'ghost')}</div></div>`);
     if (P.front) acts.push(`<div class="btns">${btn('data-front="1"', `Take the front · owe ${money(P.front.cost)}`)}${btn('data-front="0"', 'Nah', true, 'ghost')}</div>`);
-    if (P.debt) acts.push(`<span class="due ${P.debt.due <= 0 ? 'late' : ''}">💸 You owe ${money(P.debt.amount)} · ${P.cut ? "cut off till it's paid" : P.debt.due > 0 ? 'due in <span data-live="plugdebt"></span>' : 'late'}</span>`,
+    if (P.debt) acts.push(`<span class="due ${P.debt.due <= 0 ? 'late' : ''}">${ico.owed} You owe ${money(P.debt.amount)} · ${P.cut ? "cut off till it's paid" : P.debt.due > 0 ? 'due in <span data-live="plugdebt"></span>' : 'late'}</span>`,
       btn('data-payplug="1"', s.cash >= P.debt.amount ? `Pay back ${money(P.debt.amount)}` : `Pay ${money(s.cash)} of it`, s.cash > 0));
     acts.push(`<div class="chips quick">${btn('data-plugask="menu"', 'What you got?', true, 'ghost sm')}${btn('data-plugask="deals"', 'Any deals?', true, 'ghost sm')}</div>`);
     acts.push(`<div class="qtyrow offer"><select data-q="plugr">${goodsList.map((r) => `<option value="${r}" ${qin.plugr === r ? 'selected' : ''}>${nm(r)} (${have(r)})</option>`).join('')}</select>${qtyRow('plugo', G.PLUG[qin.plugr] ? Math.max(10, G.supTier(s).min) : 10, 1, G.plugMaxFor(s, qin.plugr), 1)}</div>`);
@@ -463,7 +513,7 @@
     const facts = [['Prefers', prefs(c)], ['Order size', habit], ...(c.met ? [['Vibe', G.VIBES[G.vibeOf(c)].name]] : []), ['Known since', when(c.since || s.now)], ['Orders', c.bought || 0], ['Spent', money(c.spent || 0)], ['Bought', got],
       ['Last deal', c.last ? ago(c.last) : 'never'], ['Ignored', `${c.missed || 0} of the last ${G.CLIENTS.maxMisses}`], ['Told no', `${c.turned || 0} time${c.turned === 1 ? '' : 's'}`], ['Referred', `${c.refs || 0} friend${c.refs === 1 ? '' : 's'}`]];
     if (c.vouch) facts.push(['Vouched by', (s.clients.find((x) => x.name === c.vouch) || { name: c.vouch }).saved ? c.vouch : 'a friend']);
-    const flags = [...(c.flags || []).map((f) => `🚩 ${f}`), c.rumor ? `🚩 Street says ${G.pro(c).he} talks to cops` : ''].filter(Boolean);
+    const flags = [...(c.flags || []).map((f) => `${ico.flag} ${f}`), c.rumor ? `${ico.flag} Street says ${G.pro(c).he} talks to cops` : ''].filter(Boolean);
     h += `<div class="profile">${c.met ? `<p class="who">${c.saved ? '' : `Says ${G.pro(c).his} name is `}<b>${c.name}</b>${c.nick ? `, goes by “${c.nick}”` : ''}</p>` : '<p class="who dim">You don\'t know who this is yet.</p>'}`
       + (infoOpen ? `<div class="facts">${facts.map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('')}</div>` : `<span class="sub">${prefs(c)} · ${c.bought || 0} order${c.bought === 1 ? '' : 's'} · ${money(c.spent || 0)} spent</span>`)
       + flags.map((f) => `<span class="flag">${f}</span>`).join('<br>') + '</div>';
@@ -471,18 +521,18 @@
     h += threadHtml(c.msgs, c.name);
     // What you can do.
     const full = G.fullOnly(c), short = q < c.qty, acts = [];
-    const mine = s.task && s.task.kind === 'deliver' && G.stopsOf(s.task).includes(c.name), trip = G.tripMs(c, s), rideIcon = G.ride(s).icon;
-    if (rk >= 0) acts.push(`<span class="crew">${G.ride(s, s.workers[rk].name).icon} ${s.workers[rk].name} is on the way · <span data-live="wtask:${rk}"></span></span>`);
+    const mine = s.task && s.task.kind === 'deliver' && G.stopsOf(s.task).includes(c.name), trip = G.tripMs(c, s), rideIcon = emo(G.ride(s).icon);
+    if (rk >= 0) acts.push(`<span class="crew">${emo(G.ride(s, s.workers[rk].name).icon)} ${s.workers[rk].name} is on the way · <span data-live="wtask:${rk}"></span></span>`);
     else if (mine) acts.push(`<span class="crew">${rideIcon} You're on the way · <span data-live="tasktime"></span></span>`);
     else if (c.want > 0 && q > 0 && s.low) acts.push(btn('data-goto="phone"', 'Lying low · no deals', false));
     else if (c.want > 0 && q > 0) {
-      const why = G.deliverBlock(s, k), how = trip ? `${rideIcon} ${Math.round(trip / 60000)} min` : '📦 ship';
+      const why = G.deliverBlock(s, k), how = trip ? `${rideIcon} ${Math.round(trip / 60000)} min` : ico.box + ' ship';
       acts.push(full && short ? btn(`data-client="${k}"`, `Need ${amt(c.qty)} (have ${amt(q)})`, false)
         : btn(`data-client="${k}"`, why === 'Busy' ? `Busy · finish what you're doing` : `${trip ? 'Deliver' : 'Send'} ${short ? amt(q) : G.amount(r, c.qty)}<small>${money(G.orderPrice(s, c.d, q, r))} · ${how}</small>`, !why, 'big'));
       const run = trip && !why ? G.runStops(s, c.d, k) : [];
       if (run.length > 1) acts.push(btn(`data-run="${c.d}:${k}"`, `Run: ${run.length} stops<small>+${run.length - 1} waiting nearby · ${rideIcon} ${Math.round(G.runMs(s, c.d, run.length) / 60000)} min</small>`, true));
       const free = trip && !(full && short) ? G.freeRunners(s) : [];
-      if (free.length === 1) acts.push(btn(`data-send="${free[0].name}|${k}"`, `Send ${free[0].name.split(' ')[0]}<small>keeps ${Math.round(G.runnerCut(s, free[0]) * 100)}% · ${G.ride(s, free[0].name).icon} ${Math.round(G.runMs(s, c.d, 1, free[0].name) / 60000)} min</small>`, true));
+      if (free.length === 1) acts.push(btn(`data-send="${free[0].name}|${k}"`, `Send ${free[0].name.split(' ')[0]}<small>keeps ${Math.round(G.runnerCut(s, free[0]) * 100)}% · ${emo(G.ride(s, free[0].name).icon)} ${Math.round(G.runMs(s, c.d, 1, free[0].name) / 60000)} min</small>`, true));
       else if (free.length > 1) acts.push(btn(`data-run="${c.d}:${k}:${free[0].name}"`, `Send a runner<small>${free.length} free · pick who and where</small>`, true));
     }
     if (c.want > 0 && rk < 0 && !mine) {
@@ -503,11 +553,11 @@
   const plugStock = () => Object.keys(G.PLUG).reduce((a, r) => a + (s.prod[r] || 0), 0);
   function baseHtml() {
     const B = G.base(s), next = G.BASES[(s.base || 0) + 1];
-    let h = fold('home:base', 'Your base', `<div class="list"><div class="pad"><b>🏠 ${B.name}</b><span class="sub">${B.desc}</span>
+    let h = fold('home:base', 'Your base', `<div class="list"><div class="pad"><b>${ico.house} ${B.name}</b><span class="sub">${B.desc}</span>
       <div class="stats"><div><b>${s.pots.length}/${G.maxPots(s)}</b><span>pots</span></div><div><b>${s.workers.length}</b><span>crew</span></div>
       <div><b>${bmoney(G.powerPerDay(s) * 30 + G.waterPerDay(s) * 30)}</b><span>utilities/mo</span></div><div><b>${bmoney(s.owned ? G.propertyTax(s) : B.rentMonth)}</b><span>${s.owned ? 'property tax / mo' : 'rent / mo'}</span></div></div>
-      <div class="rentline ${s.rent.owed ? 'late' : ''}">${s.rent.owed ? `⚠️ You owe <b>${money(s.rent.owed)}</b> in bills. Paid from the bank or cash as it comes in. ${s.rent.off ? '<b>Power and water are shut off</b> until it is.' : `${s.owned ? 'Power and water cut' : 'Evicted'} in <span data-live="evict"></span> if it isn't.`}`
-        : `${(s.others || []).some((P) => P.rent.owed > 0) ? '⚠️ One of your other places owes bills (Maps).<br>' : ''}Bills are monthly (real clock). Next: <b>${money(s.owned ? G.propertyTax(s) : B.rentMonth)}</b> ${s.owned ? 'property tax' : 'rent'} + <b>${money(s.rent.power)}</b> power + <b>${money(s.rent.water || 0)}</b> water so far, due in <span data-live="rentdue"></span>`}</div></div></div>`, !!s.rent.owed || (s.others || []).some((P) => P.rent.owed > 0), `<span>${G.city(s).name.split(',')[0]} · ${B.name}${(s.others || []).length ? ` · ${s.others.length + 1} places` : ''}${s.rent.owed || (s.others || []).some((P) => P.rent.owed > 0) ? ' · ⚠️ bills owed' : ''}</span>`);
+      <div class="rentline ${s.rent.owed ? 'late' : ''}">${s.rent.owed ? `${ico.warn} You owe <b>${money(s.rent.owed)}</b> in bills. Paid from the bank or cash as it comes in. ${s.rent.off ? '<b>Power and water are shut off</b> until it is.' : `${s.owned ? 'Power and water cut' : 'Evicted'} in <span data-live="evict"></span> if it isn't.`}`
+        : `${(s.others || []).some((P) => P.rent.owed > 0) ? ico.warn + ' One of your other places owes bills (Maps).<br>' : ''}Bills are monthly (real clock). Next: <b>${money(s.owned ? G.propertyTax(s) : B.rentMonth)}</b> ${s.owned ? 'property tax' : 'rent'} + <b>${money(s.rent.power)}</b> power + <b>${money(s.rent.water || 0)}</b> water so far, due in <span data-live="rentdue"></span>`}</div></div></div>`, !!s.rent.owed || (s.others || []).some((P) => P.rent.owed > 0), `<span>${G.city(s).name.split(',')[0]} · ${B.name}${(s.others || []).length ? ` · ${s.others.length + 1} places` : ''}${s.rent.owed || (s.others || []).some((P) => P.rent.owed > 0) ? ' · ' + ico.warn + ' bills owed' : ''}</span>`);
     return h;
   }
   // First-time checklist: what you start with and what to do.
@@ -518,16 +568,16 @@
       // A swipeable row of cards: where you start, then each step with how to do it and a button that takes you there.
       // The step you're on comes first; finished ones drop out (the dots show how far you are).
       const steps = [
-        ['🪴', 'Buy a pot', 'Green Thumb Hydro on the map sells pots. Your shack fits 2.', s.pots.length > 0, 'maps:garden', 'Hydro'],
-        ['✂️', 'Get a watering can and scissors', 'Also at the hydro store: one waters, the other harvests and trims.', s.tools.can && s.tools.scissors, 'maps:garden', 'Hydro'],
-        ['⏱️', 'Buy a light timer', "Plants can't flower without one. Each covers 4 pots.", s.tools.timer > 0, 'maps:garden', 'Hydro'],
-        ['🌱', 'Soil, then seeds from your plug', 'Soil at the hydro store; text your plug (pinned in Messages) for seeds.', (s.ing.soil > 0 && (s.ing.seeds > 0 || s.ing.pseeds > 0)) || grew, 'msgs:@plug', 'Plug'],
-        ['💧', 'Fill a pot, plant and water it', 'In Grow: fill with soil, plant a seed, then keep it watered.', s.pots.some((p) => p.state === 'growing' && (p.water > 0 || p.growth > 0)) || s.drying.length || s.stats.grown > 0, 'grow', 'Grow'],
-        ['🌿', 'Harvest, dry and trim', 'About a week of watered growth, a day drying, then trim it into weed you can sell.', s.stats.grown > 0, 'grow', 'Grow'],
-        ['💬', 'Sell your starter 5 g', "Clients text you. Open a chat and deliver: that's your first sale.", s.stats.earned > 0, 'msgs', 'Messages'],
+        [ico.potted, 'Buy a pot', 'Green Thumb Hydro on the map sells pots. Your shack fits 2.', s.pots.length > 0, 'maps:garden', 'Hydro'],
+        [ico.cut, 'Get a watering can and scissors', 'Also at the hydro store: one waters, the other harvests and trims.', s.tools.can && s.tools.scissors, 'maps:garden', 'Hydro'],
+        [ico.timer, 'Buy a light timer', "Plants can't flower without one. Each covers 4 pots.", s.tools.timer > 0, 'maps:garden', 'Hydro'],
+        [ico.sprout, 'Soil, then seeds from your plug', 'Soil at the hydro store; text your plug (pinned in Messages) for seeds.', (s.ing.soil > 0 && (s.ing.seeds > 0 || s.ing.pseeds > 0)) || grew, 'msgs:@plug', 'Plug'],
+        [ico.drop, 'Fill a pot, plant and water it', 'In Grow: fill with soil, plant a seed, then keep it watered.', s.pots.some((p) => p.state === 'growing' && (p.water > 0 || p.growth > 0)) || s.drying.length || s.stats.grown > 0, 'grow', 'Grow'],
+        [ico.leaf, 'Harvest, dry and trim', 'About a week of watered growth, a day drying, then trim it into weed you can sell.', s.stats.grown > 0, 'grow', 'Grow'],
+        [ico.chat, 'Sell your starter 5 g', "Clients text you. Open a chat and deliver: that's your first sale.", s.stats.earned > 0, 'msgs', 'Messages'],
       ];
       const done = steps.filter((x) => x[3]).length, todo = steps.filter((x) => !x[3]);
-      const welcome = done ? '' : `<div class="ob welcome"><span class="obi">📱</span><b>Welcome to your burner</b><span>You start with <b>${money(200)}</b>, a run-down shack with room for <b>2 pots</b>, <b>5 g of weed</b> to sell while your first plants grow, and no gear. Your plug sells you seeds, and Xanax to resell meanwhile; more as your REP grows.</span><small>Swipe for your first steps →</small></div>`;
+      const welcome = done ? '' : `<div class="ob welcome"><span class="obi">${ico.phone}</span><b>Welcome to your burner</b><span>You start with <b>${money(200)}</b>, a run-down shack with room for <b>2 pots</b>, <b>5 g of weed</b> to sell while your first plants grow, and no gear. Your plug sells you seeds, and Xanax to resell meanwhile; more as your REP grows.</span><small>Swipe for your first steps →</small></div>`;
       const cards = todo.map(([ic, title, how, , go, where], k) => `<div class="ob ${k === 0 ? 'now' : ''}"><span class="obi">${ic}</span><b>${title}</b><span>${how}</span>${btn(`data-goto="${go}"`, `Go to ${where}`, true, k === 0 ? 'sm' : 'ghost sm')}</div>`).join('');
       const dots = steps.map((x) => `<i class="${x[3] ? 'on' : ''}"></i>`).join('');
       h += fold('home:intro', 'Getting started', `<div class="obrow">${welcome}${cards}</div>`, true, `<span class="obdots">${dots}</span>${btn('data-dismiss="intro"', '✕', true, 'ghost sm')}`);
@@ -611,12 +661,12 @@
       const ready = P.pots.filter((p) => G.plantStage(p) === 'ready').length, grow = P.pots.filter((p) => p.state === 'growing').length;
       const crew = s.workers.filter((w) => (w.at || s.placeId) === P.placeId).length, why = G.goBlock(s, P.placeId);
       const bits = [`${P.pots.length}/${info.max} pots`, grow ? `${grow} growing${ready ? ` (${ready} ready)` : ''}` : '', P.drying.length ? `${P.drying.length} drying` : '', crew ? `${crew} crew` : '', P.owned ? `<b>Owned</b> · tax ${money(G.propertyTax(P))}/mo` : `rent ${money(info.rent)}/mo`].filter(Boolean).join(' · ');
-      const warn = P.rent.off ? `<br><span class="warn">⚠️ Power and water shut off: owes ${money(P.rent.owed)}</span>` : P.rent.owed ? `<br><span class="warn">⚠️ owes ${money(P.rent.owed)} in bills</span>` : '';
+      const warn = P.rent.off ? `<br><span class="warn">${ico.warn} Power and water shut off: owes ${money(P.rent.owed)}</span>` : P.rent.owed ? `<br><span class="warn">${ico.warn} owes ${money(P.rent.owed)} in bills</span>` : '';
       const bw = G.buyPlaceBlock(s, P.placeId), key = 'own' + P.placeId;
       const buy = P.owned || bw === 'Pay what you owe first' ? '' : btn(`data-buyplace="${P.placeId}"`, buySel === key ? `Sure? ${bmoney(G.placePrice(P))}` : `Buy ${bmoney(G.placePrice(P))}`, !bw, buySel === key ? 'danger sm' : 'ghost sm');
       const far = (P.city || 'columbus') !== s.cityId, tw = far ? G.travelBlock(s, P.placeId, bag()) : '';
-      const go = here ? '<span class="ok">Here</span>' : far ? btn(`data-travel="${P.placeId}"`, tw && tw !== 'Need ' + money(G.ticket(s.cityId, P.city)) ? tw : `✈️ ${hm(G.travelMs(s.cityId, P.city))} · ${money(G.ticket(s.cityId, P.city))}`, !tw, 'ghost') : btn(`data-goplace="${P.placeId}"`, why || 'Go', !why, 'ghost');
-      h += item(`${here ? '📍 ' : ''}${G.placeName(P)}`, (multiCity ? `${G.CITIES[P.city || 'columbus'].name} · ` : '') + bits + warn, buy ? `<div class="btns col">${go}${buy}</div>` : go).replace('<div class="main">', bldArt(P.base || 0, (P.prop && P.prop.lid) || 'p' + P.placeId) + '<div class="main">');
+      const go = here ? '<span class="ok">Here</span>' : far ? btn(`data-travel="${P.placeId}"`, tw && tw !== 'Need ' + money(G.ticket(s.cityId, P.city)) ? tw : `${ico.plane} ${hm(G.travelMs(s.cityId, P.city))} · ${money(G.ticket(s.cityId, P.city))}`, !tw, 'ghost') : btn(`data-goplace="${P.placeId}"`, why || 'Go', !why, 'ghost');
+      h += item(`${here ? ico.pin + ' ' : ''}${G.placeName(P)}`, (multiCity ? `${G.CITIES[P.city || 'columbus'].name} · ` : '') + bits + warn, buy ? `<div class="btns col">${go}${buy}</div>` : go).replace('<div class="main">', bldArt(P.base || 0, (P.prop && P.prop.lid) || 'p' + P.placeId) + '<div class="main">');
     });
     h += '</div>';
     return h;
@@ -635,7 +685,7 @@
       b += `<span class="sub" id="bagrisk">${bagRisk()}</span></div></div>`;
       const far = G.allPlaces(s).filter((P) => (P.city || 'columbus') !== s.cityId);
       h += label('Flights', `<span>to your places</span>`) + '<div class="list">' + far.map((P) => { const tw = G.travelBlock(s, P.placeId, bag()), fare = G.ticket(s.cityId, P.city);
-        return item(`${G.placeName(P)} <em>${G.CITIES[P.city].name}</em>`, 'one way; what you pack goes with you', btn(`data-travel="${P.placeId}"`, tw && tw !== 'Need ' + money(fare) ? tw : `✈️ ${hm(G.travelMs(s.cityId, P.city))} · ${money(fare)}`, !tw, 'sm')); }).join('') + '</div>';
+        return item(`${G.placeName(P)} <em>${G.CITIES[P.city].name}</em>`, 'one way; what you pack goes with you', btn(`data-travel="${P.placeId}"`, tw && tw !== 'Need ' + money(fare) ? tw : `${ico.plane} ${hm(G.travelMs(s.cityId, P.city))} · ${money(fare)}`, !tw, 'sm')); }).join('') + '</div>';
       h += fold('home:bag', 'Flight bag', b, true, `<span>${[B.cash > 0 ? money(B.cash) : '', B.n > 0 ? G.amount(B.r, B.n) : ''].filter(Boolean).join(' · ') || 'empty'}</span>`);
     }
     { // Cities: what each one is like, and when it opens up
@@ -644,7 +694,7 @@
       for (const id in G.CITIES) {
         const C = G.CITIES[id], n = G.allPlaces(s).filter((P) => (P.city || 'columbus') === id).length, ok = G.cityOpen(s, id);
         const st = id !== s.cityId && s.cities && s.cities[id] && s.cities[id].prod ? G.cityStock(s, id) : null, left = st ? [st.cash > 0 ? money(st.cash) : '', st.weed > 0 ? G.grams(st.weed) : '', st.units > 0 ? `${st.units} pills/tabs` : ''].filter(Boolean).join(' · ') : '';
-        b += item(`${id === s.cityId ? '📍 ' : ''}${C.name}`, `Rent ${lvl(C.rent)} · weed ${lvl(C.weed)} · pills ${lvl(C.pills)} · police ${lvl(C.risk)}${id !== s.cityId ? ` · ✈️ ${hm(G.travelMs(s.cityId, id))}` : ''}${left ? `<br>Left there: ${left}` : ''}`,
+        b += item(`${id === s.cityId ? ico.pin + ' ' : ''}${C.name}`, `Rent ${lvl(C.rent)} · weed ${lvl(C.weed)} · pills ${lvl(C.pills)} · police ${lvl(C.risk)}${id !== s.cityId ? ` · ${ico.plane} ${hm(G.travelMs(s.cityId, id))}` : ''}${left ? `<br>Left there: ${left}` : ''}`,
           id === s.cityId ? '<span class="ok">Here</span>' : n ? `<span class="dim">${n} place${n > 1 ? 's' : ''}</span>` : ok ? '<span class="dim">Open</span>' : `<span class="dim">REP ${C.rep}</span>`, ok ? '' : 'locked');
       }
       b += `<p class="empty">To expand, rent or buy a building in another city (Listings app), then fly over. Each city has its own clients, plug and police; while you're away its clients don't hear from you.</p></div>`;
@@ -886,6 +936,55 @@
   }
   const ARTC = {};
   const art = (r) => { const h = ARTC[r] || (ARTC[r] = artSvg(r)); return h ? `<span class="art">${h}</span>` : ''; };
+  // Gear art (build 137): a 64×64 drawing for every tool, upgrade and the pot. gearArt(id) returns the thumbnail used
+  // in the shops, the press and lab gear lists and Upgrades; supplies fall back to their product art.
+  // $m/$h = metal (vertical/horizontal), $d = dark plastic, $w = white plastic, $g = glass, $b = blue body.
+  const GDEFS = (k) => [['m', 0, 1, '#f4f6f9', '#a3adbc', '#5f6a7c'], ['h', 1, 0, '#6b7688', '#f1f4f8', '#717c8e'], ['d', 0, 1, '#5a6373', '#363d4a', '#1d222b'], ['w', 0, 1, '#ffffff', '#e3e8ef', '#a9b3c1'], ['g', 1, 1, '#e6f4fc', '#a9cfe4', '#6fa0bd'], ['b', 0, 1, '#6fa8f0', '#2f6fd0', '#1a4488']]
+    .map(([n, x, y, a, b, c]) => `<linearGradient id="gr_${k}_${n}" x1="0" y1="0" x2="${x}" y2="${y}"><stop offset="0" stop-color="${a}"/><stop offset=".5" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></linearGradient>`).join('');
+  const scr = (x, y, w, h, txt, fg = '#3ddc97') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1.5" fill="#0c1512" stroke="#0a0d11" stroke-width=".8"/><text x="${x + w / 2}" y="${y + h * 0.74}" font-size="${h * 0.68}" text-anchor="middle" font-family="monospace" font-weight="700" fill="${fg}">${txt}</text>`;
+  const led = (x, y, c = '#3ddc97') => `<circle cx="${x}" cy="${y}" r="2.6" fill="${c}" opacity=".3"/><circle cx="${x}" cy="${y}" r="1.3" fill="${c}"/>`;
+  const reps = (n, fn) => Array.from({ length: n }, (_, k) => fn(k)).join('');
+  const GEAR = {
+    pot: () => `<path d="M12 22H52L48 55Q47.5 58 44 58H20Q16.5 58 16 55z" fill="#4a505c"/><path d="M12 22H24L25 58H20Q16.5 58 16 55z" fill="#fff" opacity=".1"/><path d="M40 22H52L48 55Q47.5 58 44 58H39z" fill="#000" opacity=".22"/><ellipse cx="32" cy="22" rx="20.5" ry="6.5" fill="#666e7c"/><ellipse cx="32" cy="22.5" rx="17.5" ry="4.8" fill="#2a2622"/><path d="M13 30Q32 37 51 30" stroke="#7a8290" stroke-width="1" fill="none" stroke-dasharray="2 1.4"/><path d="M11 30q-5 1-4.5 6.5t6 4M53 30q5 1 4.5 6.5t-6 4" stroke="#3a404b" stroke-width="3" fill="none"/>${tag(24, 42, 16, 8, '#e8ecf1', '5 GAL')}`,
+    can: () => `<path d="M46 28L60 15" stroke="#1f7a52" stroke-width="5"/><path d="M55.5 11L63 19" stroke="#2fae76" stroke-width="4.5" stroke-linecap="round"/><path d="M14 26H48L51 55Q51 58 48 58H16Q13 58 13 55z" fill="#2fae76"/><path d="M14 26H24L22 58H16Q13 58 13 55z" fill="#fff" opacity=".28"/><path d="M41 26H48L51 55Q51 58 48 58H42z" fill="#000" opacity=".2"/><ellipse cx="31" cy="26" rx="17" ry="4" fill="#1c6b48"/><path d="M14 26q17-4 34 0" stroke="#7fe0b0" stroke-width="1.2" fill="none"/><path d="M18 25Q16 8 31 8T45 25" stroke="#258f60" stroke-width="4" fill="none"/><path d="M18.5 20Q19 9.5 31 9.2" stroke="#8fe8bd" stroke-width="1.2" fill="none"/><path d="M58 24v4M61.5 22v4M62 29v3" stroke="#6fc4f5" stroke-width="1.6" stroke-linecap="round"/><path d="M15 42Q32 46 50 42" stroke="#1c6b48" stroke-width="1" fill="none" opacity=".6"/>`,
+    scissors: () => `<path d="M31 32L55 8Q58 12 54 17L36 37z" fill="url(#$m)" stroke="#5f6a7c" stroke-width=".6"/><path d="M33 32L9 8Q6 12 10 17L28 37z" fill="url(#$m)" stroke="#5f6a7c" stroke-width=".6"/><path d="M54 9L35 29M10 9L29 29" stroke="#fff" stroke-width=".9"/><circle cx="18" cy="48" r="8" fill="none" stroke="#e0552f" stroke-width="5"/><circle cx="46" cy="48" r="8" fill="none" stroke="#e0552f" stroke-width="5"/><path d="M12 43q3-5 8-3.5M40 43q3-5 8-3.5" stroke="#ffb59a" stroke-width="1.5" fill="none" stroke-linecap="round"/><path d="M23 42L32 32M41 42L32 32" stroke="#c4431f" stroke-width="5"/><circle cx="32" cy="32" r="3" fill="url(#$m)" stroke="#4a5160" stroke-width=".8"/>`,
+    scale: () => `<path d="M10 34H54L58 52Q58 57 53 57H11Q6 57 6 52z" fill="url(#$d)"/><path d="M10 34H54L55 38H9z" fill="#8d96a6"/><rect x="14" y="26" width="36" height="8" rx="2" fill="url(#$m)"/><ellipse cx="32" cy="26" rx="20" ry="4.5" fill="#dfe5ec" stroke="#8d96a6" stroke-width=".8"/><path d="M26 24l3-5 4 2 4-3 2 6q-6 3-13 0z" fill="#6da243"/><path d="M29 21l2 2M35 20l1 3" stroke="#d99a4a" stroke-width=".8"/>${scr(14, 42, 24, 10, '3.5g')}<rect x="42" y="43" width="5" height="3.5" rx="1" fill="#e05a4a"/><rect x="49" y="43" width="5" height="3.5" rx="1" fill="#aab3c0"/><rect x="42" y="48.5" width="12" height="3" rx="1" fill="#6b7484"/>`,
+    laptop: () => `<path d="M12 12Q12 9 15 9H49Q52 9 52 12V42H12z" fill="#2a2f39"/><rect x="14.5" y="11.5" width="35" height="28" fill="#0d1a2c"/><path d="M14.5 11.5H36L22 39.5H14.5z" fill="#fff" opacity=".06"/><path d="M32 15l9 3.5v6.5q0 7-9 10.5-9-3.5-9-10.5v-6.5z" fill="#2f8f5f" stroke="#7fe8b8" stroke-width="1"/><rect x="28" y="24" width="8" height="6.5" rx="1" fill="#eafff4"/><path d="M29.5 24v-2q0-2.5 2.5-2.5t2.5 2.5v2" stroke="#eafff4" stroke-width="1.3" fill="none"/><path d="M7 42H57L62 54Q62 57 59 57H5Q2 57 2 54z" fill="url(#$m)"/><path d="M12 44.5H52L54.5 50H9.5z" fill="#3a414d"/><path d="M12 46.3h40M11 48.2h42" stroke="#6b7484" stroke-width=".5"/><path d="M26 51.5H38L39 54.5H25z" fill="#b9c1cc"/>`,
+    press: () => `<rect x="10" y="52" width="44" height="6" rx="1.5" fill="#2b323e"/><path d="M14 52V20Q14 15 19 15H45Q50 15 50 20V52H43V24H21V52z" fill="url(#$b)"/><path d="M15.5 51V21Q15.5 17 19 17" stroke="#b9d6ff" stroke-width="1.2" fill="none"/><rect x="28" y="8" width="8" height="20" rx="1" fill="url(#$h)"/><path d="M8 7L56 7" stroke="#59626f" stroke-width="3.5" stroke-linecap="round"/><circle cx="8" cy="7" r="4" fill="#e0453a"/><circle cx="56" cy="7" r="4" fill="#e0453a"/><circle cx="7" cy="6" r="1.3" fill="#ffc4bd"/><circle cx="55" cy="6" r="1.3" fill="#ffc4bd"/><rect x="24" y="28" width="16" height="5" rx="1" fill="#4a5262"/><rect x="29" y="33" width="6" height="6" fill="url(#$h)"/><rect x="23" y="43" width="18" height="9" rx="1" fill="url(#$m)"/><ellipse cx="32" cy="43" rx="5" ry="1.6" fill="#4a5262"/><ellipse cx="32" cy="42" rx="3.6" ry="1.3" fill="#f4f0e4"/>${reps(3, (k) => `<ellipse cx="${46 + k * 3}" cy="${51 - (k % 2) * 1.5}" rx="2.8" ry="1.5" fill="#f4f0e4" stroke="#b9b3a0" stroke-width=".4"/>`)}`,
+    mixer: () => `<path d="M8 52H50Q56 52 56 56V58H8z" fill="#a82c3a"/><path d="M42 52Q50 44 47 24H56Q60 40 54 53z" fill="#c23646"/><path d="M14 12Q14 7 20 7H50Q58 7 58 16T50 26H26Q14 24 14 12z" fill="#d6404f"/><path d="M17 10.5Q18 9 21 9H50" stroke="#ff9aa4" stroke-width="1.6" fill="none" stroke-linecap="round"/><rect x="12" y="13" width="5" height="7" rx="1" fill="url(#$m)"/><circle cx="50" cy="16" r="2.6" fill="url(#$m)"/><path d="M26 25V32" stroke="#8d96a6" stroke-width="3"/><path d="M26 31Q18 36 21 44M26 31Q34 36 31 44M26 31V45" stroke="#c9d0d9" stroke-width="1.3" fill="none"/><path d="M8 34H42Q42 52 32 52H18Q8 52 8 34z" fill="url(#$h)"/><path d="M8 34H42" stroke="#fff" stroke-width="1.6"/><path d="M11 38H39Q38 40 25 40T11 38z" fill="#f1ece0"/>`,
+    stamps: () => `<rect x="5" y="30" width="54" height="27" rx="3" fill="#5a4030"/><rect x="5" y="30" width="54" height="6" rx="3" fill="#7c5a42"/><rect x="8.5" y="37" width="47" height="17" rx="1.5" fill="#2e2119"/>${[['M', 15], ['★', 32], ['♛', 49]].map(([t, x]) => `<circle cx="${x}" cy="45.5" r="6.5" fill="url(#$m)" stroke="#4a5160" stroke-width=".7"/><circle cx="${x}" cy="45.5" r="4.8" fill="none" stroke="#6b7484" stroke-width=".6"/><text x="${x}" y="48.3" font-size="7.5" font-weight="700" text-anchor="middle" font-family="Arial,sans-serif" fill="#3a414d">${t}</text>`).join('')}<g transform="rotate(18 40 16)"><rect x="35" y="5" width="10" height="16" rx="1.5" fill="url(#$h)"/><rect x="33" y="19" width="14" height="6" rx="1" fill="#4a5160"/><path d="M36.5 7v12" stroke="#fff" stroke-width="1" opacity=".8"/></g><ellipse cx="17" cy="22" rx="8" ry="4.6" fill="#c9d6ea"/><ellipse cx="17" cy="20.5" rx="8" ry="4.6" fill="#eef3fa"/><text x="17" y="22.8" font-size="6" font-weight="700" text-anchor="middle" font-family="Arial,sans-serif" fill="#93a5c2">♛</text>`,
+    dyes: () => `${[['#e0453a', 8, '#ff9a90'], ['#f0b52e', 25, '#ffe08a'], ['#2f7be0', 42, '#9cc6ff']].map(([c, x, l], k) => `<rect x="${x + 4}" y="${9 + (k % 2) * 4}" width="6" height="7" rx="1.5" fill="#2a2f39"/><path d="M${x} ${22 + (k % 2) * 4}Q${x} ${16 + (k % 2) * 4} ${x + 5} ${16 + (k % 2) * 4}H${x + 9}Q${x + 14} ${16 + (k % 2) * 4} ${x + 14} ${22 + (k % 2) * 4}V50Q${x + 14} 53 ${x + 11} 53H${x + 3}Q${x} 53 ${x} 50z" fill="${c}"/><path d="M${x + 2.5} 24V48" stroke="${l}" stroke-width="2" stroke-linecap="round" opacity=".9"/><rect x="${x}" y="33" width="14" height="10" fill="#fff" opacity=".9"/><path d="M${x + 2.5} 36h9M${x + 2.5} 39.5h6" stroke="${c}" stroke-width="1.2"/>`).join('')}<ellipse cx="17" cy="57" rx="6" ry="2.6" fill="#e0453a"/><ellipse cx="33" cy="58" rx="6" ry="2.6" fill="#f0b52e"/><ellipse cx="49" cy="57" rx="6" ry="2.6" fill="#2f7be0"/><path d="M13 56q3-1.4 6-.6M29 57q3-1.4 6-.6M45 56q3-1.4 6-.6" stroke="#fff" stroke-width=".9" fill="none" opacity=".8"/>`,
+    testkit: () => `<path d="M6 24H58V54Q58 57 55 57H9Q6 57 6 54z" fill="#f1f4f8"/><path d="M6 24H58V33H6z" fill="#2f9e8f"/><path d="M6 45H58V54Q58 57 55 57H9Q6 57 6 54z" fill="#000" opacity=".1"/><text x="32" y="31" font-size="6.5" font-weight="700" text-anchor="middle" font-family="Arial,sans-serif" fill="#fff">TEST</text>${[['#8a4fd0', 14], ['#e0852f', 25], ['#2f9e4f', 36]].map(([c, x]) => `<rect x="${x - 3}" y="6" width="6" height="4" rx="1" fill="#2a2f39"/><path d="M${x - 3.5} 10h7v13h-7z" fill="url(#$g)"/><path d="M${x - 3.5} 15h7v8h-7z" fill="${c}" opacity=".85"/><path d="M${x - 2} 11v10" stroke="#fff" stroke-width="1" opacity=".8"/>`).join('')}<path d="M46 6h7v17h-7z" fill="#fff" stroke="#a9b3c1" stroke-width=".7"/><path d="M47.5 10h4M47.5 13h4" stroke="#e0453a" stroke-width="1.4"/>${[['#8a4fd0', 14], ['#e0852f', 23], ['#e8d23a', 32], ['#2f9e4f', 41], ['#2f6fd0', 50]].map(([c, x]) => `<rect x="${x - 3.5}" y="37" width="7" height="6" rx="1" fill="${c}"/>`).join('')}<path d="M12 49h26M12 52.5h18" stroke="#a9b3c1" stroke-width="1.3"/>`,
+    reactor: () => `<path d="M10 58V6M54 58V6M10 58H54" stroke="url(#$h)" stroke-width="3" stroke-linecap="round"/><path d="M10 6H54M10 20H18M46 20H54" stroke="#8d96a6" stroke-width="2.2"/><rect x="26" y="2" width="12" height="9" rx="2" fill="url(#$b)"/><path d="M32 11V44" stroke="#8d96a6" stroke-width="1.6"/><path d="M22 13H42V18L48 24V42Q48 52 32 53Q16 52 16 42V24L22 18z" fill="url(#$g)" opacity=".7"/><path d="M16.5 33H47.5V42Q47 51.5 32 52.5Q17 51.5 16.5 42z" fill="#e8b04a" opacity=".85"/><ellipse cx="32" cy="33" rx="15.5" ry="2.6" fill="#ffd98a"/><path d="M32 45l-7-2v4zM32 45l7-2v4z" fill="#dfe5ec"/><path d="M20 24V42" stroke="#fff" stroke-width="2.2" stroke-linecap="round" opacity=".8"/><path d="M22 13H42V18L48 24V42Q48 52 32 53Q16 52 16 42V24L22 18z" fill="none" stroke="#7fa6bd" stroke-width="1"/><rect x="20" y="11" width="24" height="3.5" rx="1.5" fill="#59626f"/><path d="M32 53V58" stroke="#59626f" stroke-width="3"/><circle cx="27" cy="39" r="1.2" fill="#fff" opacity=".7"/><circle cx="38" cy="37" r="1.5" fill="#fff" opacity=".6"/>`,
+    mantle: () => `<path d="M8 34H56L54 54Q53.5 58 49 58H15Q10.5 58 10 54z" fill="url(#$w)"/><path d="M8 34H56" stroke="#8d96a6" stroke-width="1.5"/><ellipse cx="32" cy="34" rx="24" ry="6" fill="#59626f"/><ellipse cx="32" cy="34.5" rx="20" ry="4.5" fill="#d8501f"/><ellipse cx="32" cy="35" rx="15" ry="3" fill="#ffb04a"/><path d="M27 5H37V15Q48 19 48 28Q47 37 32 37.5Q17 37 16 28Q16 19 27 15z" fill="url(#$g)" opacity=".78" stroke="#7fa6bd" stroke-width="1"/><path d="M17 27H47Q46 36.5 32 37Q18 36.5 17 27z" fill="#f0a83e" opacity=".75"/><path d="M21 27Q21 20 27 18" stroke="#fff" stroke-width="2" stroke-linecap="round" fill="none"/><rect x="25" y="3" width="14" height="3.5" rx="1.5" fill="#a9cfe4"/><circle cx="20" cy="49" r="4.5" fill="#2a2f39"/><path d="M20 49L22.5 45.5" stroke="#fff" stroke-width="1.3"/>${scr(29, 44.5, 17, 8.5, 'HEAT', '#ff8a4a')}${led(50.5, 48.5, '#ff6a3a')}`,
+    vacfilter: () => `<path d="M22 32H42L55 54Q56 58 52 58H12Q8 58 9 54z" fill="url(#$g)" opacity=".8" stroke="#7fa6bd" stroke-width="1"/><path d="M15.5 45H48.5L54 54.5Q54.5 57 52 57H12Q9.5 57 10 54.5z" fill="#8fc4e8" opacity=".85"/><path d="M24 35L14 53" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".85"/><path d="M42 37h9q5 0 5-5v-8" stroke="#b8552f" stroke-width="3.5" fill="none"/><path d="M42 36.2h9q4 0 4-5" stroke="#e89a78" stroke-width="1" fill="none"/><rect x="25" y="26" width="14" height="7" rx="1.5" fill="#2f343d"/><path d="M12 8H52L46 21Q44 26 38 26H26Q20 26 18 21z" fill="url(#$w)" stroke="#a9b3c1" stroke-width=".8"/><ellipse cx="32" cy="8.5" rx="20" ry="4.5" fill="#cdd5de"/><ellipse cx="32" cy="9" rx="16.5" ry="3.2" fill="#f7f3e6"/>${[[24, 9], [29, 7.8], [35, 9.5], [40, 8.3], [32, 10.5]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r=".9" fill="#b9b096"/>`).join('')}`,
+    hood: () => `<rect x="5" y="5" width="54" height="53" rx="2" fill="url(#$w)"/><rect x="9" y="17" width="46" height="26" fill="#17202c"/><path d="M9 36H55V43H9z" fill="#3a4656"/><rect x="24" y="0" width="16" height="6" fill="url(#$h)"/><path d="M12 9.5H52M12 12.5H52" stroke="#8d96a6" stroke-width="1.2"/><path d="M14 17l-3 19h42l-3-19z" fill="#ffe9a8" opacity=".14"/><path d="M20 27h4v4l4 7q0 2-2 2h-8q-2 0-2-2l4-7z" fill="#6fd0a0" opacity=".9"/><rect x="34" y="28" width="6" height="12" rx="1" fill="#e08a4a"/><rect x="43" y="31" width="5" height="9" rx="1" fill="#6fa8f0"/><path d="M22 25q-3-3 0-5t0-4M37 26q-3-3 0-5t0-4" stroke="#cfe0ee" stroke-width="1.2" fill="none" opacity=".6"/><path d="M9 17H55V29H9z" fill="#bfe0f2" opacity=".25"/><rect x="9" y="28" width="46" height="2" fill="#aab3c0"/><path d="M13 27L22 18" stroke="#fff" stroke-width="1.5" opacity=".5"/><path d="M32 46V58" stroke="#a9b3c1" stroke-width="1"/><rect x="28" y="50" width="2" height="4" rx=".8" fill="#6b7484"/><rect x="34" y="50" width="2" height="4" rx=".8" fill="#6b7484"/>${led(51, 48)}`,
+    rotovap: () => `<rect x="4" y="53" width="56" height="5" rx="1.5" fill="#3a414d"/><path d="M34 53V14" stroke="url(#$h)" stroke-width="4"/><path d="M28 22L46 14L49 20L31 28z" fill="url(#$w)" stroke="#8d96a6" stroke-width=".7"/><path d="M43 7h8v24h-8z" fill="url(#$g)" opacity=".85" stroke="#7fa6bd" stroke-width=".8"/>${reps(6, (k) => `<path d="M44 ${10 + k * 3.4}q3 3 6 0" stroke="#4f8fb5" stroke-width="1.1" fill="none"/>`)}<path d="M47 31V38" stroke="#a9cfe4" stroke-width="2.5"/><circle cx="48" cy="45" r="7" fill="url(#$g)" opacity=".85" stroke="#7fa6bd" stroke-width=".8"/><path d="M41.5 47.5a7 7 0 0 0 13 0z" fill="#e8b04a"/><path d="M29 25L22 32" stroke="#a9cfe4" stroke-width="3.5"/><path d="M4 40H30V51Q30 53 28 53H6Q4 53 4 51z" fill="url(#$m)"/><ellipse cx="17" cy="40" rx="13" ry="3" fill="#7fc4ea"/><circle cx="17" cy="37" r="8" fill="url(#$g)" opacity=".85" stroke="#7fa6bd" stroke-width=".8"/><path d="M9.5 39.5a8 8 0 0 0 15 0z" fill="#d9822f"/><path d="M13 32.5q2-2 4.5-1.7" stroke="#fff" stroke-width="1.5" fill="none" stroke-linecap="round"/>${scr(8, 45, 13, 6, 'ON', '#6fe0ff')}`,
+    oven: () => `<rect x="5" y="8" width="54" height="48" rx="3" fill="url(#$w)"/><rect x="9" y="12" width="35" height="40" rx="2.5" fill="#4a5262"/><rect x="12" y="15" width="29" height="34" rx="2" fill="#1a2029"/><path d="M12 25H41M12 36H41" stroke="#8d96a6" stroke-width="1.5"/><path d="M15 25q4-5 9-3t10 1.5 4 1.5zM15 36q5-5 10-2.5t11 .5l2 2z" fill="#f3efe3"/><path d="M14 47L36 17H41L19 47z" fill="#fff" opacity=".12"/><path d="M12 15H41V22H12z" fill="#ffb04a" opacity=".12"/><rect x="45.5" y="26" width="3" height="13" rx="1.5" fill="url(#$h)"/><circle cx="53" cy="17" r="4" fill="#fff" stroke="#59626f" stroke-width="1"/><path d="M53 17L51 14.5" stroke="#e0453a" stroke-width="1"/>${scr(49.2, 44, 8.5, 5.5, 'ON', '#ff8a4a')}${led(53, 27)}<path d="M9 56v3M55 56v3" stroke="#3a414d" stroke-width="4"/>`,
+    analyzer: () => `<path d="M4 24Q4 21 7 21H40Q43 21 43 24V56H4z" fill="url(#$w)"/><rect x="8" y="26" width="17" height="13" rx="1.5" fill="#2a3340"/><circle cx="16.5" cy="32.5" r="4.6" fill="#59626f"/>${reps(6, (k) => `<circle cx="${(16.5 + 3 * Math.cos(k * 1.047)).toFixed(1)}" cy="${(32.5 + 3 * Math.sin(k * 1.047)).toFixed(1)}" r=".9" fill="#ffd98a"/>`)}<path d="M8 44h31M8 47.5h31M8 51h31" stroke="#a9b3c1" stroke-width="1.2"/><path d="M29 27h10M29 30.5h10M29 34h7" stroke="#8d96a6" stroke-width="1.2"/>${led(37, 38)}<rect x="28" y="5" width="33" height="24" rx="2" fill="#2a2f39"/><rect x="30.5" y="7.5" width="28" height="19" fill="#0c1a24"/><path d="M32 24H57" stroke="#3f5a6b" stroke-width=".8"/><path d="M32 23.5l4-.5 2-3 1.5 3 3.5 0 2-13 2.3 13 3-.5 1.5-5 1.5 5h3" stroke="#3ddc97" stroke-width="1.3" fill="none" stroke-linejoin="round"/><path d="M44.5 29V34M39 35H51" stroke="#59626f" stroke-width="2.5"/><rect x="46" y="40" width="15" height="16" rx="1.5" fill="#dfe5ec" stroke="#8d96a6" stroke-width=".7"/><path d="M48.5 44h10M48.5 47h10M48.5 50h6" stroke="#6b7484" stroke-width="1"/>`,
+    capper: () => `<path d="M6 34L14 22H50L58 34V54Q58 57 55 57H9Q6 57 6 54z" fill="url(#$w)"/><path d="M6 34L14 22H50L58 34z" fill="#cfe0f2"/>${reps(3, (r) => reps(7, (k) => `<ellipse cx="${(17 - r * 2.2 + k * (5 + r * 0.72)).toFixed(1)}" cy="${25 + r * 3.3}" rx="${1.7 + r * 0.2}" ry="${1.1 + r * 0.15}" fill="${(r + k) % 3 ? '#e06fa0' : '#51617a'}"/>`))}<path d="M6 34H58" stroke="#8d96a6" stroke-width="1"/><rect x="11" y="40" width="42" height="11" rx="2" fill="#e8edf3" stroke="#b9c2ce" stroke-width=".7"/>${[[18, '#e06fa0'], [32, '#8a6fe0'], [46, '#e06fa0']].map(([x, c]) => `<rect x="${x - 6}" y="43" width="12" height="5" rx="2.5" fill="#fff" stroke="#a9b3c1" stroke-width=".5"/><path d="M${x} 43h3.5a2.5 2.5 0 0 1 0 5H${x}z" fill="${c}"/><path d="M${x - 4} 44.3h8" stroke="#fff" stroke-width=".9" opacity=".8"/>`).join('')}<path d="M22 6H42L38 16V20H26V16z" fill="url(#$m)"/><path d="M24.5 8H39.5L38 11H26z" fill="#fbf6e8"/>`,
+    blotter: () => `<path d="M8 20L44 12L54 48L18 57z" fill="#fff"/><path d="M8 20L44 12L54 48L18 57z" fill="none" stroke="#c9d0d9" stroke-width=".7"/><g transform="matrix(.36 -.08 .1 .37 8 20)">${reps(5, (r) => reps(5, (k) => `<rect x="${k * 20}" y="${r * 20}" width="19" height="19" fill="${['#ffd24a', '#ff7aa8', '#6fc4f5', '#8fe0a0', '#c79af5'][(r + k) % 5]}"/><circle cx="${k * 20 + 9.5}" cy="${r * 20 + 9.5}" r="5" fill="#fff" opacity=".65"/>`))}</g><g transform="rotate(35 48 18)"><rect x="45" y="18" width="6" height="18" rx="1" fill="url(#$g)" stroke="#7fa6bd" stroke-width=".5"/><path d="M45 26h6v10h-6z" fill="#8f6fe0" opacity=".7"/><path d="M46.5 36h3l-1.5 8z" fill="#cfe0ee"/><path d="M44 18Q43 5 48 4T52 18z" fill="#3a414d"/><path d="M45.5 14Q45 7 47.5 6" stroke="#8d96a6" stroke-width="1" fill="none"/></g>`,
+    timer: () => `<rect x="12" y="6" width="40" height="52" rx="5" fill="url(#$w)" stroke="#a9b3c1" stroke-width=".7"/><circle cx="32" cy="25" r="15.5" fill="#2a2f39"/>${reps(24, (k) => { const a = k * 15 * Math.PI / 180, on = k > 5 && k < 18; return `<path d="M${(32 + Math.cos(a) * 11.5).toFixed(1)} ${(25 + Math.sin(a) * 11.5).toFixed(1)}L${(32 + Math.cos(a) * 14).toFixed(1)} ${(25 + Math.sin(a) * 14).toFixed(1)}" stroke="${on ? '#ffd24a' : '#6b7484'}" stroke-width="1.8"/>`; })}<circle cx="32" cy="25" r="9.5" fill="#f4f6f9"/><path d="M32 25V18.5M32 25L36.5 27.5" stroke="#2a2f39" stroke-width="1.7" stroke-linecap="round"/><circle cx="32" cy="25" r="1.4" fill="#e0453a"/><rect x="21" y="44" width="22" height="11" rx="5" fill="#cfd6df"/><path d="M27.5 47v4.5M36.5 47v4.5" stroke="#2a2f39" stroke-width="2" stroke-linecap="round"/><circle cx="32" cy="52" r="1.2" fill="#2a2f39"/>${led(47, 44, '#ffb04a')}`,
+    light: () => `<path d="M12 20L30 5M52 20L34 5" stroke="#aab3c0" stroke-width="1"/><path d="M29 5h6" stroke="#59626f" stroke-width="2.5" stroke-linecap="round"/><path d="M8 28L0 60H64L56 28z" fill="#ff7ae0" opacity=".16"/><path d="M14 28L10 60H54L50 28z" fill="#fff0c0" opacity=".3"/><path d="M8 18H56L60 26H4z" fill="url(#$m)"/>${reps(9, (k) => `<path d="M${12 + k * 5} 18.5l-.6 7" stroke="#59626f" stroke-width=".8"/>`)}<path d="M4 26H60V30H4z" fill="#2a2f39"/>${reps(12, (k) => `<rect x="${6.5 + k * 4.4}" y="27" width="2.8" height="2.2" rx=".6" fill="${['#ff5a8a', '#fff6d0', '#8a7aff'][k % 3]}"/>`)}<path d="M32 58V49" stroke="#4f8a3a" stroke-width="1.8"/><path d="M32 53Q23 53 21 45Q30 45 32 53zM32 51Q41 51 43 43Q34 43 32 51z" fill="#66b04a"/><path d="M32 50q-3-5 0-9 3 4 0 9z" fill="#8fd06a"/>`,
+    fan: () => `<path d="M32 42V52" stroke="#59626f" stroke-width="4"/><path d="M20 51H44Q47 51 47 54V57H17V54Q17 51 20 51z" fill="url(#$d)"/><path d="M44 53h9v5" stroke="#3a414d" stroke-width="3" fill="none"/><circle cx="32" cy="24" r="21" fill="#dfe7ef" opacity=".55"/>${reps(4, (k) => `<path d="M32 24Q${[44, 36, 20, 28][k]} ${[10, 38, 38, 10][k]} ${[50, 46, 14, 18][k]} ${[22, 36, 26, 12][k]}Q${[42, 40, 22, 24][k]} ${[28, 28, 20, 20][k]} 32 24z" fill="${k % 2 ? '#4f8fd8' : '#6fa8f0'}"/>`)}<circle cx="32" cy="24" r="21" fill="none" stroke="#59626f" stroke-width="2.2"/><circle cx="32" cy="24" r="14.5" fill="none" stroke="#7b8596" stroke-width=".9"/><circle cx="32" cy="24" r="8.5" fill="none" stroke="#7b8596" stroke-width=".9"/>${reps(12, (k) => `<path d="M32 24L${(32 + 20.5 * Math.cos(k * Math.PI / 6)).toFixed(1)} ${(24 + 20.5 * Math.sin(k * Math.PI / 6)).toFixed(1)}" stroke="#7b8596" stroke-width=".8"/>`)}<circle cx="32" cy="24" r="4.2" fill="url(#$d)"/><path d="M17 13A19 19 0 0 1 30 5" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round"/>`,
+    hygro: () => `<path d="M8 46Q32 40 56 46V56Q56 59 53 59H11Q8 59 8 56z" fill="#4a3424"/><path d="M8 46Q32 40 56 46Q32 51 8 46z" fill="#6b4c34"/>${[[15, 50], [24, 54], [42, 52], [50, 55], [34, 56]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.1" fill="#8a6a4a"/>`).join('')}<path d="M27.5 32V52M36.5 32V52" stroke="url(#$h)" stroke-width="2.4" stroke-linecap="round"/><path d="M16 7Q16 4 19 4H45Q48 4 48 7V24Q48 33 32 34Q16 33 16 24z" fill="#2f9e5f"/><path d="M18 7Q18 6 19.5 6H44" stroke="#9ff0c0" stroke-width="1.2" fill="none"/><path d="M20 23A12.5 12.5 0 0 1 44 23z" fill="#fff"/><path d="M21.5 22A10.5 10.5 0 0 1 26.5 13.5" stroke="#e0453a" stroke-width="3" fill="none"/><path d="M27.5 13A10.5 10.5 0 0 1 36.5 13" stroke="#3aa655" stroke-width="3" fill="none"/><path d="M37.5 13.5A10.5 10.5 0 0 1 42.5 22" stroke="#2f7be0" stroke-width="3" fill="none"/><path d="M32 23L35.5 14.5" stroke="#2a2f39" stroke-width="1.5" stroke-linecap="round"/><circle cx="32" cy="23" r="1.7" fill="#2a2f39"/><path d="M27 28h10" stroke="#bff5d6" stroke-width="1.5"/>`,
+    ph: () => `<path d="M34 34H60L57 55Q56.5 58 53 58H41Q37.5 58 37 55z" fill="url(#$g)" opacity=".75" stroke="#7fa6bd" stroke-width="1"/><path d="M35.3 42H58.7L57 55Q56.5 57.3 53 57.3H41Q37.7 57.3 37 55z" fill="#a8e070" opacity=".85"/><g transform="rotate(20 28 28)"><rect x="18" y="0" width="17" height="42" rx="6" fill="#f0b52e"/><rect x="18" y="0" width="6" height="42" rx="3" fill="#fff" opacity=".35"/><rect x="21" y="7" width="11" height="9" rx="1" fill="#17241c"/><text x="26.5" y="14" font-size="6.5" text-anchor="middle" font-family="monospace" font-weight="700" fill="#8ff0b0">6.2</text><circle cx="26.5" cy="21.5" r="2.3" fill="#2a2f39"/><path d="M23 28h7M23 31h7M23 34h7" stroke="#b07a10" stroke-width="1"/><path d="M20 42H33L30 48H23z" fill="#2a2f39"/><rect x="24.3" y="48" width="4.4" height="9" rx="2" fill="url(#$g)" stroke="#59626f" stroke-width=".5"/></g><path d="M35.3 42H58.7" stroke="#d2f5a8" stroke-width="1"/>`,
+    nutes: () => `${[['#2f9e4f', 5, 'GROW', '#8fe0a0'], ['#c23a7a', 24, 'BLOOM', '#ff9ac8'], ['#2f6fd0', 43, 'MICRO', '#9cc6ff']].map(([c, x, t, l], k) => `<rect x="${x + 4.5}" y="${k === 1 ? 5 : 11}" width="7" height="6" rx="1.2" fill="#23272f"/><path d="M${x} ${k === 1 ? 19 : 25}Q${x} ${k === 1 ? 11 : 17} ${x + 5} ${k === 1 ? 11 : 17}H${x + 11}Q${x + 16} ${k === 1 ? 11 : 17} ${x + 16} ${k === 1 ? 19 : 25}V54Q${x + 16} 57 ${x + 13} 57H${x + 3}Q${x} 57 ${x} 54z" fill="${c}"/><path d="M${x + 2.5} ${k === 1 ? 20 : 26}V53" stroke="${l}" stroke-width="2" stroke-linecap="round"/><path d="M${x + 13} ${k === 1 ? 16 : 22}V56" stroke="#000" stroke-width="3" opacity=".14"/>${tag(x, 32, 16, 13, '#f7f9fb', t)}<path d="M${x + 8} 36.5q-3-2 0-3.5 3 1.5 0 3.5z" fill="${c}"/>`).join('')}`,
+    tent: () => `<path d="M8 12L16 6H60V50L52 58H8z" fill="#1f242d"/><path d="M52 12L60 6V50L52 58z" fill="#14181f"/><path d="M8 12L16 6H60L52 12z" fill="#3a424f"/><path d="M12 16H48V54H12z" fill="#aab4c2"/><path d="M12 16H48V54H12z" fill="#ffd0f0" opacity=".45"/><path d="M14 16H46V19H14z" fill="#fff6d0"/><path d="M12 48H48V54H12z" fill="#7b8596"/>${[20, 40].map((x) => `<path d="M${x - 4.5} 46H${x + 4.5}L${x + 3.5} 53H${x - 3.5}z" fill="#3a414d"/><path d="M${x} 46V32" stroke="#4f8a3a" stroke-width="1.5"/><path d="M${x} 44Q${x - 8} 43 ${x - 8} 37Q${x - 2} 37 ${x} 44zM${x} 44Q${x + 8} 43 ${x + 8} 37Q${x + 2} 37 ${x} 44zM${x} 38Q${x - 6} 37 ${x - 6} 31Q${x - 1} 32 ${x} 38zM${x} 38Q${x + 6} 37 ${x + 6} 31Q${x + 1} 32 ${x} 38zM${x} 34q-3-4 0-8 3 4 0 8z" fill="#4f9a3f"/>`).join('')}<path d="M12 16Q18 34 11 54H8V12H12z" fill="#2c333f"/><path d="M48 16Q42 34 49 54H52V12H48z" fill="#2c333f"/><path d="M12.5 17Q17.5 34 11.5 53" stroke="#6b7484" stroke-width=".9" stroke-dasharray="1.2 .8" fill="none"/><circle cx="56" cy="16" r="2.6" fill="#59626f"/>`,
+    ac: () => `<path d="M46 12Q58 10 58 20V34" stroke="#cfd6df" stroke-width="7" fill="none"/><path d="M46 12Q58 10 58 20V34" stroke="#8d96a6" stroke-width="7" fill="none" stroke-dasharray="1 2.4"/><rect x="10" y="6" width="38" height="49" rx="4" fill="url(#$w)" stroke="#a9b3c1" stroke-width=".7"/><rect x="14" y="10" width="30" height="10" rx="1.5" fill="#3a4454"/>${reps(4, (k) => `<path d="M15.5 ${12 + k * 2.2}H42.5" stroke="#8d96a6" stroke-width=".9"/>`)}${scr(15, 24, 15, 8.5, '68°', '#6fe0ff')}<circle cx="38" cy="28" r="3.5" fill="#dfe5ec" stroke="#8d96a6" stroke-width=".8"/><path d="M38 28v-2.8" stroke="#e0453a" stroke-width="1.2"/>${reps(5, (k) => `<path d="M16 ${38 + k * 3}H42" stroke="#b9c2ce" stroke-width="1.3"/>`)}<circle cx="16" cy="57" r="2.5" fill="#2a2f39"/><circle cx="42" cy="57" r="2.5" fill="#2a2f39"/><g stroke="#6fc4f5" stroke-width="1.3" stroke-linecap="round"><path d="M4 11v8M.5 13l7 4M7.5 13l-7 4"/></g>`,
+    co2: () => `<path d="M12 20Q12 11 22 11T32 20V54Q32 58 28 58H16Q12 58 12 54z" fill="url(#$m)"/><path d="M12 20Q12 11 22 11T32 20V54Q32 58 28 58H16Q12 58 12 54z" fill="#2f9e4f" opacity=".72"/><path d="M15.5 21V53" stroke="#d6ffe2" stroke-width="2.2" stroke-linecap="round" opacity=".8"/><rect x="12" y="30" width="20" height="12" fill="#f7f9fb"/><text x="22" y="39" font-size="8" font-weight="800" text-anchor="middle" font-family="Arial,sans-serif" fill="#1f6b38">CO₂</text><rect x="19.5" y="5" width="5" height="7" fill="url(#$h)"/><path d="M15 5.5H29" stroke="#2a2f39" stroke-width="3" stroke-linecap="round"/><path d="M24.5 9H31" stroke="#c9a24a" stroke-width="3"/><circle cx="35" cy="9" r="5" fill="#fff" stroke="#59626f" stroke-width="1.2"/><path d="M35 9L37.5 6.5" stroke="#e0453a" stroke-width="1.1"/><path d="M35 14V22Q35 27 41 27" stroke="#3a414d" stroke-width="1.8" fill="none"/><rect x="38" y="22" width="22" height="32" rx="2.5" fill="url(#$d)"/>${scr(41, 26, 16, 8, '1200')}${led(43, 40)}${led(49, 40, '#ffb04a')}<rect x="41" y="45" width="16" height="4" rx="1" fill="#59626f"/>`,
+    rack: () => `<path d="M8 58V8M56 58V8" stroke="#9a7550" stroke-width="3.5" stroke-linecap="round"/><path d="M7.2 57V9M55.2 57V9" stroke="#d0aa80" stroke-width="1"/><path d="M5 9H59" stroke="#8a6644" stroke-width="3.5" stroke-linecap="round"/><path d="M8 33H56" stroke="#c9ced8" stroke-width="1"/>${[[16, 11], [27, 11], [38, 11], [49, 11], [21, 34], [32, 34], [43, 34]].map(([x, y]) => `<path d="M${x} ${y}V${y + 17}" stroke="#7a8a48" stroke-width="1.3"/><path d="M${x} ${y + 20}q-5.5-3-4-9 .5-4 4-6 3.5 2 4 6 1.5 6-4 9z" fill="#7a9a4a"/><path d="M${x} ${y + 19}q-3-3-2.5-7 .5-3 2.5-5z" fill="#a8c46a"/><path d="M${x + 1.5} ${y + 9}l1.2 1M${x - 1.5} ${y + 13}l-1.3.8M${x + 1} ${y + 15}l1.5.6" stroke="#d98a4a" stroke-width=".8"/>`).join('')}`,
+    dehum: () => `<rect x="13" y="6" width="38" height="50" rx="5" fill="url(#$w)" stroke="#a9b3c1" stroke-width=".7"/><rect x="17" y="10" width="30" height="8" rx="2" fill="#2a3340"/>${scr(19, 11, 12, 6, '50%', '#6fe0ff')}${led(39, 14)}${reps(6, (k) => `<path d="M18 ${23 + k * 2.7}H46" stroke="#a9b3c1" stroke-width="1.3"/>`)}<path d="M17 40H47V52Q47 53.5 45.5 53.5H18.5Q17 53.5 17 52z" fill="#cfe6f5" stroke="#8db0c6" stroke-width=".8"/><path d="M17.5 46Q25 43.5 32 46T46.5 46V52Q46.5 53 45.5 53H18.5Q17.5 53 17.5 52z" fill="#4fa8e0"/><path d="M32 41.5h0M8 22q-3 4.5-3 6.5a3 3 0 0 0 6 0q0-2-3-6.5zM57 32q-2.5 4-2.5 5.7a2.5 2.5 0 0 0 5 0q0-1.7-2.5-5.7z" fill="#6fc4f5"/><path d="M18 56v3M46 56v3" stroke="#3a414d" stroke-width="4"/>`,
+    jars: () => `${[[22, 14, 1], [2, 26, 0.8], [38, 26, 0.8]].map(([x, y, k]) => `<g transform="translate(${x} ${y}) scale(${k})"><path d="M2 12Q2 8 5 7H25Q28 8 28 12V38Q28 42 24 42H6Q2 42 2 38z" fill="url(#$g)" opacity=".6" stroke="#7fa6bd" stroke-width="1"/>${[[8, 34], [15, 36], [22, 34], [10, 27], [18, 28], [23, 26], [14, 21], [20, 20]].map(([a, b], q) => `<ellipse cx="${a}" cy="${b}" rx="5" ry="4.5" fill="${q % 2 ? '#6da243' : '#84b554'}"/><path d="M${a - 2} ${b - 1.5}l1.5.8M${a + 1} ${b + 1}l1.5-.6" stroke="#e0954a" stroke-width=".9"/>`).join('')}<path d="M5.5 13V36" stroke="#fff" stroke-width="2.2" stroke-linecap="round" opacity=".85"/><rect x="3" y="1" width="24" height="7" rx="1.8" fill="#c99a3a"/><path d="M4 3H26" stroke="#ffe6a0" stroke-width="1.2"/><path d="M4 5.5H26" stroke="#8a641c" stroke-width=".7"/></g>`).join('')}`,
+    sealer: () => `<path d="M6 24Q6 18 12 18H52Q58 18 58 24V36H6z" fill="url(#$d)"/><path d="M9 23Q9 20 12.5 20H51" stroke="#aab3c0" stroke-width="1.2" fill="none"/><rect x="11" y="24" width="13" height="7" rx="1.5" fill="#59626f"/>${led(15, 27.5)}${led(20, 27.5, '#e0453a')}<rect x="28" y="25" width="25" height="4.5" rx="1.5" fill="#1a1e26"/><path d="M4 36H60V40H4z" fill="url(#$m)"/><path d="M10 40H54L56 60H8z" fill="#dfeaf2" opacity=".85"/><path d="M10 40H54" stroke="#8db0c6" stroke-width="2"/><path d="M9.5 44.5H54.5" stroke="#8db0c6" stroke-width="1" stroke-dasharray="2 1"/>${[[21, 53], [29, 51], [37, 53], [44, 51.5], [26, 56], [35, 57], [42, 57]].map(([x, y], q) => `<ellipse cx="${x}" cy="${y}" rx="5" ry="3.6" fill="${q % 2 ? '#6da243' : '#84b554'}"/>`).join('')}<path d="M13 47L12 57" stroke="#fff" stroke-width="2" stroke-linecap="round"/>`,
+    trimmer: () => `<path d="M16 40L10 58M48 40L54 58" stroke="#59626f" stroke-width="3.5" stroke-linecap="round"/><path d="M10 28Q10 42 32 42T54 28z" fill="url(#$h)"/><ellipse cx="32" cy="28" rx="22" ry="8" fill="#dfe5ec" stroke="#59626f" stroke-width="1"/><ellipse cx="32" cy="28.5" rx="18" ry="6" fill="#59626f"/>${reps(9, (k) => `<path d="M${16 + k * 4} ${24.5 + Math.abs(4 - k) * 0.4}V${32.5 - Math.abs(4 - k) * 0.4}" stroke="#aab3c0" stroke-width="1"/>`)}<path d="M32 28L20 25L18 28zM32 28L44 31L46 28z" fill="#f4f6f9" stroke="#8d96a6" stroke-width=".4"/>${[[25, 24], [38, 25], [32, 22], [29, 29]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="4.2" ry="3.4" fill="#7fb04f"/><path d="M${x - 1.5} ${y - 1}l1.5 1" stroke="#e0954a" stroke-width=".8"/>`).join('')}<path d="M54 24V12H60" stroke="#59626f" stroke-width="2.5" fill="none"/><circle cx="59" cy="11" r="3.5" fill="#e0453a"/><path d="M24 48l3 3M32 47l-1 5M39 48l-3 4M28 55l3-1M36 56l-3-1" stroke="#5f9a3f" stroke-width="1.7" stroke-linecap="round"/>`,
+    bags: () => `<path d="M10 20H42V54Q42 58 38 58H14Q10 58 10 54z" fill="#23272f"/><path d="M10 20H42V29H10z" fill="#363c47"/><path d="M10 25.5H42" stroke="#7b8596" stroke-width="1.2"/><path d="M10 22.5H42" stroke="#4a5160" stroke-width=".8"/><path d="M13.5 32V53" stroke="#fff" stroke-width="2.5" opacity=".12" stroke-linecap="round"/><path d="M26 34l8 3v6q0 7-8 10-8-3-8-10v-6z" fill="#2fae76"/><path d="M22 43.5l3 3 5.5-6" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M32 12L58 18L52 50L42 48V20H31z" fill="#2f3540"/><path d="M32 12L58 18L56.5 26L42 22.5V20H31z" fill="#444c5a"/><path d="M31 17L57.3 23" stroke="#8d96a6" stroke-width="1"/>`,
+    filter: () => `<path d="M8 18H40Q44 18 44 22V52Q44 56 40 56H8Q4 56 4 52V22Q4 18 8 18z" fill="#59626f"/>${reps(9, (r) => reps(9, (k) => `<circle cx="${7 + k * 4.25 + (r % 2) * 2}" cy="${22 + r * 3.9}" r="1.15" fill="#1d222b"/>`))}<path d="M8 19V55" stroke="#fff" stroke-width="3.5" opacity=".18"/><path d="M39 19V55" stroke="#000" stroke-width="7" opacity=".2"/><rect x="2" y="15" width="44" height="5" rx="2" fill="url(#$m)"/><rect x="2" y="54" width="44" height="5" rx="2" fill="url(#$m)"/><path d="M14 15V11H34V15z" fill="#8d96a6"/><path d="M24 11Q24 4 34 4H44" stroke="#cfd6df" stroke-width="8" fill="none"/><path d="M24 11Q24 4 34 4H44" stroke="#8d96a6" stroke-width="8" fill="none" stroke-dasharray="1 2.2"/><circle cx="51" cy="8" r="8" fill="url(#$d)"/><circle cx="51" cy="8" r="5.5" fill="#14181f"/>${reps(5, (k) => `<path d="M51 8L${(51 + 5 * Math.cos(k * 1.257)).toFixed(1)} ${(8 + 5 * Math.sin(k * 1.257)).toFixed(1)}" stroke="#8d96a6" stroke-width="1.8"/>`)}<path d="M52 26q4 3 0 6t0 6M58 28q4 3 0 6t0 6" stroke="#6fd0a0" stroke-width="1.7" fill="none" stroke-linecap="round"/>`,
+    stash: () => `<rect x="8" y="8" width="48" height="48" rx="4" fill="url(#$d)"/><rect x="12" y="12" width="40" height="40" rx="2.5" fill="#4a5262" stroke="#1d222b" stroke-width="1"/><path d="M13.5 50V15Q13.5 13.5 15 13.5H50" stroke="#aab3c0" stroke-width="1" fill="none"/><circle cx="30" cy="32" r="10.5" fill="url(#$m)" stroke="#2a2f39" stroke-width="1"/>${reps(12, (k) => `<path d="M${(30 + 8 * Math.cos(k * 0.5236)).toFixed(1)} ${(32 + 8 * Math.sin(k * 0.5236)).toFixed(1)}L${(30 + 9.8 * Math.cos(k * 0.5236)).toFixed(1)} ${(32 + 9.8 * Math.sin(k * 0.5236)).toFixed(1)}" stroke="#2a2f39" stroke-width=".9"/>`)}<circle cx="30" cy="32" r="5" fill="url(#$d)"/><path d="M30 32V27.5" stroke="#ffd24a" stroke-width="1.3"/><path d="M46 25V39" stroke="url(#$h)" stroke-width="3" stroke-linecap="round"/><path d="M8 19h3v7H8zM8 38h3v7H8z" fill="#8d96a6"/><path d="M14 56v3M50 56v3" stroke="#1d222b" stroke-width="5"/>`,
+    drip: () => `<path d="M2 16H62" stroke="#2a2f39" stroke-width="5"/><path d="M2 14.8H62" stroke="#6b7484" stroke-width="1.2"/>${[14, 32, 50].map((x) => `<rect x="${x - 3}" y="12" width="6" height="8" rx="1.5" fill="#e08a2f"/><path d="M${x} 20V26" stroke="#2a2f39" stroke-width="2.2"/><path d="M${x} 28q-3 4.5-3 6.5a3 3 0 0 0 6 0q0-2-3-6.5z" fill="#4fb0f0"/><path d="M${x - 1.5} 34.5a1.5 1.5 0 0 0 1 1.5" stroke="#fff" stroke-width=".8" fill="none"/>`).join('')}<path d="M4 50Q32 44 60 50V57Q60 59 58 59H6Q4 59 4 57z" fill="#4a3424"/><path d="M4 50Q32 44 60 50Q32 54 4 50z" fill="#6b4c34"/>${[23, 41].map((x) => `<path d="M${x} 49V41" stroke="#4f8a3a" stroke-width="1.7"/><path d="M${x} 45Q${x - 7} 45 ${x - 7} 38Q${x - 1} 39 ${x} 45zM${x} 43Q${x + 7} 43 ${x + 7} 36Q${x + 1} 37 ${x} 43z" fill="#66b04a"/>`).join('')}`,
+  };
+  const gearArt = (id) => { const k = 'g:' + id; if (!(k in ARTC)) ARTC[k] = GEAR[id] ? svg64(`<defs>${GDEFS(id)}</defs><ellipse cx="32" cy="59" rx="24" ry="2.6" fill="#000" opacity=".2"/>` + GEAR[id]().replace(/url\(#\$/g, `url(#gr_${id}_`)) : artSvg(id); return ARTC[k] ? `<span class="gth">${ARTC[k]}</span>` : ''; };
+  const withGear = (id, html) => html.replace('<div class="main">', () => gearArt(id) + '<div class="main">');
   function stockView() {
     const worth = (r) => (s.prod[r] || 0) * street(r);
     const shown = ['weed', ...Object.keys(G.PLUG).filter((r) => G.plugHas(s, r) || s.prod[r] > 0)];
@@ -910,11 +1009,11 @@
       const S = G.SEEDS[r];
       if (S.filler) continue;
       sd += G.plugHas(s, r) || s.ing[r] ? item(`${art(r)}${S.name} <em>${s.ing[r] || 0}</em>`, `${S.desc} Plug ${money(G.plugUnit(s, r))} each.`, '')
-        : item(`🔒 ${S.name}`, `${S.desc} Your plug gets them at REP ${S.rep} (you: ${Math.round(s.rep)}).`, '', 'locked');
+        : item(`${ico.lock} ${S.name}`, `${S.desc} Your plug gets them at REP ${S.rep} (you: ${Math.round(s.rep)}).`, '', 'locked');
     }
     h += fold('stock:seeds', 'Seeds', sd + '</div>', true, `<span>${(s.ing.seeds || 0) + (s.ing.pseeds || 0)} on hand</span> ` + btn('data-goto="msgs:@plug"', 'Text plug', true, 'ghost sm'));
     if (locked.length) h += fold('stock:locked', 'Not yet', '<div class="list">'
-      + locked.sort((a, b) => G.PLUG[a].rep - G.PLUG[b].rep).map((r) => item(`🔒 ${G.PLUG[r].name}`, `${G.PLUG[r].desc} Unlocks at REP ${G.PLUG[r].rep} (you: ${Math.round(s.rep)}).`, '', 'locked')).join('') + '</div>',
+      + locked.sort((a, b) => G.PLUG[a].rep - G.PLUG[b].rep).map((r) => item(`${ico.lock} ${G.PLUG[r].name}`, `${G.PLUG[r].desc} Unlocks at REP ${G.PLUG[r].rep} (you: ${Math.round(s.rep)}).`, '', 'locked')).join('') + '</div>',
       false, `<span>next: ${G.PLUG[locked.sort((a, b) => G.PLUG[a].rep - G.PLUG[b].rep)[0]].name} at REP ${G.PLUG[locked[0]].rep}</span>`);
     return h;
   }
@@ -1021,12 +1120,12 @@
     if (!recs.length) rl += empty('Name a batch before you press it to save the recipe. Sell from it and you\'ll learn if it\'s safe: 50 pills sold with nobody sick makes it Proven.');
     for (const rec of recs) {
       const mix = Object.entries(rec.mix).map(([k, n]) => `${n} g ${G.fillerName(k)}`).join(', ') || 'no filler';
-      const safety = rec.sick ? `<span class="warnt">🤢 ${rec.sick} got sick</span>` : G.proven(rec) ? '<em class="gr g-top">Proven ✓</em>' : `${rec.sold}/${G.PRESS.provenSold} sold, nobody sick yet`;
+      const safety = rec.sick ? `<span class="warnt">${ico.sick} ${rec.sick} got sick</span>` : G.proven(rec) ? '<em class="gr g-top">Proven ✓</em>' : `${rec.sold}/${G.PRESS.provenSold} sold, nobody sick yet`;
       rl += item(`${pillChip(rec)} ${rec.name}`, `Per 10 g of ${G.PLUG[rec.r].name} powder: ${mix}<br>${rec.pills} made · ${safety}`, `<div class="btns col">${qtyRow(`meas:${rec.id}`, 'grams', 0.5, 500, 0.5)}${btn(`data-delrec="${rec.id}"`, delSel === rec.id ? 'Sure?' : 'Delete', true, delSel === rec.id ? 'danger sm' : 'ghost sm')}</div>`);
     }
     h += fold('press:recipes', 'Recipes', rl + '</div>', recs.length > 0, `<span>${recs.length} saved${recs.filter(G.proven).length ? ` · ${recs.filter(G.proven).length} proven` : ''}</span>`);
     const kit = ['mixer', 'stamps', 'dyes', 'testkit'].filter((t) => s.tools[t]).length;
-    h += fold('press:gear', 'Gear', '<div class="list">' + ['press', 'mixer', 'stamps', 'dyes', 'testkit'].map((t) => item(G.TOOLS[t].name, G.TOOLS[t].desc, s.tools[t] ? '<span class="ok">✓</span>' : btn('data-goto="maps:med"', 'Map', true, 'ghost sm'))).join('') + '</div>', false, `<span>press + ${kit}/4</span>`);
+    h += fold('press:gear', 'Gear', '<div class="list">' + ['press', 'mixer', 'stamps', 'dyes', 'testkit'].map((t) => withGear(t, item(G.TOOLS[t].name, G.TOOLS[t].desc, s.tools[t] ? '<span class="ok">✓</span>' : btn('data-goto="maps:med"', 'Map', true, 'ghost sm')))).join('') + '</div>', false, `<span>press + ${kit}/4</span>`);
     return h;
   }
 
@@ -1097,7 +1196,7 @@
     const sup = LAB_SUP.filter((k) => s.ing[k] > 0 || G.INGREDIENTS[k].lab === 'shop' || G.chemHas(s, k));
     h += fold('lab:sup', 'Supplies', '<div class="list">' + sup.map((k) => { const I = G.INGREDIENTS[k]; return item(`${art(k)}${I.name} <em>${s.ing[k] || 0}</em>`, `${plural(I.unit)} · ${I.lab === 'chem' ? `controlled, for ${nm(I.for)}` : 'lab supply store'}`, I.lab === 'chem' ? (s.chem ? btn('data-goto="msgs:@chem"', 'Text', true, 'ghost sm') : '') : btn('data-goto="maps:lab"', 'Store', true, 'ghost sm')); }).join('')
       + (s.chem ? '' : item('Precursors', `Controlled: only from a chem contact, who reaches out once you have lab space and REP ${G.CHEM.rep}.`, '', 'locked')) + '</div>', false, `<span>${sup.filter((k) => s.ing[k] > 0).length} kinds on hand</span>`);
-    h += fold('lab:gear', 'Gear', '<div class="list">' + LAB_GEAR.map((t) => item(`${G.TOOLS[t].name}${t === 'reactor' && s.tools.reactor ? ` <em>${s.tools.reactor}/${G.LAB.maxReactors}</em>` : ''}`, G.TOOLS[t].desc, s.tools[t] && t !== 'reactor' ? '<span class="ok">✓</span>' : btn('data-goto="maps:lab"', 'Store', true, 'ghost sm'))).join('') + '</div>', false, `<span>${LAB_GEAR.filter((t) => s.tools[t]).length}/${LAB_GEAR.length}</span>`);
+    h += fold('lab:gear', 'Gear', '<div class="list">' + LAB_GEAR.map((t) => withGear(t, item(`${G.TOOLS[t].name}${t === 'reactor' && s.tools.reactor ? ` <em>${s.tools.reactor}/${G.LAB.maxReactors}</em>` : ''}`, G.TOOLS[t].desc, s.tools[t] && t !== 'reactor' ? '<span class="ok">✓</span>' : btn('data-goto="maps:lab"', 'Store', true, 'ghost sm')))).join('') + '</div>', false, `<span>${LAB_GEAR.filter((t) => s.tools[t]).length}/${LAB_GEAR.length}</span>`);
     return h;
   }
   const batchWord = (xp) => (xp ? `${xp} batch${xp > 1 ? 'es' : ''} done` : 'first batch');
@@ -1113,11 +1212,11 @@
     const menu = items.map((k) => { const I = G.INGREDIENTS[k], left = G.chemLeft(s, k); return `<button class="pm ${qin.chemr === k ? 'on' : ''}" data-chempick="${k}"><b>${art(k)}${I.name}</b><span>${money(G.chemUnit(s, k))}<small>/${I.unit}</small></span><small>for ${G.PLUG[I.for].name} · ${left > 0 ? `${left} left this month` : '<b class="out">out till refill</b>'}</small></button>`; }).join('');
     const locked = Object.keys(G.CHEM.stock).filter((k) => !G.chemHas(s, k)).map((k) => `${G.INGREDIENTS[k].name} once you sell ${G.PLUG[G.INGREDIENTS[k].for].name}`);
     const card = `<div class="plugcard"><div class="pctier"><b>Lab supplier</b><span>paid up front · refills in ${Math.max(1, Math.ceil((C.restockAt - s.now) / (24 * G.HOUR)))} days</span></div><div class="pcrow"><div class="pctrust"><span>Trust</span><div class="tbar"><i style="width:${tr}%"></i></div><b>${tr}</b></div></div>
-      <div class="pmenu">${menu || '<span class="sub">Nothing you can use yet.</span>'}</div>${locked.length ? `<span class="sub pclock">🔒 ${locked.join(' · ')}</span>` : ''}</div>`;
+      <div class="pmenu">${menu || '<span class="sub">Nothing you can use yet.</span>'}</div>${locked.length ? `<span class="sub pclock">${ico.lock} ${locked.join(' · ')}</span>` : ''}</div>`;
     h += fold('chem:card', 'Precursors', card, false, `<span>${items.length} items · trust ${tr}</span>`);
     h += threadHtml(C.msgs, CHEM_CHAT);
     const acts = [];
-    C.orders.forEach((o) => acts.push(`<span class="due">📦 ${o.qty} ${G.INGREDIENTS[o.item].name} · ~${Math.max(1, Math.round(o.eta / G.HOUR))}h</span>`));
+    C.orders.forEach((o) => acts.push(`<span class="due">${ico.box} ${o.qty} ${G.INGREDIENTS[o.item].name} · ~${Math.max(1, Math.round(o.eta / G.HOUR))}h</span>`));
     if (items.length) acts.push(`<div class="qtyrow offer"><select data-q="chemr">${items.map((k) => `<option value="${k}" ${qin.chemr === k ? 'selected' : ''}>${G.INGREDIENTS[k].name} (${s.ing[k] || 0})</option>`).join('')}</select>${qtyRow('chemo', 2, 1, 99, 1)}</div>`);
     return h + `<div class="actions">${acts.join('')}</div>`;
   }
@@ -1209,13 +1308,13 @@
       const sell = here ? btn(`data-sellcar="${car.id}"`, sellSel === key ? `Sure? ${bmoney(G.carResale(car))}` : `Sell ${bmoney(G.carResale(car))}`, true, sellSel === key ? 'danger sm' : 'ghost sm') : '';
       b += withArt(item(`${V.name}`, `${G.carMonth(V) ? `${money(G.carMonth(V))}/mo insurance, registration & upkeep` : 'no monthly costs'}${V.mpg ? ` · ${V.mpg} mpg` : ''} · ${Math.round((V.miles + (car.driven || 0))).toLocaleString()} mi${state ? '<br>' + state : ''}<div class="carctl">${who}${sell}</div>`, ''), car.model);
     }
-    if (which === 'owned' && !cars.length) return hero('🚶', 'On foot for now', `Trips take ${mins(G.FOOT.mult)} min there and back. A ride cuts that (gas each trip, plus insurance and upkeep), and a runner you hand it to gets faster too.`, btn('data-goto="maps:cars"', '🚘 Car dealer'));
-    if (which === 'owned') return label('Your vehicles', `<span>${cars.length}</span>`) + b + `</div><div class="list">${item('🚘 Need a ride?', 'The car dealer on the map has bikes, scooters, motorcycles and cars.', btn('data-goto="maps:cars"', 'Dealer', true, 'ghost'))}</div>`;
+    if (which === 'owned' && !cars.length) return hero(ico.walk, 'On foot for now', `Trips take ${mins(G.FOOT.mult)} min there and back. A ride cuts that (gas each trip, plus insurance and upkeep), and a runner you hand it to gets faster too.`, btn('data-goto="maps:cars"', ico.car + ' Car dealer'));
+    if (which === 'owned') return label('Your vehicles', `<span>${cars.length}</span>`) + b + `</div><div class="list">${item(ico.car + ' Need a ride?', 'The car dealer on the map has bikes, scooters, motorcycles and cars.', btn('data-goto="maps:cars"', 'Dealer', true, 'ghost'))}</div>`;
     b = '<div class="list">';
     for (const id in G.VEHICLES) {
       const V = G.VEHICLES[id], why = G.buyCarBlock(s, id), key = 'buycar' + id;
       const costs = G.carMonth(V) ? `${bmoney(G.carMonth(V))}/mo` : `${bmoney(V.maint)}/mo`;
-      b += withArt(item(`${V.name}`, `<span class="vfacts">⏱ ${mins(V.mult)} min · ${costs}${V.mpg ? ` · ${V.mpg} mpg` : ''}</span>${V.desc}<div class="rowctl">${btn(`data-buycar="${id}"`, buySel === key ? `Sure? ${bmoney(V.price)}` : why || `Buy ${bmoney(V.price)}`, !why, buySel === key ? 'danger sm' : 'sm')}</div>`, ''), id);
+      b += withArt(item(`${V.name}`, `<span class="vfacts">${ico.timer} ${mins(V.mult)} min · ${costs}${V.mpg ? ` · ${V.mpg} mpg` : ''}</span>${V.desc}<div class="rowctl">${btn(`data-buycar="${id}"`, buySel === key ? `Sure? ${bmoney(V.price)}` : why || `Buy ${bmoney(V.price)}`, !why, buySel === key ? 'danger sm' : 'sm')}</div>`, ''), id);
     }
     return b + '</div>';
   }
@@ -1247,7 +1346,7 @@
         if (!s.drying.length) return h + `<div class="list">${empty('Nothing drying. Harvest a ready plant (Pots) and the buds hang here for ~1 day, then trim and bag them.')}</div>`;
         const why = G.taskBlock(s, 'trim', 0);
         const trimmers = s.workers.filter((w) => w.task && w.task.kind === 'trim').map((w) => w.name);
-        h += label('Drying' + (trimmers.length ? ` <span class="crewl">👷 ${trimmers.join(', ')} trimming</span>` : ''), btn('data-task="trim:0"', why && why !== 'Busy' ? why : `✂️ Trim ${secs(G.actionMs(s, 'trim'))}`, !why, 'sm')) + '<div class="list">';
+        h += label('Drying' + (trimmers.length ? ` <span class="crewl">${ico.hat} ${trimmers.join(', ')} trimming</span>` : ''), btn('data-task="trim:0"', why && why !== 'Busy' ? why : `${ico.cut} Trim ${secs(G.actionMs(s, 'trim'))}`, !why, 'sm')) + '<div class="list">';
         // Each batch hangs on its own rack: more branches for a bigger harvest, green while wet, golden when dry.
         h += '</div><div class="racks">';
         s.drying.forEach((d, k) => {
@@ -1280,7 +1379,7 @@
         h += item(`Pot ${i + 1} ${tag}`, `<div class="potvis">${plant}${bars}</div>`, w >= 0 ? crewTag(w) : btn(`data-task="${kind}:${i}"`, txt, !why), n < now.length && !['empty', 'soil'].includes(st) ? 'need' : '');
       });
       h += '</div>';
-      if (s.pots.some((p) => p.state === 'growing')) h += '<p class="legend">Ring: growth · 💧 water · ❤️ health</p>';
+      if (s.pots.some((p) => p.state === 'growing')) h += '<p class="legend">Ring: growth · ' + ico.drop + ' water · ' + ico.heart + ' health</p>';
       if (s.drying.length) h += `<p class="legend">${s.drying.length} batch${s.drying.length === 1 ? '' : 'es'} drying: see Drying.</p>`;
       return h;
     },
@@ -1305,9 +1404,9 @@
       const supply = (id) => {
         const I = G.INGREDIENTS[id], p = s.prices[id];
         const have = I.unit ? `a ${I.unit} · have ${s.ing[id] || 0}` : id in G.FILLERS ? `have ${G.grams(s.ing[id] || 0)} · ${G.FILLERS[id].note}` : id === 'soil' ? `${s.ing.soil} bag${s.ing.soil === 1 ? '' : 's'} · fills 2 pots` : `have ${s.ing[id]}`;
-        return item(`${art(id)}${I.name}`, `${money(p)}${id in G.FILLERS ? ' a gram' : ''} · ${have}`, id in G.FILLERS ? qtyRow(`buy:${id}`, id === 'coat' ? 1 : 25, 1, 999, 1) : qtyRow(`buy:${id}`, 1, 1, 99, 1));
+        return item(I.name, `${money(p)}${id in G.FILLERS ? ' a gram' : ''} · ${have}`, id in G.FILLERS ? qtyRow(`buy:${id}`, id === 'coat' ? 1 : 25, 1, 999, 1) : qtyRow(`buy:${id}`, 1, 1, 99, 1));
       };
-      const row = (id) => {
+      const plain = (id) => {
         if (id === 'pot') {
           const full = s.pots.length >= G.maxPots(s);
           const potSell = G.canSellPot(s) ? btn('data-sellgear="pot"', sellSel === 'pot' ? 'Sure?' : `Sell ${bmoney(G.GROW.potCost / 2)}`, true, sellSel === 'pot' ? 'danger sm' : 'ghost sm') : '';
@@ -1319,6 +1418,7 @@
         if (id in G.INGREDIENTS) return supply(id);
         return tool(id);
       };
+      const row = (id) => withGear({ seedsnote: 'seeds', fillnote: 'booster', chemnote: 'prex' }[id] || id, plain(id));
       const later = [];
       groups.flatMap((g) => SHOP[g]).forEach(([name, ids], n) => {
         const fit = ids.filter((id) => !(id in G.TOOLS) || G.toolFits(s, id));
@@ -1326,7 +1426,7 @@
         const gear = fit.filter((id) => id in G.TOOLS), owned = gear.filter((id) => +s.tools[id] > 0).length;
         if (fit.length) h += fold(`shop:${name}`, name, '<div class="list">' + fit.map(row).join('') + '</div>', n === 0, `<span>${gear.length ? `${owned}/${gear.length} owned` : `${fit.length} items`}</span>`);
       });
-      if (later.length) h += fold('shop:later', 'Needs a bigger place', '<div class="list">' + later.map(tool).join('') + '</div>', false, `<span>${later.length}</span>`);
+      if (later.length) h += fold('shop:later', 'Needs a bigger place', '<div class="list">' + later.map(row).join('') + '</div>', false, `<span>${later.length}</span>`);
       return h;
   }
   // Run planner: pick who you drop off to before you go. Anyone with a red flag or a rumor starts unticked.
@@ -1351,13 +1451,13 @@
     if (!ks.length) h += empty('Nobody is waiting here anymore.');
     for (const k of ks) {
       const c = s.clients[k], on = plan.sel.includes(c.name), r = G.itemOf(c), short = on && !fits.has(c.name);
-      const flags = [...(c.flags || []).map((f) => `🚩 ${f}`), c.rumor ? `🚩 Street says ${G.pro(c).he} talks to cops` : ''].filter(Boolean);
+      const flags = [...(c.flags || []).map((f) => `${ico.flag} ${f}`), c.rumor ? `${ico.flag} Street says ${G.pro(c).he} talks to cops` : ''].filter(Boolean);
       h += `<div class="item pick ${on ? 'on' : ''} ${flagged(c) ? 'risky' : ''}" data-rsel="${c.name}"><span class="tick">${on ? '✓' : ''}</span>${avatar(c)}<div class="main"><b>${title(c)} <i class="tt ${c.bought || c.met ? 't-' + (c.tier || 'user') : ''}">${c.bought || c.met ? G.CLIENTS.tiers[c.tier || 'user'].name : 'New'}</i></b>
         <span class="sub">${G.amount(r, c.qty)} · ~${money(G.orderPrice(s, c.d, c.qty, r))} · <span data-live="client:${k}"></span> left${c.bought ? ` · ${c.bought} buy${c.bought === 1 ? '' : 's'}` : ''}</span>${flags.length ? `<span class="sub flagline">${flags.join(' · ')}</span>` : ''}${short ? '<span class="sub warn">Not enough stock (or over 5 stops): skipped</span>' : ''}</div></div>`;
     }
     h += '</div>';
     const why = me ? G.runBlock(s, plan.d) : G.sendBlock(s, plan.who, plan.d), whoK = me ? 'me' : plan.who;
-    const goTxt = go.length ? `${me ? 'Go' : `Send ${plan.who.split(' ')[0]}`} · ${go.length} stop${go.length > 1 ? 's' : ''}<small>~${money(total)}${me ? '' : ` (keeps ${Math.round(G.runnerCut(s, rw) * 100)}%)`} · ${G.ride(s, me ? undefined : plan.who).icon} ${Math.round(G.runMs(s, plan.d, go.length, whoK) / 60000)} min</small>` : 'Pick at least one';
+    const goTxt = go.length ? `${me ? 'Go' : `Send ${plan.who.split(' ')[0]}`} · ${go.length} stop${go.length > 1 ? 's' : ''}<small>~${money(total)}${me ? '' : ` (keeps ${Math.round(G.runnerCut(s, rw) * 100)}%)`} · ${emo(G.ride(s, me ? undefined : plan.who).icon)} ${Math.round(G.runMs(s, plan.d, go.length, whoK) / 60000)} min</small>` : 'Pick at least one';
     h += `<div class="chatacts"><div class="acts">${btn('data-rungo="1"', goTxt, go.length > 0 && (!why || why === 'Nobody to deliver to'), 'big')}${why === 'Busy' ? '<span class="due">Finish what you\'re doing first, or send a runner</span>' : why === 'Out on a run' ? `<span class="due">${plan.who} is out on a run</span>` : ''}</div></div>`;
     return h;
   }
@@ -1375,12 +1475,12 @@
       const runnerFor = (name) => s.workers.findIndex((w) => w.task && w.task.kind === 'deliver' && G.stopsOf(w.task).includes(name));
       h += '<div class="list">';
       if (sub.msgs === 'chats') {
-        h += `<div class="pad selling"><span class="sub">${sellingLine()} · <a data-goto="stash">change</a></span><span class="chips"><button class="chip ${s.closed ? 'on' : ''}" data-closed="1">${s.closed ? '🔒 No new clients' : '🟢 New clients'}</button>${waiting ? '<button class="chip" data-readall="1">✓ Read all</button>' : ''}</span></div></div><div class="list">`;
+        h += `<div class="pad selling"><span class="sub">${sellingLine()} · <a data-goto="stash">change</a></span><span class="chips"><button class="chip ${s.closed ? 'on' : ''}" data-closed="1">${s.closed ? ico.lock + ' No new clients' : ico.on + ' New clients'}</button>${waiting ? '<button class="chip" data-readall="1">✓ Read all</button>' : ''}</span></div></div><div class="list">`;
         const last = (c) => (c.msgs && c.msgs.length ? c.msgs[c.msgs.length - 1] : null);
         { const P = s.plug, m = last(P), o = P.orders.length;
-          h += `<div class="chat pinned ${P.unread ? 'unread' : ''}" data-chat="${PLUG_CHAT}">${plugAvatar()}<div class="main"><b>${P.name} <em>Plug</em></b><span class="sub">${m ? (m.me ? 'You: ' : '') + m.text : ''}</span></div>${o ? `<span class="due">📦 <span data-live="plug:0"></span></span>` : `<span class="time">${m ? ago(m.t) : ''}</span>`}</div>`; }
+          h += `<div class="chat pinned ${P.unread ? 'unread' : ''}" data-chat="${PLUG_CHAT}">${plugAvatar()}<div class="main"><b>${P.name} <em>Plug</em></b><span class="sub">${m ? (m.me ? 'You: ' : '') + m.text : ''}</span></div>${o ? `<span class="due">${ico.box} <span data-live="plug:0"></span></span>` : `<span class="time">${m ? ago(m.t) : ''}</span>`}</div>`; }
         if (s.chem) { const C = s.chem, m = last(C), o = C.orders.length;
-          h += `<div class="chat pinned ${C.unread ? 'unread' : ''}" data-chat="${CHEM_CHAT}">${chemAvatar()}<div class="main"><b>${C.name} <em>Chem</em></b><span class="sub">${m ? (m.me ? 'You: ' : '') + m.text : ''}</span></div>${o ? `<span class="due">📦 ${o}</span>` : ''}</div>`; }
+          h += `<div class="chat pinned ${C.unread ? 'unread' : ''}" data-chat="${CHEM_CHAT}">${chemAvatar()}<div class="main"><b>${C.name} <em>Chem</em></b><span class="sub">${m ? (m.me ? 'You: ' : '') + m.text : ''}</span></div>${o ? `<span class="due">${ico.box} ${o}</span>` : ''}</div>`; }
         if (!s.clients.length) h += empty('No one else yet. Word gets around: people will find your number.');
         const rows = s.clients.map((c, k) => [c, k]).sort((a, b) => (b[0].want > 0) - (a[0].want > 0) || (a[0].want > 0 ? a[0].want - b[0].want : ((last(b[0]) || {}).t || 0) - ((last(a[0]) || {}).t || 0)));
         let sec = '';
@@ -1388,8 +1488,8 @@
           const m = last(c), rk = runnerFor(c.name), now = c.want > 0 || rk >= 0 ? 'Waiting on you' : 'Earlier';
           if (now !== sec) { sec = now; h += `<div class="sec">${now}</div>`;
             if (now === 'Waiting on you') { const fr = G.freeRunners(s), runs = Object.keys(G.DISTRICTS).filter((d) => G.runStops(s, d).length > 1 && (!G.runBlock(s, d) || (fr.length && !G.sendBlock(s, fr[0].name, d))));
-              if (runs.length) h += `<div class="pad runs">${runs.map((d) => { const n = G.runStops(s, d).length; return btn(`data-run="${d}"`, `${G.ride(s).icon} Run · ${G.districtName(s, d)}<small>${n} stops · ${Math.round(G.runMs(s, d, n) / 60000)} min</small>`, true, 'sm'); }).join('')}</div>`; } }
-          const right = rk >= 0 ? `<span class="crew">🚶 <span data-live="wtask:${rk}"></span></span>` : c.want > 0 ? `<span class="due"><span data-live="client:${k}"></span></span>` : `<span class="time">${m ? ago(m.t) : ''}</span>`;
+              if (runs.length) h += `<div class="pad runs">${runs.map((d) => { const n = G.runStops(s, d).length; return btn(`data-run="${d}"`, `${emo(G.ride(s).icon)} Run · ${G.districtName(s, d)}<small>${n} stops · ${Math.round(G.runMs(s, d, n) / 60000)} min</small>`, true, 'sm'); }).join('')}</div>`; } }
+          const right = rk >= 0 ? `<span class="crew">${ico.walk} <span data-live="wtask:${rk}"></span></span>` : c.want > 0 ? `<span class="due"><span data-live="client:${k}"></span></span>` : `<span class="time">${m ? ago(m.t) : ''}</span>`;
           h += `<div class="chat swipe ${G.unread(c) ? 'unread' : ''}" data-chat="${c.name}" data-k="${k}">${avatar(c)}<div class="main"><b>${title(c)} <i class="tt ${c.bought || c.met ? 't-' + (c.tier || 'user') : ''}">${c.bought || c.met ? G.CLIENTS.tiers[c.tier || 'user'].name : 'New'}</i></b><span class="sub">${m ? (m.me ? 'You: ' : '') + m.text : ''}</span></div>${right}</div>`;
         }
       } else if (sub.msgs === 'contacts') {
@@ -1406,7 +1506,7 @@
           h += '</div>' + fold('contacts:unknown', 'Unknown numbers', '', false, `<span>${unknown.length}</span>`) + '<div class="list">';
           if (isOpen('contacts:unknown', false)) for (const c of unknown) h += `<div class="chat" data-chat="${c.name}">${avatar(c)}<div class="main"><b>${c.phone}</b><span class="sub">${c.met ? `Says ${G.pro(c).he}'s ${c.name} · save to add` : 'Never dealt with'} · ${G.districtName(s, c.d)}</span></div></div>`;
         }
-        if (s.clients.length) h += `<p class="empty">Save a number once you've dealt with them and trust they're legit. Only saved contacts with ${G.CREW.trustBuys}+ buys (★) can be hired.<br>New people find you by word of mouth: about every ${G.dur(G.walkInMs(s)).replace(/ \d+s$/, '')} right now, sooner the more you sell and the higher your REP, and happy clients send friends. How many you can hold depends on your market (top of Contacts).<br>🚩 Some numbers are undercover cops: watch for red flags and block them.</p>`;
+        if (s.clients.length) h += `<p class="empty">Save a number once you've dealt with them and trust they're legit. Only saved contacts with ${G.CREW.trustBuys}+ buys (★) can be hired.<br>New people find you by word of mouth: about every ${G.dur(G.walkInMs(s)).replace(/ \d+s$/, '')} right now, sooner the more you sell and the higher your REP, and happy clients send friends. How many you can hold depends on your market (top of Contacts).<br>${ico.flag} Some numbers are undercover cops: watch for red flags and block them.</p>`;
       }
       return h + '</div>';
   }
@@ -1445,7 +1545,7 @@
   }
   function crewView() {
     const R = G.CREW.roles, pc = Math.round(R.runner.cut * 100), W = s.workers.map((w, k) => [w, k]);
-    if (!W.length) return hero('👥', 'No crew yet', `Saved contacts you trust (★, ${G.CREW.trustBuys}+ buys) can be hired from their chat. <b>Grower</b>: ${money(R.grower.wagePerHour)}/h for grow chores. <b>Runner</b>: delivers when you send them, for ${pc}% of each sale.`, btn('data-goto="msgs:contacts"', 'Contacts'));
+    if (!W.length) return hero(ico.crew, 'No crew yet', `Saved contacts you trust (★, ${G.CREW.trustBuys}+ buys) can be hired from their chat. <b>Grower</b>: ${money(R.grower.wagePerHour)}/h for grow chores. <b>Runner</b>: delivers when you send them, for ${pc}% of each sale.`, btn('data-goto="msgs:contacts"', 'Contacts'));
     const gr = W.filter(([w]) => w.role !== 'runner'), rn = W.filter(([w]) => w.role === 'runner'), on = gr.filter(([w]) => w.shift > 0), off = gr.filter(([w]) => !(w.shift > 0)), out = rn.filter(([w]) => w.task), free = rn.filter(([w]) => !w.task);
     const group = (name, list) => (list.length ? `<div class="chead"><span>${name}</span><span>${list.length}</span></div>${list.map(([w, k]) => crewRow(w, k)).join('')}` : '');
     const canHire = s.clients.filter((c, k) => c.saved && G.canHire(s, k)).length, room = G.CREW.max - W.length;
@@ -1462,7 +1562,6 @@
   }
   // Upgrades: one card each with level pips (filled = owned, hollow = this place allows, dim = needs a bigger place)
   // and what the next level changes, now → next.
-  const UPIC = { stash: '🗄️', drip: '💧' };
   views.upgrades = function () {
     let h = '';
     for (const id in G.UPGRADES) {
@@ -1473,7 +1572,7 @@
       else if (id === 'drip') { const w = G.GROW.waterMs / G.HOUR; now = `${Math.round(w * Math.pow(1.5, l))} h`; next = `${Math.round(w * Math.pow(1.5, l + 1))} h`; }
       const what = { stash: 'Hidden space', drip: 'Water lasts' }[id] || '';
       const right = l >= u.max ? '<span class="maxed">Max</span>' : l >= cap ? '<span class="dim sm">Needs a bigger place</span>' : btn(`data-up="${id}"`, `Upgrade · ${money(c)}`, s.cash >= c, 'sm');
-      h += `<div class="upcard"><div class="uphead"><span class="upic">${UPIC[id] || '🛠️'}</span><div class="main"><b>${u.name}</b><span class="sub">${u.desc}</span></div></div>
+      h += `<div class="upcard"><div class="uphead"><span class="upic">${gearArt(id)}</span><div class="main"><b>${u.name}</b><span class="sub">${u.desc}</span></div></div>
         <div class="uprow"><div class="pips">${pips}<span>${l}/${u.max}</span></div>${l < u.max ? `<div class="nn"><span>${what}</span><b>${now}</b><em>→</em><b class="ok">${next}</b></div>` : `<div class="nn"><span>${what}</span><b class="ok">${now}</b></div>`}</div>
         <div class="upact">${right}</div></div>`;
     }
@@ -1544,7 +1643,7 @@
         `<b>Buyers</b>: light users, heavy users, dealers (REP 40) and wholesale (REP 70). Bigger orders pay less per gram. Keep them happy (full orders, decent quality) and light users, heavy users and dealers order a bit more every few buys, up to double their tier's biggest order. ★ marks the ones you trust.`,
         `<b>How many</b> you can keep depends on your market (Messages › Contacts): each neighborhood has so many buyers and rival dealers want them too. Answer fast to grow your share.`,
         `<b>Delivering</b> takes 40–80 min on foot there and back; a vehicle is faster but costs gas and monthly bills. <b>Runs</b> cover several people in one neighborhood (up to 5 stops).`,
-        `<b>Runners</b> deliver when you send them (Send in a chat, or pick who goes on a run) for ${Math.round(G.CREW.roles.runner.cut * 100)}% of each sale. Swamped? Tap 🟢 New clients to pause new numbers.`,
+        `<b>Runners</b> deliver when you send them (Send in a chat, or pick who goes on a run) for ${Math.round(G.CREW.roles.runner.cut * 100)}% of each sale. Swamped? Tap ${ico.on} New clients to pause new numbers.`,
         `<b>Market</b>: droughts push prices up, floods push them down, for 2–5 days (shown in Stash).`]),
       sec('help:ops', 'Your operation', [
         `<b>Places</b>: each one sets pot space, crew, what gear fits and lab space, and bills rent (or property tax if owned), power and water every 30 days.`,
@@ -1554,7 +1653,7 @@
         `<b>Broke?</b> Work a shift (Bank) or sell gear back for half.`]),
       sec('help:heat', 'Heat & cops', [
         `<b>Heat</b> comes only from busts, deaths, a big name (REP over 80), big cash deposits and Lab stages. More heat means more undercover cops among new clients.`,
-        `<b>Undercover cops</b> pose as clients. You can't tell at first: 🚩 red flags only show after you've dealt with someone, and honest people (nervous ones especially) can seem off too. One or two flags could be anyone; three is a cop. Street rumors are a coin flip. Referrals are safer.`,
+        `<b>Undercover cops</b> pose as clients. You can't tell at first: ${ico.flag} red flags only show after you've dealt with someone, and honest people (nervous ones especially) can seem off too. One or two flags could be anyone; three is a cop. Street rumors are a coin flip. Referrals are safer.`,
         `<b>Busts</b>: selling to a cop costs that deal and a fine. A runner who gets caught is arrested instead.`,
         `<b>Raids</b>: over 50 heat, police build a case on your biggest place. If it completes, they seize its plants, gear and product. The secret stash is never found.`,
         `<b>Cooling off</b>: heat drops over time, faster with a Lawyer (monthly retainer) and 3× faster while you lie low (Scanner).`]),
@@ -1596,7 +1695,7 @@
   const roughly = (ms) => { const m = Math.round(ms / 60000), h = Math.floor(m / 60), d = Math.floor(h / 24); return d ? `${d}d ${h % 24}h` : h ? `${h}h ${m % 60}m` : `${m}m`; };
   // Away lines carry an emoji from game.js; show the matching tinted line icon instead.
   const AWAY_IC = { '💵': 'sale', '📱': 'client', '💬': 'client', '👋': 'client', '🤝': 'sale', '✂️': 'cut', '🌿': 'grow', '💧': 'drop', '🏠': 'base', '🧾': 'base', '📦': 'box', '🚨': 'heat', '👥': 'crew', '😴': 'moon' };
-  const awayIc = (e) => { const k = AWAY_IC[e]; return k ? `<span class="ic ti-${k}">${lineIco(k)}</span>` : `<span class="ic">${e}</span>`; };
+  const awayIc = (e) => { const k = AWAY_IC[e]; return k ? `<span class="ic ti-${k}">${lineIco(k)}</span>` : `<span class="ic">${emo(e)}</span>`; };
   function awayView() {
     const A = s.away || null;
     if (A === awayShown) return;
@@ -1604,7 +1703,7 @@
     const el = $('away');
     if (!A) { el.hidden = true; el.innerHTML = ''; return; }
     el.innerHTML = `<div class="card"><b>While you were away</b><span class="sub">${roughly(A.gap)} · cash ${A.net >= 0 ? '+' : ''}${money(A.net)}</span>
-      <ul>${A.lines.length ? A.lines.map(([i, t]) => `<li>${awayIc(i)}<span>${t}</span></li>`).join('') : `<li>${awayIc('😴')}<span>Quiet. Nothing much happened.</span></li>`}</ul>${btn('data-away="1"', 'Got it')}</div>`;
+      <ul>${A.lines.length ? A.lines.map(([i, t]) => `<li>${awayIc(i)}<span>${t}</span></li>`).join('') : `<li>${awayIc(ico.moon)}<span>Quiet. Nothing much happened.</span></li>`}</ul>${btn('data-away="1"', 'Got it')}</div>`;
     el.hidden = false;
   }
 
@@ -1616,7 +1715,7 @@
       else if (k === 'lab' && s.lab) el.textContent = secs(s.lab.remaining);
       else if (k === 'labbar' && s.lab && s.lab.total) el.style.width = pct(1 - s.lab.remaining / s.lab.total);
       else if (k === 'gring' && p) el.style.setProperty('--g', Math.round(Math.min(1, p.growth) * 360) + 'deg');
-      else if ((k === 'wpct' || k === 'hpct') && p) { const v = k === 'wpct' ? p.water : p.health, txt = `${k === 'wpct' ? '💧' : '❤️'} ${Math.round(v * 100)}%`; if (el.textContent !== txt) el.textContent = txt; el.classList.toggle('low', v < (k === 'wpct' ? 0.25 : 0.6)); }
+      else if ((k === 'wpct' || k === 'hpct') && p) { const v = k === 'wpct' ? p.water : p.health, txt = `${k === 'wpct' ? ico.drop : ico.heart} ${Math.round(v * 100)}%`; if (el.dataset.v !== txt) { el.dataset.v = txt; el.innerHTML = txt; } el.classList.toggle('low', v < (k === 'wpct' ? 0.25 : 0.6)); }
       else if (k === 'taskbar' && s.task) el.style.width = pct(1 - s.task.remaining / s.task.total);
       else if (k === 'wtask' && s.workers[+i] && s.workers[+i].task) el.textContent = secs(s.workers[+i].task.remaining);
       else if (k === 'client' && s.clients[+i]) el.textContent = secs(s.clients[+i].want);
@@ -1635,14 +1734,14 @@
   // ---- Maps: a drawn map of the city you're in, with a pin for each place you can go ----
   // x/y are percent of the map. Shops sell instantly once you open them (no trip).
   const SPOTS = {
-    places:  { icon: '📍', short: 'Home', x: 30, y: 44, hood: 'downtown', desc: () => `${G.allPlaces(s).filter((P) => (P.city || 'columbus') === s.cityId).length} of your places here · bills, base, go between them` },
-    garden:  { icon: '🌱', short: 'Hydro', x: 40, y: 66, hood: 'downtown', name: 'Green Thumb Hydro', desc: () => 'Pots, soil, lights, climate, drying, odor control' },
-    med:     { icon: '💊', short: 'Medical', x: 63, y: 32, hood: 'downtown', name: 'Westside Medical Supply', desc: () => 'Pill press, stamps, dyes, test kits, fillers' },
-    corner:  { icon: '🏪', short: 'Corner', x: 15, y: 62, hood: 'docks', name: 'Corner Mart', desc: () => 'Baggies and scales' },
-    lab:     { icon: '🧪', short: 'Lab supply', x: 66, y: 64, hood: 'downtown', name: 'Apex Scientific Supply', desc: () => 'Lab gear, solvents, catalysts, blotter, capsules' },
-    pawn:    { icon: '💰', short: 'Pawn', x: 27, y: 84, hood: 'docks', name: 'Cash & Pawn', desc: () => 'Used laptops' },
-    cars:    { icon: '🚘', short: 'Dealer', x: 83, y: 46, hood: 'uptown', name: 'Auto Sales', desc: () => 'Bikes, scooters, motorcycles and cars' },
-    airport: { icon: '✈️', short: 'Airport', x: 86, y: 84, hood: '', name: 'Airport', desc: () => 'Flights to other cities, your flight bag' },
+    places:  { icon: ico.pin, short: 'Home', x: 30, y: 44, hood: 'downtown', desc: () => `${G.allPlaces(s).filter((P) => (P.city || 'columbus') === s.cityId).length} of your places here · bills, base, go between them` },
+    garden:  { icon: ico.sprout, short: 'Hydro', x: 40, y: 66, hood: 'downtown', name: 'Green Thumb Hydro', desc: () => 'Pots, soil, lights, climate, drying, odor control' },
+    med:     { icon: ico.pill, short: 'Medical', x: 63, y: 32, hood: 'downtown', name: 'Westside Medical Supply', desc: () => 'Pill press, stamps, dyes, test kits, fillers' },
+    corner:  { icon: ico.store, short: 'Corner', x: 15, y: 62, hood: 'docks', name: 'Corner Mart', desc: () => 'Baggies and scales' },
+    lab:     { icon: ico.lab, short: 'Lab supply', x: 66, y: 64, hood: 'downtown', name: 'Apex Scientific Supply', desc: () => 'Lab gear, solvents, catalysts, blotter, capsules' },
+    pawn:    { icon: ico.money, short: 'Pawn', x: 27, y: 84, hood: 'docks', name: 'Cash & Pawn', desc: () => 'Used laptops' },
+    cars:    { icon: ico.car, short: 'Dealer', x: 83, y: 46, hood: 'uptown', name: 'Auto Sales', desc: () => 'Bikes, scooters, motorcycles and cars' },
+    airport: { icon: ico.plane, short: 'Airport', x: 86, y: 84, hood: '', name: 'Airport', desc: () => 'Flights to other cities, your flight bag' },
   };
   const cityShort = () => G.city(s).name.split(',')[0];
   const spotName = (id) => (id === 'places' ? 'Your places' : id === 'cars' ? `${cityShort()} Auto Sales` : id === 'airport' ? `${cityShort()} Airport` : SPOTS[id].name);
@@ -1670,32 +1769,38 @@
     const nearRiver = (x, y, w) => RV.some((p, i) => i && distSeg(x, y, RV[i - 1], p) < w);
     const PARKS = [[300, 8, 96, 56], [128, 150, 30, 24], [20, 254, 60, 40]]; // x y w h
     const inRect = (x, y, [rx, ry, rw, rh], m = 0) => x > rx - m && x < rx + rw + m && y > ry - m && y < ry + rh + m;
-    const AIR = [300, 220, 100, 80];
+    const AIR = [300, 220, 100, 80], DOME = [222, 214, 38, 28]; // airport; stadium
     const FH = [[-10, 113], [120, 112], [240, 113], [297, 110], [410, 104]], FV = [[297, -10], [297, 110], [298, 170], [306, 214], [326, 238]];
     const smooth = (P) => 'M' + P[0].join(' ') + P.slice(1).map((p, i) => { const q = P[i]; return ` Q${q[0]} ${q[1]} ${(q[0] + p[0]) / 2} ${(q[1] + p[1]) / 2}`; }).join('') + ` L${P[P.length - 1].join(' ')}`;
     const FWY_H = smooth(FH), FWY_V = smooth(FV);
     const nearLine = (L, x, y, w) => L.some((p, i) => i && distSeg(x, y, L[i - 1], p) < w), onFwy = (x, y) => nearLine(FH, x, y, 6) || nearLine(FV, x, y, 6);
-    const blocked = (x, y) => nearRiver(x, y, 13) || PARKS.some((P) => inRect(x, y, P, 1)) || inRect(x, y, AIR, 2) || onFwy(x, y);
+    const blocked = (x, y) => nearRiver(x, y, 13) || PARKS.some((P) => inRect(x, y, P, 1)) || inRect(x, y, AIR, 2) || inRect(x, y, DOME, 1) || onFwy(x, y);
     // street grid: tighter downtown, looser outside
     const xs = [], ys = [];
     for (let x = 6; x < 400; x += (x > 90 && x < 290 ? 17 : 24) + Math.round(rnd() * 4)) xs.push(x);
     for (let y = 6; y < 300; y += (y > 40 && y < 210 ? 16 : 22) + Math.round(rnd() * 4)) ys.push(y);
     const near = (arr, v) => arr.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a));
     const AX = [near(xs, 150), near(xs, 70)], AY = [near(ys, 60), near(ys, 168)];
-    let streets = '', bld = '', tall = '';
-    for (const x of xs.filter((x) => !AX.includes(x))) { let on = false; for (let y = 0; y <= 300; y += 4) { const ok = !nearRiver(x, y, 10) && !inRect(x, y, AIR) && !PARKS.slice(0, 1).some((P) => inRect(x, y, P)); if (ok && !on) { streets += `M${x} ${y}`; on = true; } else if (!ok && on) { streets += `V${y - 4}`; on = false; } } if (on) streets += 'V300'; }
-    for (const y of ys.filter((y) => !AY.includes(y))) { let on = false; for (let x = 0; x <= 400; x += 4) { const ok = !nearRiver(x, y, 10) && !inRect(x, y, AIR) && !PARKS.slice(0, 1).some((P) => inRect(x, y, P)); if (ok && !on) { streets += `M${x} ${y}`; on = true; } else if (!ok && on) { streets += `H${x - 4}`; on = false; } } if (on) streets += 'H400'; }
+    let streets = '', bld = '', tall = '', blk = '', lots = '', roof = '', wins = '';
+    for (const x of xs.filter((x) => !AX.includes(x))) { let on = false; for (let y = 0; y <= 300; y += 4) { const ok = !nearRiver(x, y, 10) && !inRect(x, y, AIR) && !inRect(x, y, DOME) && !PARKS.slice(0, 1).some((P) => inRect(x, y, P)); if (ok && !on) { streets += `M${x} ${y}`; on = true; } else if (!ok && on) { streets += `V${y - 4}`; on = false; } } if (on) streets += 'V300'; }
+    for (const y of ys.filter((y) => !AY.includes(y))) { let on = false; for (let x = 0; x <= 400; x += 4) { const ok = !nearRiver(x, y, 10) && !inRect(x, y, AIR) && !inRect(x, y, DOME) && !PARKS.slice(0, 1).some((P) => inRect(x, y, P)); if (ok && !on) { streets += `M${x} ${y}`; on = true; } else if (!ok && on) { streets += `H${x - 4}`; on = false; } } if (on) streets += 'H400'; }
     // buildings inside each block
     for (let i = 0; i + 1 < xs.length; i++) for (let j = 0; j + 1 < ys.length; j++) {
       const x0 = xs[i] + 2, x1 = xs[i + 1] - 2, y0 = ys[j] + 2, y1 = ys[j + 1] - 2, core = x0 > 100 && x1 < 290 && y0 > 40 && y1 < 210;
       if (x1 - x0 < 5 || y1 - y0 < 5) continue;
+      if (!blocked(x0, y0) && !blocked(x1, y1) && !blocked(x0, y1) && !blocked(x1, y0)) {
+        const pad = `M${f(x0)} ${f(y0)}H${f(x1)}V${f(y1)}H${f(x0)}z`; blk += pad;
+        if (!core && rnd() < 0.1) { for (let x = x0 + 2; x < x1 - 1; x += 2.2) lots += `M${f(x)} ${f(y0 + 1.5)}v3M${f(x)} ${f(y1 - 4.5)}v3`; continue; } // a parking lot
+      }
       const n = core ? 2 + Math.floor(rnd() * 3) : 1 + Math.floor(rnd() * 3);
       for (let k = 0; k < n; k++) {
         const w = Math.min(x1 - x0, 3 + rnd() * (core ? 9 : 7)), h = Math.min(y1 - y0, 3 + rnd() * (core ? 8 : 6));
         const bx = x0 + rnd() * (x1 - x0 - w), by = y0 + rnd() * (y1 - y0 - h);
         if (blocked(bx + w / 2, by + h / 2) || blocked(bx, by) || blocked(bx + w, by + h)) continue;
-        const d = `M${f(bx)} ${f(by)}h${f(w)}v${f(h)}h${f(-w)}z`;
-        if (core && rnd() < 0.45) tall += d; else bld += d;
+        // most footprints are boxes, bigger ones often have a notch (L shape)
+        const L = w > 5.5 && h > 5 && rnd() < 0.5, d = L ? `M${f(bx)} ${f(by)}h${f(w * 0.5)}v${f(h * 0.45)}h${f(w * 0.5)}v${f(h * 0.55)}h${f(-w)}z` : `M${f(bx)} ${f(by)}h${f(w)}v${f(h)}h${f(-w)}z`;
+        if (core && rnd() < 0.45) { tall += d; if (w > 4 && h > 4) roof += `M${f(bx + 1)} ${f(by + 1)}h${f(w * 0.3)}v${f(h * 0.3)}h${f(-w * 0.3)}z`; } else bld += d;
+        for (let q = 0; q < (core ? 3 : 1); q++) if (rnd() < 0.55) wins += `M${f(bx + 0.6 + rnd() * (w - 1.8))} ${f(by + h - 0.8 - rnd() * h * 0.35)}h.8`;
       }
     }
     // trees in parks
@@ -1706,7 +1811,9 @@
     const AV = [[`M-10 ${AY[0]} H297`, names[2]], [`M${AX[0]} -10 V310`, names[1]], [`M-10 ${AY[1]} H410`, names[3]], [`M${AX[1]} -10 V310`, names[4]]];
     let bridges = '';
     for (const x of AX) { let y0 = null; for (let y = 150; y <= 310; y += 1) { const w = nearRiver(x, y, 13); if (w && y0 == null) y0 = y; if (!w && y0 != null) { bridges += `M${x} ${y0 - 2}V${y + 1}`; y0 = null; } } }
-    const rw = `<g class="runway"><rect x="314" y="236" width="80" height="7" rx="1" transform="rotate(-12 354 240)"/><rect x="330" y="262" width="62" height="6" rx="1" transform="rotate(-12 361 265)"/><rect x="306" y="226" width="22" height="14" rx="2" class="term"/></g>`;
+    const rw = `<g class="runway"><rect x="314" y="236" width="80" height="7" rx="1" transform="rotate(-12 354 240)"/><rect x="330" y="262" width="62" height="6" rx="1" transform="rotate(-12 361 265)"/><path class="taxi" d="M328 238L392 224M326 252L390 238M322 262L336 268M340 251V262M368 245V256"/><rect x="306" y="226" width="22" height="14" rx="2" class="term"/><path class="term2" d="M310 240v7h4v-7M319 240v7h4v-7"/>${[[312, 251, 0], [321, 251, 0], [352, 246, 78], [376, 260, 78]].map(([x, y, a]) => `<path class="jet" transform="translate(${x} ${y}) rotate(${a})" d="M0-3.5l.8 2.3 3 1.8v.9l-3-.6-.3 1.9.9.8H-1.4l.9-.8-.3-1.9-3 .6v-.9l3-1.8z"/>`).join('')}</g>`;
+    const [gx, gy] = PARKS[0], dome = `<g class="dome"><rect x="${DOME[0] + 1}" y="${DOME[1] + 1}" width="${DOME[2] - 2}" height="${DOME[3] - 2}" rx="3" class="blk"/><ellipse cx="241" cy="228" rx="15.5" ry="10.5" class="tall"/><ellipse cx="241" cy="228" rx="12" ry="7.6" class="seat"/><rect x="233" y="223.5" width="16" height="9" rx="1.5" class="pitch"/><path d="M241 223.5v9M236 223.5v9M246 223.5v9" class="lines"/></g>`;
+    const green = `<g class="pk"><path class="path" d="M${gx} ${gy + 40}Q${gx + 24} ${gy + 26} ${gx + 48} ${gy + 34}T${gx + 96} ${gy + 20}M${gx + 30} ${gy}Q${gx + 38} ${gy + 20} ${gx + 34} ${gy + 56}"/><path class="pond" d="M${gx + 60} ${gy + 40}q8-7 17-3t6 9-14 5-9-11z"/><path class="ball" d="M${gx + 12} ${gy + 22}l-8-8q0-7 8-8 8 1 8 8z"/><path class="path" d="M22 272Q44 262 78 280M128 164Q142 158 158 170"/></g>`;
     return `<svg class="mapsvg rmap" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <defs><radialGradient id="vig" cx=".45" cy=".42" r=".75"><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient>
         <filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
@@ -1714,14 +1821,17 @@
       <rect width="400" height="300" class="land"/>
       <rect x="${AIR[0]}" y="${AIR[1]}" width="${AIR[2]}" height="${AIR[3]}" class="apt"/>
       ${PARKS.map(([x, y, w, h]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="5" class="park"/>`).join('')}<g class="tree">${trees}</g>
-      <path class="bank" d="${riverD}"/><path class="river" d="${riverD}"/>
-      <path class="st" d="${streets}"/>
-      <path class="bld" d="${bld}"/><path class="bld tall" d="${tall}"/>
+      ${green}
+      <path class="bank" d="${riverD}"/><path class="river" d="${riverD}"/><path class="rvl" d="${riverD}"/><path class="rvl b" d="${riverD}"/>
+      <path class="blk" d="${blk}"/><path class="lots" d="${lots}"/><path class="st" d="${streets}"/>
+      <path class="bsh" d="${bld}${tall}"/><path class="bld" d="${bld}"/><path class="tside" d="${tall}"/><path class="bld tall" d="${tall}"/><path class="roof" d="${roof}"/><path class="wins" d="${wins}"/>
+      ${dome}
       ${rw}
       <path class="rail" d="M-10 196 C80 186 200 206 300 196 S380 180 410 178"/><path class="rail tie" d="M-10 196 C80 186 200 206 300 196 S380 180 410 178"/>
-      ${AV.map((a) => `<path class="avc" d="${a[0]}"/>`).join('')}${AV.map((a) => `<path class="av" d="${a[0]}"/>`).join('')}
+      ${AV.map((a) => `<path class="avc" d="${a[0]}"/>`).join('')}${AV.map((a) => `<path class="av" d="${a[0]}"/>`).join('')}<path class="avd" d="${AV.map((a) => a[0]).join('')}"/>
       <path class="brgc" d="${bridges}"/><path class="brg" d="${bridges}"/>
-      <g filter="url(#glow)"><path class="fwc" d="${FWY_H}"/><path class="fwc" d="${FWY_V}"/><path class="fw" d="${FWY_H}"/><path class="fw" d="${FWY_V}"/><path class="ramp" d="M287 110 C287 100 297 100 297 100 M307 110 C307 120 297 120 297 120 M297 100 C307 100 307 110 307 110 M297 120 C287 120 287 110 287 110"/></g>
+      <g filter="url(#glow)"><path class="fwc" d="${FWY_H}"/><path class="fwc" d="${FWY_V}"/><path class="fw" d="${FWY_H}"/><path class="fw" d="${FWY_V}"/><path class="fwm" d="${FWY_H}${FWY_V}"/><path class="ramp" d="M287 110 C287 100 297 100 297 100 M307 110 C307 120 297 120 297 120 M297 100 C307 100 307 110 307 110 M297 120 C287 120 287 110 287 110"/></g>
+      <g class="cars"><path class="hd" transform="translate(-1 1.1)" d="${FWY_H}${FWY_V}"/><path class="tl" transform="translate(1.1 -1.1)" d="${FWY_H}${FWY_V}"/></g>
       <g class="shield"><rect x="196" y="105" width="16" height="11" rx="3"/><text x="204" y="113.5">${fw[0]}</text><rect x="289" y="40" width="16" height="11" rx="3"/><text x="297" y="48.5">${fw[1]}</text></g>
       ${AV.map((a, i) => (a[1] ? `<text class="sn" dy="-3"><textPath href="#av${i}" startOffset="${i === 1 ? '28%' : '62%'}">${a[1]}</textPath></text>` : '')).join('')}
       <text class="rn"><textPath href="#rvp" startOffset="8%">${river}</textPath></text>
@@ -1814,22 +1924,22 @@
   function sideJobHtml() {
     if (s.cash + (s.bank || 0) >= 500 && !(s.task && s.task.kind === 'shift')) return '';
     const why = G.taskBlock(s, 'shift');
-    return label('Side job') + '<div class="list">' + item('Work a shift', `4 h of your time · +${money(G.ACTIONS.shift.pay)}. For when you're broke.`, btn('data-task="shift:0"', why ? 'Busy' : `💼 ${hm(G.ACTIONS.shift.ms)}`, !why)) + '</div>';
+    return label('Side job') + '<div class="list">' + item('Work a shift', `4 h of your time · +${money(G.ACTIONS.shift.pay)}. For when you're broke.`, btn('data-task="shift:0"', why ? 'Busy' : `${ico.work} ${hm(G.ACTIONS.shift.ms)}`, !why)) + '</div>';
   }
   // Bank › Bills: what comes out of the account each month.
   function billsHtml() {
     const amt = s.owned ? G.propertyTax(s) : G.base(s).rentMonth, L = G.LAWYERS[s.up.lawyer || 0], cars = s.cars || [];
     let h = label('Monthly bills') + '<div class="list">';
-    h += item(`🏠 ${G.placeName(s)}`, `${s.owned ? 'Property tax' : 'Rent'} + power & water · ${s.rent.owed ? `<span class="warn">owes ${money(s.rent.owed)}</span>` : 'next in <span data-live="rentdue"></span>'}`, `<span class="dim">${money(amt)}</span>`);
-    (s.others || []).forEach((P) => { h += item(`🏠 ${G.placeName(P)}`, P.rent.owed ? `<span class="warn">owes ${money(P.rent.owed)}</span>` : 'paid up', ''); });
-    if (s.up.lawyer) h += item(`⚖️ ${L.name}`, 'next in <span data-live="lawyerdue"></span>', `<span class="dim">${money(L.month)}</span>`);
+    h += item(`${ico.house} ${G.placeName(s)}`, `${s.owned ? 'Property tax' : 'Rent'} + power & water · ${s.rent.owed ? `<span class="warn">owes ${money(s.rent.owed)}</span>` : 'next in <span data-live="rentdue"></span>'}`, `<span class="dim">${money(amt)}</span>`);
+    (s.others || []).forEach((P) => { h += item(`${ico.house} ${G.placeName(P)}`, P.rent.owed ? `<span class="warn">owes ${money(P.rent.owed)}</span>` : 'paid up', ''); });
+    if (s.up.lawyer) h += item(`${ico.law} ${L.name}`, 'next in <span data-live="lawyerdue"></span>', `<span class="dim">${money(L.month)}</span>`);
     const cm = cars.reduce((a, c) => a + G.carMonth(G.VEHICLES[c.model]), 0);
-    if (cars.length) h += item(`🚗 ${cars.length} vehicle${cars.length > 1 ? 's' : ''}`, 'insurance, registration & upkeep', `<span class="dim">${money(cm)}</span>`);
+    if (cars.length) h += item(`${ico.car} ${cars.length} vehicle${cars.length > 1 ? 's' : ''}`, 'insurance, registration & upkeep', `<span class="dim">${money(cm)}</span>`);
     return h + '</div>';
   }
   function appTop() {
     if (tab === 'msgs' && chatSel) return '';
-    const extra = tab === 'grow' || tab === 'maps' || tab === 'stash' ? `<span class="place">📍 ${G.placeName(s)}</span>` : '';
+    const extra = tab === 'grow' || tab === 'maps' || tab === 'stash' ? `<span class="place">${ico.pin} ${G.placeName(s)}</span>` : '';
     if (tab === 'maps' && sub.maps in SPOTS) // a spot on the map: ‹ goes back to the map
       return `<div class="apptop"><button class="back" data-sub="maps:map" aria-label="Map">‹</button><h1 class="sm">${SPOTS[sub.maps].icon} ${spotName(sub.maps)}</h1>${SPOTS[sub.maps].hood ? `<span class="place">${G.districtName(s, SPOTS[sub.maps].hood)}</span>` : ''}</div>`;
     return `<div class="apptop"><button class="back" data-home="1" aria-label="Home">‹</button><h1>${APPS[tab][0]}</h1>${extra}</div>`;
@@ -2025,7 +2135,7 @@
     show.sort((a, b) => b.m.t - a.m.t);
     const f = show[0], name = f.id === PLUG_CHAT ? s.plug.name || 'Your plug' : f.id === CHEM_CHAT ? s.chem.name : (f.c.saved ? f.c.name : f.c.phone);
     const el = $('textpop'); el.hidden = false; el.dataset.pop = f.id;
-    el.innerHTML = `<div class="hu"><span class="ai">💬</span></div><b>${name}</b><span>${f.m.text}</span>${show.length > 1 ? `<span class="more">+${show.length - 1}</span>` : ''}`;
+    el.innerHTML = `<div class="hu"><span class="ai">${glyph('msgs')}</span></div><b>${name}</b><span>${f.m.text}</span>${show.length > 1 ? `<span class="more">+${show.length - 1}</span>` : ''}`;
     el.classList.remove('out');
     el.classList.remove('in'); void el.offsetWidth; el.classList.add('in');
     try { if (window.BurnerHaptics) window.BurnerHaptics.select(); else if (navigator.vibrate) navigator.vibrate(25); } catch (err) {}
@@ -2192,7 +2302,7 @@
     if (armed) { armed = ''; clearTimeout(armTimer); } // changed the amount: ask again
     if (q.startsWith('ofr:') || q === 'plugr' || q === 'lawyer' || q === 'bagr') { render(); return; }
     if (q === 'bankn') { const el = $('bankrisk'); if (el) el.innerHTML = bankRisk(); }
-    if (q === 'bagcash' || q === 'bagn') { const el = $('bagrisk'); if (el) el.innerHTML = bagRisk(); document.querySelectorAll('[data-travel]').forEach((b) => { const id = +b.dataset.travel, P = G.allPlaces(s).find((x) => x.placeId === id), tw = P && G.travelBlock(s, id, bag()); if (P) { b.disabled = !!tw; b.textContent = tw && tw !== 'Need ' + money(G.ticket(s.cityId, P.city)) ? tw : `✈️ ${hm(G.travelMs(s.cityId, P.city))} · ${money(G.ticket(s.cityId, P.city))}`; } }); } // picked another product: its usual amount
+    if (q === 'bagcash' || q === 'bagn') { const el = $('bagrisk'); if (el) el.innerHTML = bagRisk(); document.querySelectorAll('[data-travel]').forEach((b) => { const id = +b.dataset.travel, P = G.allPlaces(s).find((x) => x.placeId === id), tw = P && G.travelBlock(s, id, bag()); if (P) { b.disabled = !!tw; b.textContent = tw && tw !== 'Need ' + money(G.ticket(s.cityId, P.city)) ? tw : `${ico.plane} ${hm(G.travelMs(s.cityId, P.city))} · ${money(G.ticket(s.cityId, P.city))}`; } }); } // picked another product: its usual amount
     if (q.startsWith('pr:')) { const pv = $('prprev'); if (pv) pv.innerHTML = prPreview(); const pb = document.querySelector('[data-qgo="pressn"]'); if (pb) { const [t, ok] = qtyLabel('pressn', NaN); pb.innerHTML = t; pb.disabled = !ok; } lastHtml = busy() + views[tab](); return; }
     const b = document.querySelector(`[data-qgo="${CSS.escape(q)}"]`);
     if (b) { const [t, ok] = qtyLabel(q, +qin[q]); if (b.innerHTML !== t) b.innerHTML = t; b.disabled = !ok; }

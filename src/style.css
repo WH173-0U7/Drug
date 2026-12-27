@@ -72,7 +72,7 @@ button.act.sm{padding:5px 11px;font-size:12px;border-radius:8px}
 
 /* what you're doing */
 .busy{background:color-mix(in srgb,var(--acc) 12%,var(--panel));border:1px solid color-mix(in srgb,var(--acc) 35%,transparent);border-radius:var(--r);padding:11px 13px;margin-bottom:12px;font-size:13px}
-.busy .row{display:flex;justify-content:space-between;gap:8px}
+.busy .row{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .busy [data-live=tasktime]{color:var(--dim);font-variant-numeric:tabular-nums}
 .busy .bar i{background:var(--acc)}
 
@@ -389,7 +389,7 @@ body.onhome .dock{position:static;flex:none;margin-top:auto}
 .apptop h1.sm{font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pad.selling .chips{margin-top:0;flex:none;justify-content:flex-end}
 .pad.runs{display:flex;flex-wrap:wrap;gap:8px;padding-top:2px}
-.pad.runs button{display:flex;flex-direction:column;align-items:flex-start;line-height:1.2}
+.pad.runs button{text-align:left;line-height:1.2}
 .pad.runs button small,.acts button small{display:block;font-weight:500;opacity:.8;font-size:11px}
 
 /* Wallpapers (src/wall.js): each sets --wallbg on body (home screen) or on a preview swatch */
@@ -583,6 +583,21 @@ i.tt.t-user{color:#5fb3ff}i.tt.t-regular{color:#a77bff}i.tt.t-dealer{color:#ffb8
 @keyframes iconback{0%{transform:scale(1.35);filter:brightness(1.3)}100%{transform:none}}
 /* Light theme: daytime wallpapers and a daytime map (build 107) */
 html.light .map{background:#e9edf2}
+.rmap .blk{fill:#121a29}
+.rmap .lots{stroke:#2f3a52;stroke-width:.5;fill:none}
+.rmap .bsh{fill:#04070d;opacity:.6;transform:translate(1.1px,1.4px)}
+.rmap .tside{fill:#121a2b;transform:translate(.7px,1px)}
+.rmap .roof{fill:#33415f}
+.rmap .wins{stroke:#ffd98a;stroke-width:.7;opacity:.75;fill:none}
+.rmap .path{fill:none;stroke:#2b4a38;stroke-width:1.3;stroke-linecap:round}
+.rmap .pond{fill:#123552}.rmap .ball{fill:#2b4a2c;stroke:#4a6a48;stroke-width:.5}
+.rmap .rvl{fill:none;stroke:#2a557c;stroke-width:.7;stroke-dasharray:9 15 4 11;opacity:.7;transform:translate(1px,-4px)}
+.rmap .rvl.b{stroke-dasharray:5 19 12 9;transform:translate(-2px,4px)}
+.rmap .dome .tall{fill:#2b3754;stroke:#40507a;stroke-width:.7}.rmap .dome .seat{fill:#3a4970}.rmap .dome .pitch{fill:#2f7a48}.rmap .dome .lines{stroke:#bfe8cc;stroke-width:.4;opacity:.7}
+.rmap .runway .taxi{fill:none;stroke:#232c40;stroke-width:1.8}.rmap .runway .term2{fill:#28324a}.rmap .jet{fill:#c3cde0}
+.rmap .avd{fill:none;stroke:#7d8aa6;stroke-width:.35;stroke-dasharray:3 3}
+.rmap .fwm{fill:none;stroke:#7a4f12;stroke-width:.6}
+.rmap .cars path{fill:none;stroke-width:1;stroke-linecap:round}.rmap .cars .hd{stroke:#fff6d8;stroke-dasharray:.1 13 .1 7 .1 21}.rmap .cars .tl{stroke:#ff4b4b;stroke-dasharray:.1 9 .1 17 .1 12}
 html.light .rmap .land{fill:#eceff3}
 html.light .rmap .apt{fill:#e1e5eb}
 html.light .rmap .park{fill:#cfe7d2}
@@ -604,6 +619,13 @@ html.light .rmap .sn{fill:#5d6778;stroke:#eceff3}
 html.light .rmap .rn{fill:#3f7fb8}
 html.light .rmap .hl{fill:rgba(40,50,70,.55);stroke:#eceff3}
 html.light .rmap .cmp circle{fill:rgba(255,255,255,.9);stroke:#c3cad6}html.light .rmap .cmp text,html.light .rmap .scl text{fill:#5d6778}html.light .rmap .scl path{stroke:#5d6778}
+html.light .rmap .blk{fill:#e4e8ee}html.light .rmap .lots{stroke:#c0c7d2}
+html.light .rmap .bsh{fill:#8792a6;opacity:.35}html.light .rmap .tside{fill:#aeb7c6}html.light .rmap .roof{fill:#eef1f6}html.light .rmap .wins{opacity:0}
+html.light .rmap .path{stroke:#f5fbf3}html.light .rmap .pond{fill:#a7d0f2}html.light .rmap .ball{fill:#e3d3a8;stroke:#fff}
+html.light .rmap .rvl{stroke:#dff0fd}
+html.light .rmap .dome .tall{fill:#c3cad6;stroke:#a5afbf}html.light .rmap .dome .seat{fill:#e8ecf2}html.light .rmap .dome .pitch{fill:#8fce9a}html.light .rmap .dome .lines{stroke:#fff;opacity:1}
+html.light .rmap .runway .taxi{stroke:#d3d8e1}html.light .rmap .runway .term2{fill:#c9cfd9}html.light .rmap .jet{fill:#5d6778}
+html.light .rmap .avd{stroke:#c3cad6}html.light .rmap .fwm{stroke:#c98f22}html.light .rmap .cars .hd{stroke:#fff}html.light .rmap .cars .tl{stroke:#c23030}
 html.light .rmap [fill="url(#vig)"]{opacity:.18}
 .gring>svg.plant{padding:2px;overflow:visible}
 .gring.s-dead>svg{filter:none}
@@ -835,3 +857,12 @@ button.act.sm{min-height:30px}
 .cdept .idcard{margin:2px 12px 12px 14px;box-shadow:none;background:var(--bg)}
 .chire,.cbook{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px 10px 14px;font-size:12.5px;color:var(--dim)}.chire .act{flex:none;width:auto}
 .cbook{color:var(--txt);font-size:14px;font-weight:600;border-bottom:1px solid var(--line)}.cbook>span{flex:1;min-width:0;display:flex;flex-direction:column}.cbook>span small{font-weight:400;font-size:11.5px;color:var(--dim)}.cbook .qtyrow{flex:none;margin:0}
+/* Small drawn icons that replace emoji: sized by the text around them. */
+.ei{width:1.2em;height:1.2em;vertical-align:-.25em;display:inline-block;flex:none}
+.spotic .ei,.hi .ei,.pin .e .ei,.si .ei,.obi .ei,.trow .ic>.ei,li>.ic>.ei{display:block}
+/* Gear and supply thumbnails in shop and equipment lists. */
+.gth{flex:none;width:42px;height:42px;border-radius:11px;background:var(--panel2);display:grid;place-items:center;align-self:flex-start;margin-top:1px}
+.gth svg{width:36px;height:36px;display:block}
+.upcard .upic .gth{background:none;margin:0;width:40px;height:40px}.upcard .upic .gth svg{width:38px;height:38px}
+#textpop .hu .ai .gl{width:12px;height:12px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+button.act:not(.ghost):not(:disabled) .ei{filter:drop-shadow(0 0 .8px #fff) drop-shadow(0 0 .8px rgba(255,255,255,.8))}
