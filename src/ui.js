@@ -181,7 +181,7 @@
   const ICON = { press: ico.pill, crush: ico.crush, mix: ico.mix, fill: ico.potted, plant: ico.sprout, water: ico.drop, harvest: ico.cut, trim: ico.cut, clear: ico.trash, scout: ico.find, deliver: ico.walk, browse: ico.phone, shift: ico.work, travel: ico.plane };
   const VERB = { press: 'Press', crush: 'Crush', mix: 'Mix', fill: 'Fill', plant: 'Plant', water: 'Water', harvest: 'Harvest', trim: 'Trim', clear: 'Clear', scout: 'Find', browse: 'Browse', shift: 'Work' };
   const sub = { msgs: 'chats', shop: 'dealing', menu: 'home', log: 'all', grow: 'pots', maps: 'map' }; // sub-tab per screen
-  let hireSel = '', fireSel = '', cutSel = '', sellSel = '', buySel = '', delSel = 0; // open Hire options / pending 'Let go' confirm (no browser dialogs: the Android app can't show them)
+  let hireSel = '', fireSel = '', cutSel = '', sellSel = '', delSel = 0; // open Hire options / pending 'Let go' confirm (no browser dialogs: the Android app can't show them)
   // Which crew member (index) is working on pot i, if any.
   const crewOn = (i) => s.workers.findIndex((w) => w.task && w.task.pot === i && w.task.kind !== 'deliver' && w.task.kind !== 'trim');
   const crewTag = (k) => `<span class="crew">${ico.hat} ${s.workers[k].name} · ${G.ACTIONS[s.workers[k].task.kind].name.split(' ')[0]} <span data-live="wtask:${k}"></span></span>`;
@@ -200,8 +200,9 @@
   // A purchase button asks first (Settings › Gameplay): the first tap arms it, the second buys.
   let armed = '', armTimer = 0;
   const confirmOn = () => { try { return localStorage.getItem('confirmBuy') !== '0'; } catch (e) { return true; } };
-  const btn = (attr, text, ok = true, cls = '') => (ok && armed && attr === armed ? `<button class="act danger ${cls.replace(/\bghost\b/, '')}" ${attr}>Confirm · ${text}</button>` : `<button class="act ${cls}" ${attr} ${ok ? '' : 'disabled'}>${text}</button>`);
-  const BUY_ATTRS = ['data-tool', 'data-pot', 'data-up', 'data-lawyer', 'data-move', 'data-travel', 'data-qgo', 'data-front', 'data-bank', 'data-bail'];
+  const btn = (attr, text, ok = true, cls = '') => (ok && armed && attr === armed ? payBtns(attr, cls) || `<button class="act danger ${cls.replace(/\bghost\b/, '')}" ${attr}>Confirm · ${text}</button>` : `<button class="act ${cls}" ${attr} ${ok ? '' : 'disabled'}>${text}</button>`);
+  const BUY_ATTRS = ['data-tool', 'data-pot', 'data-up', 'data-lawyer', 'data-move', 'data-travel', 'data-qgo', 'data-front', 'data-bank', 'data-bail', 'data-buycar', 'data-buyplace', 'data-buylist'];
+  const BIG_BUYS = /^data-(buycar|buyplace|buylist)=/; // always ask twice, whatever the setting
   function buyKey(el) { // the button's attr as btn() wrote it, if it spends money
     const a = BUY_ATTRS.find((x) => el.hasAttribute(x)); if (!a) return '';
     const v = el.getAttribute(a);
@@ -210,6 +211,26 @@
     if (a === 'data-bank') return ''; // moving your own money
     return `${a}="${v}"`;
   }
+  // What a purchase button costs, if you can pick how to pay. null = cash only (your suppliers and crew) or free.
+  function costOf(key) {
+    const m = key.match(/^data-(\w+)="(.*)"$/); if (!m) return null;
+    const [, a, v] = m, L = s.listings || [], P = a === 'buyplace' && G.allPlaces(s).find((x) => x.placeId === +v), J = a === 'bail' && G.allJail(s).find((x) => x.name === v), q = v.split(':');
+    const far = a === 'travel' && G.allPlaces(s).find((x) => x.placeId === +v);
+    const c = a === 'tool' ? G.TOOLS[v].cost : a === 'pot' ? G.GROW.potCost : a === 'up' ? G.UPGRADES[v].cost(s.up[v]) : a === 'lawyer' ? (G.LAWYERS[+qin.lawyer] || {}).month : a === 'move' ? (L[v] || {}).cost : a === 'buylist' ? L[v] && (L[v].price || G.BASES[L[v].type].price)
+      : a === 'buyplace' ? P && G.placePrice(P) : a === 'buycar' ? G.VEHICLES[v].price : a === 'bail' ? J && J.bail : a === 'travel' ? far && G.ticket(s.cityId, far.city || 'columbus') : a === 'qgo' && q[0] === 'buy' ? s.prices[q[1]] * +qin[v] : 0;
+    return c > 0 ? c : null;
+  }
+  const payOpts = (key, c) => G.payOptions(s, c, /^data-travel/.test(key) ? +qin.bagcash || 0 : 0);
+  // The second tap: Cash or Bank (or just Confirm, saying what it comes out of, when there's nothing to pick).
+  function payBtns(attr, cls) {
+    const c = costOf(attr); if (c == null) return '';
+    const o = payOpts(attr, c), k = cls.replace(/\b(ghost|danger)\b/g, ''), amt = Number.isInteger(c) && c >= 1000 ? bmoney(c) : money(c);
+    if (o.length === 1) return `<button class="act danger ${k}" ${attr} data-pay="${o[0]}">Confirm<small>${amt} · ${o[0] === 'both' ? 'cash + bank' : o[0]}</small></button>`;
+    return `<span class="paypick">${o.map((h) => `<button class="act danger ${k}" ${attr} data-pay="${h}" aria-label="Pay ${amt} with ${h}">${h === 'cash' ? 'Cash' : 'Bank'}<small>${amt}</small></button>`).join('')}</span>`;
+  }
+  // Paying: how you pay when you buy, and what bills come out of first (Bank app and Settings › Gameplay).
+  const PAY_TXT = { ask: 'Ask', cash: 'Cash', bank: 'Bank' };
+  const payRows = () => [['buy', 'Buying things', 'Ask lets you pick each time', ['ask', 'cash', 'bank']], ['bills', 'Bills, gas and repairs', 'Paid on their own, from this first', ['cash', 'bank']]].map(([k, t, d, o]) => `<div class="payrow"><span class="main"><b>${t}</b><span class="sub">${d}</span></span><span class="seg payseg">${o.map((v) => `<button class="${s.pay[k] === v ? 'on' : ''}" data-payset="${k}:${v}">${PAY_TXT[v]}</button>`).join('')}</span></div>`).join('') + '<p class="empty paynote">If one is short, the other covers it. Your suppliers and crew only take cash.</p>';
   const empty = (t) => `<p class="empty">${t}</p>`;
   // A friendly empty screen: big icon, a title, one line, maybe one button.
   const hero = (icon, title, line, button = '') => `<div class="hero"><div class="hi">${icon}</div><b>${title}</b><span>${line}</span>${button}</div>`;
@@ -427,7 +448,7 @@
   function qtyLabel(key, n) {
     const [kind, a, b] = key.split(':'), ok = Number.isFinite(n) && n > 0;
     if (kind === 'plug') { const c = ok && Number.isInteger(n) && n <= G.plugMaxFor(s, a) ? G.plugCost(s, a, n) : 0; return [c ? `Order<small>${money(c)}</small>` : 'Order', !!c && s.cash >= c]; }
-    if (kind === 'buy') { const c = ok && Number.isInteger(n) ? s.prices[a] * n : 0; return [c ? `Buy<small>${money(c)}</small>` : 'Buy', !!c && s.cash >= c]; }
+    if (kind === 'buy') { const c = ok && Number.isInteger(n) ? s.prices[a] * n : 0; return [c ? `Buy<small>${money(c)}</small>` : 'Buy', !!c && G.funds(s) >= c]; }
     if (kind === 'shift') { const k = s.workers.findIndex((w) => w.name === b), h = n; const c = ok && Number.isInteger(h) ? G.shiftCost(s, k, h) : 0; return [c ? `${s.workers[k] && s.workers[k].shift > 0 ? 'Add' : 'Book'} ${h} h<small>${money(c)}</small>` : 'Book', !!c && G.canBook(s, k, h)]; }
     if (kind === 'shiftall') { const c = ok && Number.isInteger(n) ? G.shiftAllCost(s, n) : 0; return [c ? `Book ${n} h<small>${money(c)}</small>` : 'Book', !!c && G.canBookAll(s, n)]; }
     if (kind === 'stashin') return ['Stash', G.canStash(s, qin.stashr, n)];
@@ -622,7 +643,7 @@
   }
   function bankHtml(bare) {
     if (qin.bankn === undefined) qin.bankn = '';
-    const b = (bare ? bankCard() : '') + `<div class="list"><div class="pad"><span class="sub">Reach it from any city. Bills, your lawyer, property and flights are paid from the bank first, then cash on hand. Cash, product and supplies stay in the city you leave them in.</span>
+    const b = (bare ? bankCard() : '') + `<div class="list"><div class="pad"><span class="sub">Reach it from any city. Cash, product and supplies stay in the city you leave them in.</span>
       <div class="qtyrow offer"><input class="qty" style="min-width:7.5em" type="number" inputmode="decimal" min="1" step="1" value="${qin.bankn}" placeholder="Amount" data-q="bankn">${btn('data-bank="in"', 'Deposit', s.cash > 0, 'ghost')}${btn('data-bank="out"', 'Withdraw', (s.bank || 0) > 0, 'ghost')}</div><span class="sub" id="bankrisk">${bankRisk()}</span></div></div>`;
     if (bare) return b;
     return fold('home:bank', 'Bank', b, false, `<span>${money(s.bank || 0)}</span>`);
@@ -659,8 +680,8 @@
       const crew = G.crewIn(s, P.city).filter((w) => (w.at || s.placeId) === P.placeId).length, why = G.goBlock(s, P.placeId);
       const bits = [`${P.pots.length}/${info.max} pots`, grow ? `${grow} growing${ready ? ` (${ready} ready)` : ''}` : '', P.drying.length ? `${P.drying.length} drying` : '', crew ? `${crew} crew` : '', P.owned ? `<b>Owned</b> · tax ${money(G.propertyTax(P))}/mo` : `rent ${money(info.rent)}/mo`].filter(Boolean).join(' · ');
       const warn = P.rent.off ? `<br><span class="warn">${ico.warn} Power and water shut off: owes ${money(P.rent.owed)}</span>` : P.rent.owed ? `<br><span class="warn">${ico.warn} owes ${money(P.rent.owed)} in bills</span>` : '';
-      const bw = G.buyPlaceBlock(s, P.placeId), key = 'own' + P.placeId;
-      const buy = P.owned || bw === 'Pay what you owe first' ? '' : btn(`data-buyplace="${P.placeId}"`, buySel === key ? `Sure? ${bmoney(G.placePrice(P))}` : `Buy ${bmoney(G.placePrice(P))}`, !bw, buySel === key ? 'danger sm' : 'ghost sm');
+      const bw = G.buyPlaceBlock(s, P.placeId);
+      const buy = P.owned || bw === 'Pay what you owe first' ? '' : btn(`data-buyplace="${P.placeId}"`, `Buy ${bmoney(G.placePrice(P))}`, !bw, 'ghost sm');
       const far = (P.city || 'columbus') !== s.cityId, tw = far ? G.travelBlock(s, P.placeId, bag()) : '';
       const go = here ? '<span class="ok">Here</span>' : far ? btn(`data-travel="${P.placeId}"`, tw && tw !== 'Need ' + money(G.ticket(s.cityId, P.city)) ? tw : `${ico.plane} ${hm(G.travelMs(s.cityId, P.city))} · ${money(G.ticket(s.cityId, P.city))}`, !tw, 'ghost') : btn(`data-goplace="${P.placeId}"`, why || 'Go', !why, 'ghost');
       h += item(`${here ? ico.pin + ' ' : ''}${G.placeName(P)}`, (multiCity ? `${G.CITIES[P.city || 'columbus'].name} · ` : '') + bits + warn, buy ? `<div class="btns col">${go}${buy}</div>` : go).replace('<div class="main">', bldArt(P.base || 0, (P.prop && P.prop.lid) || 'p' + P.placeId) + '<div class="main">');
@@ -806,10 +827,10 @@
     h += label('On the market', `<span>${list.length} building${list.length === 1 ? '' : 's'}</span>`) + '<div class="list">';
     if (!list.length) h += empty('You have every building here. Give one up and it goes back on the market.');
     list.forEach(([L, k]) => {
-      const T = G.BASES[L.type], why = G.moveBlock(s, k), bw = G.buyBlock(s, k), price = L.price || T.price, key = 'L' + k;
+      const T = G.BASES[L.type], why = G.moveBlock(s, k), bw = G.buyBlock(s, k), price = L.price || T.price;
       const extra = [T.lab ? 'lab space' : '', T.tools ? '' : 'fits all equipment'].filter(Boolean).join(' · ');
       const rent = btn(`data-move="${k}"`, why && why !== 'Need ' + money(L.cost) ? why : `Rent ${bmoney(L.cost)}`, !why, 'sm');
-      const buy = btn(`data-buylist="${k}"`, buySel === key ? `Sure? ${bmoney(price)}` : `Buy ${bmoney(price)}`, !bw, buySel === key ? 'danger sm' : 'ghost sm');
+      const buy = btn(`data-buylist="${k}"`, `Buy ${bmoney(price)}`, !bw, 'ghost sm');
       h += item(L.name, `${L.pots} pots · crew ${L.crew}${extra ? ' · ' + extra : ''}<br>Rent ${bmoney(L.rentMonth)}/mo · or buy (tax ${bmoney(price * G.TAX_YEAR / 12)}/mo)<div class="rowctl">${rent}${buy}</div>`, '').replace('<div class="main">', bldArt(L.type, L.id) + '<div class="main">');
     });
     h += '</div><p class="empty">Renting pays move-in up front (the first month is included). A new place is added to the ones you have; buying swaps rent for property tax (1.5% of the price a year).</p>';
@@ -1335,9 +1356,9 @@
     if (which === 'owned') return label('Your vehicles', `<span>${cars.length}</span>`) + b + `</div><div class="list">${item(ico.car + ' Need a ride?', 'The car dealer on the map has bikes, scooters, motorcycles and cars.', btn('data-goto="maps:cars"', 'Dealer', true, 'ghost'))}</div>`;
     b = '<div class="list">';
     for (const id in G.VEHICLES) {
-      const V = G.VEHICLES[id], why = G.buyCarBlock(s, id), key = 'buycar' + id;
+      const V = G.VEHICLES[id], why = G.buyCarBlock(s, id);
       const costs = G.carMonth(V) ? `${bmoney(G.carMonth(V))}/mo` : `${bmoney(V.maint)}/mo`;
-      b += withArt(item(`${V.name}`, `<span class="vfacts">${ico.timer} ${mins(V.mult)} min · ${costs}${V.mpg ? ` · ${V.mpg} mpg` : ''}</span>${V.desc}<div class="rowctl">${btn(`data-buycar="${id}"`, buySel === key ? `Sure? ${bmoney(V.price)}` : why || `Buy ${bmoney(V.price)}`, !why, buySel === key ? 'danger sm' : 'sm')}</div>`, ''), id);
+      b += withArt(item(`${V.name}`, `<span class="vfacts">${ico.timer} ${mins(V.mult)} min · ${costs}${V.mpg ? ` · ${V.mpg} mpg` : ''}</span>${V.desc}<div class="rowctl">${btn(`data-buycar="${id}"`, why || `Buy ${bmoney(V.price)}`, !why, 'sm')}</div>`, ''), id);
     }
     return b + '</div>';
   }
@@ -1354,7 +1375,7 @@
   const views = {
     phone: () => phoneView(),
     stash: () => stockView() + stashHtml(),
-    bank: () => bankHtml(true) + billsHtml() + sideJobHtml(),
+    bank: () => bankHtml(true) + fold('bank:pay', 'Paying', `<div class="list">${payRows()}</div>`, false, `<span>${s.pay.buy === 'ask' ? 'ask each time' : 'buy with ' + s.pay.buy} · bills from ${s.pay.bills}</span>`) + billsHtml() + sideJobHtml(),
     garage: () => vehiclesHtml('owned'),
     scanner: () => heatHtml(true) + lawyerHtml(),
     log: () => activityHtml(),
@@ -1420,9 +1441,9 @@
         if (!G.toolFits(s, id)) return item(T.name, `${money(T.cost)} · ${T.desc}${n ? `<br>${n} in storage` : ''}`, `<span class="dim">Needs ${baseFor(id).name.toLowerCase()}</span>`, 'locked');
         // Sell back used (half price), two taps.
         const sellB = n ? btn(`data-sellgear="${id}"`, sellSel === id ? 'Sure?' : `Sell ${bmoney(T.cost / 2)}`, true, sellSel === id ? 'danger sm' : 'ghost sm') : '';
-        if (!T.covers && id !== 'tent') return item(T.name, `${money(T.cost)} · ${T.desc}`, n ? `<div class="btns col"><span class="ok">Owned ✓</span>${sellB}</div>` : btn(`data-tool="${id}"`, 'Buy', s.cash >= T.cost));
+        if (!T.covers && id !== 'tent') return item(T.name, `${money(T.cost)} · ${T.desc}`, n ? `<div class="btns col"><span class="ok">Owned ✓</span>${sellB}</div>` : btn(`data-tool="${id}"`, 'Buy', G.funds(s) >= T.cost));
         const cov = T.covers ? `<br>Each covers ${T.covers} pots${T.power ? ` · power ${money(T.power)}/day while running` : ''} · ${Math.min(s.pots.length, n * T.covers)}/${s.pots.length} of your pots covered` : `<br>${n}/${max} tents fit here`;
-        return item(`${T.name} <em>${n}${T.covers ? '' : '/' + max}</em>`, `${money(T.cost)} each · ${T.desc}${cov}`, `<div class="btns col">${n >= max ? '<span class="ok">Enough ✓</span>' : btn(`data-tool="${id}"`, '+1', s.cash >= T.cost)}${sellB}</div>`);
+        return item(`${T.name} <em>${n}${T.covers ? '' : '/' + max}</em>`, `${money(T.cost)} each · ${T.desc}${cov}`, `<div class="btns col">${n >= max ? '<span class="ok">Enough ✓</span>' : btn(`data-tool="${id}"`, '+1', G.funds(s) >= T.cost)}${sellB}</div>`);
       };
       const supply = (id) => {
         const I = G.INGREDIENTS[id], p = s.prices[id];
@@ -1433,7 +1454,7 @@
         if (id === 'pot') {
           const full = s.pots.length >= G.maxPots(s);
           const potSell = G.canSellPot(s) ? btn('data-sellgear="pot"', sellSel === 'pot' ? 'Sure?' : `Sell ${bmoney(G.GROW.potCost / 2)}`, true, sellSel === 'pot' ? 'danger sm' : 'ghost sm') : '';
-          return item(`Pot <em>${s.pots.length}/${G.maxPots(s)}</em>`, `${money(G.GROW.potCost)} · 5-gallon fabric pot`, `<div class="btns col">${full ? '<span class="ok">Full</span>' : btn('data-pot="1"', '+1', s.cash >= G.GROW.potCost)}${potSell}</div>`);
+          return item(`Pot <em>${s.pots.length}/${G.maxPots(s)}</em>`, `${money(G.GROW.potCost)} · 5-gallon fabric pot`, `<div class="btns col">${full ? '<span class="ok">Full</span>' : btn('data-pot="1"', '+1', G.funds(s) >= G.GROW.potCost)}${potSell}</div>`);
         }
         if (id === 'seedsnote') return item('Seeds', "Illegal, so not sold here: your plug has them", btn('data-goto="msgs:@plug"', 'Text plug', true, 'ghost'));
         if (id === 'fillnote') return item(`${G.SEEDS.booster.name} & ${G.SEEDS.pbase.name}`, `Stronger fillers aren't sold here: your plug gets them (REP ${G.SEEDS.booster.rep} and ${G.SEEDS.pbase.rep})`, btn('data-goto="msgs:@plug"', 'Text plug', true, 'ghost'));
@@ -1611,7 +1632,7 @@
       if (id === 'stash') { const per = G.stashCap(s) / (1 + l); now = `${Math.round(G.stashCap(s) * 10) / 10} L`; next = `${Math.round(per * (2 + l) * 10) / 10} L`; }
       else if (id === 'drip') { const w = G.GROW.waterMs / G.HOUR; now = `${Math.round(w * Math.pow(1.5, l))} h`; next = `${Math.round(w * Math.pow(1.5, l + 1))} h`; }
       const what = { stash: 'Hidden space', drip: 'Water lasts' }[id] || '';
-      const right = l >= u.max ? '<span class="maxed">Max</span>' : l >= cap ? '<span class="dim sm">Needs a bigger place</span>' : btn(`data-up="${id}"`, `Upgrade · ${money(c)}`, s.cash >= c, 'sm');
+      const right = l >= u.max ? '<span class="maxed">Max</span>' : l >= cap ? '<span class="dim sm">Needs a bigger place</span>' : btn(`data-up="${id}"`, `Upgrade · ${money(c)}`, G.funds(s) >= c, 'sm');
       h += `<div class="upcard"><div class="uphead"><span class="upic">${gearArt(id)}</span><div class="main"><b>${u.name}</b><span class="sub">${u.desc}</span></div></div>
         <div class="uprow"><div class="pips">${pips}<span>${l}/${u.max}</span></div>${l < u.max ? `<div class="nn"><span>${what}</span><b>${now}</b><em>→</em><b class="ok">${next}</b></div>` : `<div class="nn"><span>${what}</span><b class="ok">${now}</b></div>`}</div>
         <div class="upact">${right}</div></div>`;
@@ -1627,7 +1648,7 @@
     const opts = L.map((x, k) => `<option value="${k}" ${k === t ? 'selected' : ''}>${k ? `${x.name} · $${Math.round(x.month).toLocaleString('en-US')}/mo` : 'No lawyer'}${k === cur ? ' ✓' : ''}</option>`).join('');
     const go = t === 0 ? 'Let go' : cur ? (t > cur ? 'Upgrade' : 'Switch') : 'Hire';
     const b = `<div class="list">${cur ? item(L[cur].name, `${L[cur].desc} ${money(L[cur].month)}/mo · next bill in <span data-live="lawyerdue"></span>`, '').replace('<div class="main">', `<span class="av face lawyer">${faceSvg(L[cur].name + ' Esq', 'lawyer')}</span><div class="main">`) : ''}
-      <div class="pad"><span class="sub">Each tier cools heat 2/h faster and lowers a big name's heat floor by 5. Billed every 30 days from the bank, then cash; first month paid when you hire. Can't pay and they drop you.</span><div class="qtyrow offer"><select data-q="lawyer">${opts}</select>${btn('data-lawyer="1"', why && !/^Need/.test(why) ? why : t ? `${go} ${money(L[t].month)}` : go, !why, t ? '' : 'ghost')}</div></div></div>`;
+      <div class="pad"><span class="sub">Each tier cools heat 2/h faster and lowers a big name's heat floor by 5. Billed every 30 days with your other bills; first month paid when you hire. Can't pay and they drop you.</span><div class="qtyrow offer"><select data-q="lawyer">${opts}</select>${btn('data-lawyer="1"', why && !/^Need/.test(why) ? why : t ? `${go} ${money(L[t].month)}` : go, !why, t ? '' : 'ghost')}</div></div></div>`;
     return fold('home:lawyer', 'Lawyer', b, true, `<span>${cur ? `${L[cur].name} · ${money(L[cur].month)}/mo` : 'None'}</span>`);
   }
 
@@ -1714,8 +1735,9 @@
   }
   function render() {
     moneyPop();
-    $('cash').textContent = money(s.cash);
-    $('bank').textContent = money(s.bank || 0);
+    const top = (n) => (n >= 1e5 ? bmoney(n) : money(n)); // big balances don't fit with cents
+    $('cash').textContent = top(s.cash);
+    $('bank').textContent = top(s.bank || 0);
     $('heat').textContent = Math.round(s.heat);
     $('heat').className = s.heat >= 80 ? 'hot' : s.heat >= 50 ? 'warm' : '';
     $('rep').textContent = Math.round(s.rep);
@@ -1953,8 +1975,8 @@
     if (dead) rows.push(row('wilt', `${pl(dead, 'plant')} died`, 'clear the pot to use it again', go('grow:pots', 'Clear', true)));
     if (trim) rows.push(row('cut', `${pl(trim, 'batch')} dried`, 'ready to trim and bag', go('grow:drying', 'Trim')));
     if (s.plug.orders.length) rows.push(row('box', 'Plug drop-off', `${s.plug.orders.map((o) => G.goods(o.item, o.qty)).join(', ')} · in <span data-live="plug:0"></span>`));
-    if (s.rent.owed) rows.push(row('warn', `You owe ${money(s.rent.owed)} in bills`, s.rent.off ? 'power and water are shut off' : 'paid from the bank, then cash', go('bank', 'Bank', true)));
-    else if (s.rent.due < 3 * 24 * 3600000) rows.push(row('base', 'Bills due in <span data-live="rentdue"></span>', `${money(s.owned ? G.propertyTax(s) : G.base(s).rentMonth)} + power & water, from the bank`));
+    if (s.rent.owed) rows.push(row('warn', `You owe ${money(s.rent.owed)} in bills`, s.rent.off ? 'power and water are shut off' : `paid from ${s.pay.bills === 'cash' ? 'cash, then the bank' : 'the bank, then cash'}`, go('bank', 'Bank', true)));
+    else if (s.rent.due < 3 * 24 * 3600000) rows.push(row('base', 'Bills due in <span data-live="rentdue"></span>', `${money(s.owned ? G.propertyTax(s) : G.base(s).rentMonth)} + power & water, from ${s.pay.bills === 'cash' ? 'your cash' : 'the bank'}`));
     const lv = G.caseLevel(s);
     if (lv >= 2) rows.push(row('heat', CASE_TXT[lv], `heat ${Math.round(s.heat)}`, go('scanner', 'Scanner', true)));
     if (s.low) rows.push(row('moon', 'Lying low', 'no deals; heat cools 3× faster', go('scanner', 'Scanner', true)));
@@ -2017,8 +2039,11 @@
     try { localStorage.setItem('folds', JSON.stringify(folds)); } catch (err) {}
     render(); renderUpdate();
   });
-  document.addEventListener('click', (e) => {
-    const pb = e.target.closest('button'), key = pb && !pb.disabled && confirmOn() ? buyKey(pb) : '';
+  document.addEventListener('click', (e) => { try { onTap(e); } finally { G.payWith(''); } });
+  function onTap(e) {
+    const pb = e.target.closest('button'), bkey = pb && !pb.disabled ? buyKey(pb) : '', cost = bkey ? costOf(bkey) : null, opts = cost == null ? [] : payOpts(bkey, cost);
+    const key = bkey && (confirmOn() || opts.length > 1 || BIG_BUYS.test(bkey) || armed === bkey) ? bkey : ''; // asks first
+    if (opts.length) { const h = pb.dataset.pay || opts[0]; G.payWith(h === 'both' ? 'bank' : h); }
     if (key && armed !== key) { armed = key; clearTimeout(armTimer); armTimer = setTimeout(() => { armed = ''; render(); }, 6000); render(); return; } // first tap: confirm?
     if (armed) { const was = armed; armed = ''; clearTimeout(armTimer); if (!key) { render(); if (pb && was) { /* tapped something else: just disarm */ } } }
     const m = e.target.closest('[data-menu]');
@@ -2142,11 +2167,11 @@
     const sr = e.target.closest('[data-send]'); if (sr) { const [name, kk] = sr.dataset.send.split('|'), c = s.clients[ck(kk)]; if (c) G.sendRunner(s, name, c.d, ck(kk), [c.name]); render(); save(); return; }
     if (e.target.closest('[data-readall]')) { G.markAllRead(s); render(); save(); return; }
     if (e.target.closest('[data-closed]')) { G.setClosed(s, !s.closed); render(); save(); return; }
-    const bc = e.target.closest('[data-buycar]'); if (bc) { const k = 'buycar' + bc.dataset.buycar; if (buySel === k) { G.buyCar(s, bc.dataset.buycar); buySel = ''; } else buySel = k; render(); save(); return; }
+    const bc = e.target.closest('[data-buycar]'); if (bc) { G.buyCar(s, bc.dataset.buycar); render(); save(); return; }
     const sc = e.target.closest('[data-sellcar]'); if (sc) { const k = 'car' + sc.dataset.sellcar; if (sellSel === k) { G.sellCar(s, +sc.dataset.sellcar); sellSel = ''; } else sellSel = k; render(); save(); return; }
     const bp = e.target.closest('[data-buyplace],[data-buylist]');
-    if (bp) { const pl = bp.dataset.buyplace, k = pl != null ? 'own' + pl : 'L' + bp.dataset.buylist;
-      if (buySel === k) { if (pl != null) G.buyPlace(s, +pl); else G.buyListing(s, +bp.dataset.buylist); buySel = ''; } else buySel = k; render(); save(); return; }
+    if (bp) { const pl = bp.dataset.buyplace; if (pl != null) G.buyPlace(s, +pl); else G.buyListing(s, +bp.dataset.buylist); render(); save(); return; }
+    const ps = e.target.closest('[data-payset]'); if (ps) { G.setPay(s, ...ps.dataset.payset.split(':')); render(); renderUpdate(); save(); return; }
     const gp = e.target.closest('[data-goplace]'); if (gp) { G.goPlace(s, +gp.dataset.goplace); render(); save(); return; }
     const mv = e.target.closest('[data-move]'); if (mv) { G.moveTo(s, +mv.dataset.move); render(); save(); return; }
     const t = e.target.closest('[data-tab],[data-buy],[data-sell],[data-up],[data-pot],[data-tool],[data-task],[data-client],[data-run]');
@@ -2164,7 +2189,7 @@
     else if (t.dataset.client) G.deliver(s, ck(t.dataset.client));
     else if (t.dataset.run) { const [d, k, who] = t.dataset.run.split(':'); openPlan(d, k === undefined || k === '' ? undefined : ck(k), who); $('view').scrollTop = 0; }
     render(); save();
-  });
+  }
 
   // Smooth clock: the game ticks and bars/timers update every animation frame (~60/s);
   // the heavier full re-render runs 4 times a second.
@@ -2273,10 +2298,10 @@
 
     // Android-style settings: a list of categories with icons and a one-line summary; each opens its own page.
     const page = (html) => html.replace(/^<div class="lbl fold[^>]*>.*?<\/div>/, '');
-    const confirmRow = `<div class="list"><div class="pad"><label class="toggle sw"><input type="checkbox" data-menu="confirmbuy" ${confirmOn() ? 'checked' : ''}><span>Confirm before buying<small>Tap twice to buy, so a stray tap can't spend money</small></span></label></div></div>`;
+    const confirmRow = `<div class="list"><div class="pad"><label class="toggle sw"><input type="checkbox" data-menu="confirmbuy" ${confirmOn() ? 'checked' : ''}><span>Confirm before buying<small>Tap twice to buy, so a stray tap can't spend money</small></span></label></div>${payRows()}</div>`;
     const PAGES = {
       look: ['palette', '#8a6bff', 'Appearance', `${(window.Wall && window.Wall.WALLS[window.Wall.get()]) || 'Wallpaper'} · theme and colors`, () => page(appearanceHtml())],
-      play: ['game', '#2fbf71', 'Gameplay', `Confirm before buying: ${confirmOn() ? 'on' : 'off'}`, () => confirmRow],
+      play: ['game', '#2fbf71', 'Gameplay', `Confirm: ${confirmOn() ? 'on' : 'off'} · Pay with: ${PAY_TXT[s.pay.buy].toLowerCase()}`, () => confirmRow],
       phone: ['phone', '#ff7a59', 'Phone', 'Vibration and notifications', () => page(phoneHtml())],
       updates: ['update', '#4da3ff', 'Updates', status + (upd.state === 'ready' ? ' •' : ''), () => `<div class="list"><div class="pad"><b>Build ${self.BUILD}</b><span class="sub">${status}</span>
         <div class="btns" style="margin:10px 0 12px">${upd.state === 'ready' ? btn('data-menu="update"', 'Update now') : ''}${btn('data-menu="check"', 'Check', true, upd.state === 'ready' ? 'ghost' : '')}</div>

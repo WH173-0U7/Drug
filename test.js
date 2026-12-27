@@ -1120,3 +1120,20 @@ console.log('ok flights');
   const e = JSON.parse(JSON.stringify(u)); G.migrate(e); e.cities.columbus.workers[1].shift = 5 * G.HOUR; e._evicted = 1; G.tick(e, 1000); assert(e.cityId === 'nyc' && e.cities.columbus.workers.length === 3 && e.cities.columbus.workers.every((w) => !w.shift) && e.workers.length === 1);
   console.log('ok city crew');
 }
+{ // paying: pick cash or bank per purchase, a default, and what bills come out of first
+  const mk = (cash, bank) => { const s = G.newState(); s.cash = cash; s.bank = bank; s.rep = 90; s.walkIn = 1e12; return s; }, pay = (how, fn) => { G.payWith(how); try { return fn(); } finally { G.payWith(''); } };
+  const bail = (s) => s.jail.push({ name: 'J', sex: 'm', role: 'runner', bail: 500, left: 1e9, arrests: 1 });
+  const buys = { tool: [(s) => G.buyTool(s, 'can'), G.TOOLS.can.cost], pot: [(s) => G.buyPot(s), G.GROW.potCost], up: [(s) => G.buyUpgrade(s, 'stash'), G.UPGRADES.stash.cost(0)], soil: [(s) => G.buy(s, 'soil', 2), null], car: [(s) => G.buyCar(s, 'bike'), G.VEHICLES.bike.price], lawyer: [(s) => G.hireLawyer(s, 1), 500], bail: [(s) => { bail(s); return G.bailOut(s, 'J'); }, 500], rent: [(s) => { G.refreshListings(s); return G.moveTo(s, s.listings.findIndex((L) => L.city === s.cityId)); }, null], buy: [(s) => { G.refreshListings(s); return G.buyListing(s, 0); }, null], place: [(s) => G.buyPlace(s, 1), null] };
+  for (const k in buys) for (const how of ['cash', 'bank']) { const s = mk(1e7, 1e7), other = how === 'cash' ? 'bank' : 'cash'; assert(pay(how, () => buys[k][0](s)), k + ' ' + how); assert.strictEqual(s[other], 1e7, `${k}: ${other} untouched`); if (buys[k][1]) assert(Math.abs(1e7 - s[how] - buys[k][1]) < 0.01, k); else assert(s[how] < 1e7); }
+  { const s = mk(5, 1e4); assert(G.buyTool(s, 'can') && s.cash === 5 && s.bank < 1e4, 'the bank can pay in shops'); }
+  { const s = mk(300, 200); assert(pay('bank', () => G.hireLawyer(s, 1)) && s.cash === 0 && s.bank === 0, 'both together when neither is enough'); }
+  const o = (cash, bank, buy, keep) => { const s = mk(cash, bank); s.pay.buy = buy; return G.payOptions(s, 100, keep).join(); };
+  assert.deepStrictEqual([o(500, 500, 'ask'), o(500, 50, 'ask'), o(50, 500, 'ask'), o(60, 60, 'ask'), o(500, 500, 'cash'), o(50, 500, 'cash'), o(500, 500, 'bank'), o(500, 50, 'bank'), o(500, 500, 'ask', 450)], ['cash,bank', 'cash', 'bank', 'both', 'cash', 'bank', 'bank', 'cash', 'bank']);
+  for (const first of ['cash', 'bank']) { const s = mk(5000, 5000); assert(G.setPay(s, 'bills', first) === undefined && s.pay.bills === first); s.rent.due = 1000; G.tick(s, 2000); assert(s[first] < 5000 && s[first === 'cash' ? 'bank' : 'cash'] === 5000, 'bills from ' + first); }
+  { const s = mk(100, 100); G.setPay(s, 'buy', 'nonsense'); G.setPay(s, 'zzz', 'cash'); assert.deepStrictEqual(s.pay, { buy: 'ask', bills: 'bank' }); }
+  { const s = mk(1000, 1000); s.others.push({ ...JSON.parse(JSON.stringify(G.allPlaces(s)[0])), placeId: 9, city: 'nyc' }); const f = G.ticket('columbus', 'nyc'); // a packed bag and a cash ticket have to fit in your cash together
+    assert(pay('cash', () => G.travelBlock(s, 9, { cash: 1000 })) === 'Not that much cash' && !pay('bank', () => G.travelBlock(s, 9, { cash: 1000 }))); assert(pay('cash', () => G.travel(s, 9, { cash: 100 })) && Math.abs(s.cash - (900 - f)) < 0.01 && s.bank === 1000); }
+  { const s = mk(10, 1e5); G.tick(s, 1000); assert(!G.plugOrder(s, 'xanax', 50) && s.bank === 1e5, 'the plug wants cash'); }
+  const old = JSON.parse(JSON.stringify(G.newState())); old.v = 47; delete old.pay; assert.deepStrictEqual(G.migrate(old).pay, { buy: 'ask', bills: 'bank' });
+  console.log('ok paying');
+}

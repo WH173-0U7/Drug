@@ -1,6 +1,6 @@
 // Game logic (no DOM here, so it can be tested in Node).
 (function (root) {
-  const VERSION = 47; // older saves are migrated, not wiped (see migrate)
+  const VERSION = 48; // older saves are migrated, not wiped (see migrate)
   // Everything runs on the real clock (no in-game days).
   const MIN = 60000, HOUR = 60 * MIN;
   const MARKET_MS = 10 * MIN;            // prices, demand and story events refresh this often
@@ -255,11 +255,25 @@
   // One account you can reach from any city: deposit or withdraw cash where you are. Bills, the lawyer,
   // property and plane tickets are paid from the bank first, then from cash on hand.
   const funds = (s) => c2(s.cash + (s.bank || 0));
-  function payFrom(s, amt) { // bank first, then cash on hand; returns what was paid (may be less)
-    const b = Math.min(s.bank || 0, amt); s.bank = c2((s.bank || 0) - b);
-    const c = Math.min(s.cash, amt - b); s.cash = c2(s.cash - c);
-    return c2(b + c);
+  // How you pay (s.pay): bills = what automatic payments (bills, gas, repairs, the lawyer's month) come out of first;
+  // buy = 'ask' (you pick cash or bank each time you buy), 'cash' or 'bank'. The other one covers what's missing.
+  function split(s, amt, first) { const a = first === 'cash' ? s.cash : s.bank || 0, x = c2(Math.min(a, amt)), y = c2(Math.min(first === 'cash' ? s.bank || 0 : s.cash, amt - x)); return first === 'cash' ? { cash: x, bank: y } : { cash: y, bank: x }; }
+  function payFrom(s, amt, first) { // returns what was paid (may be less)
+    const p = split(s, amt, first || (s.pay || {}).bills);
+    s.bank = c2((s.bank || 0) - p.bank); s.cash = c2(s.cash - p.cash);
+    return c2(p.bank + p.cash);
   }
+  let payHow = ''; // what you picked for the purchase being made right now: 'cash' or 'bank'
+  const payWith = (how) => { payHow = how || ''; };
+  const spend = (s, amt) => payFrom(s, amt, payHow || ((s.pay || {}).buy === 'cash' ? 'cash' : 'bank'));
+  // The ways to pay for something: what covers it alone, following your setting; both together if neither does.
+  // keep = cash you need to hold on to (packed in the flight bag).
+  function payOptions(s, amt, keep = 0) {
+    const ok = { cash: s.cash - keep >= amt - 1e-9, bank: (s.bank || 0) >= amt - 1e-9 }, both = ['cash', 'bank'].filter((k) => ok[k]), buy = (s.pay || {}).buy;
+    if (!both.length) return ['both'];
+    return buy === 'ask' || !buy || !ok[buy] ? both : [buy];
+  }
+  function setPay(s, k, v) { if ({ buy: ['ask', 'cash', 'bank'], bills: ['cash', 'bank'] }[k]?.includes(v)) s.pay = { ...s.pay, [k]: v }; }
   // Like real US banks: cash deposits over $10k in a day get a Currency Transaction Report (heat); a pattern
   // of many smaller cash deposits (structuring) or a lot of cash in a month gets a Suspicious Activity
   // Report (more heat, at most once a month; the bank never tells you, you just notice the attention).
@@ -319,13 +333,13 @@
     if (to === s.cityId) return 'Same city';
     if (s.task) return 'Busy';
     if (funds(s) < fare) return 'Need ' + cash(fare);
-    if (+b.cash > 0 && +b.cash > c2(s.cash - Math.max(0, fare - (s.bank || 0))) + 1e-9) return 'Not that much cash';
+    if (+b.cash > 0 && +b.cash > c2(s.cash - split(s, fare, payHow || 'bank').cash) + 1e-9) return 'Not that much cash';
     if (+b.n > 0 && (!carryCap(b.r) || +b.n > carryCap(b.r) + 1e-9 || +b.n > (s.prod[b.r] || 0) + 1e-9)) return carryCap(b.r) && +b.n <= carryCap(b.r) ? 'Not that much' : 'Too much to pack';
     return '';
   }
   function travel(s, placeId, bag) {
     if (travelBlock(s, placeId, bag)) return false;
-    const to = allPlaces(s).find((x) => x.placeId === placeId).city || 'columbus', ms = travelMs(s.cityId, to), fare = payFrom(s, ticket(s.cityId, to));
+    const to = allPlaces(s).find((x) => x.placeId === placeId).city || 'columbus', ms = travelMs(s.cityId, to), fare = spend(s, ticket(s.cityId, to));
     const b = bag || {}, carry = { cash: 0 };
     if (+b.n > 0) { // security screening: a packed bag can get you arrested at the airport
       const r = b.r, n = r === 'weed' ? g1(+b.n) : Math.floor(+b.n);
@@ -379,7 +393,7 @@
   function moveTo(s, k) {
     if (moveBlock(s, k) || (s.task && PLACE_JOBS.includes(s.task.kind))) return false;
     const L = s.listings.splice(k, 1)[0];
-    payFrom(s, L.cost);
+    spend(s, L.cost);
     const P = freshPlace(s, L.type, { name: L.name, rentMonth: L.rentMonth, pots: L.pots, crew: L.crew, price: L.price || BASES[L.type].price, city: L.city || s.cityId, lid: L.id }); // move-in cost covers the first month
     if (P.city !== s.cityId || (s.task && s.task.kind === 'travel')) { s.others.push(P); s.others.sort((a, b) => a.placeId - b.placeId); say(s, `Rented the ${L.name} in ${CITIES[P.city].name}: ${L.pots} pot spaces, rent ${cash(L.rentMonth)}/month (first month paid). ${P.city !== s.cityId ? 'Fly there' : 'Go there'} from Maps.`, 'base'); return true; }
     (s.others = s.others || []).push(packPlace(s)); unpackPlace(s, P);
@@ -403,7 +417,7 @@
   function buyListing(s, k) {
     if (buyBlock(s, k)) return false;
     const L = s.listings.splice(k, 1)[0], price = L.price || BASES[L.type].price;
-    payFrom(s, price);
+    spend(s, price);
     const P = freshPlace(s, L.type, { name: L.name, rentMonth: L.rentMonth, pots: L.pots, crew: L.crew, price, city: L.city || s.cityId, lid: L.id });
     P.owned = true;
     if (P.city !== s.cityId || (s.task && s.task.kind === 'travel')) { s.others.push(P); s.others.sort((a, b) => a.placeId - b.placeId); say(s, `Bought the ${L.name} in ${CITIES[P.city].name} for ${cash(price)}. ${P.city !== s.cityId ? 'Fly there' : 'Go there'} from Maps.`, 'base'); return true; }
@@ -423,7 +437,7 @@
   }
   function buyPlace(s, id) {
     if (buyPlaceBlock(s, id)) return false;
-    payFrom(s, placePrice(allPlaces(s).find((x) => x.placeId === id))); // paid from where you are, not where the place is
+    spend(s, placePrice(allPlaces(s).find((x) => x.placeId === id))); // paid from where you are, not where the place is
     const go = () => { const price = placePrice(s); s.owned = true; say(s, `Bought the ${placeLow(s)} for ${cash(price)}. No more rent: you pay ${cash(propertyTax(s))}/month property tax plus its power and water.`, 'base'); };
     if (id === s.placeId) go(); else withPlace(s, s.others.find((x) => x.placeId === id), go);
     return true;
@@ -1296,7 +1310,7 @@
 
   function newState() {
     const st = {
-      v: VERSION, placeId: 1, placeSeq: 1, others: [], cityId: 'columbus', city: 'columbus', cities: {}, cash: 200, bank: 0, bankLog: [], jail: [], cars: [], carSeq: 0, heat: 0, marketClock: 0, lastSeen: Date.now(), now: Date.now(),
+      v: VERSION, placeId: 1, placeSeq: 1, others: [], cityId: 'columbus', city: 'columbus', cities: {}, cash: 200, bank: 0, bankLog: [], pay: { buy: 'ask', bills: 'bank' }, jail: [], cars: [], carSeq: 0, heat: 0, marketClock: 0, lastSeen: Date.now(), now: Date.now(),
       walkIn: 30 * MIN, // until the next client finds you on their own
       ing: { seeds: 0, pseeds: 0, soil: 0, bulk: 0, binder: 0, coat: 0, booster: 0, pbase: 0, solv: 0, wash: 0, cat: 0, paper: 0, caps: 0, prex: 0, prea: 0, prem: 0, prel: 0, prec: 0, prmt: 0 },
       rival: { docks: 0.5, downtown: 0.5, uptown: 0.5, darkweb: 0.5 }, service: 0.6, // turf: rival dealers per neighborhood, how well you serve (see TURF)
@@ -1565,6 +1579,7 @@
       for (const cid in moved) say(s, `Crew stay in their own city now. Back in ${CITIES[cid].name}: ${moved[cid].join(', ')}.`, 'crew');
       s.v = 47;
     }
+    if (s.v === 47) { s.pay = { buy: 'ask', bills: 'bank' }; s.v = 48; } // pick cash or bank when you buy
     // Repair: anything a save is missing (a crash mid-write, a field we forgot to migrate) comes from a fresh game.
     if (s.v === VERSION) {
       for (const C of Object.values(s.cities || {})) { C.workers = C.workers || []; C.jail = C.jail || []; }
@@ -1609,8 +1624,8 @@
   function buy(s, id, qty) {
     if (!(id in s.ing) || !Number.isInteger(qty) || qty < 1 || (INGREDIENTS[id] || {}).plug || !INGREDIENTS[id] || INGREDIENTS[id].lab === 'chem') return false; // seeds: from the plug; precursors: from the chem contact
     const cost = c2(s.prices[id] * qty);
-    if (cost > s.cash) return false;
-    s.cash = c2(s.cash - cost); s.ing[id] += qty; return true;
+    if (cost > funds(s)) return false;
+    spend(s, cost); s.ing[id] += qty; return true;
   }
 
   // ---- Lab (Grow › Lab) ----
@@ -1915,13 +1930,13 @@
   function actionMs(s, kind) { return kind === 'trim' && has(s, 'trimmer') ? ACTIONS.trim.ms / 3 : ACTIONS[kind].ms; }
 
   function buyPot(s) {
-    if (s.pots.length >= maxPots(s) || s.cash < GROW.potCost) return false;
-    s.cash -= GROW.potCost; s.pots.push({ state: 'empty', growth: 0, water: 0, health: 1 }); return true;
+    if (s.pots.length >= maxPots(s) || funds(s) < GROW.potCost) return false;
+    spend(s, GROW.potCost); s.pots.push({ state: 'empty', growth: 0, water: 0, health: 1 }); return true;
   }
 
   function buyTool(s, id) {
-    if ((+s.tools[id] || 0) >= toolMax(s, id) || !toolFits(s, id) || s.cash < TOOLS[id].cost) return false;
-    s.cash = c2(s.cash - TOOLS[id].cost); s.tools[id] = (+s.tools[id] || 0) + 1; return true;
+    if ((+s.tools[id] || 0) >= toolMax(s, id) || !toolFits(s, id) || funds(s) < TOOLS[id].cost) return false;
+    spend(s, TOOLS[id].cost); s.tools[id] = (+s.tools[id] || 0) + 1; return true;
   }
 
   // Selling gear back (used, half price) so you can always climb out of a hole.
@@ -2604,7 +2619,7 @@
   // Buy one: paid from the bank, then cash. It's parked in this city; you drive it unless you already have a ride here.
   function buyCar(s, id) {
     if (buyCarBlock(s, id)) return false;
-    const V = VEHICLES[id]; payFrom(s, V.price);
+    const V = VEHICLES[id]; spend(s, V.price);
     s.carSeq = (s.carSeq || 0) + 1;
     const mine = !(s.cars || []).some((x) => x.driver === 'me' && x.city === s.cityId);
     (s.cars = s.cars || []).push({ id: s.carSeq, model: id, city: s.cityId || 'columbus', driver: mine ? 'me' : '', driven: 0, due: MONTH_MS, owed: 0, shop: 0 });
@@ -2832,7 +2847,7 @@
     if (bailBlock(s, name)) return false;
     const [cid, C] = crewCities(s).find(([, C]) => (C.jail || []).some((x) => x.name === name)); // you can wire it from another city
     const i = C.jail.findIndex((x) => x.name === name), { bail, left, ...w } = C.jail[i];
-    payFrom(s, bail); C.jail.splice(i, 1); C.workers.push(cid === s.cityId ? { ...w, at: s.placeId } : w); s.stats.bail = c2((s.stats.bail || 0) + bail);
+    spend(s, bail); C.jail.splice(i, 1); C.workers.push(cid === s.cityId ? { ...w, at: s.placeId } : w); s.stats.bail = c2((s.stats.bail || 0) + bail);
     say(s, `You bailed ${w.name} out for ${cash(bail)}. ${pro(w).He}'s free to run again.`, 'crew');
     return true;
   }
@@ -2900,8 +2915,8 @@
     if (!u) return false;
     if (lvl >= upgradeCap(s, id)) return false;
     const c = u.cost(lvl);
-    if (s.cash < c) return false;
-    s.cash -= c; s.up[id]++; say(s, `Upgraded ${u.name} to level ${s.up[id]}.`, 'system'); return true;
+    if (funds(s) < c) return false;
+    spend(s, c); s.up[id]++; say(s, `Upgraded ${u.name} to level ${s.up[id]}.`, 'system'); return true;
   }
 
   // Every MARKET_MS of real time: prices and demand move, and maybe a story event.
@@ -2942,7 +2957,7 @@
     const was = s.up.lawyer || 0;
     s.up.lawyer = tier;
     if (!tier) { s.lawyerDue = 0; say(s, `You let your ${LAWYERS[was].name.toLowerCase()} go.`, 'heat'); return true; }
-    const L = LAWYERS[tier]; payFrom(s, L.month); s.stats.bills = c2((s.stats.bills || 0) + L.month); s.lawyerDue = MONTH_MS;
+    const L = LAWYERS[tier]; spend(s, L.month); s.stats.bills = c2((s.stats.bills || 0) + L.month); s.lawyerDue = MONTH_MS;
     say(s, `${was ? 'Switched to' : 'Hired'} a ${L.name.toLowerCase()}: ${cash(L.month)} a month, first month paid. Heat cools faster.`, 'heat');
     return true;
   }
@@ -3028,7 +3043,7 @@
     s.lastSeen = now; s.now = now;
   }
 
-  const api = { crewIn, crewCities, allCrew, allJail, withCity, enRoute, JAIL, bailFor, bailBlock, bailOut, leaveInJail, shiftAllCost, canBookAll, bookAll, VIBES, vibeOf, orderCap, orderUp, growHabit, TURF, turfShare, turfPool, turfRoom, turfHave, turfFree, rivalAt, serviceOf, rivalWord, LAB, CHEM, labOk, labXp, labScale, labOut, labGear, labNeeds, stageUse, stageBlock, labBlock, startLab, labNext, collectLab, dumpLab, powN, addPow, chemCap, chemLeft, chemUnit, chemHas, chemItems, chemOrder, TIERS, STOCK, stockCap, stockLeft, takeIntro, supTier, runnerCut, setClosed, RUN, runStops, runCands, runMs, runBlock, startRun, sendRunner, sendBlock, freeRunners, stopsOf, unread, markRead, markAllRead, unreadCount, THANKS, RIDES, FOOT, VEHICLES, GAS, CITY_MPH, carMonth, carResale, carOk, carFor, tripMiles, gasCost, tripPlan, setOff, buyCarBlock, buyCar, assignCar, sellCar, carClock, ride, BANK, depositRisk, deposited, STOCK_KEYS, withStock, cityStock, funds, payFrom, deposit, withdraw, CARRY, carryCap, seizeChance, findChance, CITIES, CITY_KEYS, city, cityOpen, districtName, miles, travelMs, ticket, enterCity, travelBlock, travel, tripMs, enRoute, deliverBlock, deliver, TAX_YEAR, propertyTax, WATER_DAY, waterPerDay, placePrice, buyBlock, buyListing, buyPlaceBlock, buyPlace, LAWYERS, lawyerBlock, hireLawyer, lawyerClock, packPlace, withPlace, allPlaces, placeCount, placeName, goBlock, goPlace, settleEvictions, PLACE_JOBS, awake, morning, textIn, HOURS, FILLERS, PRESS, PILL_LOOK, addStock, PILL_G, powG, bowlG, pillsIn, pressPlan, riskWord, crushBlock, crush, pourBlock, pour, mixBlock, stir, dumpBowl, pressBlock, startPress, recipeParts, measureBlock, measure, proven, sickness, fillerName, pro, sexFor, cancelTask, shiftPaySoFar, STASH_L, stashL, stashCap, stashUsed, stashRoom, canStash, stashPut, stashTake, stashFit, SEEDS, MARKET, plugHas, unlockAt, unlockClock, grade, goods, streetMult, plugMkt, plugMaxFor, marketEvent, marketClock, plugClock, PLUG_REL, plugTrust, plugMood, plugMult, plugUnit, canFront, frontMax, takeFront, payPlug, nextText, awaySummary, upcoming, shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, bust, BUST, CASE, caseClock, caseLevel, lieLow, copChance, cutOff, clientName, refreshListings, cityListings, moveBlock, moveTo, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, districtOpen, newState, buy, byGram,
+  const api = { payWith, payOptions, setPay, crewIn, crewCities, allCrew, allJail, withCity, enRoute, JAIL, bailFor, bailBlock, bailOut, leaveInJail, shiftAllCost, canBookAll, bookAll, VIBES, vibeOf, orderCap, orderUp, growHabit, TURF, turfShare, turfPool, turfRoom, turfHave, turfFree, rivalAt, serviceOf, rivalWord, LAB, CHEM, labOk, labXp, labScale, labOut, labGear, labNeeds, stageUse, stageBlock, labBlock, startLab, labNext, collectLab, dumpLab, powN, addPow, chemCap, chemLeft, chemUnit, chemHas, chemItems, chemOrder, TIERS, STOCK, stockCap, stockLeft, takeIntro, supTier, runnerCut, setClosed, RUN, runStops, runCands, runMs, runBlock, startRun, sendRunner, sendBlock, freeRunners, stopsOf, unread, markRead, markAllRead, unreadCount, THANKS, RIDES, FOOT, VEHICLES, GAS, CITY_MPH, carMonth, carResale, carOk, carFor, tripMiles, gasCost, tripPlan, setOff, buyCarBlock, buyCar, assignCar, sellCar, carClock, ride, BANK, depositRisk, deposited, STOCK_KEYS, withStock, cityStock, funds, payFrom, deposit, withdraw, CARRY, carryCap, seizeChance, findChance, CITIES, CITY_KEYS, city, cityOpen, districtName, miles, travelMs, ticket, enterCity, travelBlock, travel, tripMs, enRoute, deliverBlock, deliver, TAX_YEAR, propertyTax, WATER_DAY, waterPerDay, placePrice, buyBlock, buyListing, buyPlaceBlock, buyPlace, LAWYERS, lawyerBlock, hireLawyer, lawyerClock, packPlace, withPlace, allPlaces, placeCount, placeName, goBlock, goPlace, settleEvictions, PLACE_JOBS, awake, morning, textIn, HOURS, FILLERS, PRESS, PILL_LOOK, addStock, PILL_G, powG, bowlG, pillsIn, pressPlan, riskWord, crushBlock, crush, pourBlock, pour, mixBlock, stir, dumpBowl, pressBlock, startPress, recipeParts, measureBlock, measure, proven, sickness, fillerName, pro, sexFor, cancelTask, shiftPaySoFar, STASH_L, stashL, stashCap, stashUsed, stashRoom, canStash, stashPut, stashTake, stashFit, SEEDS, MARKET, plugHas, unlockAt, unlockClock, grade, goods, streetMult, plugMkt, plugMaxFor, marketEvent, marketClock, plugClock, PLUG_REL, plugTrust, plugMood, plugMult, plugUnit, canFront, frontMax, takeFront, payPlug, nextText, awaySummary, upcoming, shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, openTiers, fullOnly, tierWeights, ordersPerDay, sellTool, sellPot, canSellPot, raid, bust, BUST, CASE, caseClock, caseLevel, lieLow, copChance, cutOff, clientName, refreshListings, cityListings, moveBlock, moveTo, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, districtOpen, newState, buy, byGram,
     sell, bustChance, productPrice, buyUpgrade, tick, catchUp };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);

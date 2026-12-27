@@ -29,7 +29,7 @@ The game is laid out like a burner phone (`src/ui.js`: `APPS`, `phoneView`, `app
 | **Grow** (dock) | **Pots** as two-across cards (needs you first, then a "Growing fine" fold; seed count on top; Premium tag). **Drying**. **Press** (only once you have a press or plug pills). Gear is bought at the shops on the map. |
 | **Stash** (dock) | Each product: amount, grade, street price, plug price, drought/flood tag and its Selling switch; seeds; what's locked; the secret stash. |
 | **Maps** (dock) | A drawn map of the city (`mapsView`, `SPOTS`, `mapSvg`; a list of the same spots under it). Pins: **Your places** (base, bills, go between them), **Airport** (flights to your places, flight bag, cities), and shops that sell instantly: **Green Thumb Hydro** (grow, harvest, odor gear), **Westside Medical Supply** (press gear, fillers), **Corner Mart** (scale, baggies), **Cash & Pawn** (laptop), **Auto Sales** (vehicles). ‹ on a spot goes back to the map. What each shop sells: `SHOP` in ui.js. |
-| **Bank** | Deposit / withdraw, cash-report warnings, monthly bills (each place, lawyer, vehicles), and a side job (a 4 h legit shift) while cash plus bank is under $500. |
+| **Bank** | Deposit / withdraw, cash-report warnings, Paying (how you pay), monthly bills (each place, lawyer, vehicles), and a side job (a 4 h legit shift) while cash plus bank is under $500. |
 | **Garage** | Vehicles you own (who drives, sell); the dealer is on the map. |
 | **Crew** | Two departments (build 135, `crewView`): Growers grouped by the place they are working at, then off shift, with "Book all" (`bookAll`); Runners grouped by out or free. One row per person; tap for their ID card (stats, book hours, let go). |
 | **Scanner** | Heat, the police case, lie low, and the Lawyer. |
@@ -142,6 +142,12 @@ It's an illegal business, so you can't hire strangers: **only trusted clients** 
 - **Crew belong to a city (build 142):** `workers` and `jail` are in `STOCK_KEYS`, so they stay behind when you fly like your stock does. While you're gone, booked growers finish their shift (`crewClock` through `withPlace`), runners who were out finish their run (`awayRuns` + `withCity`; the money, heat and any arrest land in that city) and jail timers run; bail can be wired from anywhere. `crewIn(s, city)`, `crewCities`, `allCrew`, `allJail` read across cities. A vehicle's driver has to be crew in the vehicle's city. Losing a city's last place sends its growers home, still on your crew. Save v47 puts existing crew in the city of the place they were hired or last booked at.
 - Let someone go with **Let go** (tap twice).
 - Your crew keeps working while the app is closed.
+
+### Paying (build 143)
+- **Buying things:** pick cash or bank on the confirm tap (`payBtns` in ui.js), or set a default in Bank › Paying or Settings › Gameplay (`s.pay.buy`: ask / cash / bank). `payOptions(s, amt, keep)` lists what covers it alone; if neither does, both are used together. The UI sets the pick with `payWith(how)` around the tap and game code pays with `spend(s, amt)`. Shops, gear, pots, upgrades, vehicles, property, flights, the lawyer's first month and bail all work this way.
+- **Automatic payments** (bills, gas, repairs, the lawyer's month) use `payFrom`, which takes from `s.pay.bills` first (bank by default) and the other for the rest.
+- **Cash only:** your plug, the chem contact, crew wages.
+- A new purchase needs `spend()` in game.js, its button in `BUY_ATTRS` and its price in `costOf` (ui.js).
 
 ### Clients
 - **Chats** are sorted into Waiting on you, On the way (someone is delivering to them: `carrier(c)` in ui.js, `enRoute` in game.js; shows who and how long; their patience is paused) and Earlier. The Today card has one row for all orders on the way.
@@ -331,7 +337,7 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 - The game was renamed from "Back Room" to Burner in build 31. Internal ids keep the old name on purpose: the app id `com.backroom.game` and signing key (so the new APK installs over the old one) and the save key `backroom-save` (so saves carry over).
 
 ## Status / where we left off
-- Current build: **142** (see `NOTES` in `src/version.js` for per-build changes).
+- Current build: **143** (see `NOTES` in `src/version.js` for per-build changes).
 - Tests pass (`node test.js`). Every feature is checked in headless Chromium at Nothing Phone 2 size (412×915) with touch: every app, grow room, clients, the ☰ menu and the update flow, no console errors.
 - The owner has the APK installed. It loads the GitHub Pages site and updates itself (menu / auto-update), so the APK only needs reinstalling for `android/` changes.
 - Not yet played start to finish in real time: the real-clock timings (7-day grow, clients every few days, monthly bills) need real playtesting.
