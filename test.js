@@ -775,33 +775,47 @@ console.log('ok flights');
   console.log('ok people');
 }
 
-// pressing pills: fillers change count, strength, look and risk; recipes are saved and learn if they're safe
+// pressing pills: crush to powder, pour by weight, mix, press; recipes are saved and learn if they're safe
 {
+  const near = (a, b, m) => assert(Math.abs(a - b) < 1e-6, `${m || ''} ${a} vs ${b}`), done = (s) => G.tick(s, s.task.remaining + 1000);
   const st = G.newState(); st.cash = 1e4; st.prod.adderall = 100; st.prod.weed = 0;
-  assert.strictEqual(G.pressBlock(st, { r: 'adderall', base: 10 }), 'Need a pill press');
+  assert.strictEqual(G.crushBlock(st, 'adderall', 10), 'Need a pill press');
   assert(G.buyTool(st, 'press'));
   assert(G.buy(st, 'bulk', 100) && G.buy(st, 'binder', 50)); assert.strictEqual(st.ing.bulk, 100);
-  const plain = G.pressPlan(st, { r: 'adderall', base: 20, fill: { bulk: 20 } });
-  assert.strictEqual(plain.out, 40); assert(Math.abs(plain.strength - 0.5) < 1e-9 && plain.risk === 0, 'bulk: double the pills, half the strength, no risk');
-  assert(G.pressPlan(st, { r: 'adderall', base: 20, fill: { binder: 20 } }).look > plain.look, 'binder looks better than bulk');
-  st.ing.booster = 10; st.ing.pbase = 20;
-  const hot = G.pressPlan(st, { r: 'adderall', base: 20, fill: { booster: 10 } });
-  assert(hot.strength > 2 && hot.risk > 0.05 && G.riskWord(hot.risk) === 'Dangerous', 'lots of booster: strong and dangerous');
-  const clean = G.pressPlan(st, { r: 'adderall', base: 20, fill: { pbase: 20 } });
-  assert(clean.out === 40 && clean.strength >= 1 && clean.risk === 0, 'pharma base: more pills at full strength');
-  st.tools.mixer = 1; const even = G.pressPlan(st, { r: 'adderall', base: 20, fill: { booster: 2, bulk: 10 } }); st.tools.mixer = 0;
-  assert(even.risk < G.pressPlan(st, { r: 'adderall', base: 20, fill: { booster: 2, bulk: 10 } }).risk, 'a mixer makes batches safer');
-  assert(/Not enough/.test(G.pressBlock(st, { r: 'adderall', base: 10, fill: { bulk: 500 } })));
-  assert(/Only/.test(G.pressBlock(st, { r: 'adderall', base: 500 })));
-  // press and save a recipe; cancel gives everything back
-  assert(G.startPress(st, { r: 'adderall', base: 20, fill: { bulk: 10 }, stamp: 'star', color: 'blue', shape: 'oval' }, 'Blue stars'));
-  assert(st.prod.adderall === 80 && st.ing.bulk === 90 && st.recipes.length === 1 && st.recipes[0].per10.bulk === 5);
-  G.cancelTask(st); assert(st.prod.adderall === 100 && st.ing.bulk === 100, 'cancel: pills and filler back');
-  const rec = st.recipes[0], b = G.recipeBatch(rec, 40); assert.strictEqual(b.fill.bulk, 20);
-  assert(G.startPress(st, b)); G.tick(st, st.task.remaining + 1000);
-  assert(!st.task && st.prod.adderall === 120 && rec.batches === 1 && rec.pills === 60, 'pressed 60 from 40 + 20 filler');
-  assert(Math.abs(st.purity.adderall - (60 * 1 + 60 * (40 / 60)) / 120) < 1e-9, 'strength mixes into the stock');
-  assert.strictEqual(st.brand.adderall.stamp, 'plain', 'no stamp set, no logo');
+  // crush: cancel gives the pills back, finishing gives powder by weight
+  assert(!G.crush(st, 'adderall', 101) && !G.crush(st, 'weed', 1)); assert(G.crush(st, 'adderall', 60)); assert.strictEqual(st.prod.adderall, 40);
+  G.cancelTask(st); assert.strictEqual(st.prod.adderall, 100, 'cancel: pills back'); assert.strictEqual(G.powG(st, 'adderall'), 0);
+  assert(G.crush(st, 'adderall', 60)); done(st); assert.strictEqual(G.powG(st, 'adderall'), 30, '60 pills = 30 g'); assert.strictEqual(st.prod.adderall, 40);
+  // pour: it leaves your supplies, sits in layers, and needs mixing
+  assert.strictEqual(G.pourBlock(st, 'bulk', 500), 'Not enough'); assert(G.pour(st, 'adderall', 10)); assert.strictEqual(st.bowl.even, 1, 'one powder needs no mixing');
+  assert.strictEqual(G.pressPlan(st).out, 20); assert(G.pour(st, 'bulk', 10)); assert.strictEqual(st.ing.bulk, 90); assert.strictEqual(G.bowlG(st.bowl), 20);
+  st.pow.xanax = { n: 10, purity: 1, taint: 0 }; assert(/in the bowl/.test(G.pourBlock(st, 'xanax', 1)), 'one drug per bowl'); delete st.pow.xanax;
+  const raw = G.pressPlan(st); assert.strictEqual(raw.out, 40, '20 g makes 40 pills'); assert(raw.strength < 0.5 && raw.risk === 0);
+  assert(G.stir(st)); done(st); const once = G.pressPlan(st); assert(once.strength > raw.strength && once.look > raw.look, 'mixing makes better pills');
+  for (let k = 0; k < 4; k++) if (G.stir(st)) done(st);
+  assert.strictEqual(st.bowl.even, 0.85, 'by hand only gets so even'); assert.strictEqual(G.mixBlock(st), 'Mixed');
+  st.tools.mixer = 1; assert(G.stir(st)); done(st); const mixed = G.pressPlan(st); assert(mixed.even > 0.95 && Math.abs(mixed.strength - 0.5) < 0.01, 'half and half: half the strength');
+  // press some, the rest stays in the bowl; cancel puts the powder back
+  assert(/Only makes 40/.test(G.pressBlock(st, { n: 41 }))); st.tools.stamps = 1; st.tools.dyes = 1;
+  assert(G.startPress(st, { n: 10, stamp: 'star', color: 'blue', shape: 'oval' }, 'Blue stars')); near(G.bowlG(st.bowl), 15); assert.strictEqual(st.prod.adderall, 40);
+  const rec = st.recipes[0]; assert.strictEqual(rec.mix.bulk, 10, 'recipe: 10 g of filler per 10 g of powder');
+  G.cancelTask(st); near(G.bowlG(st.bowl), 20, 'back in the bowl'); near(G.pressPlan(st).strength, mixed.strength);
+  assert(G.startPress(st, { n: 40 })); assert.strictEqual(st.bowl, null, 'bowl used up'); done(st);
+  assert(!st.task && st.prod.adderall === 80 && rec.batches === 1 && rec.pills === 40, 'pressed 40'); near(st.purity.adderall, (40 + 40 * mixed.strength) / 80, 'strength mixes into the stock');
+  // a recipe measures out the same mix by weight
+  assert(/Only/.test(G.measureBlock(st, rec, 25))); assert(G.measure(st, rec.id, 8)); near(st.bowl.parts.bulk, 8); near(st.bowl.parts.adderall, 8); assert.strictEqual(st.bowl.recipe, rec.id);
+  assert.strictEqual(G.measureBlock(st, rec, 2), 'Bowl in use'); G.pour(st, 'binder', 1); assert.strictEqual(st.bowl.recipe, null, "changed it: not that recipe anymore");
+  assert(G.dumpBowl(st) && st.bowl === null);
+  // what each filler does, in the same size bowl
+  const bowl = (parts, even = 0.97) => { st.prod.adderall = 0; st.pow.adderall = { n: 200, purity: 1, taint: 0 }; Object.assign(st.ing, { bulk: 50, binder: 50, pbase: 50, booster: 10, coat: 10 }); st.bowl = null; for (const k in parts) assert(G.pour(st, k, parts[k]), k); st.bowl.even = even; return G.pressPlan(st); };
+  const plain = bowl({ adderall: 10, bulk: 10 });
+  assert(bowl({ adderall: 10, binder: 10 }).look > plain.look, 'binder looks better than bulk');
+  const clean = bowl({ adderall: 10, pbase: 10 }); assert(clean.out === 40 && clean.strength >= 1 && clean.risk === 0, 'pharma base: more pills at full strength');
+  const hot = bowl({ adderall: 10, booster: 2 }); assert(hot.strength > 2 && hot.risk > 0.05 && G.riskWord(hot.risk) === 'Dangerous', 'lots of booster: strong and dangerous');
+  assert(bowl({ adderall: 10, bulk: 5, booster: 0.2 }).risk < bowl({ adderall: 10, bulk: 5, booster: 0.2 }, 0.1).risk, 'an even bowl is safer');
+  const coat = bowl({ adderall: 10, bulk: 10, coat: 0.5 }); assert(coat.out === 41 && coat.look > plain.look && coat.risk === 0, 'coat: barely more pills, better look');
+  st.bowl = null; G.pour(st, 'bulk', 5); assert(/No drug/.test(G.pressBlock(st, { n: 1 })), 'filler alone is not pills'); st.bowl = null;
+  st.prod.adderall = 120; st.purity.adderall = 1; G.addStock(st, 'adderall', 1, 1, 0, G.PILL_LOOK); st.brand = { adderall: { stamp: 'plain', color: 'white', shape: 'round', recipe: rec.id } };
   // risky stock: people get sick, it's tracked on the recipe; safe stock never makes anyone sick
   Math.random = () => 0.99; G.sickness(st, 'adderall', 5); assert(rec.sold === 5 && !rec.sick);
   st.taint.adderall = 0.3; Math.random = () => 0.5; const rep0 = st.rep; G.sickness(st, 'adderall', 3);
@@ -812,7 +826,14 @@ console.log('ok flights');
   st.taint.adderall = 0.1; const n0 = st.prod.adderall; G.addStock(st, 'adderall', n0, 1, 0, G.PILL_LOOK); assert(Math.abs(st.taint.adderall - 0.05) < 1e-9);
   // older saves
   const old = JSON.parse(JSON.stringify(G.newState())); old.v = 26; delete old.recipes; delete old.ing.bulk; const m = G.migrate(old);
-  assert(m.v === G.VERSION && Array.isArray(m.recipes) && m.ing.bulk === 0 && m.prices.bulk === 0.5);
+  assert(m.v === G.VERSION && Array.isArray(m.recipes) && m.ing.bulk === 0 && m.prices.bulk === 1);
+  { // scoops become grams, recipes too, and a batch that was in the press comes back out
+    const o = JSON.parse(JSON.stringify(G.newState())); o.v = 44; delete o.bowl; o.ing.bulk = 40; o.ing.booster = 5; o.prices.bulk = 0.5; o.plug.prices.booster = 6; o.prod.xanax = 5;
+    o.recipes = [{ id: 1, name: 'Old', r: 'xanax', per10: { bulk: 5, booster: 1 }, stamp: 'plain', color: 'white', shape: 'round', batches: 1, pills: 10, sold: 0, sick: 0 }];
+    o.task = { kind: 'press', pot: 0, remaining: 1000, total: 1000, at: o.placeId, batch: { r: 'xanax', base: 20, fill: { bulk: 10 }, was: { purity: 1, taint: 0, look: 0.85 } } };
+    const n = G.migrate(o); assert(n.v === 45 && !n.task && n.bowl === null && n.prod.xanax === 25); near(n.ing.bulk, 25); near(n.ing.booster, 0.5);
+    assert.deepStrictEqual(n.recipes[0].mix, { bulk: 5, booster: 0.2 }); assert(n.prices.bulk === 1 && n.plug.prices.booster === 60);
+  }
   Math.random = () => 0.5;
   console.log('ok press');
 }
@@ -837,15 +858,13 @@ console.log('ok flights');
   for (let i = 0; i < 12; i++) G.addClient(w, ['docks', 'downtown', 'uptown'][i % 3]); assert(G.walkInMs(w) > G.CLIENTS.fewWalkInMs, 'normal pace once you have a few');
   console.log('ok hours');
 }
-// filler names are made up; Quellex Coat is a coating (barely more pills, better look)
+// filler names are made up
 {
-  const st = G.newState(); st.cash = 100; st.prod.adderall = 50; st.tools.press = 1;
+  const st = G.newState(); st.cash = 200;
   assert.deepStrictEqual(['bulk', 'binder', 'coat', 'pbase', 'booster'].map(G.fillerName), ['Pressadine', 'Calvexa', 'Quellex Coat', 'Velorin Base', 'Sorvane']);
-  assert(G.buy(st, 'coat', 10)); assert.strictEqual(st.cash, 90);
-  const plain = G.pressPlan(st, { r: 'adderall', base: 20 }), coat = G.pressPlan(st, { r: 'adderall', base: 20, fill: { coat: 10 } });
-  assert(coat.out === 21 && coat.look > plain.look && coat.risk === 0);
+  assert(G.buy(st, 'coat', 5)); assert.strictEqual(st.cash, 100);
   const old = JSON.parse(JSON.stringify(G.newState())); old.v = 27; delete old.ing.coat; delete old.prices.coat; const m = G.migrate(old);
-  assert(m.v === G.VERSION && m.ing.coat === 0 && m.prices.coat === 1);
+  assert(m.v === G.VERSION && m.ing.coat === 0 && m.prices.coat === 20);
   console.log('ok filler names');
 }
 // bug check fixes: sick clients stay away longer; sold-out pills forget their design; cancel keeps the pills' own risk;
@@ -856,13 +875,14 @@ console.log('ok flights');
   st.taint.adderall = 0.5; Math.random = () => 0.5; // sure to get sick, not die
   G.sellToClient(st, st.clients.indexOf(c)); assert(c.sick === 1 && c.wait >= 24 * G.HOUR + 12 * G.HOUR * G.PRESS.sickBack - 1, 'sick: stays away much longer');
   // sold out: the next stock is plain plug pills, not the old recipe
-  st.taint.adderall = 0; assert(G.startPress(st, { r: 'adderall', base: 10, fill: { booster: 1 } }, '<b>Hot</b>')); G.tick(st, st.task.remaining + 1000);
+  st.taint.adderall = 0; assert(G.crush(st, 'adderall', 10)); G.tick(st, st.task.remaining + 1000); assert(G.pour(st, 'adderall', 5) && G.pour(st, 'booster', 0.5));
+  assert(G.startPress(st, { n: 11 }, '<b>Hot</b>')); G.tick(st, st.task.remaining + 1000);
   assert.strictEqual(st.recipes[0].name, 'bHot/b', 'no markup in names');
   assert(st.brand.adderall && st.taint.adderall > 0);
   st.prod.adderall = 0; G.tick(st, 1000); assert(!st.brand.adderall && st.taint.adderall === 0, 'sold out: design and risk forgotten');
   // cancel gives back pills with the risk they had
   G.addStock(st, 'adderall', 20, 1, 0.1, 0.5); const t0 = st.taint.adderall;
-  assert(G.startPress(st, { r: 'adderall', base: 20 })); assert(!(st.prod.adderall > 0)); G.cancelTask(st);
+  assert(G.crush(st, 'adderall', 20)); assert(!(st.prod.adderall > 0)); G.tick(st, 1000); G.cancelTask(st);
   assert(st.prod.adderall === 20 && Math.abs(st.taint.adderall - t0) < 1e-9 && Math.abs(st.look.adderall - 0.5) < 1e-9, 'cancel: same pills back');
   // stash: pills keep their risk while hidden, even if the pool sells out and restocks clean
   st.stash = {}; st.base = 0; G.stashPut(st, 'adderall', 10); st.prod.adderall = 0; G.tick(st, 1000);
@@ -914,9 +934,10 @@ console.log('ok flights');
 { // suppliers: monthly stock, refill, tiers with minimums, introductions
   const s = G.newState(); s.cash = 1e6; s.rep = 50; G.tick(s, 1000);
   const cap = G.stockCap(s, 'xanax'); assert(cap > 300 && cap < 1000, 'street plug: a few hundred bars a month');
-  assert(G.plugOrder(s, 'xanax', cap - 10)); const left = G.stockLeft(s, 'xanax'); assert.strictEqual(left, G.stockCap(s, 'xanax') - (cap - 10), 'trust grew the cap a little');
+  assert(G.plugOrder(s, 'xanax', cap - 10)); const left = G.stockLeft(s, 'xanax'); assert.strictEqual(left, 10, 'what they had minus what you bought: trust never adds stock mid-month');
   assert(!G.plugOrder(s, 'xanax', left + 50) && new RegExp(`only get you ${left} more`).test(s.plug.msgs[s.plug.msgs.length - 1].text), 'says how many are left');
   s.plug.trust = 100; s.plug.stock.xanax = G.stockCap(s, 'xanax'); assert(!G.plugOrder(s, 'xanax', 1) && /tapped/.test(s.plug.msgs[s.plug.msgs.length - 1].text), 'bought out');
+  { const b = G.newState(); b.cash = 1e6; b.rep = 50; G.tick(b, 1000); assert(G.plugOrder(b, 'xanax', G.stockLeft(b, 'xanax'))); assert(b.plug.trust > 30); assert.strictEqual(G.stockLeft(b, 'xanax'), 0, 'buying them out empties them'); G.tick(b, 20 * 24 * G.HOUR); assert.strictEqual(G.stockLeft(b, 'xanax'), 0, 'and stays empty until the refill'); }
   assert(G.plugOrder(s, 'seeds', 10), 'seeds are not limited');
   G.tick(s, 31 * 24 * G.HOUR); assert(G.stockLeft(s, 'xanax') > 0, 'refills after a month');
   s.rep = 72; G.tick(s, 1000); assert.strictEqual(s.plug.intro, 1, 'offered an intro at REP 70');
@@ -947,7 +968,7 @@ console.log('ok flights');
   G.tick(s, 5 * G.HOUR); assert(s.lab.done); assert(G.collectLab(s)); assert.strictEqual(G.powN(s, 'xanax'), 3000);
   assert(s.pow.xanax.purity > 0.6 && s.pow.xanax.purity <= 1 && s.pow.xanax.taint === 0);
   s.tools.press = 1; s.task = null;
-  assert(G.startPress(s, { r: 'xanax', src: 'pow', base: 200, fill: {} })); assert.strictEqual(G.powN(s, 'xanax'), 2800);
+  assert(G.pour(s, 'xanax', 100)); assert.strictEqual(G.powN(s, 'xanax'), 2800); assert(G.startPress(s, { n: 200 }));
   G.tick(s, s.task.remaining + 1000); assert(s.prod.xanax >= 200, 'pressed powder into bars');
   // a stage that fails ruins the batch; a toxic one carries its risk into what you press
   Math.random = () => 0.001; assert(G.startLab(s, 'xanax')); assert(s.lab.toxic); G.tick(s, 2 * G.HOUR); assert(s.lab.failed); assert(G.collectLab(s) && !s.lab);

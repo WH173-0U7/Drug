@@ -52,7 +52,7 @@ The game is laid out like a burner phone (`src/ui.js`: `APPS`, `phoneView`, `app
 **Sold by the gram (build 123, save v44):** cocaine and meth are `PLUG` entries with `unit: 'gram'` (`byGram(r)`): whole grams, "3 g of cocaine" (`amount`), no pill looks in the price. Clients: users 1–2 g, heavy users 3–7 g, dealers 28–56 g, wholesale 250–500 g. Meth sells best at the Docks, cocaine Uptown (`bias`). The old cook system (`RECIPES` cooking, Raw Crop / Lab Supplies / Precursors, cutting agents, Faster Gear / Bigger Batches) was removed; v43 saves drop those fields.
 
 ### The plug (pinned in Messages)
-**Supply limits and tiers (build 111, save v41):** each plug gets a monthly amount per drug (`STOCK`: Xanax 600, LSD 400, Adderall 500, MDMA 300 units, meth 400 g, cocaine 250 g, × tier × (0.6 + trust/100)); orders count against it (`plug.stock`), and it refills every 30 days (`restockAt`, `restockClock`). Seeds and fillers aren't limited. `TIERS`: Street plug → Connect (REP 70: 3× stock, 15% off, 100 min, 3,000 max a drop) → Source (REP 85: 8×, 30% off, 500 min, 8,000 max). At the next tier's REP the plug offers an intro (`plug.intro`, `tierClock`); `takeIntro(s, yes)` swaps in a new contact (orders in transit carry over; debt must be paid first); no = asked again in 7 days. No heat from any of it.
+**Supply limits and tiers (build 111, save v41):** each plug gets a monthly amount per drug (`STOCK`: Xanax 600, LSD 400, Adderall 500, MDMA 300 units, meth 400 g, cocaine 250 g, × tier × (0.6 + trust/100)); orders count against it (`plug.stock`), and it refills every 30 days (`restockAt`, `restockClock`). The cap is fixed at each refill (`plug.capTrust`, build 134; the chem contact does the same): trust you earn mid-month raises the next refill, so buying them out really empties them. Seeds and fillers aren't limited. `TIERS`: Street plug → Connect (REP 70: 3× stock, 15% off, 100 min, 3,000 max a drop) → Source (REP 85: 8×, 30% off, 500 min, 8,000 max). At the next tier's REP the plug offers an intro (`plug.intro`, `tierClock`); `takeIntro(s, yes)` swaps in a new contact (orders in transit carry over; debt must be paid first); no = asked again in 7 days. No heat from any of it.
 
 A supplier you text: a named contact with their own number (names are retired like everyone else's). The thread works like texting: **What you got?** (they reply with today's price per unit) and **Any deals?** (they reply with the bulk discounts: 10% off 50+, 20% off 100+, 30% off 500+, 1,000 max a drop). To order, pick the product, type how many and tap Send; they reply with the total, or tell you you're short. You pay up front and it's dropped off 2–4 real hours later (works while the app is closed; they text when it's dropped). Plug prices drift a little over time. Your first order of a product puts it on what you're selling (you can turn it off in Chats). Pills carry a bit less cop risk than weed for Adderall (0.8×); MDMA (1.3×) and LSD (1.2×) carry more. Settings live in `PLUG` / `PACKS` in `src/game.js`. Only one plug at a time; `newPlug()` makes a fresh one (name, number, empty thread), ready for a future "your plug got burned, find a new one" feature.
 
@@ -209,22 +209,29 @@ Price per gram = $10 × demand × district multiplier × (0.4 + 0.6 × purity) �
 - **REP** moves per sale (not per gram).
 
 ### Pressing pills (Grow › Press, gear at the medical supply store)
-Crush pills from the plug (Adderall or Xanax) and press them again with fillers. It's a timed chore (1 min + 1 s per pill out, max 500), cancellable with everything refunded. Code: `FILLERS`, `PRESS`, `pressPlan`, `startPress`, `sickness` in `src/game.js`.
+Everything is powder by weight (build 134, save v45, owner's request: pressing used to be plain number adding). One made-up pill weight for every drug: `PILL_G` = 0.5 g. Four steps on one bench:
 
-- **Gear:** Hand Pill Press $450 (required), Powder Mixer $200 (even batches: less risk, better look), Custom Stamp Set $150 (logo or a copy of the real imprint), Colors & Coating $120 (pick a color, cleaner finish), Test Kits $80 (shows a batch's risk; without them risk is unknown). All fit any place.
-- **Fillers** are made-up, medicine-sounding names, not real products or substances (content rule: never real fillers, and never a real medicine under a fake name). Per scoop:
+1. **Crush** (`crush`, 10 s + 0.4 s a pill): plug pills (Adderall or Xanax) become powder in that drug's jar, `s.pow[r]` (stored in pills' worth, shown in grams; Lab powder lands in the same jar). Cancel gives the pills back.
+2. **Pour** (`pour`): grams of drug powder and fillers into the bowl, `s.bowl = { r, parts: {k: grams}, act, tnt, even, stirs, recipe }`. One drug per bowl, 500 g max, and nothing comes back out. Anything new leaves it in layers (`even` 0.1).
+3. **Mix** (`stir`, 20 s + 0.2 s a gram): by hand 70% → 80% → 85% even, never better; the Powder Mixer reaches 97% in one go, twice as fast. You can press an uneven bowl, but it makes duds (less strength), worse-looking pills and "hot" ones (more risk).
+4. **Press** (`startPress`, 30 s + 1 s a pill, max 500 a run): bowl grams ÷ 0.5 = pills. Press some or all; the rest stays in the bowl, and cancel puts the powder back.
 
-| Filler | Where | Cost | Pills | Strength | Look | Risk |
-|---|---|---|---|---|---|---|
-| Pressadine (`bulk`) | medical supply | $0.50 | +1 | none (dilutes) | worse | none |
-| Calvexa (`binder`) | medical supply | $1.50 | +1 | none (dilutes) | better | none |
-| Quellex Coat (`coat`) | medical supply | $1 | +0.1 | none | much better (a coating) | none |
-| Velorin Base (`pbase`) | Plug, REP 62, max 60/order | $3 | +1 | 110% of a real pill | better | none |
-| Sorvane, street name "sorv" (`booster`) | Plug, REP 57, max 40/order | $6 | +0.2 | 4 pills' worth | — | toxic |
+Other code: `FILLERS`, `PRESS`, `pressPlan` (what the bowl would make), `sickness` in `src/game.js`; `benchSvg` (the drawn bowl, mortar and press) in `src/ui.js`. A raid takes the bowl, and powder like any product.
 
-- **A batch:** strength = active content per pill vs. a real pill; look = finish (filler mix, stamp, color, mixer, plus a bonus for a convincing copy of the real pill: real imprint + right color and shape); risk per pill = toxicity (×1.3 without a mixer) + being over 130% strength. Pressed pills mix into that drug's stock (strength → purity, risk → taint, look → `s.look`), and plug deliveries mix back toward the real thing.
+- **Gear:** Hand Pill Press $450 (required), Powder Mixer $200, Custom Stamp Set $150 (logo or a copy of the real imprint), Colors & Coating $120 (pick a color, cleaner finish), Test Kits $80 (shows the bowl's risk; without them it's unknown). All fit any place.
+- **Fillers** are made-up, medicine-sounding names, not real products or substances (content rule: never real fillers, and never a real medicine under a fake name). Sold by the gram:
+
+| Filler | Where | Cost per g | Strength per g | Look | Risk |
+|---|---|---|---|---|---|
+| Pressadine (`bulk`) | medical supply | $1 | none (dilutes) | worse | none |
+| Calvexa (`binder`) | medical supply | $3 | none (dilutes) | better | none |
+| Quellex Coat (`coat`) | medical supply | $20 | none | much better, a pinch does it | none |
+| Velorin Base (`pbase`) | Plug, REP 62, max 30 g/order | $6 | same as real pills (110%) | better | none |
+| Sorvane, street name "sorv" (`booster`) | Plug, REP 57, max 4 g/order | $60 | 40 pills' worth | — | toxic |
+
+- **What comes out:** strength = active content per pill vs. a real pill; look = finish (filler share, stamp, color, evenness, plus a bonus for a convincing copy of the real pill: real imprint + right color and shape); risk per pill = toxicity + the strongest pills being over 130% strength, both worse the less even the bowl is. Pressed pills mix into that drug's stock (strength → purity, risk → taint, look → `s.look`), and plug deliveries mix back toward the real thing.
 - **Selling:** price × (0.4 + 0.6 × strength) × (1 + 0.25 × (look − 0.85)); REP from strength is capped at 100%. Each sale of risky stock can make the buyer sick: −3 REP, they text you about it and stay away much longer. 1 in 12 sicknesses is a death (the existing death rule: +35 heat, −25 REP, the client is gone).
-- **Recipes:** name a batch before pressing to save it (mix per 10 pills + logo, color, shape). Each recipe has its own typed-amount Press row and tracks pills made, sold and sick reports; 50 sold with nobody sick = **Proven ✓**.
+- **Recipes:** name a batch before pressing to save it (`rec.mix` = grams of each filler per 10 g of drug powder, + logo, color, shape). Each recipe has a Measure row: type the grams of drug powder and the whole mix is poured into an empty bowl. Pouring anything else in makes it a different batch. It tracks pills made, sold and sick reports; 50 sold with nobody sick = **Proven ✓**.
 
 ### Lab (Grow › Lab, build 112, save v42)
 Make your own drugs as an abstract system; nothing is a real process. All data lives in `LAB` (game.js):
@@ -317,7 +324,7 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 - The game was renamed from "Back Room" to Burner in build 31. Internal ids keep the old name on purpose: the app id `com.backroom.game` and signing key (so the new APK installs over the old one) and the save key `backroom-save` (so saves carry over).
 
 ## Status / where we left off
-- Current build: **133** (see `NOTES` in `src/version.js` for per-build changes).
+- Current build: **134** (see `NOTES` in `src/version.js` for per-build changes).
 - Tests pass (`node test.js`). Every feature is checked in headless Chromium at Nothing Phone 2 size (412×915) with touch: every app, grow room, clients, the ☰ menu and the update flow, no console errors.
 - The owner has the APK installed. It loads the GitHub Pages site and updates itself (menu / auto-update), so the APK only needs reinstalling for `android/` changes.
 - Not yet played start to finish in real time: the real-clock timings (7-day grow, clients every few days, monthly bills) need real playtesting.

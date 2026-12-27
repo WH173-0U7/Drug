@@ -105,8 +105,8 @@
   }
   const POT_SVG = (soil) => `<svg class="potsvg" viewBox="0 0 64 64" aria-hidden="true"><g transform="translate(0 -10)">${potArt(0, soil)}</g></svg>`;
   const NEXT = { empty: 'fill', soil: 'plant', seedling: 'water', vegetative: 'water', flowering: 'water', ready: 'harvest', dead: 'clear' };
-  const ICON = { press: '💊', fill: '🪴', plant: '🌱', water: '💧', harvest: '✂️', trim: '✂️', clear: '🗑️', scout: '🔎', deliver: '🚶', browse: '📱', shift: '💼', travel: '✈️' };
-  const VERB = { press: 'Press', fill: 'Fill', plant: 'Plant', water: 'Water', harvest: 'Harvest', trim: 'Trim', clear: 'Clear', scout: 'Find', browse: 'Browse', shift: 'Work' };
+  const ICON = { press: '💊', crush: '🥣', mix: '🥄', fill: '🪴', plant: '🌱', water: '💧', harvest: '✂️', trim: '✂️', clear: '🗑️', scout: '🔎', deliver: '🚶', browse: '📱', shift: '💼', travel: '✈️' };
+  const VERB = { press: 'Press', crush: 'Crush', mix: 'Mix', fill: 'Fill', plant: 'Plant', water: 'Water', harvest: 'Harvest', trim: 'Trim', clear: 'Clear', scout: 'Find', browse: 'Browse', shift: 'Work' };
   const sub = { msgs: 'chats', shop: 'dealing', menu: 'home', log: 'all', grow: 'pots', maps: 'map' }; // sub-tab per screen
   let hireSel = '', fireSel = '', cutSel = '', sellSel = '', buySel = '', delSel = 0; // open Hire options / pending 'Let go' confirm (no browser dialogs: the Android app can't show them)
   // Which crew member (index) is working on pot i, if any.
@@ -144,7 +144,7 @@
   // What your hands are doing (shown on every screen while busy).
   function busy() {
     if (!s.task) return '';
-    const k = s.task.kind, where = k === 'travel' ? 'to ' + G.CITIES[s.task.to].name : k === 'deliver' ? (G.stopsOf(s.task).length > 1 ? `${G.stopsOf(s.task).length} stops` : s.clients.find((c) => c.name === s.task.client) ? G.who(s.clients.find((c) => c.name === s.task.client)) : 'a client') : k === 'scout' ? G.districtName(s, s.task.pot) : k === 'browse' ? 'your phone' : k === 'shift' ? 'your day job' : k === 'trim' ? 'drying rack' : k === 'press' ? 'pill press' : 'pot ' + (s.task.pot + 1);
+    const k = s.task.kind, where = k === 'travel' ? 'to ' + G.CITIES[s.task.to].name : k === 'deliver' ? (G.stopsOf(s.task).length > 1 ? `${G.stopsOf(s.task).length} stops` : s.clients.find((c) => c.name === s.task.client) ? G.who(s.clients.find((c) => c.name === s.task.client)) : 'a client') : k === 'scout' ? G.districtName(s, s.task.pot) : k === 'browse' ? 'your phone' : k === 'shift' ? 'your day job' : k === 'trim' ? 'drying rack' : k === 'press' ? 'pill press' : k === 'crush' ? G.grams(s.task.batch.n * G.PILL_G) : k === 'mix' ? G.grams(G.bowlG(s.bowl)) : 'pot ' + (s.task.pot + 1);
     const stop = k === 'shift' ? `Leave early${G.shiftPaySoFar(s.task) ? ' · +' + money(G.shiftPaySoFar(s.task)) : ''}` : 'Cancel';
     return `<div class="busy"><div class="row"><span>${ICON[k]} ${G.ACTIONS[k].name} · ${where}</span><span class="fx"><span data-live="tasktime"></span>${btn('data-canceltask="1"', stop, true, 'ghost sm')}</span></div>
       <div class="bar thin"><i data-live="taskbar"></i></div></div>`;
@@ -279,8 +279,7 @@
     if (kind === 'buy') { const c = ok && Number.isInteger(n) ? s.prices[a] * n : 0; return [c ? `Buy<small>${money(c)}</small>` : 'Buy', !!c && s.cash >= c]; }
     if (kind === 'shift') { const k = s.workers.findIndex((w) => w.name === b), h = n; const c = ok && Number.isInteger(h) ? G.shiftCost(s, k, h) : 0; return [c ? `${s.workers[k] && s.workers[k].shift > 0 ? 'Add' : 'Book'} ${h} h<small>${money(c)}</small>` : 'Book', !!c && G.canBook(s, k, h)]; }
     if (kind === 'stashin') return ['Stash', G.canStash(s, qin.stashr, n)];
-    if (kind === 'rec') { const rec = (s.recipes || []).find((x) => x.id === +a); if (!rec) return ['Press', false]; const b = G.recipeBatch(rec, Math.floor(n) || 0), why = G.pressBlock(s, b);
-      return [why && why !== 'Busy' ? why : `Press → ${G.pressPlan(s, b).out}`, !why]; }
+    if (['crush', 'pour', 'pressn', 'meas'].includes(kind)) return benchLabel(kind, a, benchN(key));
     if (kind === 'plugo') { // live price check before you text the order
       const r = qin.plugr, valid = ok && Number.isInteger(n) && n <= G.plugMaxFor(s, r), c = valid ? G.plugCost(s, r, n) : 0;
       const off = valid ? Math.round((1 - c / (G.plugUnit(s, r) * n)) * 100) : 0;
@@ -329,7 +328,7 @@
     const goodsList = [...Object.keys(G.PLUG), ...Object.keys(G.SEEDS)].filter((r) => G.plugHas(s, r));
     if (!goodsList.includes(qin.plugr)) qin.plugr = goodsList[0];
     const have = (r) => (G.SEEDS[r] ? s.ing[r] : s.prod[r]) || 0, nm = (r) => (G.PLUG[r] || G.SEEDS[r]).name, tr = Math.round(G.plugTrust(s));
-    const unitOf = (r) => (G.PLUG[r] ? G.PLUG[r].unit : G.SEEDS[r] && G.SEEDS[r].filler ? 'unit' : 'seed');
+    const unitOf = (r) => (G.PLUG[r] ? G.PLUG[r].unit : G.SEEDS[r] && G.SEEDS[r].filler ? 'g' : 'seed');
     const menu = goodsList.map((r) => { const m = (s.market || {})[r]; return `<button class="pm ${qin.plugr === r ? 'on' : ''}" data-plugpick="${r}"><b>${art(r)}${nm(r)}</b><span>${money(G.plugCost(s, r, 1))}<small>/${unitOf(r)}</small>${m ? ` <em class="mk ${m.kind}">${m.kind === 'drought' ? '↑' : '↓'}</em>` : ''}</span><small>${G.STOCK[r] ? (G.stockLeft(s, r) > 0 ? `${G.stockLeft(s, r)} left this month` : '<b class="out">out till refill</b>') : `you have ${have(r)}`}</small></button>`; }).join('');
     const locked = Object.keys(G.PLUG).filter((r) => !G.plugHas(s, r)).map((r) => `${G.PLUG[r].name} at REP ${G.PLUG[r].rep}`);
     const card = `<div class="plugcard"><div class="pctier"><b>${G.supTier(s).name}</b><span>${G.supTier(s).min > 1 ? `${G.supTier(s).min}+ per order · ` : ''}refills in ${Math.max(1, Math.ceil((P.restockAt - s.now) / (24 * G.HOUR)))} days</span></div><div class="pcrow"><div class="pctrust"><span>Trust</span><div class="tbar"><i style="width:${tr}%"></i></div><b>${tr}</b></div><span class="mood m-${G.plugMood(s).toLowerCase()}">${G.plugMood(s)}</span></div>
@@ -779,10 +778,16 @@
     return `<span class="pill p-${d.shape || 'round'}" style="--pc:${PILL_COLORS[d.color] || PILL_COLORS.white}">${sym}</span>`;
   }
   const pc100 = (x) => Math.round(x * 100) + '%';
-  const fillerOk = (f) => s.ing[f] > 0 || +qin['pr:f:' + f] > 0; // only fillers you have (the form stays short)
-  function prBatch() {
-    const fill = {}; for (const f in G.FILLERS) fill[f] = Math.max(0, Math.floor(+qin['pr:f:' + f] || 0));
-    return { r: qin['pr:r'] || 'adderall', src: qin['pr:src'] === 'pow' ? 'pow' : 'pills', base: Math.floor(+qin['pr:base'] || 0), fill, stamp: qin['pr:stamp'] || 'plain', color: qin['pr:color'] || 'white', shape: qin['pr:shape'] || 'round' };
+  const prLook = () => ({ stamp: qin['pr:stamp'] || 'plain', color: qin['pr:color'] || 'white', shape: qin['pr:shape'] || 'round' });
+  // Bench amounts: an empty box means "all of it" for crushing, pressing and measuring; pouring needs a weight.
+  const benchDef = { crush: (r) => Math.min(500, Math.floor(s.prod[r] || 0)), pour: () => 0, pressn: () => Math.min(G.PRESS.max, G.pillsIn(s.bowl)), meas: (id) => { const rec = (s.recipes || []).find((x) => x.id === +id); return rec ? Math.min(100, Math.floor(G.powG(s, rec.r) * 10) / 10) : 0; } };
+  function benchN(key) { const [kind, a] = key.split(':'), v = qin[key]; return v === '' || v == null ? benchDef[kind](a) : +v; }
+  function benchLabel(kind, a, n) {
+    if (kind === 'crush') { const why = G.crushBlock(s, a, n); return [why && why !== 'Busy' ? why : `Crush ${n}<small>→ ${G.grams(n * G.PILL_G)}</small>`, !why]; }
+    if (kind === 'pour') { const why = G.pourBlock(s, a, n); return [!n || why === 'Busy' ? 'Pour' : why || `Pour<small>→ ${Math.floor((G.bowlG(s.bowl) + n) / G.PILL_G + 1e-6)} pills</small>`, !why]; }
+    if (kind === 'meas') { const rec = (s.recipes || []).find((x) => x.id === +a), why = rec ? G.measureBlock(s, rec, n) : 'Gone'; return [why && why !== 'Busy' ? why : `Measure<small>→ ${Math.floor(Object.values(G.recipeParts(rec, n)).reduce((x, y) => x + y, 0) / G.PILL_G + 1e-6)} pills</small>`, !why]; }
+    const why = G.pressBlock(s, { n }), named = (qin['pr:name'] || '').trim();
+    return [why && why !== 'Busy' ? why : `${named ? 'Press & save' : 'Press'} ${n}<small>${secs(G.ACTIONS.press.ms + n * G.PRESS.msPerPill)}</small>`, !why];
   }
   // A drawn pill: shape, dye, logo pressed in, with a bit of light and shadow so it reads as a tablet.
   function pillSvg(d, k = 0) {
@@ -794,44 +799,83 @@
     return `<svg viewBox="0 0 64 64" class="pillsvg" aria-hidden="true"><defs><radialGradient id="${id}" cx=".38" cy=".32" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".28"/></radialGradient></defs>
       <g transform="translate(1.5 3)" fill="rgba(0,0,0,.35)">${body}</g><g fill="${c}">${body}</g><g fill="url(#${id})">${body}</g>${score}${sh === 'bar' && sym ? '' : logo}</svg>`;
   }
-  function prPreview() {
-    const b = prBatch(), P = G.pressPlan(s, b), why = G.pressBlock(s, b);
-    const look = { ...b, stamp: s.tools.stamps ? b.stamp : 'plain', color: s.tools.dyes ? b.color : 'white' };
-    const art = `<div class="prart"><span class="p2">${pillSvg(look, 2)}</span><span class="p3">${pillSvg(look, 3)}</span><span class="p1">${pillSvg(look, 1)}</span></div>`;
-    if (!P.out) return `<div class="prbig">${art}<div class="prstats"><span class="dim">Put in some pills to see what comes out.</span></div></div>`;
-    const bar = (name, v, cls) => `<div class="prm"><span>${name}</span><div class="mb"><i class="${cls}" style="width:${Math.round(Math.min(1, v) * 100)}%"></i></div><b>${pc100(v)}</b></div>`;
-    const risk = s.tools.testkit ? `<b class="rk rk-${G.riskWord(P.risk).split(' ')[0].toLowerCase()}">${G.riskWord(P.risk)}</b>` : '<span class="dim">unknown (test kits)</span>';
-    return `<div class="prbig">${art}<div class="prstats"><div class="prout"><b>${P.out}</b> pills · ${secs(P.ms)}</div>${bar('Strength', P.strength, 'st')}${bar('Look', P.look, 'lk')}<div class="prm"><span>Risk</span>${risk}</div></div></div>${why && why !== 'Busy' ? `<span class="warnt">${why}</span>` : ''}`;
+  // The bench, drawn: what's in the bowl lies in layers after pouring, streaks as you stir, and one color once it's
+  // blended. While you work it shows the mortar (crushing), the spatula (mixing) or the hand press.
+  const BENCH_COL = { xanax: '#eef1f7', adderall: '#ffb56b', bulk: '#d9caa0', binder: '#9cc6ef', pbase: '#9fdcb3', booster: '#ffc02e', coat: '#f2a0d0' };
+  const blend = (parts) => { let g = 0; const c = [0, 0, 0]; for (const k in parts) { const v = BENCH_COL[k]; g += parts[k]; for (let i = 0; i < 3; i++) c[i] += parseInt(v.slice(1 + i * 2, 3 + i * 2), 16) * parts[k]; } return g ? `rgb(${c.map((x) => Math.round(x / g)).join(',')})` : '#ccc'; };
+  function benchSvg() {
+    const kind = s.task && ['crush', 'mix', 'press'].includes(s.task.kind) ? s.task.kind : '', B = s.bowl;
+    const table = '<rect x="0" y="94" width="150" height="16" fill="rgba(0,0,0,.22)"/><path d="M0 94h150" stroke="rgba(255,255,255,.12)"/>';
+    const wrap = (b) => `<svg viewBox="0 0 150 110" class="bench b-${kind || 'idle'}" aria-hidden="true"><defs><linearGradient id="bst" x1="0" x2="1"><stop offset="0" stop-color="#6b7385"/><stop offset=".3" stop-color="#d5dae3"/><stop offset=".65" stop-color="#98a1b1"/><stop offset="1" stop-color="#565e70"/></linearGradient><linearGradient id="bgl" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".2" stop-color="#fff" stop-opacity=".06"/><stop offset=".85" stop-color="#fff" stop-opacity=".03"/><stop offset="1" stop-color="#fff" stop-opacity=".28"/></linearGradient><linearGradient id="bsh" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".25"/><stop offset=".4" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".22"/></linearGradient></defs>${table}${b}</svg>`;
+    if (kind === 'crush') {
+      const c = BENCH_COL[s.task.batch.r], bar = s.task.batch.r === 'xanax';
+      const bits = [[52, 60, -20], [70, 57, 12], [88, 61, 30], [62, 64, 70], [80, 65, -40]].map(([x, y, r]) => `<g transform="translate(${x} ${y}) rotate(${r})">${bar ? `<rect x="-7" y="-3" width="14" height="6" rx="2" fill="${c}" stroke="rgba(0,0,0,.25)" stroke-width=".7"/><path d="M0 -3v6" stroke="rgba(0,0,0,.25)" stroke-width=".7"/>` : `<path d="M-6 0a6 4 0 0 1 11 -2l-2 3 2 2a6 4 0 0 1-11-3z" fill="${c}" stroke="rgba(0,0,0,.25)" stroke-width=".7"/>`}</g>`).join('');
+      return wrap(`<ellipse cx="75" cy="96" rx="40" ry="4" fill="rgba(0,0,0,.3)"/><path d="M32 56q43 14 86 0c0 22-12 34-27 38H59C44 90 32 78 32 56z" fill="#8f98a8"/><path d="M32 56q43 14 86 0c0 22-12 34-27 38H59C44 90 32 78 32 56z" fill="url(#bsh)"/><ellipse cx="75" cy="57" rx="43" ry="9" fill="#5f6777"/><ellipse cx="75" cy="60" rx="36" ry="6.5" fill="${c}"/><path d="M41 60q8 -4 16 -1t18 -1 18 1 16 1" stroke="rgba(0,0,0,.12)" fill="none"/>${bits}
+        <g class="pestle"><path d="M71 56l14 -46a5 5 0 0 1 10 3L81 58a6 6 0 0 1-10-2z" fill="#aab2c1"/><path d="M75 54l13 -42" stroke="#fff" stroke-opacity=".5" stroke-width="2" stroke-linecap="round"/></g><path d="M32 56q43 14 86 0" stroke="#c4cad6" stroke-width="2" fill="none"/>`);
+    }
+    if (kind === 'press') {
+      const D = s.task.batch, col = PILL_COLORS[D.color] || PILL_COLORS.white, pill = (x, y, r) => `<g transform="translate(${x} ${y}) rotate(${r})">${D.shape === 'bar' ? `<rect x="-7" y="-3" width="14" height="6" rx="2" fill="${col}" stroke="rgba(0,0,0,.25)" stroke-width=".6"/>` : `<ellipse rx="${D.shape === 'oval' ? 7 : 5}" ry="3.4" fill="${col}" stroke="rgba(0,0,0,.25)" stroke-width=".6"/>`}</g>`;
+      return wrap(`<ellipse cx="66" cy="97" rx="46" ry="4" fill="rgba(0,0,0,.3)"/><path d="M34 88h64v7H34z" fill="#3a4152"/><path d="M34 88h64" stroke="#7d8698"/><path d="M40 28h8v60h-8zM84 28h8v60h-8z" fill="url(#bst)"/><path d="M36 20h60v10H36z" fill="#4b5366"/><path d="M36 22h60" stroke="#8a93a6"/>
+        <path d="M54 6h24l-5 15H59z" fill="rgba(220,232,245,.3)" stroke="#a9b6c8"/><path d="M57 11h18l-3 10H60z" fill="${blend(D.took.parts)}"/>
+        <g class="ram"><path d="M60 30h12v26H60z" fill="url(#bst)"/><path d="M56 54h20v7H56z" fill="#9aa3b3"/></g><path d="M50 74h32v14H50z" fill="url(#bst)"/><ellipse cx="66" cy="74" rx="8" ry="2" fill="#2a2f3b"/>${pill(66, 72, 0)}
+        <g class="lever"><path d="M92 25l34 -14" stroke="#aab2c1" stroke-width="4" stroke-linecap="round"/><circle cx="127" cy="10.5" r="5" fill="#c0392b"/><circle cx="125.5" cy="9" r="1.6" fill="#fff" opacity=".5"/></g>${pill(108, 91, 8)}${pill(119, 92, -14)}${pill(113, 87, 20)}${pill(129, 91, 5)}`);
+    }
+    const g = G.bowlG(B), lvl = g ? 7 + 23 * Math.sqrt(Math.min(1, g / 250)) : 0, bot = 72, top = bot - lvl;
+    let pow = '';
+    if (g) {
+      const ks = Object.keys(B.parts), th = ks.map((k) => Math.max(0.08, B.parts[k] / g)), sum = th.reduce((a, x) => a + x, 0), all = blend(B.parts), mixed = B.even >= 0.65;
+      pow = `<path d="M20 ${top + 2}Q50 ${top - 4} 75 ${top - 5}T130 ${top + 2}V80H20z" fill="${all}"/>`;
+      if (ks.length > 1 && !mixed) { let y = bot; pow = ks.map((k, i) => { const h = (th[i] / sum) * (lvl + 1); y -= h; return [k, y, i]; }).reverse().map(([k, yy, i]) => `<path d="M20 ${yy + 2}Q48 ${yy - 3 + (i % 2) * 3} 75 ${yy - 3}T130 ${yy + 2}V80H20z" fill="${BENCH_COL[k]}"/><path d="M20 ${yy + 2}Q48 ${yy - 3 + (i % 2) * 3} 75 ${yy - 3}T130 ${yy + 2}" stroke="rgba(0,0,0,.12)" stroke-width=".7" fill="none"/>`).join(''); }
+      else if (ks.length > 1 && B.even < 0.95) pow += ks.slice(1).map((k, i) => `<path d="M${42 + i * 13} ${top + 6 + i * 2}q9 ${3 + i} 16 1t15 2" stroke="${BENCH_COL[k]}" stroke-width="${(4 * (1 - B.even) + 1).toFixed(1)}" stroke-linecap="round" fill="none" opacity="${(1.6 * (1 - B.even) + 0.25).toFixed(2)}"/>`).join('');
+      pow += `<g fill="rgba(255,255,255,.55)">${[[50, 3], [62, 1], [73, 2], [86, 0], [97, 4], [68, 8], [82, 9]].map(([x, y]) => `<circle cx="${x}" cy="${top + y + 1}" r=".8"/>`).join('')}</g>`;
+    }
+    return wrap(`<ellipse cx="75" cy="99" rx="46" ry="4" fill="rgba(0,0,0,.3)"/><path d="M33 80h84l5 17a2 2 0 0 1-2 2H30a2 2 0 0 1-2-2z" fill="#2c3240"/><path d="M33 80h84l1 3H32z" fill="url(#bst)"/><rect x="52" y="86" width="46" height="10" rx="2" fill="#0f1a16"/><text x="94" y="94" text-anchor="end" font-family="ui-monospace,monospace" font-size="8.5" font-weight="700" fill="#6ff2b4">${g.toFixed(1)} g</text><circle cx="42" cy="91" r="2.2" fill="#c0392b"/><circle cx="108" cy="91" r="2.2" fill="#5b6478"/>
+      <clipPath id="bcl"><path d="M30 36c0 24 14 38 30 38h30c16 0 30-14 30-38z"/></clipPath><g clip-path="url(#bcl)"><g class="heap">${pow}</g></g><path d="M30 36c0 24 14 38 30 38h30c16 0 30-14 30-38z" fill="url(#bgl)" stroke="#b9cbe0" stroke-width="1.4"/><path d="M58 74h34l3 5H55z" fill="rgba(185,203,224,.5)"/><ellipse cx="75" cy="36" rx="45" ry="6" fill="none" stroke="#dbe7f5" stroke-width="1.6"/><path d="M38 44q3 14 12 21" stroke="#fff" stroke-opacity=".6" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+      ${kind === 'mix' ? '<g class="spat"><path d="M78 60L104 10" stroke="#c9a36b" stroke-width="4.5" stroke-linecap="round"/><path d="M71 66q-1 -7 5 -11l6 3q0 7 -6 10z" fill="#d5dae3" stroke="#98a1b1" stroke-width=".8"/></g>' : ''}`);
   }
-  const prLabel = () => { const why = G.pressBlock(s, prBatch()); return [why === 'Busy' ? 'Busy' : (qin['pr:name'] || '').trim() ? 'Press & save' : 'Press', !why]; };
+  const EVEN_WORD = (e) => (e >= 0.95 ? 'Blended' : e >= 0.8 ? 'Mostly even' : e >= 0.65 ? 'Streaky' : 'In layers');
+  const prBar = (name, v, cls, word) => `<div class="prm"><span>${name}</span><div class="mb"><i class="${cls}" style="width:${Math.round(Math.min(1, v) * 100)}%"></i></div><b>${word || pc100(v)}</b></div>`;
+  // What the bowl would press into right now, with the look you picked.
+  function prPreview() {
+    const d = prLook(), P = G.pressPlan(s, d), look = { ...d, stamp: s.tools.stamps ? d.stamp : 'plain', color: s.tools.dyes ? d.color : 'white' };
+    const art = `<div class="prart"><span class="p2">${pillSvg(look, 2)}</span><span class="p3">${pillSvg(look, 3)}</span><span class="p1">${pillSvg(look, 1)}</span></div>`;
+    if (!P.out || !s.bowl.r) return `<div class="prbig">${art}<div class="prstats"><span class="dim">${s.bowl && !s.bowl.r ? 'Only filler in the bowl: add drug powder.' : `Every pill takes ${G.PILL_G} g out of the bowl.`}</span></div></div>`;
+    const risk = s.tools.testkit ? `<b class="rk rk-${G.riskWord(P.risk).split(' ')[0].toLowerCase()}">${G.riskWord(P.risk)}</b>` : '<span class="dim">unknown (test kits)</span>';
+    return `<div class="prbig">${art}<div class="prstats"><div class="prout"><b>${P.out}</b> pills in the bowl</div>${prBar('Strength', P.strength, 'st')}${prBar('Look', P.look, 'lk')}<div class="prm"><span>Risk</span>${risk}</div></div></div>`;
+  }
+  const powName = (k) => (G.FILLERS[k] ? G.fillerName(k) : `${G.PLUG[k].name} powder`);
   function pressView() {
-    if (!s.tools.press) return '<div class="list">' + item('You need a pill press', 'Crush pills from your plug and press them again with fillers: more pills, your own logo and color. The medical supply store on the map has one.', btn('data-goto="maps:med"', 'Map')) + '</div>';
-    const drugs = G.PRESS.drugs.filter((r) => G.plugHas(s, r) || s.prod[r] > 0 || G.powN(s, r) > 0);
-    if (!drugs.includes(qin['pr:r'])) qin['pr:r'] = drugs[0] || 'adderall';
-    if (qin['pr:base'] === undefined) qin['pr:base'] = 20;
-    const r = qin['pr:r'], sel = (key, opts, on = true) => `<select data-q="${key}" ${on ? '' : 'disabled'}>${opts.map(([v, t]) => `<option value="${v}" ${(qin[key] || opts[0][0]) === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
-    const num = (key, def, max) => { if (qin[key] === undefined) qin[key] = def; return `<input class="qty" type="number" inputmode="numeric" min="0" max="${max}" step="1" value="${qin[key]}" data-q="${key}">`; };
-    let f = `<div class="pad prform">
-      ${G.powN(s, r) > 0 || qin['pr:src'] === 'pow' ? `<div class="prrow"><span>From</span>${sel('pr:src', [['pills', `${G.PLUG[r].unit[0].toUpperCase() + G.PLUG[r].unit.slice(1)}s from your plug (${Math.floor(s.prod[r] || 0)})`], ['pow', `Lab powder (${Math.floor(G.powN(s, r))})`]])}</div>` : ''}
-      <div class="prrow"><span>${qin['pr:src'] === 'pow' ? 'Doses in' : 'Pills in'}</span>${sel('pr:r', drugs.map((d) => [d, `${G.PLUG[d].name} (${Math.floor(qin['pr:src'] === 'pow' ? G.powN(s, d) : s.prod[d] || 0)})`]))}${num('pr:base', 20, 500)}</div>`;
-    for (const k in G.FILLERS) if (fillerOk(k)) f += `<div class="prrow"><span>${art(k)}${G.fillerName(k)} <em class="dim">${s.ing[k] || 0}</em><small>${G.FILLERS[k].note}</small></span>${num('pr:f:' + k, 0, 999)}</div>`;
-    if (!Object.keys(G.FILLERS).some(fillerOk)) f += '<div class="sub">No fillers yet: <a data-goto="maps:med">the medical supply store</a> or your plug.</div>';
-    f += `<div class="prrow design">${sel('pr:stamp', Object.entries(G.PRESS.stamps).map(([v, t]) => [v, s.tools.stamps ? t : 'No logo (stamps)']), !!s.tools.stamps)}
+    if (!s.tools.press) return '<div class="list">' + item('You need a pill press', 'Crush pills into powder, blend it with fillers and press more pills with your own logo and color. The medical supply store on the map has one.', btn('data-goto="maps:med"', 'Map')) + '</div>';
+    const B = s.bowl, g = G.bowlG(B), mw = G.mixBlock(s), drugs = G.PRESS.drugs, mixer = !!s.tools.mixer;
+    const sel = (key, opts, on = true) => `<select data-q="${key}" ${on ? '' : 'disabled'}>${opts.map(([v, t]) => `<option value="${v}" ${(qin[key] || opts[0][0]) === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+    const row = (k, name, sub, q) => `<div class="prrow"><span>${art(k)}<i class="prn">${name}<small>${sub}</small></i></span>${q}</div>`;
+    const step = (n, name, note) => `<div class="prstep"><i>${n}</i><b>${name}</b><small>${note}</small></div>`;
+    let f = `<div class="pad prform"><div class="benchrow">${benchSvg()}<div class="prstats">${g ? `<div class="prout"><b>${G.grams(g)}</b> in the bowl</div>${prBar('Mixed', B.even, 'st', EVEN_WORD(B.even))}<div class="parts">${Object.keys(B.parts).map((k) => `<span><i style="background:${BENCH_COL[k]}"></i>${powName(k)} <b>${G.grams(B.parts[k])}</b></span>`).join('')}</div>` : '<div class="prout"><b>Empty bowl</b></div><span class="dim">Crush pills into powder, then pour it in with your fillers.</span>'}</div></div>`;
+    const cr = drugs.filter((r) => s.prod[r] >= 1);
+    f += step(1, 'Crush', 'pills become loose powder');
+    for (const r of cr) f += row(r, `${G.PLUG[r].name}`, `${Math.floor(s.prod[r])} ${plural(G.PLUG[r].unit)}`, qtyRow(`crush:${r}`, benchDef.crush(r), 1, 500, 1));
+    if (!cr.length) f += '<div class="sub">No pills to crush. Order Xanax or Adderall from your plug.</div>';
+    const pw = [...drugs.filter((r) => G.powG(s, r) > 0), ...Object.keys(G.FILLERS).filter((k) => s.ing[k] > 0)];
+    f += step(2, 'Pour', "by weight; it can't come back out");
+    for (const k of pw) f += row(G.FILLERS[k] ? k : 'pow:' + k, powName(k), `${G.grams(G.FILLERS[k] ? s.ing[k] : G.powG(s, k))}${G.FILLERS[k] ? ` · ${G.FILLERS[k].tag}` : ''}`, qtyRow(`pour:${k}`, 'grams', 0, 500, 0.1));
+    if (!Object.keys(G.FILLERS).some((k) => s.ing[k] > 0)) f += '<div class="sub">No fillers: <a data-goto="maps:med">the medical supply store</a> or your plug.</div>';
+    f += step(3, 'Mix', mixer ? 'the mixer blends it in one go' : 'by hand: a few stirs, never perfect') + `<div class="btns">${btn('data-stir="1"', mw === 'Mixed' ? 'Mixed ✓' : mw && mw !== 'Busy' ? 'Nothing to mix' : mixer ? 'Run the mixer' : B && B.stirs ? 'Stir again' : 'Stir', !mw)}${g ? btn('data-dumpbowl="1"', delSel === 'bowl' ? 'Sure? Throw out' : 'Empty bowl', !s.task, delSel === 'bowl' ? 'danger sm' : 'ghost sm') : ''}</div>`;
+    f += step(4, 'Press', `${G.PILL_G} g a pill; leftovers stay in the bowl`) + `<div class="prprev" id="prprev">${prPreview()}</div>
+      <div class="prrow design">${sel('pr:stamp', Object.entries(G.PRESS.stamps).map(([v, t]) => [v, s.tools.stamps ? t : 'No logo (stamps)']), !!s.tools.stamps)}
       ${sel('pr:color', G.PRESS.colors.map((c) => [c, s.tools.dyes ? c[0].toUpperCase() + c.slice(1) : 'White (colors)']), !!s.tools.dyes)}
       ${sel('pr:shape', Object.entries(G.PRESS.shapes))}</div>
       <input class="prname" type="text" maxlength="24" placeholder="Name it to save as a recipe (optional)" value="${(qin['pr:name'] || '').replace(/"/g, '&quot;')}" data-q="pr:name">
-      <div class="prprev" id="prprev">${prPreview()}</div>
-      ${btn('data-qgo="press"', ...prLabel())}</div>`;
-    let h = fold('press:new', 'New batch', '<div class="list">' + f + '</div>', true, `<span>${G.PLUG[r].name}</span>`);
+      ${qtyRow('pressn', benchDef.pressn(), 1, G.PRESS.max, 1, 'big')}</div>`;
+    let h = fold('press:new', 'Bench', '<div class="list">' + f + '</div>', true, `<span>${g ? `${G.grams(g)} · ${EVEN_WORD(B.even).toLowerCase()}` : 'bowl empty'}</span>`);
     const recs = (s.recipes || []);
     let rl = '<div class="list">';
     if (!recs.length) rl += empty('Name a batch before you press it to save the recipe. Sell from it and you\'ll learn if it\'s safe: 50 pills sold with nobody sick makes it Proven.');
     for (const rec of recs) {
-      const mix = Object.entries(rec.per10).map(([k, n]) => `${n} ${G.fillerName(k).toLowerCase()}`).join(', ') || 'no filler';
+      const mix = Object.entries(rec.mix).map(([k, n]) => `${n} g ${G.fillerName(k)}`).join(', ') || 'no filler';
       const safety = rec.sick ? `<span class="warnt">🤢 ${rec.sick} got sick</span>` : G.proven(rec) ? '<em class="gr g-top">Proven ✓</em>' : `${rec.sold}/${G.PRESS.provenSold} sold, nobody sick yet`;
-      rl += item(`${pillChip(rec)} ${rec.name}`, `${G.PLUG[rec.r].name} · per 10 pills: ${mix}<br>${rec.pills} made · ${safety}`, `<div class="btns col">${qtyRow(`rec:${rec.id}`, 20, 1, 500, 1)}${btn(`data-delrec="${rec.id}"`, delSel === rec.id ? 'Sure?' : 'Delete', true, delSel === rec.id ? 'danger sm' : 'ghost sm')}</div>`);
+      rl += item(`${pillChip(rec)} ${rec.name}`, `Per 10 g of ${G.PLUG[rec.r].name} powder: ${mix}<br>${rec.pills} made · ${safety}`, `<div class="btns col">${qtyRow(`meas:${rec.id}`, 'grams', 0.5, 500, 0.5)}${btn(`data-delrec="${rec.id}"`, delSel === rec.id ? 'Sure?' : 'Delete', true, delSel === rec.id ? 'danger sm' : 'ghost sm')}</div>`);
     }
-    h += fold('press:recipes', 'Recipes', rl + '</div>', true, `<span>${recs.length} saved${recs.filter(G.proven).length ? ` · ${recs.filter(G.proven).length} proven` : ''}</span>`);
+    h += fold('press:recipes', 'Recipes', rl + '</div>', recs.length > 0, `<span>${recs.length} saved${recs.filter(G.proven).length ? ` · ${recs.filter(G.proven).length} proven` : ''}</span>`);
     const kit = ['mixer', 'stamps', 'dyes', 'testkit'].filter((t) => s.tools[t]).length;
     h += fold('press:gear', 'Gear', '<div class="list">' + ['press', 'mixer', 'stamps', 'dyes', 'testkit'].map((t) => item(G.TOOLS[t].name, G.TOOLS[t].desc, s.tools[t] ? '<span class="ok">✓</span>' : btn('data-goto="maps:med"', 'Map', true, 'ghost sm'))).join('') + '</div>', false, `<span>press + ${kit}/4</span>`);
     return h;
@@ -870,7 +914,7 @@
     if (!G.labOk(s)) return '<div class="list">' + item('You need lab space', 'A lab only fits a warehouse unit or a farmhouse (Listings). Lab gear and basic supplies come from the lab supply store on the map; controlled precursors only from your chem contact.', `<div class="btns col">${btn('data-goto="realty"', 'Listings')}${btn('data-goto="maps:lab"', 'Store', true, 'ghost sm')}</div>`) + '</div>';
     let h = '';
     const L = s.lab, nm = (r) => G.PLUG[r].name, rot = s.tools.rotovap ? 0.8 : 1, xp = G.labXp(s);
-    const outWord = (r, n) => `${n.toLocaleString('en-US')} ${G.LAB.drugs[r].out === 'powder' ? 'doses of powder' : plural(G.PLUG[r].unit)}`;
+    const outWord = (r, n) => (G.LAB.drugs[r].out === 'powder' ? `${G.grams(n * G.PILL_G)} of powder` : `${n.toLocaleString('en-US')} ${plural(G.PLUG[r].unit)}`);
     const dump = btn('data-labdump="1"', dumpSel ? 'Sure? Dump it' : 'Dump', true, dumpSel ? 'danger sm' : 'ghost sm');
     if (L) {
       const D = G.LAB.drugs[L.r];
@@ -900,7 +944,7 @@
       h += fold('lab:new', 'New batch', f, true, `<span>${nm(r)} · ${batchWord(xp)}</span>`);
     }
     const pw = Object.keys(G.LAB.drugs).filter((d) => G.powN(s, d) > 0);
-    if (pw.length) h += fold('lab:pow', 'Powder', '<div class="list">' + pw.map((d) => item(`${art('pow:' + d)}${nm(d)} powder <em>${Math.floor(G.powN(s, d)).toLocaleString('en-US')}</em>`, `doses · ${s.tools.analyzer ? `${Math.round(s.pow[d].purity * 100)}% pure${s.pow[d].taint ? ' · <span class="warnt">toxic</span>' : ''}` : 'untested'}`, btn('data-goto="grow:press"', 'Press', true, 'ghost sm'))).join('') + '</div>', true, `<span>${pw.map((d) => nm(d)).join(', ')}</span>`);
+    if (pw.length) h += fold('lab:pow', 'Powder', '<div class="list">' + pw.map((d) => item(`${art('pow:' + d)}${nm(d)} powder <em>${G.grams(G.powG(s, d))}</em>`, `${s.tools.analyzer ? `${Math.round(s.pow[d].purity * 100)}% pure${s.pow[d].taint ? ' · <span class="warnt">toxic</span>' : ''}` : 'untested'}`, btn('data-goto="grow:press"', 'Press', true, 'ghost sm'))).join('') + '</div>', true, `<span>${pw.map((d) => nm(d)).join(', ')}</span>`);
     const sup = LAB_SUP.filter((k) => s.ing[k] > 0 || G.INGREDIENTS[k].lab === 'shop' || G.chemHas(s, k));
     h += fold('lab:sup', 'Supplies', '<div class="list">' + sup.map((k) => { const I = G.INGREDIENTS[k]; return item(`${art(k)}${I.name} <em>${s.ing[k] || 0}</em>`, `${plural(I.unit)} · ${I.lab === 'chem' ? `controlled, for ${nm(I.for)}` : 'lab supply store'}`, I.lab === 'chem' ? (s.chem ? btn('data-goto="msgs:@chem"', 'Text', true, 'ghost sm') : '') : btn('data-goto="maps:lab"', 'Store', true, 'ghost sm')); }).join('')
       + (s.chem ? '' : item('Precursors', `Controlled: only from a chem contact, who reaches out once you have lab space and REP ${G.CHEM.rep}.`, '', 'locked')) + '</div>', false, `<span>${sup.filter((k) => s.ing[k] > 0).length} kinds on hand</span>`);
@@ -1028,7 +1072,7 @@
     log: () => activityHtml(),
     crew: () => crewView(),
     grow() {
-      const press = +s.tools.press > 0 || plugStock() > 0 || (s.task && s.task.kind === 'press'), lab = G.labOk(s) || !!s.chem;
+      const press = +s.tools.press > 0 || plugStock() > 0 || (s.task && ['press', 'crush', 'mix'].includes(s.task.kind)), lab = G.labOk(s) || !!s.chem;
       if (!['pots', 'drying', 'press', 'lab'].includes(sub.grow) || (sub.grow === 'press' && !press) || (sub.grow === 'lab' && !lab)) sub.grow = 'pots';
       let h = seg('grow', [['pots', `Pots ${s.pots.filter((p) => G.plantStage(p) === 'ready' || p.state === 'dead').length ? '<i class="badge">!</i>' : ''}`], ['drying', `Drying${s.drying.length ? ` <i class="badge">${s.drying.length}</i>` : ''}`], ...(press ? [['press', 'Press']] : []), ...(lab ? [['lab', `Lab${s.lab && (s.lab.done || s.lab.failed || !s.lab.running) ? ' <i class="badge">!</i>' : ''}`]] : [])]);
       if (sub.grow === 'press') return h + pressView();
@@ -1094,8 +1138,8 @@
       };
       const supply = (id) => {
         const I = G.INGREDIENTS[id], p = s.prices[id];
-        const have = I.unit ? `a ${I.unit} · have ${s.ing[id] || 0}` : id in G.FILLERS ? `have ${s.ing[id] || 0} scoops · ${G.FILLERS[id].note}` : id === 'soil' ? `${s.ing.soil} bag${s.ing.soil === 1 ? '' : 's'} · fills 2 pots` : `have ${s.ing[id]}`;
-        return item(`${art(id)}${I.name}`, `${money(p)}${id in G.FILLERS ? ' a scoop' : ''} · ${have}`, id in G.FILLERS ? qtyRow(`buy:${id}`, 50, 1, 999, 1) : qtyRow(`buy:${id}`, 1, 1, 99, 1));
+        const have = I.unit ? `a ${I.unit} · have ${s.ing[id] || 0}` : id in G.FILLERS ? `have ${G.grams(s.ing[id] || 0)} · ${G.FILLERS[id].note}` : id === 'soil' ? `${s.ing.soil} bag${s.ing.soil === 1 ? '' : 's'} · fills 2 pots` : `have ${s.ing[id]}`;
+        return item(`${art(id)}${I.name}`, `${money(p)}${id in G.FILLERS ? ' a gram' : ''} · ${have}`, id in G.FILLERS ? qtyRow(`buy:${id}`, id === 'coat' ? 1 : 25, 1, 999, 1) : qtyRow(`buy:${id}`, 1, 1, 99, 1));
       };
       const row = (id) => {
         if (id === 'pot') {
@@ -1310,7 +1354,7 @@
         `<b>Quality</b> (Schwag, Mids, Good, Top shelf) comes from seed genetics, plant health and drying gear. Better weed sells for more and builds REP.`,
         `<b>Gear</b> comes from the shops on the map. A light timer is needed to flower; bulky gear covers a few pots each, and bigger places fit more.`]),
       sec('help:lab', 'Pressing & the Lab', [
-        `<b>Press</b> (pill press from the medical supply store): crush plug pills or Lab powder and press them with fillers into your own pills. Name a batch to save the recipe.`,
+        `<b>Press</b> (pill press from the medical supply store): crush pills into powder, pour it in the bowl with fillers (by weight), mix, then press. An uneven bowl makes duds and hot pills: stir it a few times or get a mixer. Name a batch to save the recipe.`,
         `<b>Fillers</b>: more pills but weaker (Pressadine, Calvexa), better looking (Quellex Coat), full strength (Velorin Base) or much stronger but risky (Sorvane).`,
         `<b>Lab</b> (Grow › Lab, needs a warehouse or farmhouse): gear from Apex Scientific Supply, controlled precursors from your chem contact. Each stage runs on the real clock and adds a little heat.`,
         `<b>Batches</b> can fail or come out toxic; a fume hood and better gear help. Xanax and Adderall come out as powder to press; MDMA, LSD, meth and cocaine are ready to sell.`,
@@ -1719,8 +1763,11 @@
       else if (kind === 'plugo') { G.plugOrder(s, qin.plugr, n); $('view').scrollTop = 1e6; }
       else if (kind === 'chemo') { G.chemOrder(s, qin.chemr, n); $('view').scrollTop = 1e6; }
       else if (kind === 'stashin') G.stashPut(s, qin.stashr, n);
-      else if (key === 'press') { if (G.startPress(s, prBatch(), (qin['pr:name'] || '').trim() || null)) qin['pr:name'] = ''; }
-      else if (kind === 'rec') { const rec = (s.recipes || []).find((x) => x.id === +a); if (rec) G.startPress(s, G.recipeBatch(rec, Math.floor(n))); }
+      else if (kind === 'crush') { if (G.crush(s, a, benchN(key))) qin[key] = ''; }
+      else if (kind === 'pour') { if (G.pour(s, a, benchN(key))) qin[key] = ''; }
+      else if (kind === 'pressn') { if (G.startPress(s, { ...prLook(), n: benchN(key) }, (qin['pr:name'] || '').trim() || null)) { qin['pr:name'] = ''; qin[key] = ''; } }
+      else if (kind === 'meas') { const rec = (s.recipes || []).find((x) => x.id === +a);
+        if (rec && G.measure(s, rec.id, benchN(key))) { Object.assign(qin, { [key]: '', 'pr:stamp': rec.stamp, 'pr:color': rec.color, 'pr:shape': rec.shape }); $('view').scrollTop = 0; } }
       else if (kind === 'offer') { G.offer(s, s.clients.findIndex((c) => c.name === b), qin[`ofr:${b}`], n); $('view').scrollTop = 1e6; }
       if (['buy', 'plug', 'plugo', 'chemo', 'shift', 'stashin', 'offer'].includes(kind)) qin[key] = ''; // done: empty again
       render(); save(); return;
@@ -1731,6 +1778,8 @@
     const rs = e.target.closest('[data-rsel]'); if (rs && plan) { const n = rs.dataset.rsel; plan.sel = plan.sel.includes(n) ? plan.sel.filter((x) => x !== n) : [...plan.sel, n]; render(); return; }
     const io = e.target.closest('[data-intro]'); if (io) { G.takeIntro(s, io.dataset.intro === '1'); render(); save(); return; }
     const cp = e.target.closest('[data-chempick]'); if (cp) { qin.chemr = cp.dataset.chempick; render(); return; }
+    const bw = e.target.closest('[data-stir],[data-dumpbowl]');
+    if (bw) { if (bw.dataset.stir) G.stir(s); else if (delSel === 'bowl') { G.dumpBowl(s); delSel = ''; } else delSel = 'bowl'; render(); save(); return; }
     const lb = e.target.closest('[data-labgo],[data-labnext],[data-labcollect],[data-labdump]');
     if (lb) { const d = lb.dataset;
       if (d.labgo) { G.startLab(s, qin['lab:r'], +qin['lab:n'] || G.labScale(s)); dumpSel = false; }
@@ -1962,7 +2011,7 @@
     if (q.startsWith('ofr:') || q === 'plugr' || q === 'lawyer' || q === 'bagr') { render(); return; }
     if (q === 'bankn') { const el = $('bankrisk'); if (el) el.innerHTML = bankRisk(); }
     if (q === 'bagcash' || q === 'bagn') { const el = $('bagrisk'); if (el) el.innerHTML = bagRisk(); document.querySelectorAll('[data-travel]').forEach((b) => { const id = +b.dataset.travel, P = G.allPlaces(s).find((x) => x.placeId === id), tw = P && G.travelBlock(s, id, bag()); if (P) { b.disabled = !!tw; b.textContent = tw && tw !== 'Need ' + money(G.ticket(s.cityId, P.city)) ? tw : `✈️ ${hm(G.travelMs(s.cityId, P.city))} · ${money(G.ticket(s.cityId, P.city))}`; } }); } // picked another product: its usual amount
-    if (q.startsWith('pr:')) { const pv = $('prprev'); if (pv) pv.innerHTML = prPreview(); const pb = document.querySelector('[data-qgo="press"]'); if (pb) { const [t, ok] = prLabel(); pb.textContent = t; pb.disabled = !ok; } lastHtml = busy() + views[tab](); return; }
+    if (q.startsWith('pr:')) { const pv = $('prprev'); if (pv) pv.innerHTML = prPreview(); const pb = document.querySelector('[data-qgo="pressn"]'); if (pb) { const [t, ok] = qtyLabel('pressn', NaN); pb.innerHTML = t; pb.disabled = !ok; } lastHtml = busy() + views[tab](); return; }
     const b = document.querySelector(`[data-qgo="${CSS.escape(q)}"]`);
     if (b) { const [t, ok] = qtyLabel(q, +qin[q]); if (b.innerHTML !== t) b.innerHTML = t; b.disabled = !ok; }
     lastHtml = busy() + views[tab]();
