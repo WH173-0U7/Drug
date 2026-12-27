@@ -298,10 +298,10 @@ Real drug names and crime-story events are fine. **Do not add real synthesis det
 - **Line icons (121):** `LINE` + `lineIco(k)` (app-icon style) for Activity (`CAT`), the Today rows (portraits via `avatar`/`plugAvatar`/`chemAvatar`, else tinted `ti-<k>` tiles) and Settings (`.sic`).
 - **Bank & scanner (120):** `bankCard` (guilloche, chip, NFC, expiry), `heatHtml(true)` scanner device (LED by case level, dial ticks/zones, LCD channel + 10-code); lawyer portrait `faceSvg(name, 'lawyer')`.
 - **Portraits (119):** `faceSvg(name, kind)` seeded by name, cached in `FACES`; used by `avatar` (saved contacts), `plugAvatar` (gold chain), `chemAvatar` (safety glasses) and crew ID cards.
-- **Vehicle art (118):** `vehArt(id)` 128×64 side views (`wheel`, `spoked`, `car(body, glass, doors, wheels, r, extra)`), colors in `VCOL`.
-- **Property photos (117):** `bldArt(type, id)` 120×90, seeded by listing id (`P.prop.lid` for owned places, so a place keeps its listing photo); shown in Listings and Your places.
+- **Vehicle art (rebuilt in 136):** `vehArt(id)` 128×64 side views at each model's real proportions (`drawVeh`: `wheel(x, r, spokes, dark)`, `spoked`, `car({body, crease, glass, pillars, seams, handles, wx, r, …})`), colors in `VCOL`; `.vart` is the studio backdrop. Axles and ground line up at y 57.
+- **Property photos (rebuilt in 136):** `bldArt(type, id)` 120×90, seeded by listing id (`P.prop.lid` for owned places, so a place keeps its listing photo); sky is day, sunset, overcast or evening, and every type has a lit front and a shaded side wall. Shown in Listings and Your places. `bldArt` and `vehArt` are built once per key (`once`), because the screen re-renders often.
 - **Grow & lab art (116):** `plantSvg(st, g, health, water)` (serrated `fanLeaf`/`leaflet`, bud clusters), `potArt` (fabric pot, wet soil), `rackSvg` (clips, hanging branches), `reactorSvg` (lab bench).
-- **Product art (115):** `ART`/`artSvg`/`art(key)` in ui.js: 64×64 drawn SVGs for products, seeds, soil, lab powder (`pow:<drug>`), fillers (`tubArt`), lab reagents (`LAB_ART`: jug, wash bottle, jar, tins, vial, blotter, capsules); cached in `ARTC`. Used in Stash tiles, plug/chem menus, Lab, press fillers, shop rows.
+- **Product art (115):** `ART`/`artSvg`/`art(key)` in ui.js: 64×64 drawn SVGs for products, seeds, soil, lab powder (`pow:<drug>`), fillers (`tubArt`), lab reagents (`LAB_ART`: jug, wash bottle, jar, tins, vial, blotter, capsules); cached in `ARTC`. Used in Stash tiles, plug/chem menus, Lab, press fillers, shop rows. Build 136: `lgr`/`zipBag`/`heap` helpers, one container per filler in `tubArt` (sack, pharmacy jar, shaker tin, amber vial, foil pouch), `cola` buds on plants and racks.
 - **Art (108):** `plantSvg` (pots by stage), `vehArt`/`VCOL` (vehicles), `bldArt` (listing photos), crew `.idcard`.
 - **Cleanup (109):** plug `plugcard` (fold `plug:card`, `data-plugpick`), Upgrades `.upcard`, Settings pages (`sub.menu` = home | look | play | phone | updates | new | help | data; `forceOpen` shows a fold body without its header), Getting started cards (`.obrow`).
 - **Grow art (110):** drying racks (`rackSvg`), pill press preview (`pillSvg`, `prPreview`).
@@ -325,7 +325,7 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 - The game was renamed from "Back Room" to Burner in build 31. Internal ids keep the old name on purpose: the app id `com.backroom.game` and signing key (so the new APK installs over the old one) and the save key `backroom-save` (so saves carry over).
 
 ## Status / where we left off
-- Current build: **135** (see `NOTES` in `src/version.js` for per-build changes).
+- Current build: **136** (see `NOTES` in `src/version.js` for per-build changes).
 - Tests pass (`node test.js`). Every feature is checked in headless Chromium at Nothing Phone 2 size (412×915) with touch: every app, grow room, clients, the ☰ menu and the update flow, no console errors.
 - The owner has the APK installed. It loads the GitHub Pages site and updates itself (menu / auto-update), so the APK only needs reinstalling for `android/` changes.
 - Not yet played start to finish in real time: the real-clock timings (7-day grow, clients every few days, monthly bills) need real playtesting.
