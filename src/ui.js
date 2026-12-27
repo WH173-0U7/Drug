@@ -412,6 +412,13 @@
   const SILHOUETTE = '<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="silb" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#59647c"/><stop offset="1" stop-color="#2b3242"/></linearGradient><linearGradient id="silp" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#c3cbda"/><stop offset="1" stop-color="#8590a6"/></linearGradient></defs><rect width="64" height="64" fill="url(#silb)"/><path d="M6 64C7 52 14 49 25 46L26 41H38L39 46C50 49 57 52 58 64Z" fill="url(#silp)"/><path d="M26 40Q32 46 38 40V43Q32 49 25.6 43.6Z" fill="#2b3242" opacity=".45"/><path d="M20.5 25C20.5 15.5 25.6 11 32 11S43.5 15.5 43.5 25C43.5 34 38 41 32 41S20.5 34 20.5 25Z" fill="url(#silp)"/></svg>';
   const avatar = (c) => { const known = c.bought || c.met, ring = known ? ` ring-${c.tier || 'user'}` : '', flag = (c.flags && c.flags.length) || c.rumor ? '<i class="flagdot"></i>' : '';
     return c.saved ? `<span class="av face${ring}">${faceSvg(c.name, '', c.sex)}${flag}</span>` : `<span class="av unknown${ring}">${SILHOUETTE}${flag}</span>`; };
+  // Who's bringing this client their order right now (you or a runner), or null.
+  const carrier = (c) => {
+    const has = (t) => t && t.kind === 'deliver' && G.stopsOf(t).includes(c.name);
+    if (has(s.task)) return { by: '', name: 'You', live: 'tasktime', icon: emo(G.ride(s).icon) };
+    const i = s.workers.findIndex((w) => has(w.task)); if (i < 0) return null;
+    return { by: s.workers[i].name, name: s.workers[i].name, live: `wtask:${i}`, icon: emo(G.ride(s, s.workers[i].name).icon) };
+  };
   const title = (c) => (c.saved ? `${c.name}${c.nick ? ` <em>“${c.nick}”</em>` : ''}` : c.phone);
   const prefs = (c) => (c.items || [G.itemOf(c)]).map((r) => G.amount(r, (c.usual || {})[r] || c.qty)).join(' or ');
   const when = (t) => new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -1489,7 +1496,6 @@
       chatSel = '';
       if (!['chats', 'contacts'].includes(sub.msgs)) sub.msgs = 'chats';
       let h = seg('msgs', [['chats', `Chats${waiting ? ` <i class="badge">${waiting}</i>` : ''}`], ['contacts', 'Contacts']]);
-      const runnerFor = (name) => s.workers.findIndex((w) => w.task && w.task.kind === 'deliver' && G.stopsOf(w.task).includes(name));
       h += '<div class="list">';
       if (sub.msgs === 'chats') {
         h += `<div class="pad selling"><span class="sub">${sellingLine()} · <a data-goto="stash">change</a></span><span class="chips"><button class="chip ${s.closed ? 'on' : ''}" data-closed="1">${s.closed ? ico.lock + ' No new clients' : ico.on + ' New clients'}</button>${waiting ? '<button class="chip" data-readall="1">✓ Read all</button>' : ''}</span></div></div><div class="list">`;
@@ -1499,15 +1505,16 @@
         if (s.chem) { const C = s.chem, m = last(C), o = C.orders.length;
           h += `<div class="chat pinned ${C.unread ? 'unread' : ''}" data-chat="${CHEM_CHAT}">${chemAvatar()}<div class="main"><b>${C.name} <em>Chem</em></b><span class="sub">${m ? (m.me ? 'You: ' : '') + m.text : ''}</span></div>${o ? `<span class="due">${ico.box} ${o}</span>` : ''}</div>`; }
         if (!s.clients.length) h += empty('No one else yet. Word gets around: people will find your number.');
-        const rows = s.clients.map((c, k) => [c, k]).sort((a, b) => (b[0].want > 0) - (a[0].want > 0) || (a[0].want > 0 ? a[0].want - b[0].want : ((last(b[0]) || {}).t || 0) - ((last(a[0]) || {}).t || 0)));
+        const grp = (c) => (carrier(c) ? 1 : c.want > 0 ? 0 : 2); // waiting on you, on the way, earlier
+        const rows = s.clients.map((c, k) => [c, k]).sort((a, b) => grp(a[0]) - grp(b[0]) || (a[0].want > 0 ? a[0].want - b[0].want : ((last(b[0]) || {}).t || 0) - ((last(a[0]) || {}).t || 0)));
         let sec = '';
         for (const [c, k] of rows) {
-          const m = last(c), rk = runnerFor(c.name), now = c.want > 0 || rk >= 0 ? 'Waiting on you' : 'Earlier';
+          const m = last(c), cr = carrier(c), now = ['Waiting on you', 'On the way', 'Earlier'][grp(c)];
           if (now !== sec) { sec = now; h += `<div class="sec">${now}</div>`;
             if (now === 'Waiting on you') { const fr = G.freeRunners(s), runs = Object.keys(G.DISTRICTS).filter((d) => G.runStops(s, d).length > 1 && (!G.runBlock(s, d) || (fr.length && !G.sendBlock(s, fr[0].name, d))));
               if (runs.length) h += `<div class="pad runs">${runs.map((d) => { const n = G.runStops(s, d).length; return btn(`data-run="${d}"`, `${emo(G.ride(s).icon)} Run · ${G.districtName(s, d)}<small>${n} stops · ${Math.round(G.runMs(s, d, n) / 60000)} min</small>`, true, 'sm'); }).join('')}</div>`; } }
-          const right = rk >= 0 ? `<span class="crew">${ico.walk} <span data-live="wtask:${rk}"></span></span>` : c.want > 0 ? `<span class="due"><span data-live="client:${k}"></span></span>` : `<span class="time">${m ? ago(m.t) : ''}</span>`;
-          h += `<div class="chat swipe ${G.unread(c) ? 'unread' : ''}" data-chat="${c.name}" data-k="${k}">${avatar(c)}<div class="main"><b>${title(c)} <i class="tt ${c.bought || c.met ? 't-' + (c.tier || 'user') : ''}">${c.bought || c.met ? G.CLIENTS.tiers[c.tier || 'user'].name : 'New'}</i></b><span class="sub">${m ? (m.me ? 'You: ' : '') + m.text : ''}</span></div>${right}</div>`;
+          const right = cr ? `<span class="crew">${cr.icon} <span data-live="${cr.live}"></span></span>` : c.want > 0 ? `<span class="due"><span data-live="client:${k}"></span></span>` : `<span class="time">${m ? ago(m.t) : ''}</span>`;
+          h += `<div class="chat swipe ${G.unread(c) ? 'unread' : ''}" data-chat="${c.name}" data-k="${k}">${avatar(c)}<div class="main"><b>${title(c)} <i class="tt ${c.bought || c.met ? 't-' + (c.tier || 'user') : ''}">${c.bought || c.met ? G.CLIENTS.tiers[c.tier || 'user'].name : 'New'}</i></b><span class="sub">${cr ? `${cr.by ? `${cr.by} is` : "You're"} bringing ${c.met || c.saved ? G.pro(c).his : 'their'} ${G.amount(G.itemOf(c), c.qty)}` : m ? (m.me ? 'You: ' : '') + m.text : ''}</span></div>${right}</div>`;
         }
       } else if (sub.msgs === 'contacts') {
         h += '</div>' + turfHtml() + '<div class="list">';
@@ -1918,9 +1925,14 @@
   function phoneView() {
     const rows = [], row = (ic, main, subt, act = '') => `<div class="trow">${ic.startsWith('<span class="av') ? ic.replace('class="av', 'class="ic av') : `<span class="ic ti-${LINE[ic] ? ic : 'x'}">${LINE[ic] ? lineIco(ic) : ic}</span>`}<div class="m"><b>${main}</b><span>${subt}</span></div>${act}</div>`;
     const go = (to, text, ghost = false, extra = '') => `<button class="act sm ${ghost ? 'ghost' : ''}" data-goto="${to}" ${extra}>${text}</button>`;
-    const want = s.clients.map((c, k) => [c, k]).filter(([c]) => c.want > 0).sort((a, b) => a[0].want - b[0].want);
+    const want = s.clients.map((c, k) => [c, k]).filter(([c]) => c.want > 0 && !carrier(c)).sort((a, b) => a[0].want - b[0].want);
     want.slice(0, 3).forEach(([c, k]) => rows.push(row(avatar(c), `${c.saved ? c.name : c.phone} wants ${G.amount(G.itemOf(c), c.qty)}`, `${G.districtName(s, c.d)} · gives up in <span data-live="client:${k}"></span>`, go('msgs:chats', 'Reply', false, `data-chatgo="${c.name}"`))));
     if (want.length > 3) rows.push(row('client', `${want.length - 3} more waiting`, 'in Messages', go('msgs:chats', 'Open', true)));
+    const out = s.clients.map((c) => [c, carrier(c)]).filter(([, r]) => r); // orders being delivered right now
+    if (out.length) {
+      const by = [...new Map(out.map(([, r]) => [r.name, r])).values()], n = (r) => out.filter(([, x]) => x.name === r.name).length, c0 = out[0][0];
+      rows.push(row(out.length === 1 ? avatar(c0) : 'box', out.length === 1 ? `${c0.saved ? c0.name : c0.phone}'s order is on the way` : `${out.length} orders on the way`, by.map((r) => `${r.name}${by.length > 1 ? ` (${n(r)})` : ''} · <span data-live="${r.live}"></span>`).join(', '), go('msgs:chats', 'View', true)));
+    }
     if (s.plug.unread) rows.push(row(plugAvatar(), `${s.plug.name} texted`, 'your plug', go('msgs:@plug', 'Read', true)));
     if (s.chem && s.chem.unread) rows.push(row(chemAvatar(), `${s.chem.name} texted`, 'your chem contact', go('msgs:@chem', 'Read', true)));
     const ready = s.pots.filter((p) => G.plantStage(p) === 'ready').length, dead = s.pots.filter((p) => p.state === 'dead').length;
@@ -1935,7 +1947,7 @@
     const lv = G.caseLevel(s);
     if (lv >= 2) rows.push(row('heat', CASE_TXT[lv], `heat ${Math.round(s.heat)}`, go('scanner', 'Scanner', true)));
     if (s.low) rows.push(row('moon', 'Lying low', 'no deals; heat cools 3× faster', go('scanner', 'Scanner', true)));
-    const working = s.workers.filter((w) => w.shift > 0 || (w.role === 'runner' && w.task));
+    const working = s.workers.filter((w) => w.shift > 0 || (w.role === 'runner' && w.task && !out.some(([, r]) => r.by === w.name)));
     if (s.jail.length) { const J = s.jail[0], n = s.jail.length; rows.push(row(crewAv(J), n > 1 ? `${n} runners in jail` : `${J.name} is in jail`, `${n > 1 ? `bail them out: ${money(s.jail.reduce((a, x) => a + x.bail, 0))} for all` : `bail ${money(J.bail)}`} · <span data-live="jail:0"></span> left`, go('crew', 'Bail'))); }
     if (working.length) rows.push(row('crew', `${pl(working.length, 'crew member')} working`, working.map((w) => w.name).join(', '), go('crew', 'Crew', true)));
     const now = new Date();

@@ -1082,3 +1082,8 @@ console.log('ok flights');
   assert.strictEqual(G.sellToClient(caught(0), 0, true) >= 0, true);
   console.log('ok jail');
 }
+{ // the away summary only counts texts nobody is bringing an order to
+  const s = G.newState(); s.walkIn = 1e12; s.prod.weed = 100; s.clients = []; const [a, b] = [0, 1].map(() => Object.assign(G.addClient(s, 'uptown') || G.addClient(s, 'docks'), { cop: false, qty: 2, items: ['weed'], item: 'weed', want: 1e9, met: true }));
+  assert(G.deliver(s, 0) && G.enRoute(s, a) && !G.enRoute(s, b)); s.task.remaining = s.task.total = 1e9; s.lastSeen = s.now; G.catchUp(s, s.now + 20 * G.MIN);
+  assert(s.away.lines.some((l) => /^1 text waiting/.test(l[1])), JSON.stringify(s.away.lines)); console.log('ok on the way');
+}
