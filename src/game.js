@@ -636,9 +636,9 @@
       'Harper', 'Harris', 'Hart', 'Hawkins', 'Hayes', 'Henderson', 'Hernandez', 'Hill', 'Hoffman', 'Holland', 'Holmes', 'Hopkins', 'Howard', 'Hughes',
       'Hunt', 'Hunter', 'Ibrahim', 'Jackson', 'James', 'Jenkins', 'Jensen', 'Johnson', 'Jones', 'Jordan', 'Kaur', 'Keller', 'Kelly', 'Kennedy',
       'Khan', 'Kim', 'King', 'Klein', 'Knight', 'Kowalski', 'Kumar', 'Lane', 'Lawrence', 'Lawson', 'Lee', 'Lewis', 'Lin', 'Little',
-      'Long', 'Lopez', 'Lynch', 'Marshall', 'Martin', 'Martinez', 'Mason', 'Matthews', 'Mcdonald', 'Medina', 'Mendoza', 'Meyer', 'Miller', 'Mills',
+      'Long', 'Lopez', 'Lynch', 'Marshall', 'Martin', 'Martinez', 'Mason', 'Matthews', 'McDonald', 'Medina', 'Mendoza', 'Meyer', 'Miller', 'Mills',
       'Mitchell', 'Molina', 'Montgomery', 'Moore', 'Morales', 'Moreno', 'Morgan', 'Morris', 'Murphy', 'Murray', 'Myers', 'Nguyen', 'Nichols', 'Novak',
-      'Obrien', 'Okafor', 'Oliver', 'Olson', 'Ortega', 'Ortiz', 'Owens', 'Palmer', 'Park', 'Parker', 'Patel', 'Patterson', 'Pena', 'Perez',
+      "O'Brien", 'Okafor', 'Oliver', 'Olson', 'Ortega', 'Ortiz', 'Owens', 'Palmer', 'Park', 'Parker', 'Patel', 'Patterson', 'Pena', 'Perez',
       'Perry', 'Peters', 'Peterson', 'Phillips', 'Pierce', 'Porter', 'Powell', 'Price', 'Quinn', 'Ramirez', 'Ramos', 'Reed', 'Reid', 'Reyes',
       'Reynolds', 'Rice', 'Richards', 'Rivera', 'Roberts', 'Robinson', 'Rodriguez', 'Rogers', 'Romero', 'Rose', 'Ross', 'Ruiz', 'Russell', 'Ryan',
       'Salazar', 'Sanchez', 'Sanders', 'Santos', 'Schmidt', 'Scott', 'Shaw', 'Silva', 'Simmons', 'Singh', 'Smith', 'Snyder', 'Soto', 'Spencer',
@@ -650,19 +650,20 @@
       'Ace', 'Angel', 'Ash', 'Babyface', 'Bandit', 'Biscuit', 'Blaze', 'Blue', 'Boots', 'Bones', 'Breeze', 'Brick', 'Buddha', 'Bugsy',
       'Bullet', 'Butters', 'Buzz', 'Cash', 'Chip', 'Cookie', 'Dice', 'Diesel', 'Doc', 'Dollar', 'Domino', 'Dreads', 'Dusty', 'Echo',
       'Fingers', 'Flaco', 'Flash', 'Freckles', 'Frosty', 'Fuzz', 'Ghost', 'Ginger', 'Goose', 'Half-Pint', 'Hawk', 'Hollywood', 'Hoops', 'Ice',
-      'Itchy', 'Jazz', 'Jinx', 'Joker', 'Juice', 'Junebug', 'Kid', 'Lefty', 'Legs', 'Lucky', 'Mac', 'Magic', 'Mamba', 'Mango',
+      'Indigo', 'Jazz', 'Jinx', 'Joker', 'Juice', 'Junebug', 'Kid', 'Lefty', 'Legs', 'Lucky', 'Mac', 'Magic', 'Mamba', 'Mango',
       'Maverick', 'Meatball', 'Midnight', 'Mojo', 'Monk', 'Mouse', 'Munchie', 'Nacho', 'Nitro', 'Noodle', 'Nugget', 'Ozzy', 'Pancake', 'Peanut',
-      'Pepper', 'Pickles', 'Pistol', 'Popcorn', 'Professor', 'Puddin', 'Rabbit', 'Razor', 'Red', 'Rebel', 'Rerun', 'Rocket', 'Rusty', 'Scooter',
-      'Shadow', 'Shorty', 'Skinny', 'Skip', 'Slick', 'Slim', 'Smokey', 'Snake', 'Sneakers', 'Snoop', 'Socks', 'Sparky', 'Spider', 'Spike',
-      'Sprinkles', 'Squirrel', 'Stretch', 'Sunshine', 'Taz', 'Tex', 'Thumbs', 'Tiger', 'Tiny', 'Toast', 'Tooth', 'Turbo', 'Twitch', 'Vegas',
-      'Viper', 'Waffles', 'Whisper', 'Wiggles', 'Wolf', 'Wookie', 'Yoyo', 'Ziggy', 'Zippy',
+      'Pepper', 'Pickles', 'Pistol', 'Popcorn', 'Professor', 'Pockets', 'Rabbit', 'Razor', 'Red', 'Rebel', 'Loco', 'Rocket', 'Rusty', 'Scooter',
+      'Shadow', 'Shorty', 'Skinny', 'Skip', 'Slick', 'Slim', 'Smokey', 'Snake', 'Sneakers', 'Smoke', 'Socks', 'Sparky', 'Spider', 'Spike',
+      'Scrap', 'Squirrel', 'Stretch', 'Sunshine', 'Taz', 'Tex', 'Thumbs', 'Tiger', 'Tiny', 'Toast', 'Tooth', 'Turbo', 'Twitch', 'Vegas',
+      'Viper', 'Waffles', 'Whisper', 'Sauce', 'Wolf', 'Static', 'Yoyo', 'Ziggy', 'Zippy',
     ],
     nickM: [
-      'Bear', 'Boss', 'Buster', 'Champ', 'Daddy-O', 'Duke', 'Grizzly', 'Hammer', 'K-Dog', 'Knuckles', 'Moose', 'Papi', 'Preacher', 'Rooster',
-      'Sarge', 'Tank',
+      'Bear', 'Boss', 'Bull', 'Buster', 'Champ', 'Chief', 'Duke', 'Grizzly', 'Hammer', 'Hustle', 'Junior', 'K-Dog', 'Knuckles', 'Moose',
+      'Papi', 'Pops', 'Preacher', 'Rooster', 'Sarge', 'Tank',
     ],
     nickF: [
-      'Bunny', 'Cinnamon', 'Coco', 'Cuddles', 'Dimples', 'Gumdrop', 'Honey', 'Jellybean', 'Kitty', 'Peaches', 'Pixie', 'Sugar', 'Tweety',
+      'Bunny', 'Candy', 'Cinnamon', 'Coco', 'Diamond', 'Dimples', 'Duchess', 'Honey', 'Kiki', 'Kitty', 'Lady', 'Lil Mama', 'Lola', 'Mami',
+      'Peaches', 'Precious', 'Queenie', 'Roxy', 'Starr', 'Sugar', 'Velvet',
     ],
     // Undercover cops pose as clients. Tells (things you notice) only come after you've dealt with someone, never at first contact:
     // cops often slip up, and now and then an honest client just seems off.
@@ -1884,10 +1885,10 @@
   function clientName(s, sex) {
     sex = sex || (Math.random() < 0.5 ? 'm' : 'f');
     const own = sex === 'f' ? CLIENTS.female : CLIENTS.male, pool = [...own, ...CLIENTS.unisex];
-    const first = () => (Math.random() < 0.88 ? pick(own) : pick(CLIENTS.unisex));
+    const first = () => pick(own); // a name that clearly fits them (unisex names only read old saves)
     const used = new Set(s.names || []);
     let name = '';
-    for (let tries = 0; tries < 200 && (!name || used.has(name)); tries++) name = first() + ' ' + pick(CLIENTS.last);
+    for (let tries = 0; tries < 200 && (!name || used.has(name)); tries++) { const f = first(); let l = pick(CLIENTS.last); while (l === f) l = pick(CLIENTS.last); name = f + ' ' + l; }
     // Practically never (35,000+ combinations each): walk the lists for one that's free.
     for (let k = 0; used.has(name); k++) name = pool[k % pool.length] + ' ' + CLIENTS.last[Math.floor(k / pool.length) % CLIENTS.last.length] + (k >= pool.length * CLIENTS.last.length ? ' ' + (2 + Math.floor(k / (pool.length * CLIENTS.last.length))) : '');
     const nicks = new Set([...s.clients, ...s.workers].map((c) => c.nick));

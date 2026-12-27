@@ -1030,3 +1030,9 @@ console.log('ok flights');
   for (let i = 0; i < 6; i++) { d.want = G.HOUR; d.qty = d.usual.weed; G.sellToClient(s, s.clients.indexOf(d)); } assert.strictEqual(d.usual.weed, 1, 'bad quality: no growth');
   Math.random = R; console.log('ok habits grow');
 }
+{ // names fit the person: new people get first names from their own list (no unisex), never first = last
+  const s = G.newState(); s.rep = 30;
+  for (let i = 0; i < 300; i++) { const c = G.addClient(s, ['docks', 'downtown', 'uptown'][i % 3]); if (!c) continue; const [f, l] = c.name.split(' ');
+    assert((c.sex === 'f' ? G.CLIENTS.female : G.CLIENTS.male).includes(f), `${c.name} fits ${c.sex}`); assert(f !== l, c.name); s.clients = []; }
+  console.log('ok names fit');
+}

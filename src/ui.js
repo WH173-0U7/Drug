@@ -198,49 +198,76 @@
   const FACES = {};
   const SKIN = ['#f6d3b3', '#eabf98', '#d6a273', '#b97f52', '#8d5a36', '#613d24'], HAIR = ['#1b1512', '#3a2618', '#6b4426', '#a8743c', '#d9b26a', '#8a8f99', '#7a2e1e'];
   const CLOTH = ['#2f6fd0', '#2e7d4f', '#8a2a24', '#3a4050', '#c9a227', '#6b3fa0', '#e8e2d0', '#1d2230', '#d0632f'];
-  function faceSvg(name, kind) {
-    const key = name + '|' + (kind || ''); if (FACES[key]) return FACES[key];
+  // sex = 'm' or 'f' (the person's own, so the face matches their name and pronouns); unknown: from the name.
+  const HAIR_F = ['long', 'long', 'long', 'long', 'pony', 'pony', 'bob', 'bob', 'curlyL', 'curlyL', 'bun', 'beanie'];
+  const HAIR_M = ['crop', 'crop', 'crop', 'buzz', 'buzz', 'part', 'part', 'curlyS', 'cap', 'cap', 'beanie', 'bald', 'bald'];
+  const IRIS = ['#3b2414', '#3b2414', '#5a3a1e', '#5a3a1e', '#2f5a7a', '#3d6b3a', '#6b5a2a'];
+  function faceSvg(name, kind, sex) {
+    const key = name + '|' + (kind || '') + '|' + (sex || ''); if (FACES[key]) return FACES[key];
     let h = 7; for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
     const R = () => ((h = (h * 1103515245 + 12345) >>> 0) / 4294967296), pick = (a) => a[Math.floor(R() * a.length)];
-    const hu = hue(name), skin = pick(SKIN), hair = pick(HAIR), cloth = pick(CLOTH), style = Math.floor(R() * 8), id = 'f' + Object.keys(FACES).length;
-    const glasses = kind === 'chem' || R() < 0.18, beard = R() < 0.2, hoodie = R() < 0.25, earring = R() < 0.15, smile = R() < 0.5, headR = 11.5 + R() * 1.5;
-    const shade = 'rgba(0,0,0,.14)';
-    let back = '', front = '';
-    if (style === 0) front = `<path d="M${32 - headR} 26Q${32 - headR} 12 32 12.5Q${32 + headR} 12 ${32 + headR} 26Q${32 + headR - 2} 18 32 18.5Q24 18 ${32 - headR} 26Z" fill="${hair}"/>`; // short crop
-    else if (style === 1) front = `<path d="M${32 - headR + 0.5} 24Q${32 - headR} 13 32 13.5Q${32 + headR} 13 ${32 + headR - 0.5} 24Q32 17 ${32 - headR + 0.5} 24Z" fill="${hair}" opacity=".75"/>`; // buzz
-    else if (style === 2) { back = `<path d="M${32 - headR - 2} 22Q${32 - headR - 3} 46 ${32 - headR + 2} 47H${32 + headR - 2}Q${32 + headR + 3} 46 ${32 + headR + 2} 22Z" fill="${hair}"/>`; front = `<path d="M${32 - headR - 1} 28Q${32 - headR - 1} 11 32 11.5Q${32 + headR + 1} 11 ${32 + headR + 1} 28Q${32 + headR} 18 36 17Q30 21 ${32 - headR + 1} 24Z" fill="${hair}"/>`; } // long
-    else if (style === 3) { let c = ''; for (let k = 0; k < 11; k++) { const a = Math.PI * (0.95 + k * 0.11), r = headR + 0.5; c += `<circle cx="${(32 + Math.cos(a) * r).toFixed(1)}" cy="${(25 + Math.sin(a) * r * 0.95).toFixed(1)}" r="4.2" fill="${hair}"/>`; } front = c; } // curly
-    else if (style === 4) { back = `<circle cx="32" cy="10" r="5.5" fill="${hair}"/>`; front = `<path d="M${32 - headR} 26Q${32 - headR} 12.5 32 13Q${32 + headR} 12.5 ${32 + headR} 26Q${32 + headR - 3} 17 32 17Q${32 - headR + 3} 17 ${32 - headR} 26Z" fill="${hair}"/>`; } // bun
-    else if (style === 5) front = `<path d="M${32 - headR - 0.5} 22Q${32 - headR} 11.5 32 11.5Q${32 + headR} 11.5 ${32 + headR + 0.5} 22Z" fill="${cloth}"/><path d="M${32 + 2} 21.5H${32 + headR + 9}Q${32 + headR + 9} 24 ${32 + headR + 2} 24H${32 - headR}V21.5Z" fill="${cloth}"/><path d="M${32 - headR} 21.5H${32 + headR + 9}" stroke="${shade}" stroke-width="1"/><circle cx="32" cy="12" r="1" fill="${shade}"/>`; // cap
-    else if (style === 6) front = `<path d="M${32 - headR - 1} 23Q${32 - headR} 9 32 9Q${32 + headR} 9 ${32 + headR + 1} 23Z" fill="${pick(['#2a2e36', '#8a2a24', '#c9a227', '#2e7d4f'])}"/><rect x="${32 - headR - 1.5}" y="20" width="${2 * headR + 3}" height="4.5" rx="2" fill="${shade}"/><circle cx="32" cy="8.5" r="2.4" fill="#e8e2d0"/>`; // beanie
-    // style 7: bald or shaved (no hair)
-    const eyeY = 27, brow = (x, s) => `<path d="M${x - 2.6} ${eyeY - 3.6 + s}Q${x} ${eyeY - 5 + s} ${x + 2.6} ${eyeY - 3.8 + s}" stroke="${style === 7 ? '#3a2618' : hair}" stroke-width="1.3" fill="none" stroke-linecap="round"/>`;
-    const eye = (x) => `<ellipse cx="${x}" cy="${eyeY}" rx="2.1" ry="1.5" fill="#fff"/><circle cx="${x + 0.2}" cy="${eyeY}" r="1.1" fill="#2a1d14"/><circle cx="${x + 0.6}" cy="${eyeY - 0.5}" r=".35" fill="#fff"/>`;
+    const fem = sex ? sex === 'f' : R() < 0.5;
+    const hu = hue(name), skin = pick(SKIN), hair = fem && R() < 0.9 ? pick(HAIR.filter((x) => x !== '#8a8f99')) : pick(HAIR), cloth = pick(CLOTH), id = 'f' + Object.keys(FACES).length;
+    const style = kind === 'lawyer' ? (fem ? pick(['bun', 'bob', 'long']) : pick(['part', 'crop', 'buzz'])) : pick(fem ? HAIR_F : HAIR_M);
+    const glasses = kind === 'chem' || R() < 0.16, beard = !fem && R() < 0.28, stubble = !fem && !beard && R() < 0.25, hoodie = kind ? false : R() < 0.25;
+    const earring = R() < (fem ? 0.45 : 0.1), smile = R() < 0.5, necklace = fem && !hoodie && R() < 0.3, iris = pick(IRIS);
+    const headR = fem ? 11 + R() * 1 : 12 + R() * 1.2, L = 32 - headR, Rt = 32 + headR, shade = 'rgba(0,0,0,.14)';
+    const sheen = `<path d="M${(26.5).toFixed(1)} 14.6Q31 12.6 36.5 14" stroke="#fff" stroke-opacity=".2" stroke-width="1.4" fill="none" stroke-linecap="round"/>`;
+    let back = '', front = '', mid = ''; // mid: hair over the shoulders, in front of the body
+    if (style === 'crop') front = `<path d="M${L} 26Q${L} 12 32 12.5Q${Rt} 12 ${Rt} 26Q${Rt - 2} 18 32 18.5Q24 18 ${L} 26Z" fill="${hair}"/>` + sheen;
+    else if (style === 'buzz') front = `<path d="M${L + 0.5} 24Q${L} 13 32 13.5Q${Rt} 13 ${Rt - 0.5} 24Q32 17 ${L + 0.5} 24Z" fill="${hair}" opacity=".75"/>`;
+    else if (style === 'part') front = `<path d="M${L} 25Q${L - 0.5} 11 32 11.2Q${Rt + 0.5} 11 ${Rt} 25Q${Rt - 1} 17.5 35 16.6Q28 15.6 ${L} 25Z" fill="${hair}"/><path d="M27.5 12.2Q26.6 14.6 25.4 17" stroke="rgba(0,0,0,.28)" stroke-width=".9" fill="none" stroke-linecap="round"/>` + sheen;
+    else if (style === 'pixie') front = `<path d="M${L - 0.5} 27Q${L - 1} 11.5 32 11.5Q${Rt + 1} 11.5 ${Rt + 0.5} 25Q${Rt - 2} 18 33 19.5Q27 21.5 ${L + 1} 23.5Z" fill="${hair}"/>` + sheen;
+    else if (style === 'long') { back = `<path d="M${L - 2} 22Q${L - 3.5} 46 ${L + 1.5} 48H${Rt - 1.5}Q${Rt + 3.5} 46 ${Rt + 2} 22Z" fill="${hair}"/>`; mid = `<path d="M${L - 1.5} 24Q${L - 4.5} 42 ${L - 2} 55Q${L + 3.5} 53 ${L + 2.5} 38Q${L + 1.5} 30 ${L + 1} 26Z" fill="${hair}"/><path d="M${Rt + 1.5} 24Q${Rt + 4.5} 42 ${Rt + 2} 55Q${Rt - 3.5} 53 ${Rt - 2.5} 38Q${Rt - 1.5} 30 ${Rt - 1} 26Z" fill="${hair}"/>`; front = `<path d="M${L - 1} 30Q${L - 1.5} 11 32 11.2Q${Rt + 1.5} 11 ${Rt + 1} 30Q${Rt} 18 36 17Q30 21 ${L + 1} 25Z" fill="${hair}"/>` + sheen; }
+    else if (style === 'pony') { back = `<path d="M${Rt - 4} 16Q${Rt + 13} 17 ${Rt + 8} 46Q${Rt + 6} 34 ${Rt + 1} 29Q${Rt - 1} 25 ${Rt - 3} 23Z" fill="${hair}"/>`; front = `<path d="M${L} 26Q${L} 12 32 12.3Q${Rt} 12 ${Rt} 26Q${Rt - 3} 16.5 32 16.6Q${L + 3} 16.5 ${L} 26Z" fill="${hair}"/><circle cx="${Rt - 1}" cy="17.5" r="1.4" fill="${pick(['#d0632f', '#2f6fd0', '#e8e2d0', '#c03a6a'])}"/>` + sheen; }
+    else if (style === 'bob') { back = `<path d="M${L - 3} 22Q${L - 4.5} 40 ${L + 0.5} 42H${Rt - 0.5}Q${Rt + 4.5} 40 ${Rt + 3} 22Z" fill="${hair}"/>`; mid = `<path d="M${L - 3} 26Q${L - 4} 40 ${L + 0.5} 42Q${L + 3} 40 ${L + 1.5} 30Z" fill="${hair}"/><path d="M${Rt + 3} 26Q${Rt + 4} 40 ${Rt - 0.5} 42Q${Rt - 3} 40 ${Rt - 1.5} 30Z" fill="${hair}"/>`; front = `<path d="M${L - 1.2} 31Q${L - 1.5} 10.8 32 10.8Q${Rt + 1.5} 10.8 ${Rt + 1.2} 31Q${Rt} 21 ${Rt - 3} 20H${L + 3}Q${L} 21 ${L - 1.2} 31Z" fill="${hair}"/>` + sheen; }
+    else if (style === 'bun') { back = `<circle cx="32" cy="9" r="6.5" fill="${hair}"/>`; mid = `<path d="M${L + 0.5} 22Q${L - 1.5} 30 ${L + 0.5} 35" stroke="${hair}" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M${Rt - 0.5} 22Q${Rt + 1.5} 30 ${Rt - 0.5} 35" stroke="${hair}" stroke-width="1.6" fill="none" stroke-linecap="round"/>`; front = `<path d="M${L} 26Q${L} 12.5 32 13Q${Rt} 12.5 ${Rt} 26Q${Rt - 3} 17 32 17Q${L + 3} 17 ${L} 26Z" fill="${hair}"/>` + sheen; }
+    else if (style === 'curlyL' || style === 'curlyS') {
+      const big = style === 'curlyL', n = big ? 13 : 10, r0 = big ? 4.4 : 3.3; let c = '';
+      if (big) for (const [x, y] of [[L - 2, 30], [L - 1, 37], [Rt + 2, 30], [Rt + 1, 37], [L - 2.5, 23], [Rt + 2.5, 23]]) back += `<circle cx="${x.toFixed(1)}" cy="${y}" r="4.6" fill="${hair}"/>`;
+      for (let k = 0; k < n; k++) { const a = Math.PI * ((big ? 0.92 : 1.02) + k * (big ? 1.16 : 0.96) / n), r = headR + (big ? 1 : 0.2); c += `<circle cx="${(32 + Math.cos(a) * r).toFixed(1)}" cy="${(25 + Math.sin(a) * r * 0.95).toFixed(1)}" r="${r0}" fill="${hair}"/>`; }
+      front = c;
+    }
+    else if (style === 'cap') front = `<path d="M${L - 0.5} 22Q${L} 11.5 32 11.5Q${Rt} 11.5 ${Rt + 0.5} 22Z" fill="${cloth}"/><path d="M34 21.5H${Rt + 9}Q${Rt + 9} 24 ${Rt + 2} 24H${L}V21.5Z" fill="${cloth}"/><path d="M${L} 21.5H${Rt + 9}" stroke="${shade}" stroke-width="1"/><circle cx="32" cy="12" r="1" fill="${shade}"/>`;
+    else if (style === 'beanie') front = (fem ? `<path d="M${L - 1.5} 22Q${L - 3} 38 ${L + 0.5} 40H${L + 3}V22Z" fill="${hair}"/><path d="M${Rt + 1.5} 22Q${Rt + 3} 38 ${Rt - 0.5} 40H${Rt - 3}V22Z" fill="${hair}"/>` : '') + `<path d="M${L - 1} 23Q${L} 9 32 9Q${Rt} 9 ${Rt + 1} 23Z" fill="${pick(['#2a2e36', '#8a2a24', '#c9a227', '#2e7d4f', '#c03a6a'])}"/><rect x="${L - 1.5}" y="20" width="${2 * headR + 3}" height="4.5" rx="2" fill="${shade}"/><circle cx="32" cy="8.5" r="2.4" fill="#e8e2d0"/>`;
+    // bald: no hair
+    const eyeY = 27, browC = style === 'bald' || style === 'cap' || style === 'beanie' ? '#3a2618' : hair;
+    const brow = (x, s, out) => fem
+      ? `<path d="M${x - 2.6} ${eyeY - 3.4 + s}Q${x + out * 0.6} ${eyeY - 5.4 + s} ${x + 2.6} ${eyeY - 3.9 + s}" stroke="${browC}" stroke-width="1" fill="none" stroke-linecap="round"/>`
+      : `<path d="M${x - 2.8} ${eyeY - 3.4 + s}Q${x} ${eyeY - 4.6 + s} ${x + 2.8} ${eyeY - 3.6 + s}" stroke="${browC}" stroke-width="1.7" fill="none" stroke-linecap="round"/>`;
+    const eye = (x, out) => `<ellipse cx="${x}" cy="${eyeY}" rx="2.1" ry="${fem ? 1.6 : 1.45}" fill="#fff"/><circle cx="${x + 0.2}" cy="${eyeY}" r="1.15" fill="${iris}"/><circle cx="${x + 0.2}" cy="${eyeY}" r=".55" fill="#120c08"/><circle cx="${x + 0.6}" cy="${eyeY - 0.5}" r=".35" fill="#fff"/>`
+      + (fem ? `<path d="M${x + out * 1.9} ${eyeY - 0.9}l${out * 1.1} -0.9" stroke="#1a120c" stroke-width=".8" stroke-linecap="round"/><path d="M${x - 2.1} ${eyeY - 0.4}Q${x} ${eyeY - 2.1} ${x + 2.1} ${eyeY - 0.4}" stroke="#1a120c" stroke-width=".7" fill="none"/>` : '');
+    const neck = fem ? `<path d="M24.5 44.6Q32 53 39.5 44.6" fill="${skin}" stroke="${shade}" stroke-width=".8"/>` : `<path d="M26 44.5L32 51L38 44.5" fill="${skin}" stroke="${shade}" stroke-width=".8"/><path d="M26 44.5L29 48.5M38 44.5L35 48.5" stroke="${shade}" stroke-width="1"/>`;
     const body = hoodie
       ? `<path d="M7 64Q8 45 32 43Q56 45 57 64Z" fill="${cloth}"/><path d="M19 47Q22 39 32 39Q42 39 45 47Q38 44 32 44Q26 44 19 47Z" fill="${cloth}"/><path d="M19 47Q22 39 32 39Q42 39 45 47" stroke="${shade}" stroke-width="1.2" fill="none"/><path d="M29 48v7M35 48v7" stroke="#e8e2d0" stroke-width=".9"/>`
-      : `<path d="M7 64Q8 46 32 44Q56 46 57 64Z" fill="${cloth}"/><path d="M26 44.5L32 51L38 44.5" fill="${skin}" stroke="${shade}" stroke-width=".8"/>`;
-    let face = `<rect x="27.5" y="35" width="9" height="10" rx="3" fill="${skin}"/><rect x="27.5" y="38" width="9" height="4" fill="${shade}"/>`
-      + `<circle cx="${32 - headR}" cy="28.5" r="2.6" fill="${skin}"/><circle cx="${32 + headR}" cy="28.5" r="2.6" fill="${skin}"/>`
-      + `<ellipse cx="32" cy="26" rx="${headR}" ry="${headR + 1.5}" fill="${skin}"/><ellipse cx="32" cy="26" rx="${headR}" ry="${headR + 1.5}" fill="url(#${id}s)"/>`
-      + brow(27, 0) + brow(37, R() < 0.3 ? -0.6 : 0) + eye(27) + eye(37)
+      : (fem ? `<path d="M9 64Q10 47 32 45Q54 47 55 64Z" fill="${cloth}"/>` : `<path d="M6 64Q7 46 32 44Q57 46 58 64Z" fill="${cloth}"/>`) + neck + (necklace ? `<path d="M26.5 46Q32 52.5 37.5 46" stroke="#e8c45a" stroke-width=".8" fill="none"/><circle cx="32" cy="50.2" r=".9" fill="#e8c45a"/>` : '');
+    const mouth = fem
+      ? (smile ? `<path d="M28.6 35Q32 38.6 35.4 35Q32 36.2 28.6 35Z" fill="#b5485a"/><path d="M29.4 35.3Q32 36.6 34.6 35.3" stroke="#fff" stroke-opacity=".5" stroke-width=".6" fill="none"/>` : `<path d="M29.2 35.6Q32 34.6 34.8 35.6Q32 37.4 29.2 35.6Z" fill="#b5485a"/>`)
+      : (smile ? `<path d="M28.4 35.4Q32 38.2 35.6 35.4" stroke="#7a3428" stroke-width="1.2" fill="none" stroke-linecap="round"/>` : `<path d="M29 36H35" stroke="#7a3428" stroke-width="1.1" stroke-linecap="round"/>`);
+    let face = `<rect x="${fem ? 28 : 27}" y="35" width="${fem ? 8 : 10}" height="10" rx="3" fill="${skin}"/><rect x="${fem ? 28 : 27}" y="38" width="${fem ? 8 : 10}" height="4" fill="${shade}"/>`
+      + `<circle cx="${L}" cy="28.5" r="2.6" fill="${skin}"/><circle cx="${Rt}" cy="28.5" r="2.6" fill="${skin}"/>`
+      + (fem ? `<ellipse cx="32" cy="26" rx="${headR}" ry="${headR + 1.8}" fill="${skin}"/><ellipse cx="32" cy="26" rx="${headR}" ry="${headR + 1.8}" fill="url(#${id}s)"/>`
+        : `<path d="M${L} 24Q${L} ${12.5} 32 12.5Q${Rt} 12.5 ${Rt} 24V29Q${Rt - 1} 38.5 32 39.2Q${L + 1} 38.5 ${L} 29Z" fill="${skin}"/><path d="M${L} 24Q${L} ${12.5} 32 12.5Q${Rt} 12.5 ${Rt} 24V29Q${Rt - 1} 38.5 32 39.2Q${L + 1} 38.5 ${L} 29Z" fill="url(#${id}s)"/>`)
+      + brow(27, 0, -1) + brow(37, R() < 0.3 ? -0.6 : 0, 1) + eye(27, -1) + eye(37, 1)
       + `<path d="M32 28.5Q31 31.5 30.6 32.4Q32 33.2 33.4 32.4" stroke="${shade}" stroke-width=".9" fill="none" stroke-linecap="round"/>`
-      + (smile ? `<path d="M28.4 35.4Q32 38.4 35.6 35.4" stroke="#8a3a2e" stroke-width="1.2" fill="none" stroke-linecap="round"/>` : `<path d="M29 36H35" stroke="#8a3a2e" stroke-width="1.1" stroke-linecap="round"/>`)
-      + `<ellipse cx="25.5" cy="32" rx="2" ry="1.2" fill="#e8806a" opacity=".18"/><ellipse cx="38.5" cy="32" rx="2" ry="1.2" fill="#e8806a" opacity=".18"/>`;
-    if (beard) face += `<path d="M${32 - headR + 0.5} 28Q${32 - headR + 1} 41 32 41.5Q${32 + headR - 1} 41 ${32 + headR - 0.5} 28Q${32 + headR - 3} 35 36 34.2Q32 33.4 28 34.2Q${32 - headR + 3} 35 ${32 - headR + 0.5} 28Z" fill="${style === 7 || style >= 5 ? '#3a2618' : hair}" opacity=".9"/><path d="M28.6 35.6Q32 37.4 35.4 35.6" stroke="#5a2a20" stroke-width="1" fill="none"/>`;
+      + mouth
+      + `<ellipse cx="25.5" cy="32" rx="2" ry="1.2" fill="#e8806a" opacity="${fem ? 0.3 : 0.14}"/><ellipse cx="38.5" cy="32" rx="2" ry="1.2" fill="#e8806a" opacity="${fem ? 0.3 : 0.14}"/>`;
+    if (stubble) face += `<path d="M${L + 0.6} 29Q${L + 1.5} 39 32 39.2Q${Rt - 1.5} 39 ${Rt - 0.6} 29Q${Rt - 3} 34.5 32 34.6Q${L + 3} 34.5 ${L + 0.6} 29Z" fill="#2a1d14" opacity=".16"/>`;
+    if (beard) face += `<path d="M${L + 0.5} 28Q${L + 1} 41.5 32 42Q${Rt - 1} 41.5 ${Rt - 0.5} 28Q${Rt - 3} 35 36 34.2Q32 33.4 28 34.2Q${L + 3} 35 ${L + 0.5} 28Z" fill="${['bald', 'cap', 'beanie', 'buzz'].includes(style) ? '#3a2618' : hair}" opacity=".92"/><path d="M28.6 35.6Q32 37.4 35.4 35.6" stroke="#5a2a20" stroke-width="1" fill="none"/>`;
     if (glasses) face += kind === 'chem'
-      ? `<path d="M${32 - headR + 1} 24.5H${32 + headR - 1}V30Q37 31.5 32 29.5Q27 31.5 ${32 - headR + 1} 30Z" fill="rgba(170,220,255,.35)" stroke="#e8e2d0" stroke-width="1.1"/>`
+      ? `<path d="M${L + 1} 24.5H${Rt - 1}V30Q37 31.5 32 29.5Q27 31.5 ${L + 1} 30Z" fill="rgba(170,220,255,.35)" stroke="#e8e2d0" stroke-width="1.1"/>`
       : `<g fill="rgba(200,230,255,.18)" stroke="#1a1d23" stroke-width="1"><rect x="23.4" y="24.4" width="7.2" height="5.4" rx="2"/><rect x="33.4" y="24.4" width="7.2" height="5.4" rx="2"/></g><path d="M30.6 26.4H33.4" stroke="#1a1d23" stroke-width=".9"/>`;
-    if (earring) face += `<circle cx="${32 + headR + 0.3}" cy="31.5" r="1" fill="#e8c45a"/>`;
+    if (earring) face += fem ? `<circle cx="${L - 0.3}" cy="31.6" r="1.1" fill="#e8c45a"/><circle cx="${Rt + 0.3}" cy="31.6" r="1.1" fill="#e8c45a"/>` : `<circle cx="${Rt + 0.3}" cy="31.5" r="1" fill="#e8c45a"/>`;
     const extra = kind === 'lawyer' ? `<path d="M7 64Q8 46 32 44Q56 46 57 64Z" fill="#2a2f3d"/><path d="M26 44.5L32 54L38 44.5Z" fill="#f2f2f2"/><path d="M32 47L30 50L32 62L34 50Z" fill="${pick(['#8a2a24', '#2f4a7a', '#4a2f6a'])}"/><path d="M26 44.5L30 58M38 44.5L34 58" stroke="#1d2230" stroke-width="1.4"/>` : kind === 'plug' ? '<path d="M23 47Q32 55 41 47" stroke="#e8c45a" stroke-width="1.6" fill="none" stroke-dasharray="1.6 .8"/>' : '';
     const svg = `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><radialGradient id="${id}b" cx=".5" cy=".35" r=".75"><stop offset="0" stop-color="hsl(${hu} 55% 62%)"/><stop offset="1" stop-color="hsl(${(hu + 40) % 360} 50% 34%)"/></radialGradient>
       <radialGradient id="${id}s" cx=".38" cy=".3" r=".9"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".16"/></radialGradient>
-      <clipPath id="${id}c"><rect width="64" height="64"/></clipPath></defs><g clip-path="url(#${id}c)"><rect width="64" height="64" fill="url(#${id}b)"/>${back}${body}${extra}${face}${front}</g></svg>`;
+      <clipPath id="${id}c"><rect width="64" height="64"/></clipPath></defs><g clip-path="url(#${id}c)"><rect width="64" height="64" fill="url(#${id}b)"/>${back}${body}${extra}${mid}${face}${front}</g></svg>`;
     return (FACES[key] = svg);
   }
   // Avatars: a silhouette until you've saved them; a drawn portrait after. A ring in the buyer's tier color once you know it, a red dot if flagged.
   const SILHOUETTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="4.2"/><path d="M3.5 21c.8-4.3 4.2-6.6 8.5-6.6s7.7 2.3 8.5 6.6z"/></svg>';
   const avatar = (c) => { const known = c.bought || c.met, ring = known ? ` ring-${c.tier || 'user'}` : '', flag = (c.flags && c.flags.length) || c.rumor ? '<i class="flagdot"></i>' : '';
-    return c.saved ? `<span class="av face${ring}">${faceSvg(c.name)}${flag}</span>` : `<span class="av unknown${ring}">${SILHOUETTE}${flag}</span>`; };
+    return c.saved ? `<span class="av face${ring}">${faceSvg(c.name, '', c.sex)}${flag}</span>` : `<span class="av unknown${ring}">${SILHOUETTE}${flag}</span>`; };
   const title = (c) => (c.saved ? `${c.name}${c.nick ? ` <em>“${c.nick}”</em>` : ''}` : c.phone);
   const prefs = (c) => (c.items || [G.itemOf(c)]).map((r) => G.amount(r, (c.usual || {})[r] || c.qty)).join(' or ');
   const when = (t) => new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -269,7 +296,7 @@
     return `<div class="qtyrow"><input class="qty" type="number" inputmode="${step < 1 ? 'decimal' : 'numeric'}" min="${min}" max="${max}" step="${step}" value="${qin[key]}" placeholder="${def}" data-q="${key}">${btn(`data-qgo="${key}"`, t, ok, cls)}</div>`;
   }
   const PLUG_CHAT = '@plug';
-  const plugAvatar = () => `<span class="av plug face">${faceSvg(s.plug.name, 'plug')}</span>`;
+  const plugAvatar = () => `<span class="av plug face">${faceSvg(s.plug.name, 'plug', s.plug.sex)}</span>`;
   // Your plug: a text thread. Ask what they've got, ask about deals, or text an order (product + how many).
   // A text thread like a phone's: a day line when the day changes, the time on each bubble,
   // and back-to-back texts from the same side grouped (tighter corners).
@@ -884,7 +911,7 @@
 
   // ---- Your chem contact: controlled precursors (pinned under the plug once they reach out) ----
   const CHEM_CHAT = '@chem';
-  const chemAvatar = () => `<span class="av plug chem face">${faceSvg(s.chem.name, 'chem')}</span>`;
+  const chemAvatar = () => `<span class="av plug chem face">${faceSvg(s.chem.name, 'chem', s.chem.sex)}</span>`;
   function chemView() {
     const C = s.chem; C.unread = false;
     let h = `<div class="chathead"><button class="back" data-chat="">‹</button>${chemAvatar()}<div class="main"><b>${C.name}</b><span class="sub">${C.phone} · <span class="tier">Chem</span></span></div></div>`;
@@ -1201,7 +1228,7 @@
       const ctl = `${runner ? '' : qtyRow(`shift:${k}:${w.name}`, 4, 1, G.CREW.maxShiftH, 1)}${btn(`data-fire="${k}"`, fireSel === w.name ? 'Sure? Let go' : 'Let go', true, fireSel === w.name ? 'danger sm' : 'ghost sm')}`;
       const no = String(1000 + ((w.name.length * 7919 + k * 131) % 9000));
       h += `</div><div class="idcard r-${w.role}"><div class="idstrip"><span>CREW ID</span><span>${R[w.role].name.toUpperCase()} · #${no}</span></div>
-        <div class="idbody">${avatar({ name: w.name, saved: true, met: true, tier: (s.clients.find((c) => c.name === w.name) || {}).tier || 'regular' })}<div class="idmain"><b>${w.name}</b><span class="sub">${!runner && w.shift > 0 ? 'On shift · ' : ''}${doing}${where}</span></div></div>
+        <div class="idbody">${avatar({ name: w.name, sex: w.sex, saved: true, met: true, tier: (s.clients.find((c) => c.name === w.name) || {}).tier || 'regular' })}<div class="idmain"><b>${w.name}</b><span class="sub">${!runner && w.shift > 0 ? 'On shift · ' : ''}${doing}${where}</span></div></div>
         <div class="idstats">${st.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('')}</div><div class="idctl">${ctl}</div></div><div class="list">`;
     });
     const notes = [];

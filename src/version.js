@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 132;
+self.BUILD = 133;
 self.NOTES = [
+  {"build": 133, "notes": ["Portraits now match each person's gender. Women get long hair, ponytails, bobs, buns or curls, with lashes and lipstick; men get crops, buzz cuts, side parts, caps or shaved heads, with beards or stubble. Everyone also gets eye colors and hair shine, so faces you know will look different.", "New people always get a first name that fits them, and better street names (no more Cuddles or Gumdrop)."]},
   {"build": 132, "notes": ["Customers' habits grow. Light users, heavy users and dealers order a bit more every 3 full orders, as long as the quality is decent, up to double their tier's biggest order (weed: 7 g, 28 g and half a pound). Wholesale buyers stay put. They often text you when they're stepping up, and their info shows Order size: growing (and to what) or at their max."]},
   {"build": 131, "notes": ["Fix: tapping a neighborhood Run in Messages while you're busy now picks a free runner in the planner, instead of opening with you selected and Go greyed out."]},
   {"build": 130, "notes": ["Cops are harder to spot. Honest people can now seem off up to twice (nervous ones more often), cops slip up less (30% a deal, down from 45%), and street rumors name the real cop only half the time. One or two red flags could be anyone; three means a cop."]},
