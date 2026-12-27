@@ -1087,3 +1087,36 @@ console.log('ok flights');
   assert(G.deliver(s, 0) && G.enRoute(s, a) && !G.enRoute(s, b)); s.task.remaining = s.task.total = 1e9; s.lastSeen = s.now; G.catchUp(s, s.now + 20 * G.MIN);
   assert(s.away.lines.some((l) => /^1 text waiting/.test(l[1])), JSON.stringify(s.away.lines)); console.log('ok on the way');
 }
+{ // crew live in a city: they stay when you fly, finish what they were doing, and wait for you
+  const rnd = Math.random, W = (name, role, at) => ({ name, sex: 'm', role, task: null, shift: 0, at, ...(role === 'runner' ? { runs: 0, earned: 0 } : {}) });
+  const s = G.newState(); s.cash = 5000; s.bank = 50000; s.rep = 78; s.walkIn = 1e12; s.prod.weed = 200; s.tools.scale = 1; s.tools.can = 1; s.clients = [];
+  s.others.push({ ...JSON.parse(JSON.stringify(G.allPlaces(s)[0])), placeId: 9, city: 'nyc', pots: [], tools: { ...G.newState().tools } }); s.placeSeq = 9;
+  s.workers = [W('Ray Fox', 'runner', 1), W('Bo Hill', 'grower', 1), W('Al Moss', 'runner', 1)]; assert(G.buyCar(s, 'bike') && G.assignCar(s, s.cars[0].id, 'Ray Fox'));
+  s.pots = [{ state: 'growing', growth: 0.3, water: 0.1, health: 1 }]; assert(G.bookShift(s, 1, 10));
+  const c = Object.assign(G.addClient(s, 'docks'), { cop: false, tier: 'user', qty: 2, items: ['weed'], item: 'weed', want: 1e9, met: true, flags: [] });
+  const cop = Object.assign(G.addClient(s, 'docks'), { cop: true, tier: 'user', qty: 2, items: ['weed'], item: 'weed', want: 1e9, met: true, flags: ['x'] });
+  assert(G.travel(s, 9)); s.task.remaining = s.task.total = 5000; // a very short flight: the runners are still out when you land
+  Math.random = () => 0.001; assert(G.sendRunner(s, 'Ray Fox', 'docks', 0, [c.name])); assert(G.sendRunner(s, 'Al Moss', 'docks', 1, [cop.name])); Math.random = rnd;
+  for (let i = 0; i < 10; i++) G.tick(s, 1000);
+  assert.strictEqual(s.cityId, 'nyc'); assert(!s.workers.length && G.crewIn(s, 'columbus').length === 3 && G.allCrew(s).length === 3, 'crew stayed in Columbus');
+  assert(!G.freeRunners(s).length && !G.assignCar(s, s.cars[0].id, 'Nobody')); const col = s.cities.columbus, cash = col.cash, heat = s.heat, colHeat = col.heat, mine = s.cash, left = col.leftAt;
+  Math.random = () => 0.001; for (let i = 0; i < 120; i++) G.tick(s, G.MIN); Math.random = rnd;
+  const C = s.cities.columbus; assert(s.cityId === 'nyc' && Object.keys(s.cities).join() === 'columbus' && C.leftAt === left, 'swapped back cleanly');
+  const ray = C.workers.find((w) => w.name === 'Ray Fox'); assert(ray && ray.runs === 1 && !ray.task && C.cash > cash && s.cash === mine, 'finished the run: the cash is in Columbus');
+  assert.strictEqual(s.cars[0].driver, 'Ray Fox', 'and still has the bike');
+  assert(C.jail.length === 1 && C.jail[0].name === 'Al Moss' && !s.jail.length && C.heat > colHeat && s.heat <= heat + 1e-9, 'jail and heat are Columbus\'s');
+  assert(G.allPlaces(s).find((P) => P.placeId === 1).pots[0].water > 0.3, 'the booked grower kept watering');
+  assert(G.upcoming(s).some((e) => e.title === 'Jail')); const bank = s.bank, bail = G.allJail(s)[0].bail; assert(G.bailOut(s, 'Al Moss')); assert(Math.abs(s.bank - (bank - bail)) < 0.01 && C.workers.length === 3 && !s.workers.length, 'bail wired from New York');
+  for (let i = 0; i < 12; i++) G.tick(s, G.HOUR); assert.strictEqual(s.cities.columbus.workers.find((w) => w.name === 'Bo Hill').shift, 0, 'shift ran out');
+  const k = G.addClient(s, 'docks'); Object.assign(k, { cop: false, saved: true, met: true, bought: 5 }); assert(G.hire(s, s.clients.indexOf(k), 'runner') && s.workers.length === 1 && s.workers[0].at === 9);
+  assert(!G.assignCar(s, s.cars[0].id, k.name), 'a New York runner can\'t have the Columbus bike');
+  const m = G.migrate(JSON.parse(JSON.stringify(s))); assert.deepStrictEqual(m.cities, JSON.parse(JSON.stringify(s.cities)));
+  assert(G.travel(s, 1)); s.task.remaining = 1; G.tick(s, 1000); assert(s.cityId === 'columbus' && s.workers.length === 3 && s.cities.nyc.workers.length === 1, 'they\'re waiting for you');
+  // old saves: everyone goes back to the city of the place they were hired or booked at
+  const o = JSON.parse(JSON.stringify(m)); o.v = 46; o.workers = [...o.cities.columbus.workers, ...o.workers]; for (const id in o.cities) { delete o.cities[id].workers; delete o.cities[id].jail; }
+  const u = G.migrate(o); assert(u.v === G.VERSION && u.workers.length === 1 && u.cities.columbus.workers.length === 3 && !u.jail.length && u.cities.columbus.jail.length === 0 && /Back in Columbus/.test(u.log[0].msg));
+  const one = JSON.parse(JSON.stringify(G.newState())); one.v = 46; one.workers = [W('Z', 'grower', 1)]; const z = G.migrate(one); assert(z.workers.length === 1 && !Object.keys(z.cities).length, 'one city: nothing changes');
+  // losing the last place in a city: its grower goes home but stays on your crew there
+  const e = JSON.parse(JSON.stringify(u)); G.migrate(e); e.cities.columbus.workers[1].shift = 5 * G.HOUR; e._evicted = 1; G.tick(e, 1000); assert(e.cityId === 'nyc' && e.cities.columbus.workers.length === 3 && e.cities.columbus.workers.every((w) => !w.shift) && e.workers.length === 1);
+  console.log('ok city crew');
+}

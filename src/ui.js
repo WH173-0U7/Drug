@@ -656,7 +656,7 @@
     G.allPlaces(s).sort((a, b) => a.placeId - b.placeId).forEach((P) => {
       const here = P.placeId === s.placeId, info = here ? { max: G.maxPots(s), rent: G.base(s).rentMonth } : G.withPlace(s, others.find((o) => o.placeId === P.placeId), () => ({ max: G.maxPots(s), rent: G.base(s).rentMonth }));
       const ready = P.pots.filter((p) => G.plantStage(p) === 'ready').length, grow = P.pots.filter((p) => p.state === 'growing').length;
-      const crew = s.workers.filter((w) => (w.at || s.placeId) === P.placeId).length, why = G.goBlock(s, P.placeId);
+      const crew = G.crewIn(s, P.city).filter((w) => (w.at || s.placeId) === P.placeId).length, why = G.goBlock(s, P.placeId);
       const bits = [`${P.pots.length}/${info.max} pots`, grow ? `${grow} growing${ready ? ` (${ready} ready)` : ''}` : '', P.drying.length ? `${P.drying.length} drying` : '', crew ? `${crew} crew` : '', P.owned ? `<b>Owned</b> · tax ${money(G.propertyTax(P))}/mo` : `rent ${money(info.rent)}/mo`].filter(Boolean).join(' · ');
       const warn = P.rent.off ? `<br><span class="warn">${ico.warn} Power and water shut off: owes ${money(P.rent.owed)}</span>` : P.rent.owed ? `<br><span class="warn">${ico.warn} owes ${money(P.rent.owed)} in bills</span>` : '';
       const bw = G.buyPlaceBlock(s, P.placeId), key = 'own' + P.placeId;
@@ -690,11 +690,11 @@
       let b = '<div class="list">';
       for (const id in G.CITIES) {
         const C = G.CITIES[id], n = G.allPlaces(s).filter((P) => (P.city || 'columbus') === id).length, ok = G.cityOpen(s, id);
-        const st = id !== s.cityId && s.cities && s.cities[id] && s.cities[id].prod ? G.cityStock(s, id) : null, left = st ? [st.cash > 0 ? money(st.cash) : '', st.weed > 0 ? G.grams(st.weed) : '', st.goods.length > 2 ? `${st.goods.length} other products` : st.goods.join(', ')].filter(Boolean).join(' · ') : '';
+        const st = id !== s.cityId && s.cities && s.cities[id] && s.cities[id].prod ? G.cityStock(s, id) : null, left = st ? [st.cash > 0 ? money(st.cash) : '', st.weed > 0 ? G.grams(st.weed) : '', st.goods.length > 2 ? `${st.goods.length} other products` : st.goods.join(', '), G.crewIn(s, id).length ? `${G.crewIn(s, id).length} crew` : ''].filter(Boolean).join(' · ') : '';
         b += item(`${id === s.cityId ? ico.pin + ' ' : ''}${C.name}`, `Rent ${lvl(C.rent)} · weed ${lvl(C.weed)} · pills ${lvl(C.pills)} · police ${lvl(C.risk)}${id !== s.cityId ? ` · ${ico.plane} ${hm(G.travelMs(s.cityId, id))}` : ''}${left ? `<br>Left there: ${left}` : ''}`,
           id === s.cityId ? '<span class="ok">Here</span>' : n ? `<span class="dim">${n} place${n > 1 ? 's' : ''}</span>` : ok ? '<span class="dim">Open</span>' : `<span class="dim">REP ${C.rep}</span>`, ok ? '' : 'locked');
       }
-      b += `<p class="empty">To expand, rent or buy a building in another city (Listings app), then fly over. Each city has its own clients, plug and police; while you're away its clients don't hear from you.</p></div>`;
+      b += `<p class="empty">To expand, rent or buy a building in another city (Listings app), then fly over. Each city has its own clients, plug, police and crew; while you're away its clients don't hear from you.</p></div>`;
       h += fold('home:cities', 'Cities', b, false, `<span>${G.city(s).name}</span>`);
     }
     return h;
@@ -1575,7 +1575,8 @@
   }
   function crewView() {
     const R = G.CREW.roles, pc = Math.round(R.runner.cut * 100), W = s.workers.map((w, k) => [w, k]);
-    if (!W.length && !s.jail.length) return hero(ico.crew, 'No crew yet', `Saved contacts you trust (★, ${G.CREW.trustBuys}+ buys) can be hired from their chat. <b>Grower</b>: ${money(R.grower.wagePerHour)}/h for grow chores. <b>Runner</b>: delivers when you send them, for ${pc}% of each sale.`, btn('data-goto="msgs:contacts"', 'Contacts'));
+    const away = G.crewCities(s).slice(1).filter(([, C]) => (C.workers || []).length + (C.jail || []).length), here = G.city(s).name.split(',')[0];
+    if (!W.length && !s.jail.length && !away.length) return hero(ico.crew, 'No crew yet', `Saved contacts you trust (★, ${G.CREW.trustBuys}+ buys) can be hired from their chat. <b>Grower</b>: ${money(R.grower.wagePerHour)}/h for grow chores. <b>Runner</b>: delivers when you send them, for ${pc}% of each sale.`, btn('data-goto="msgs:contacts"', 'Contacts'));
     const gr = W.filter(([w]) => w.role !== 'runner'), rn = W.filter(([w]) => w.role === 'runner'), on = gr.filter(([w]) => w.shift > 0), off = gr.filter(([w]) => !(w.shift > 0)), out = rn.filter(([w]) => w.task), free = rn.filter(([w]) => !w.task);
     const group = (name, list) => (list.length ? `<div class="chead"><span>${name}</span><span>${list.length}</span></div>${list.map(([w, k]) => crewRow(w, k)).join('')}` : '');
     const canHire = s.clients.filter((c, k) => c.saved && G.canHire(s, k)).length, room = G.CREW.max - W.length - s.jail.length;
@@ -1584,10 +1585,19 @@
     const places = [...new Set(on.map(([w]) => w.at || s.placeId))], pname = (id) => G.placeName(G.allPlaces(s).find((P) => P.placeId === id) || s);
     let g = places.map((id) => group(`On shift · ${pname(id)}`, on.filter(([w]) => (w.at || s.placeId) === id))).join('') + group('Off shift', off);
     if (off.length > 1) g += `<div class="cbook"><span>Book all ${off.length} here<small>paid up front, they come to ${G.placeName(s)}</small></span>${qtyRow('shiftall', 4, 1, G.CREW.maxShiftH, 1)}</div>`;
-    let h = `<div class="ctop"><div><b>${on.length}<small>/${gr.length}</small></b><span>growers on shift</span></div><div><b>${out.length}<small>/${rn.length}</small></b><span>runners out</span></div><div><b>${W.length + s.jail.length}<small>/${G.CREW.max}</small></b><span>crew</span></div></div>`;
+    let h = `<div class="ctop"><div><b>${on.length}<small>/${gr.length}</small></b><span>growers on shift</span></div><div><b>${out.length}<small>/${rn.length}</small></b><span>runners out</span></div><div><b>${W.length + s.jail.length}<small>/${G.CREW.max}</small></b><span>${here} crew</span></div></div>`;
     h += fold('crew:grow', 'Growers', `<div class="list cdept d-grower">${g || empty('Nobody yet. Growers fill, plant, water, harvest and trim on their own during a paid shift.')}${hire('grower')}</div>`, true, `<span>${gr.length ? `${on.length} on shift · ${off.length} off` : 'none'}</span>`);
     h += fold('crew:run', 'Runners', `<div class="list cdept d-runner">${s.jail.length ? `<div class="chead cjail"><span>In jail</span><span>${s.jail.length}</span></div>${s.jail.map(jailRow).join('')}` : ''}${group('Out on a run', out) + group(s.low ? 'Lying low' : 'Free to send', free) || (s.jail.length ? '' : empty(`Nobody yet. Runners sell for you: they deliver when you send them, for ${pc}% of each sale.`))}${hire('runner')}</div>`, true, `<span>${[s.jail.length ? `${s.jail.length} in jail` : '', rn.length ? `${out.length} out · ${free.length} free` : ''].filter(Boolean).join(' · ') || 'none'}</span>`);
-    h += fold('crew:how', 'How crew works', `<div class="list"><p class="empty crewnote">Growers: type hours and book, paid up front. They work at the place you're in when you book them, and finish the job in hand when the shift ends.<br>Runners only go when you send them: Send in a client's chat, or pick who goes on a run. They keep ${pc}% of each sale; you get the rest. They stop while you lie low.<br>If a client turns out to be a cop, the runner goes to jail instead of you paying a fine. You lose the product, and have 7 days to bail them out before they take a plea and leave for good.</p></div>`, false);
+    if (away.length) { // who's back in your other cities: what they're doing, and bail if they need it
+      let ji = s.jail.length, b = '';
+      away.forEach(([id, C]) => {
+        b += `<div class="chead"><span>${G.CITIES[id].name}</span><span>${C.workers.length + C.jail.length}</span></div>` + C.jail.map((J) => jailRow(J, ji++)).join('')
+          + C.workers.map((w, k) => `<div class="crow">${crewAv(w)}<span class="cmain"><b>${w.name}</b><span class="sub">${R[w.role].name}${w.task && w.task.kind === 'deliver' ? ' · finishing a delivery' : w.shift > 0 ? ` · works at ${pname(w.at)}` : ''}</span></span>${w.role === 'runner' && w.task ? `<span class="cst go"><span data-live="cwtask:${id}.${k}"></span></span>` : w.shift > 0 ? `<span class="cst go"><span data-live="cwshift:${id}.${k}"></span></span>` : '<span class="cst off">Off</span>'}</div>`).join('');
+      });
+      const n = away.reduce((a, [, C]) => a + C.workers.length, 0), j = G.allJail(s).length - s.jail.length;
+      h += fold('crew:away', 'Other cities', `<div class="list cdept d-away">${b}</div>`, !W.length || j > 0, `<span>${[j ? `${j} in jail` : '', n ? `${n} crew` : ''].filter(Boolean).join(' · ')}</span>`);
+    }
+    h += fold('crew:how', 'How crew works', `<div class="list"><p class="empty crewnote">Crew stay in the city where you hired them, up to ${G.CREW.max} per city. When you fly out, booked growers finish their shift and runners finish their run; you can book and send them again when you're back.<br>Growers: type hours and book, paid up front. They work at the place you're in when you book them, and finish the job in hand when the shift ends.<br>Runners only go when you send them: Send in a client's chat, or pick who goes on a run. They keep ${pc}% of each sale; you get the rest. They stop while you lie low.<br>If a client turns out to be a cop, the runner goes to jail instead of you paying a fine. You lose the product, and have 7 days to bail them out before they take a plea and leave for good.</p></div>`, false);
     return h;
   }
   // Upgrades: one card each with level pips (filled = owned, hollow = this place allows, dim = needs a bigger place)
@@ -1678,7 +1688,7 @@
       sec('help:ops', 'Your operation', [
         `<b>Places</b>: each one sets pot space, crew, what gear fits and lab space, and bills rent (or property tax if owned), power and water every 30 days.`,
         `<b>Unpaid bills</b> come out of new cash; 30 days late gets you evicted from a rental, or the power cut at a place you own.`,
-        `<b>Cities</b>: more open with REP. Cash, product and supplies stay in the city you leave them in; the Bank and the Flight bag move them. Crew and REP come with you.`,
+        `<b>Cities</b>: more open with REP. Cash, product and supplies stay in the city you leave them in; the Bank and the Flight bag move them. Crew stay in their city too (up to ${G.CREW.max} in each) and finish their shifts and runs without you. REP comes with you.`,
         `<b>Crew</b>: saved contacts with ${G.CREW.trustBuys}+ buys (★) can be hired. Growers do chores for $${G.CREW.roles.grower.wagePerHour}/h during a booked shift (urgent ones first, then they top up every pot); runners deliver for a cut when you send them.`,
         `<b>Broke?</b> Work a shift (Bank) or sell gear back for half.`]),
       sec('help:heat', 'Heat & cops', [
@@ -1755,7 +1765,8 @@
       else if (k === 'rentdue') el.textContent = secs(s.rent.due);
       else if (k === 'plugdebt' && s.plug.debt) el.textContent = secs(s.plug.debt.due);
       else if (k === 'plug' && s.plug.orders[+i]) el.textContent = secs(s.plug.orders[+i].eta);
-      else if (k === 'jail' && s.jail[+i]) el.textContent = secs(s.jail[+i].left);
+      else if (k === 'jail') { const J = G.allJail(s)[+i]; if (J) el.textContent = secs(J.left); }
+      else if (k === 'cwtask' || k === 'cwshift') { const [c, n] = i.split('.'), w = G.crewIn(s, c)[+n]; if (w && (k === 'cwshift' || w.task)) el.textContent = secs(k === 'cwshift' ? w.shift : w.task.remaining); }
       else if (k === 'shift' && s.workers[+i]) el.textContent = secs(s.workers[+i].shift);
       else if (k === 'evict') el.textContent = secs(G.EVICT_MS - s.rent.late);
       else if (p && k in p) el.style.width = pct(p[k]);
@@ -1899,7 +1910,7 @@
     if (id === 'msgs') return G.unreadCount(s) || '';
     if (id === 'grow') return s.pots.filter((p) => G.plantStage(p) === 'ready' || p.state === 'dead').length + s.drying.filter((d) => d.remaining <= 0).length || '';
     if (id === 'bank') return s.rent.owed || (s.others || []).some((P) => P.rent.owed > 0) ? '!' : '';
-    if (id === 'crew') return s.jail.length || '';
+    if (id === 'crew') return G.allJail(s).length || '';
     if (id === 'scanner') return G.caseLevel(s) >= 2 ? '!' : '';
     return '';
   }
@@ -1947,8 +1958,8 @@
     const lv = G.caseLevel(s);
     if (lv >= 2) rows.push(row('heat', CASE_TXT[lv], `heat ${Math.round(s.heat)}`, go('scanner', 'Scanner', true)));
     if (s.low) rows.push(row('moon', 'Lying low', 'no deals; heat cools 3× faster', go('scanner', 'Scanner', true)));
-    const working = s.workers.filter((w) => w.shift > 0 || (w.role === 'runner' && w.task && !out.some(([, r]) => r.by === w.name)));
-    if (s.jail.length) { const J = s.jail[0], n = s.jail.length; rows.push(row(crewAv(J), n > 1 ? `${n} runners in jail` : `${J.name} is in jail`, `${n > 1 ? `bail them out: ${money(s.jail.reduce((a, x) => a + x.bail, 0))} for all` : `bail ${money(J.bail)}`} · <span data-live="jail:0"></span> left`, go('crew', 'Bail'))); }
+    const jail = G.allJail(s), working = G.allCrew(s).filter((w) => w.shift > 0 || (w.role === 'runner' && w.task && !out.some(([, r]) => r.by === w.name)));
+    if (jail.length) { const J = jail[0], n = jail.length; rows.push(row(crewAv(J), n > 1 ? `${n} runners in jail` : `${J.name} is in jail`, `${n > 1 ? `bail them out: ${money(jail.reduce((a, x) => a + x.bail, 0))} for all` : `bail ${money(J.bail)}`} · <span data-live="jail:0"></span> left`, go('crew', 'Bail'))); }
     if (working.length) rows.push(row('crew', `${pl(working.length, 'crew member')} working`, working.map((w) => w.name).join(', '), go('crew', 'Crew', true)));
     const now = new Date();
     let h = `<div class="lockclock"><b data-live="hhmm">${now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M/i, '')}</b><span>${now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })} · ${G.city(s).name}</span></div>`;

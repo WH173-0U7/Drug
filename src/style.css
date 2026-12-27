@@ -849,7 +849,7 @@ button.act.sm{min-height:30px}
 
 /* Crew: departments, one row per person, ID card when open */
 .ctop{display:grid;grid-template-columns:repeat(3,1fr);margin-bottom:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px}.ctop div{padding:10px 6px;text-align:center;display:flex;flex-direction:column;gap:2px}.ctop div+div{border-left:1px solid var(--line)}.ctop b{font-size:18px;font-variant-numeric:tabular-nums}.ctop small{color:var(--dim);font-size:13px;font-weight:600}.ctop span{font-size:11px;color:var(--dim)}
-.cdept{--dept:#4caf50;position:relative;overflow:hidden}.cdept.d-runner{--dept:#ff7a59}.cdept::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--dept)}
+.cdept{--dept:#4caf50;position:relative;overflow:hidden}.cdept.d-runner{--dept:#ff7a59}.cdept.d-away{--dept:#5b9dff}.cdept::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--dept)}
 .chead{display:flex;justify-content:space-between;padding:10px 14px 4px;font-size:11px;font-weight:700;letter-spacing:.05em;color:color-mix(in srgb,var(--dept) 75%,var(--txt))}
 .crow{display:flex;align-items:center;gap:12px;width:100%;padding:9px 12px 9px 14px;background:none;border:0;border-bottom:1px solid var(--line);color:var(--txt);text-align:left;font:inherit;min-height:58px}.crow.on{border-bottom:0}
 .crow .cmain{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.crow .cmain b{font-size:15px}.crow .cmain .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.crow .chev{font-style:normal;color:var(--dim);width:12px;text-align:center;flex:none}
