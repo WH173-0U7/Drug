@@ -1745,9 +1745,10 @@
     // Only rebuild the view when it changed: replacing buttons mid-press drops clicks.
     const html = (tab === 'phone' ? '' : appTop()) + busy() + views[tab]();
     document.body.classList.toggle('onhome', tab === 'phone');
+    if (arranging && tab !== 'phone') arrange(false);
     document.body.classList.toggle('inchat', tab === 'msgs' && (!!chatSel || !!plan));
     const f = document.activeElement, typing = f && f.dataset && f.dataset.q && f.tagName === 'INPUT' && $('view').contains(f);
-    if (html !== lastHtml && !typing) { $('view').innerHTML = html; lastHtml = html; }
+    if (html !== lastHtml && !typing && !drag) { $('view').innerHTML = html; lastHtml = html; }
     trackNav();
     updateLive();
     awayView();
@@ -1928,6 +1929,29 @@
     shop: ['Upgrades', '🛠️', '#2fd1c5,#148a82'], realty: ['Listings', '🏢', '#5fa8ff,#2a5fb0'], log: ['Activity', '📰', '#c9a36b,#7a5a2c'], settings: ['Settings', '⚙️', '#9aa3b5,#5a6275'],
   };
   const GRID = ['bank', 'garage', 'crew', 'scanner', 'realty', 'shop', 'log', 'settings'], DOCK = ['msgs', 'grow', 'stash', 'maps'];
+  // Your own order of the home screen apps (hold an app to move it), kept on this phone. Unknown or repeated ids are
+  // dropped and any app that's missing goes on the end of the grid, so an old layout survives new apps.
+  let homeApps = null, arranging = false, drag = null, dropUntil = 0;
+  function homeLayout() {
+    if (homeApps) return homeApps;
+    let o = null; try { o = JSON.parse(localStorage.getItem('homeApps')); } catch (e) {}
+    const seen = new Set(), take = (a, n) => (Array.isArray(a) ? a : []).filter((id) => (GRID.includes(id) || DOCK.includes(id)) && !seen.has(id) && seen.add(id)).slice(0, n);
+    if (!o || typeof o !== 'object') return (homeApps = { grid: [...GRID], dock: [...DOCK] });
+    const dock = take(o.dock, DOCK.length); seen.clear(); dock.forEach((id) => seen.add(id));
+    const grid = take(o.grid, 99); for (const id of [...GRID, ...DOCK]) if (!seen.has(id)) grid.push(id);
+    while (dock.length < DOCK.length) dock.push(grid.pop());
+    return (homeApps = { grid, dock });
+  }
+  const homeMoved = () => { const L = homeLayout(); return L.grid.join() !== GRID.join() || L.dock.join() !== DOCK.join(); };
+  function saveHome(L) { homeApps = L; try { if (L) localStorage.setItem('homeApps', JSON.stringify(L)); else localStorage.removeItem('homeApps'); } catch (e) {} }
+  // Slot f -> slot t (grid slots first, then the dock): the rest make room; between the grid and the dock, two apps swap.
+  function moveApp(L, f, t) {
+    const g = [...L.grid], d = [...L.dock], n = g.length;
+    if (f < n && t < n) g.splice(t, 0, g.splice(f, 1)[0]);
+    else if (f >= n && t >= n) d.splice(t - n, 0, d.splice(f - n, 1)[0]);
+    else { const [i, j] = f < n ? [f, t - n] : [t, f - n];[g[i], d[j]] = [d[j], g[i]]; }
+    return { grid: g, dock: d };
+  }
   function appBadge(id) {
     if (id === 'msgs') return G.unreadCount(s) || '';
     if (id === 'grow') return s.pots.filter((p) => G.plantStage(p) === 'ready' || p.state === 'dead').length + s.drying.filter((d) => d.remaining <= 0).length || '';
@@ -1984,12 +2008,12 @@
     if (jail.length) { const J = jail[0], n = jail.length; rows.push(row(crewAv(J), n > 1 ? `${n} runners in jail` : `${J.name} is in jail`, `${n > 1 ? `bail them out: ${money(jail.reduce((a, x) => a + x.bail, 0))} for all` : `bail ${money(J.bail)}`} · <span data-live="jail:0"></span> left`, go('crew', 'Bail'))); }
     if (working.length) rows.push(row('crew', `${pl(working.length, 'crew member')} working`, working.map((w) => w.name).join(', '), go('crew', 'Crew', true)));
     const now = new Date();
-    let h = `<div class="lockclock"><b data-live="hhmm">${now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M/i, '')}</b><span>${now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })} · ${G.city(s).name}</span></div>`;
+    let h = `<div class="lockclock"><b data-live="hhmm">${now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M/i, '')}</b><span>${now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })} · ${G.city(s).name}</span><span class="arrhint">Drag an app to move it</span><button class="act sm arrdone" data-arrange="done">Done</button></div>`;
     h += '<div class="homefeed">';
     h += `<div class="widget"><div class="wh"><span>Today</span><span>${rows.length ? rows.length : ''}</span></div>${rows.join('') || '<div class="trow quiet">All quiet. Nothing needs you right now.</div>'}</div>`;
     h += introHtml() + '</div>'; // end of the scrolling feed: the home screen itself never scrolls
-    h += `<div class="appgrid">${GRID.map(appIcon).join('')}</div>`;
-    return h + `<div class="dock">${DOCK.map(appIcon).join('')}</div>`;
+    h += `<div class="appgrid">${homeLayout().grid.map(appIcon).join('')}</div>`;
+    return h + `<div class="dock">${homeLayout().dock.map(appIcon).join('')}</div>`;
   }
   // Bank › Side job: a legit shift for some cash, only while you're nearly broke.
   function sideJobHtml() {
@@ -2041,6 +2065,11 @@
   });
   document.addEventListener('click', (e) => { try { onTap(e); } finally { G.payWith(''); } });
   function onTap(e) {
+    if (performance.now() < dropUntil) return; // the tap that ends a drag
+    if (arranging) { // moving apps: a tap doesn't open anything; Done, home, back or an empty spot finishes
+      if (e.target.closest('.app')) return;
+      arrange(false); if (e.target.closest('main,[data-nav]')) return;
+    }
     const pb = e.target.closest('button'), bkey = pb && !pb.disabled ? buyKey(pb) : '', cost = bkey ? costOf(bkey) : null, opts = cost == null ? [] : payOpts(bkey, cost);
     const key = bkey && (confirmOn() || opts.length > 1 || BIG_BUYS.test(bkey) || armed === bkey) ? bkey : ''; // asks first
     if (opts.length) { const h = pb.dataset.pay || opts[0]; G.payWith(h === 'both' ? 'bank' : h); }
@@ -2058,6 +2087,7 @@
       else if (a === 'notify') { try { window.BurnerNotify.ask(); } catch (err) {} setTimeout(renderUpdate, 1500); setTimeout(renderUpdate, 5000); }
       else if (a === 'testnote') { try { window.BurnerNotify.show(1, 'Burner', 'Notifications work. Your phone will buzz when something needs you.'); } catch (err) {} }
       else if (a === 'auto') localStorage.setItem('autoUpdate', m.checked ? '1' : '0');
+      else if (a === 'homereset') { saveHome(null); lastHtml = ''; render(); renderUpdate(); }
       else if (a === 'confirmbuy') localStorage.setItem('confirmBuy', m.checked ? '1' : '0');
       else if (a === 'erase') {
         if (!eraseSel) { eraseSel = true; renderUpdate(); setTimeout(() => { eraseSel = false; renderUpdate(); }, 4000); return; }
@@ -2227,6 +2257,44 @@
     setTab('msgs');
     sub.msgs = 'chats'; chatSel = id; infoOpen = false; render(); save(); $('view').scrollTop = 1e6;
   });
+  // Moving apps on the home screen: hold one until they wiggle, then drag. It works on the page itself (no redraw) while a
+  // finger is down; the new order is saved when you let go.
+  const buzz = (ms) => { try { if (window.BurnerHaptics) window.BurnerHaptics.select(); else if (navigator.vibrate) navigator.vibrate(ms); } catch (err) {} };
+  function arrange(on) { arranging = on; document.body.classList.toggle('arranging', on); }
+  { let hold = null;
+    const apps = () => [...document.querySelectorAll('.appgrid .app,.dock .app')], mid = (r) => [r.left + r.width / 2, r.top + r.height / 2];
+    const place = (L) => { // put the icons in this order and slide the ones that moved
+      const els = new Map(apps().map((el) => [el.dataset.app, el])), was = new Map([...els].map(([id, el]) => [id, el.getBoundingClientRect()]));
+      document.querySelector('.appgrid').append(...L.grid.map((id) => els.get(id))); document.querySelector('.dock').append(...L.dock.map((id) => els.get(id)));
+      for (const [id, el] of els) { el.getAnimations().forEach((a) => a.cancel()); if (id === drag.id) continue;
+        const a = was.get(id), b = el.getBoundingClientRect(), dx = a.left - b.left, dy = a.top - b.top;
+        if (dx || dy) el.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 190, easing: 'cubic-bezier(.2,.8,.2,1)' }); } };
+    const lift = () => {
+      const list = apps(), el = list.find((x) => x.dataset.app === hold.id); if (!el || tab !== 'phone') { hold = null; return; }
+      arrange(true); buzz(25);
+      list.forEach((x) => x.getAnimations().forEach((a) => a.cancel()));
+      const r = el.getBoundingClientRect(), ghost = el.cloneNode(true), L = homeLayout(), f = [...L.grid, ...L.dock].indexOf(hold.id);
+      ghost.classList.add('ghost'); ghost.removeAttribute('data-app'); Object.assign(ghost.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px' }); document.body.appendChild(ghost);
+      drag = { id: hold.id, pid: hold.pid, x: hold.x, y: hold.y, c: mid(r), slots: list.map((x) => mid(x.getBoundingClientRect())), base: L, now: L, f, t: f, ghost };
+      el.classList.add('lifted'); try { $('view').setPointerCapture(hold.pid); } catch (err) {}
+    };
+    document.addEventListener('pointerdown', (e) => {
+      const el = e.target.closest('.appgrid .app,.dock .app'); if (!el || drag || hold || e.button > 0 || !e.isPrimary) return;
+      hold = { id: el.dataset.app, pid: e.pointerId, x: e.clientX, y: e.clientY }; if (!arranging) hold.timer = setTimeout(lift, 450); });
+    document.addEventListener('pointermove', (e) => {
+      if (!hold || e.pointerId !== hold.pid) return;
+      if (!drag) { if (Math.hypot(e.clientX - hold.x, e.clientY - hold.y) < 9) return; if (!arranging) { clearTimeout(hold.timer); hold = null; return; } lift(); if (!drag) return; }
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.ghost.style.transform = `translate(${dx}px,${dy}px) scale(1.12)`;
+      const d = drag.slots.map(([x, y]) => Math.hypot(drag.c[0] + dx - x, drag.c[1] + dy - y)), t = d.indexOf(Math.min(...d));
+      if (t !== drag.t) { drag.t = t; drag.now = moveApp(drag.base, drag.f, t); place(drag.now); } });
+    const end = (e) => {
+      if (!hold || e.pointerId !== hold.pid) return; clearTimeout(hold.timer); hold = null; if (!drag || drag.done) return;
+      const D = drag; D.done = true; dropUntil = performance.now() + 350;
+      if (e.type === 'pointercancel') { D.t = D.f; D.now = D.base; place(D.base); } else if (D.now !== D.base) saveHome(D.now);
+      const [x, y] = D.slots[D.t]; D.ghost.style.transition = 'transform .16s ease-out'; D.ghost.style.transform = `translate(${x - D.c[0]}px,${y - D.c[1]}px)`;
+      setTimeout(() => { D.ghost.remove(); drag = null; apps().forEach((el) => el.classList.remove('lifted')); lastHtml = ''; render(); }, 170); };
+    document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
+    document.addEventListener('contextmenu', (e) => { if (e.target.closest('.appgrid,.dock')) e.preventDefault(); }); }
   // Swipe a chat row: right = deliver (if you can), left = mark read. A short drag is still a tap.
   { let sw = null;
     const eat = (e) => { e.stopPropagation(); e.preventDefault(); };
@@ -2360,7 +2428,7 @@
       + (cur[kind] ? `<button class="sw reset" data-theme="${kind}:" aria-label="Reset">↺</button>` : ''); };
     const W = window.Wall, walls = Object.entries(W.WALLS).filter(([id]) => id !== 'photo' || W.hasPhoto()).map(([id, n]) => `<button class="theme wallpick ${W.get() === id ? 'on' : ''}" data-wall="${id}"><span class="pv" data-wall="${id}"></span><span>${n}</span></button>`).join('')
       + `<label class="theme wallpick up"><input type="file" accept="image/*" data-wallup="1" hidden><span class="pv"><b>＋</b></span><span>${W.hasPhoto() ? 'New photo' : 'Upload photo'}</span></label>`;
-    return fold('menu:look', 'Appearance', `<div class="list"><div class="setrow">Wallpaper<span>Home screen</span></div><div class="themes">${walls}</div><div class="setrow">Theme<span>Background and panels</span></div><div class="themes">${themes}</div>
+    return fold('menu:look', 'Appearance', `<div class="list"><div class="setrow">Wallpaper<span>Home screen</span></div><div class="themes">${walls}</div><div class="setrow">Apps<span>Hold one on the home screen to move it</span></div>${homeMoved() ? '<div class="pad">' + btn('data-menu="homereset"', 'Put apps back in order', true, 'ghost sm') + '</div>' : ''}<div class="setrow">Theme<span>Background and panels</span></div><div class="themes">${themes}</div>
       <div class="setrow">Accent<span>Buttons, tabs and highlights</span></div><div class="swatches">${swatches('acc', acc, T.ACCENTS)}</div>
       <div class="setrow">Good color<span>Growth bars, profits, ready</span></div><div class="swatches">${swatches('ok', ok, ['#3ddc97', '#7cf0b8', '#9ad66b', '#2ec4d6', '#6c8cff', '#ffd166'])}</div>
       <div class="pad" style="padding-top:2px"><button class="act ghost sm" data-theme="reset:">Reset colors</button></div></div>`);
@@ -2419,6 +2487,7 @@
   }
   // Back: close what's on top, then the app you came from, then the home screen.
   function goBack() {
+    if (arranging) { arrange(false); return true; }
     if (!$('away').hidden) { s.away = null; save(); render(); return true; }
     if (!$('menu').hidden) { if (sub.menu !== 'home') { sub.menu = 'home'; renderUpdate(); return true; } $('menu').hidden = true; return true; }
     if (!$('textpop').hidden) { $('textpop').hidden = true; }

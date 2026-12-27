@@ -143,6 +143,9 @@ It's an illegal business, so you can't hire strangers: **only trusted clients** 
 - Let someone go with **Let go** (tap twice).
 - Your crew keeps working while the app is closed.
 
+### Moving apps (build 144)
+Hold a home screen app (450 ms) to start arranging, then drag it. Within the grid or the dock the others shift; between them two apps swap, so the dock always has 4. Done, back, home or an empty spot ends it. The order is per phone (localStorage `homeApps`, not in the save); `homeLayout()` repairs old or broken ones and adds new apps to the end of the grid. Reset: Settings › Appearance. A new app only needs `APPS` plus `GRID`.
+
 ### Paying (build 143)
 - **Buying things:** pick cash or bank on the confirm tap (`payBtns` in ui.js), or set a default in Bank › Paying or Settings › Gameplay (`s.pay.buy`: ask / cash / bank). `payOptions(s, amt, keep)` lists what covers it alone; if neither does, both are used together. The UI sets the pick with `payWith(how)` around the tap and game code pays with `spend(s, amt)`. Shops, gear, pots, upgrades, vehicles, property, flights, the lawyer's first month and bail all work this way.
 - **Automatic payments** (bills, gas, repairs, the lawyer's month) use `payFrom`, which takes from `s.pay.bills` first (bank by default) and the other for the rest.
@@ -337,7 +340,7 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 - The game was renamed from "Back Room" to Burner in build 31. Internal ids keep the old name on purpose: the app id `com.backroom.game` and signing key (so the new APK installs over the old one) and the save key `backroom-save` (so saves carry over).
 
 ## Status / where we left off
-- Current build: **143** (see `NOTES` in `src/version.js` for per-build changes).
+- Current build: **144** (see `NOTES` in `src/version.js` for per-build changes).
 - Tests pass (`node test.js`). Every feature is checked in headless Chromium at Nothing Phone 2 size (412×915) with touch: every app, grow room, clients, the ☰ menu and the update flow, no console errors.
 - The owner has the APK installed. It loads the GitHub Pages site and updates itself (menu / auto-update), so the APK only needs reinstalling for `android/` changes.
 - Not yet played start to finish in real time: the real-clock timings (7-day grow, clients every few days, monthly bills) need real playtesting.

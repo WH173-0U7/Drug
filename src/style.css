@@ -875,3 +875,14 @@ button.act:not(.ghost):not(:disabled) .ei{filter:drop-shadow(0 0 .8px #fff) drop
 .item:has(.qtyrow .paypick),.item:has(.btns.col .paypick){flex-wrap:wrap}.item:has(.qtyrow .paypick)>.main,.item:has(.btns.col .paypick)>.main{flex:1 1 60%}.item:has(.paypick)>.qtyrow,.item:has(.paypick)>.btns.col{flex:1 1 100%}
 /* Your places: Fly/Go and Buy sit side by side under the text */
 .item:has(.btns.col>[data-buyplace]){flex-wrap:wrap}.item:has(.btns.col>[data-buyplace])>.main{flex:1 1 60%}.item:has(.btns.col>[data-buyplace])>.btns.col{flex:1 1 100%;flex-direction:row}.item>.btns.col>[data-buyplace],.item:has([data-buyplace])>.btns.col>*{flex:1 1 0}
+
+/* Moving apps on the home screen */
+body.onhome .app{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.lockclock{position:relative}.arrhint,.arrdone{display:none!important}
+.arranging .lockclock>span:not(.arrhint){display:none}.arranging .lockclock .arrhint{display:block!important}.arranging .lockclock .arrdone{display:block!important;position:absolute;right:2px;top:50%;transform:translateY(-50%);width:auto}
+.arranging .homefeed,.arranging .busy{pointer-events:none;opacity:.55}
+.arranging .appgrid .app .i,.arranging .dock .app .i{animation:wig .26s ease-in-out infinite alternate}.arranging .app:nth-child(2n) .i{animation-delay:-.13s!important}.arranging .app:nth-child(3n) .i{animation-delay:-.07s!important}
+@keyframes wig{from{transform:rotate(-1.8deg)}to{transform:rotate(1.8deg)}}
+.app.lifted{opacity:0}.app.ghost{position:fixed;z-index:40;pointer-events:none;margin:0;transform:scale(1.12);will-change:transform}.app.ghost .i{box-shadow:0 14px 30px rgba(0,0,0,.45)}
+@media (prefers-reduced-motion:reduce){.arranging .appgrid .app .i,.arranging .dock .app .i{animation:none;outline:2px dashed color-mix(in srgb,var(--txt) 45%,transparent);outline-offset:3px}}
+html.light body.onhome .app span,html.light body.onhome .lockclock b,html.light body.onhome .lockclock span{text-shadow:0 1px 3px rgba(255,255,255,.75)}

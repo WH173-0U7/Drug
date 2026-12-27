@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 143;
+self.BUILD = 144;
 self.NOTES = [
+  {"build": 144, "notes": ["Move your apps: hold one on the home screen until they wiggle, then drag it. Drop it on the bottom row to swap it with an app there. Tap Done when you like it.", "To go back to the original order: Settings › Appearance.", "Light theme: home screen app names are no longer smudged."]},
   {"build": 143, "notes": ["You choose how to pay: when you buy something, the second tap is Cash or Bank. Shops, gear and upgrades can use the bank now too.", "Prefer not to be asked? Set Buying things to always use Cash or Bank in the Bank app (Paying) or Settings › Gameplay. Bills, gas and repairs have their own setting.", "Your suppliers and crew still only take cash."]},
   {"build": 142, "notes": ["Your crew now belongs to a city and stays there when you fly. You can have up to 8 in each city.", "Booked growers finish their shift and runners finish their run while you're gone. Crew shows who's in your other cities, and you can bail someone out from anywhere.", "Existing crew went back to the city where you hired or last booked them."]},
   {"build": 141, "notes": ["Runners caught by an undercover cop now go to jail instead of vanishing. Bail them out in Crew.", "Bail is half the deal (at least $500) and goes up each time that runner is arrested. After 7 days they take a plea and are gone.", "Got a bad feeling about a client? Send a runner: if it's a cop, they take the fall instead of you.", "Clients whose order is being delivered now show as On the way, with who's bringing it and how long, instead of waiting on you.", "Fixed: a long item name could push Send off the screen when ordering from your supplier."]},
