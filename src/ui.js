@@ -201,7 +201,7 @@
   let armed = '', armTimer = 0;
   const confirmOn = () => { try { return localStorage.getItem('confirmBuy') !== '0'; } catch (e) { return true; } };
   const btn = (attr, text, ok = true, cls = '') => (ok && armed && attr === armed ? `<button class="act danger ${cls.replace(/\bghost\b/, '')}" ${attr}>Confirm · ${text}</button>` : `<button class="act ${cls}" ${attr} ${ok ? '' : 'disabled'}>${text}</button>`);
-  const BUY_ATTRS = ['data-tool', 'data-pot', 'data-up', 'data-lawyer', 'data-move', 'data-travel', 'data-qgo', 'data-front', 'data-bank'];
+  const BUY_ATTRS = ['data-tool', 'data-pot', 'data-up', 'data-lawyer', 'data-move', 'data-travel', 'data-qgo', 'data-front', 'data-bank', 'data-bail'];
   function buyKey(el) { // the button's attr as btn() wrote it, if it spends money
     const a = BUY_ATTRS.find((x) => el.hasAttribute(x)); if (!a) return '';
     const v = el.getAttribute(a);
@@ -472,7 +472,7 @@
     // Pinned card: who they are, how tight you are, and today's menu. Tap an item to put it in the order box.
     const goodsList = [...Object.keys(G.PLUG), ...Object.keys(G.SEEDS)].filter((r) => G.plugHas(s, r));
     if (!goodsList.includes(qin.plugr)) qin.plugr = goodsList[0];
-    const have = (r) => (G.SEEDS[r] ? s.ing[r] : s.prod[r]) || 0, nm = (r) => (G.PLUG[r] || G.SEEDS[r]).name, tr = Math.round(G.plugTrust(s));
+    const have = (r) => (G.FILLERS[r] ? G.grams(s.ing[r] || 0) : (G.SEEDS[r] ? s.ing[r] : s.prod[r]) || 0), nm = (r) => (G.PLUG[r] || G.SEEDS[r]).name, tr = Math.round(G.plugTrust(s));
     const unitOf = (r) => (G.PLUG[r] ? G.PLUG[r].unit : G.SEEDS[r] && G.SEEDS[r].filler ? 'g' : 'seed');
     const menu = goodsList.map((r) => { const m = (s.market || {})[r]; return `<button class="pm ${qin.plugr === r ? 'on' : ''}" data-plugpick="${r}"><b>${art(r)}${nm(r)}</b><span>${money(G.plugCost(s, r, 1))}<small>/${unitOf(r)}</small>${m ? ` <em class="mk ${m.kind}">${m.kind === 'drought' ? '↑' : '↓'}</em>` : ''}</span><small>${G.STOCK[r] ? (G.stockLeft(s, r) > 0 ? `${G.stockLeft(s, r)} left this month` : '<b class="out">out till refill</b>') : `you have ${have(r)}`}</small></button>`; }).join('');
     const locked = Object.keys(G.PLUG).filter((r) => !G.plugHas(s, r)).map((r) => `${G.PLUG[r].name} at REP ${G.PLUG[r].rep}`);
@@ -525,6 +525,7 @@
       else if (free.length > 1) acts.push(btn(`data-run="${c.d}:${k}:${free[0].name}"`, `Send a runner<small>${free.length} free · pick who and where</small>`, true));
     }
     if (c.want > 0 && rk < 0 && !mine) {
+      if (flags.length && trip && !s.low && G.freeRunners(s).length && !(full && short) && q > 0) acts.push(`<span class="due fall">Worried it's a cop? Send a runner: they'd go to jail instead of you (bail ${money(G.bailFor(G.orderPrice(s, c.d, q, r), G.freeRunners(s)[0].arrests || 0))}).</span>`);
       // Don't have it? Say so, or offer something else you've got (once per request).
       acts.push(btn(`data-decline="${k}"`, "I'm out", true, 'ghost'));
       const alt = ['weed', ...Object.keys(G.PLUG)].filter((x) => G.canOffer(s, k, x));
@@ -1450,7 +1451,8 @@
   function openPlan(d, k, who) {
     const ks = G.runCands(s, d), first = k == null ? '' : (s.clients[k] || {}).name || '';
     const fr = G.freeRunners(s); // busy yourself? a free runner goes by default
-    plan = { d, first, who: who || (s.task && fr.length ? fr[0].name : 'me'), sel: ks.map((i) => s.clients[i]).filter((c) => !flagged(c)).map((c) => c.name).slice(0, G.RUN.max) };
+    const c0 = s.clients[k], decoy = who && who !== 'me' && c0 && flagged(c0); // sending a runner to someone you suspect: just them, nobody else's order at risk
+    plan = { d, first, who: who || (s.task && fr.length ? fr[0].name : 'me'), sel: decoy ? [first] : ks.map((i) => s.clients[i]).filter((c) => !flagged(c)).map((c) => c.name).slice(0, G.RUN.max) };
   }
   function planView() {
     const ks = G.runCands(s, plan.d), firstK = s.clients.findIndex((c) => c.name === plan.first);
@@ -1546,13 +1548,19 @@
     if (w.role === 'runner') return s.low ? 'Lying low with you' : `${w.runs || 0} ${w.runs === 1 ? 'delivery' : 'deliveries'} · earned ${money(w.earned || 0)}`;
     return w.shift > 0 ? (!s.tools.can && s.pots.some((p) => p.state === 'growing') ? 'Needs a watering can' : 'All caught up') : `${money(G.CREW.roles.grower.wagePerHour)}/h, not booked`;
   }
+  const crewAv = (w) => avatar({ name: w.name, sex: w.sex, saved: true, met: true, tier: 'regular' });
+  // Arrested runners: what bail costs, how long until they take a plea, bail them out or leave them.
+  function jailRow(J, i) {
+    const why = G.bailBlock(s, J.name), sure = fireSel === J.name;
+    return `<div class="crow jailed">${crewAv(J)}<span class="cmain"><b>${J.name}</b><span class="sub">${J.arrests > 1 ? `arrested ${J.arrests} times · ` : ''}<span data-live="jail:${i}"></span> left</span></span><span class="jbtns">${btn(`data-bail="${J.name}"`, why || `Bail ${money(J.bail)}`, !why, 'sm')}${btn(`data-leavejail="${J.name}"`, sure ? 'Sure?' : 'Leave', true, sure ? 'danger sm' : 'ghost sm')}</span></div>`;
+  }
   function crewRow(w, k) {
     const runner = w.role === 'runner', open = crewOpen === w.name, R = G.CREW.roles;
     const pill = w.role === 'runner' ? (w.task ? '<span class="cst go">Out</span>' : '<span class="cst">Free</span>') : w.shift > 0 ? `<span class="cst go"><span data-live="shift:${k}"></span></span>` : '<span class="cst off">Off</span>';
-    const av = avatar({ name: w.name, sex: w.sex, saved: true, met: true, tier: (s.clients.find((c) => c.name === w.name) || {}).tier || 'regular' });
+    const av = crewAv(w);
     let h = `<button class="crow${open ? ' on' : ''}" data-crewopen="${w.name}" aria-expanded="${open}">${av}<span class="cmain"><b>${w.name}</b><span class="sub">${crewDoing(w, k)}</span></span>${pill}<i class="chev">${open ? '⌄' : '›'}</i></button>`;
     if (!open) return h;
-    const st = runner ? [[w.runs || 0, 'deliveries'], [money(w.earned || 0), 'earned'], [`${Math.round(G.runnerCut(s, w) * 100)}%`, 'cut']]
+    const st = runner ? [[w.runs || 0, 'deliveries'], [money(w.earned || 0), 'earned'], ...(w.arrests ? [[w.arrests, w.arrests === 1 ? 'arrest' : 'arrests']] : []), [`${Math.round(G.runnerCut(s, w) * 100)}%`, 'cut']]
       : [[money(R.grower.wagePerHour), 'per hour'], [w.shift > 0 ? `<span data-live="shift:${k}"></span>` : 'Off', 'shift left'], [w.task ? 'Working' : 'Idle', 'status']];
     const no = String(1000 + ((w.name.length * 7919 + k * 131) % 9000));
     const ctl = `${runner ? '' : qtyRow(`shift:${k}:${w.name}`, 4, 1, G.CREW.maxShiftH, 1)}${btn(`data-fire="${k}"`, fireSel === w.name ? 'Sure? Let go' : 'Let go', true, fireSel === w.name ? 'danger sm' : 'ghost sm')}`;
@@ -1560,19 +1568,19 @@
   }
   function crewView() {
     const R = G.CREW.roles, pc = Math.round(R.runner.cut * 100), W = s.workers.map((w, k) => [w, k]);
-    if (!W.length) return hero(ico.crew, 'No crew yet', `Saved contacts you trust (★, ${G.CREW.trustBuys}+ buys) can be hired from their chat. <b>Grower</b>: ${money(R.grower.wagePerHour)}/h for grow chores. <b>Runner</b>: delivers when you send them, for ${pc}% of each sale.`, btn('data-goto="msgs:contacts"', 'Contacts'));
+    if (!W.length && !s.jail.length) return hero(ico.crew, 'No crew yet', `Saved contacts you trust (★, ${G.CREW.trustBuys}+ buys) can be hired from their chat. <b>Grower</b>: ${money(R.grower.wagePerHour)}/h for grow chores. <b>Runner</b>: delivers when you send them, for ${pc}% of each sale.`, btn('data-goto="msgs:contacts"', 'Contacts'));
     const gr = W.filter(([w]) => w.role !== 'runner'), rn = W.filter(([w]) => w.role === 'runner'), on = gr.filter(([w]) => w.shift > 0), off = gr.filter(([w]) => !(w.shift > 0)), out = rn.filter(([w]) => w.task), free = rn.filter(([w]) => !w.task);
     const group = (name, list) => (list.length ? `<div class="chead"><span>${name}</span><span>${list.length}</span></div>${list.map(([w, k]) => crewRow(w, k)).join('')}` : '');
-    const canHire = s.clients.filter((c, k) => c.saved && G.canHire(s, k)).length, room = G.CREW.max - W.length;
+    const canHire = s.clients.filter((c, k) => c.saved && G.canHire(s, k)).length, room = G.CREW.max - W.length - s.jail.length;
     const hire = (what) => `<div class="chire"><span>${room <= 0 ? `Crew is full (${G.CREW.max})` : canHire ? `${canHire} trusted contact${canHire === 1 ? '' : 's'} you could hire` : `Hire contacts with ${G.CREW.trustBuys}+ buys (★)`}</span>${room > 0 ? btn('data-goto="msgs:contacts"', `Find a ${what}`, true, 'ghost sm') : ''}</div>`;
     // Growers: on shift by place, then off shift (book them all at once).
     const places = [...new Set(on.map(([w]) => w.at || s.placeId))], pname = (id) => G.placeName(G.allPlaces(s).find((P) => P.placeId === id) || s);
     let g = places.map((id) => group(`On shift · ${pname(id)}`, on.filter(([w]) => (w.at || s.placeId) === id))).join('') + group('Off shift', off);
     if (off.length > 1) g += `<div class="cbook"><span>Book all ${off.length} here<small>paid up front, they come to ${G.placeName(s)}</small></span>${qtyRow('shiftall', 4, 1, G.CREW.maxShiftH, 1)}</div>`;
-    let h = `<div class="ctop"><div><b>${on.length}<small>/${gr.length}</small></b><span>growers on shift</span></div><div><b>${out.length}<small>/${rn.length}</small></b><span>runners out</span></div><div><b>${W.length}<small>/${G.CREW.max}</small></b><span>crew</span></div></div>`;
+    let h = `<div class="ctop"><div><b>${on.length}<small>/${gr.length}</small></b><span>growers on shift</span></div><div><b>${out.length}<small>/${rn.length}</small></b><span>runners out</span></div><div><b>${W.length + s.jail.length}<small>/${G.CREW.max}</small></b><span>crew</span></div></div>`;
     h += fold('crew:grow', 'Growers', `<div class="list cdept d-grower">${g || empty('Nobody yet. Growers fill, plant, water, harvest and trim on their own during a paid shift.')}${hire('grower')}</div>`, true, `<span>${gr.length ? `${on.length} on shift · ${off.length} off` : 'none'}</span>`);
-    h += fold('crew:run', 'Runners', `<div class="list cdept d-runner">${group('Out on a run', out) + group(s.low ? 'Lying low' : 'Free to send', free) || empty(`Nobody yet. Runners sell for you: they deliver when you send them, for ${pc}% of each sale.`)}${hire('runner')}</div>`, true, `<span>${rn.length ? `${out.length} out · ${free.length} free` : 'none'}</span>`);
-    h += fold('crew:how', 'How crew works', `<div class="list"><p class="empty crewnote">Growers: type hours and book, paid up front. They work at the place you're in when you book them, and finish the job in hand when the shift ends.<br>Runners only go when you send them: Send in a client's chat, or pick who goes on a run. They keep ${pc}% of each sale; you get the rest. They stop while you lie low.</p></div>`, false);
+    h += fold('crew:run', 'Runners', `<div class="list cdept d-runner">${s.jail.length ? `<div class="chead cjail"><span>In jail</span><span>${s.jail.length}</span></div>${s.jail.map(jailRow).join('')}` : ''}${group('Out on a run', out) + group(s.low ? 'Lying low' : 'Free to send', free) || (s.jail.length ? '' : empty(`Nobody yet. Runners sell for you: they deliver when you send them, for ${pc}% of each sale.`))}${hire('runner')}</div>`, true, `<span>${[s.jail.length ? `${s.jail.length} in jail` : '', rn.length ? `${out.length} out · ${free.length} free` : ''].filter(Boolean).join(' · ') || 'none'}</span>`);
+    h += fold('crew:how', 'How crew works', `<div class="list"><p class="empty crewnote">Growers: type hours and book, paid up front. They work at the place you're in when you book them, and finish the job in hand when the shift ends.<br>Runners only go when you send them: Send in a client's chat, or pick who goes on a run. They keep ${pc}% of each sale; you get the rest. They stop while you lie low.<br>If a client turns out to be a cop, the runner goes to jail instead of you paying a fine. You lose the product, and have 7 days to bail them out before they take a plea and leave for good.</p></div>`, false);
     return h;
   }
   // Upgrades: one card each with level pips (filled = owned, hollow = this place allows, dim = needs a bigger place)
@@ -1669,7 +1677,7 @@
       sec('help:heat', 'Heat & cops', [
         `<b>Heat</b> comes only from busts, deaths, a big name (REP over 80), big cash deposits and Lab stages. More heat means more undercover cops among new clients.`,
         `<b>Undercover cops</b> pose as clients. You can't tell at first: ${ico.flag} red flags only show after you've dealt with someone, and honest people (nervous ones especially) can seem off too. One or two flags could be anyone; three is a cop. Street rumors are a coin flip. Referrals are safer.`,
-        `<b>Busts</b>: selling to a cop costs that deal and a fine. A runner who gets caught is arrested instead.`,
+        `<b>Busts</b>: selling to a cop costs that deal and a fine. If you sent a runner, they go to jail instead: bail them out in Crew within 7 days (half the deal, at least $500, more for repeat arrests) or they're gone.`,
         `<b>Raids</b>: over 50 heat, police build a case on your biggest place. If it completes, they seize its plants, gear and product. The secret stash is never found.`,
         `<b>Cooling off</b>: heat drops over time, faster with a Lawyer (monthly retainer) and 3× faster while you lie low (Scanner).`]),
     ].join('');
@@ -1740,6 +1748,7 @@
       else if (k === 'rentdue') el.textContent = secs(s.rent.due);
       else if (k === 'plugdebt' && s.plug.debt) el.textContent = secs(s.plug.debt.due);
       else if (k === 'plug' && s.plug.orders[+i]) el.textContent = secs(s.plug.orders[+i].eta);
+      else if (k === 'jail' && s.jail[+i]) el.textContent = secs(s.jail[+i].left);
       else if (k === 'shift' && s.workers[+i]) el.textContent = secs(s.workers[+i].shift);
       else if (k === 'evict') el.textContent = secs(G.EVICT_MS - s.rent.late);
       else if (p && k in p) el.style.width = pct(p[k]);
@@ -1883,6 +1892,7 @@
     if (id === 'msgs') return G.unreadCount(s) || '';
     if (id === 'grow') return s.pots.filter((p) => G.plantStage(p) === 'ready' || p.state === 'dead').length + s.drying.filter((d) => d.remaining <= 0).length || '';
     if (id === 'bank') return s.rent.owed || (s.others || []).some((P) => P.rent.owed > 0) ? '!' : '';
+    if (id === 'crew') return s.jail.length || '';
     if (id === 'scanner') return G.caseLevel(s) >= 2 ? '!' : '';
     return '';
   }
@@ -1926,6 +1936,7 @@
     if (lv >= 2) rows.push(row('heat', CASE_TXT[lv], `heat ${Math.round(s.heat)}`, go('scanner', 'Scanner', true)));
     if (s.low) rows.push(row('moon', 'Lying low', 'no deals; heat cools 3× faster', go('scanner', 'Scanner', true)));
     const working = s.workers.filter((w) => w.shift > 0 || (w.role === 'runner' && w.task));
+    if (s.jail.length) { const J = s.jail[0], n = s.jail.length; rows.push(row(crewAv(J), n > 1 ? `${n} runners in jail` : `${J.name} is in jail`, `${n > 1 ? `bail them out: ${money(s.jail.reduce((a, x) => a + x.bail, 0))} for all` : `bail ${money(J.bail)}`} · <span data-live="jail:0"></span> left`, go('crew', 'Bail'))); }
     if (working.length) rows.push(row('crew', `${pl(working.length, 'crew member')} working`, working.map((w) => w.name).join(', '), go('crew', 'Crew', true)));
     const now = new Date();
     let h = `<div class="lockclock"><b data-live="hhmm">${now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M/i, '')}</b><span>${now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })} · ${G.city(s).name}</span></div>`;
@@ -2034,6 +2045,12 @@
     if (co) { const c = s.clients[ck(co.dataset.cutoff)]; if (c && cutSel === c.name) { G.cutOff(s, ck(co.dataset.cutoff)); cutSel = ''; } else cutSel = c ? c.name : ''; render(); save(); return; }
     const cw = e.target.closest('[data-crewopen]');
     if (cw) { crewOpen = crewOpen === cw.dataset.crewopen ? '' : cw.dataset.crewopen; fireSel = ''; render(); return; }
+    const jl = e.target.closest('[data-bail],[data-leavejail]');
+    if (jl) {
+      const name = jl.dataset.bail || jl.dataset.leavejail;
+      if (jl.dataset.bail) { G.bailOut(s, name); fireSel = ''; } else if (fireSel === name) { G.leaveInJail(s, name); fireSel = ''; } else fireSel = name;
+      render(); save(); return;
+    }
     const hs = e.target.closest('[data-hiresel],[data-hire],[data-fire]');
     if (hs) {
       if (hs.dataset.hiresel) hireSel = hs.dataset.hiresel;

@@ -220,7 +220,7 @@ assert(cr.prod.weed < stock0, "runner delivered"); assert(/delivered to/.test(cr
   console.log('ok runner cut'); }
 // runner bust: arrested
 cr.clients[0].want = 1e6; cr.clients[0].cop = true; cr.prod.weed = 50; Math.random = () => 0.001; cr.workers.forEach((w) => { w.task = null; }); assert(G.sendRunner(cr, cr.workers.find((w) => w.role === 'runner').name, cr.clients[0].d)); steps(cr, G.tripMs(cr.clients[0]) + G.MIN);
-assert(!cr.workers.some((w) => w.role === 'runner'), 'busted runner is arrested'); assert(cr.stats.raids > 0);
+assert(!cr.workers.some((w) => w.role === 'runner'), 'busted runner is arrested'); assert(cr.stats.raids > 0); assert(cr.jail.length === 1 && cr.jail[0].bail >= 500 && cr.jail[0].left > 6 * 24 * G.HOUR, 'and sits in jail');
 // shift ends: they go home
 Math.random = () => 0.99; steps(cr, 2 * G.HOUR); assert.strictEqual(cr.workers[0].shift, 0); assert(/shift is over/.test(cr.log.map((l) => l.msg).join()));
 // crew works while you're away
@@ -831,7 +831,7 @@ console.log('ok flights');
     const o = JSON.parse(JSON.stringify(G.newState())); o.v = 44; delete o.bowl; o.ing.bulk = 40; o.ing.booster = 5; o.prices.bulk = 0.5; o.plug.prices.booster = 6; o.prod.xanax = 5;
     o.recipes = [{ id: 1, name: 'Old', r: 'xanax', per10: { bulk: 5, booster: 1 }, stamp: 'plain', color: 'white', shape: 'round', batches: 1, pills: 10, sold: 0, sick: 0 }];
     o.task = { kind: 'press', pot: 0, remaining: 1000, total: 1000, at: o.placeId, batch: { r: 'xanax', base: 20, fill: { bulk: 10 }, was: { purity: 1, taint: 0, look: 0.85 } } };
-    const n = G.migrate(o); assert(n.v === 45 && !n.task && n.bowl === null && n.prod.xanax === 25); near(n.ing.bulk, 25); near(n.ing.booster, 0.5);
+    const n = G.migrate(o); assert(n.v === G.VERSION && !n.task && n.bowl === null && n.prod.xanax === 25); near(n.ing.bulk, 25); near(n.ing.booster, 0.5);
     assert.deepStrictEqual(n.recipes[0].mix, { bulk: 5, booster: 0.2 }); assert(n.prices.bulk === 1 && n.plug.prices.booster === 60);
   }
   Math.random = () => 0.5;
@@ -1063,4 +1063,22 @@ console.log('ok flights');
   assert(G.bookAll(s, 3)); assert(s.cash === 10 && s.workers[0].shift === 3 * G.HOUR && s.workers[1].shift === 3 * G.HOUR && !s.workers[2].shift, 'both growers, not the runner');
   assert(!G.canBookAll(s, 1), 'nobody left off shift');
   console.log('ok crew booking');
+}
+{ // jail: a runner caught by a cop can be bailed out; repeat arrests cost more; unpaid = gone after 7 days
+  const rnd = Math.random, mk = (arrests) => { const s = G.newState(); s.cash = 5000; s.walkIn = 1e12; s.prod.weed = 200; s.tools.scale = 1; s.workers = [{ name: 'Ray Fox', sex: 'm', role: 'runner', task: null, shift: 0, runs: 4, earned: 90, arrests }, { name: 'Gia Lee', sex: 'f', role: 'grower', task: null, shift: 0 }];
+    assert(G.buyCar(s, 'bike')); assert(G.assignCar(s, s.cars[0].id, 'Ray Fox')); s.cash = 5000; s.clients = [];
+    const c = G.addClient(s, 'docks'); Object.assign(c, { cop: true, tier: 'user', qty: 7, items: ['weed'], item: 'weed', want: 1e9, flags: ['x', 'y'] }); return s; };
+  const caught = (arrests) => { const s = mk(arrests); Math.random = () => 0.001; assert(G.sendRunner(s, 'Ray Fox', 'docks', 0)); const h = s.heat, cash = s.cash; for (let i = 0; i < 150 && !s.jail.length; i++) G.tick(s, G.MIN); Math.random = rnd;
+    assert.strictEqual(s.jail.length, 1); assert(s.workers.length === 1 && s.workers[0].name === 'Gia Lee', 'only the runner'); assert(s.heat - h > 9 && s.heat - h <= 10, 'heat +10 as before'); assert.strictEqual(s.cash, cash, 'no fine for you'); assert(s.prod.weed < 200 && !s.clients.some((c) => c.cop)); return s; };
+  const s = caught(0), J = s.jail[0]; assert.strictEqual(J.bail, 500); assert.strictEqual(caught(1).jail[0].bail, 750); assert.strictEqual(G.bailFor(8000), 4000); assert.strictEqual(G.bailFor(1e6), 10000);
+  assert.strictEqual(s.cars[0].driver, '', 'their ride is parked');
+  s.cash = 100; s.bank = 0; assert(/^Need/.test(G.bailBlock(s, 'Ray Fox')) && !G.bailOut(s, 'Ray Fox')); s.bank = 450;
+  assert(G.bailOut(s, 'Ray Fox')); assert(Math.abs(s.bank + s.cash - 50) < 1e-9, 'bank first, then cash'); const w = s.workers.find((x) => x.name === 'Ray Fox');
+  assert(w && w.runs === 4 && w.arrests === 1 && !('bail' in w) && !s.jail.length && !G.bailOut(s, 'Ray Fox'));
+  const g = caught(0); for (let i = 0; i < 7 * 24 + 1; i++) G.tick(g, G.HOUR); assert(!g.jail.length && g.workers.length === 1 && g.log.some((l) => /plea/.test(l.msg)), 'gone after a week');
+  const f = caught(0); while (f.workers.length < 7) f.workers.push({ name: 'W' + f.workers.length, role: 'grower', task: null, shift: 0 }); const c = G.addClient(f, 'docks'); Object.assign(c, { saved: true, met: true, bought: 9, cop: false }); const k = f.clients.indexOf(c);
+  assert(!G.canHire(f, k), 'a jailed runner keeps their spot'); assert(G.leaveInJail(f, 'Ray Fox') && G.canHire(f, k));
+  const old = JSON.parse(JSON.stringify(G.newState())); old.v = 45; delete old.jail; assert.deepStrictEqual(G.migrate(old).jail, []);
+  assert.strictEqual(G.sellToClient(caught(0), 0, true) >= 0, true);
+  console.log('ok jail');
 }
