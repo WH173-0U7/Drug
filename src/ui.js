@@ -1045,7 +1045,7 @@
     const shown = ['weed', ...Object.keys(G.PLUG).filter((r) => G.plugHas(s, r) || G.total(s, r) > 0)];
     const total = shown.reduce((a, r) => a + worth(r), 0);
     let h = `<div class="stashtotal"><span>Worth on the street</span><b>~${money(total)}</b></div><div class="tiles">`;
-    const tile = (r, name, qty, sub, extra = '', wide = false) => `<div class="tile ${wide ? 'wide' : ''} ${G.selling(s, r) ? 'on' : ''} ${(r === 'weed' ? s.prod.weed : G.total(s, r)) > 0 ? '' : 'none'}">${art(r)}${mtag(r)}<div class="tn"><b>${name}</b><em>${qty}</em></div><div class="tv">~${money(worth(r))}</div><div class="ts">${sub}${wide ? '' : extra}</div>${wide ? extra : ''}${sellBtn(r)}</div>`;
+    const tile = (r, name, qty, sub, extra = '', wide = false) => `<div class="tile ${wide ? 'wide' : ''} ${G.selling(s, r) ? 'on' : ''} ${(r === 'weed' ? s.prod.weed : G.total(s, r)) > 0 ? '' : 'none'}">${art(r)}${wide ? '' : mtag(r)}<div class="tn"><b>${name}</b><em>${qty}</em></div><div class="tv">~${money(worth(r))}${wide ? mtag(r) : ''}</div><div class="ts">${sub}${wide ? '' : extra}</div>${wide ? extra : ''}${sellBtn(r)}</div>`;
     const q = s.purity.weed;
     h += tile('weed', 'Weed', G.grams(s.prod.weed), `~${money(street('weed'))}/g · <em class="gr g-${gradeKey(q)}">${G.grade(q)}</em> ${Math.round(q * 100)}%`);
     const locked = [];

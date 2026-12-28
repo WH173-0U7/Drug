@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 148;
+self.BUILD = 149;
 self.NOTES = [
+  {"build": 149, "notes": ["Fixed: the Drought and Flood tags covered how much you have in Stash when a drug had more than one kind, and could touch the picture on the plug's menu."]},
   {"build": 148, "notes": ["A brand new Maps app: every city is now a grid of blocks, laid out fresh for each new game.", "Tap any block: shops, the bank, the police station, a rival gang's hideout in every neighborhood, buildings on the market and your own hideouts.", "Buy a building and its block becomes your territory.", "Listings show which neighborhood a building is in.", "Smell-proof bags are gone (if you had some, you got your money back)."]},
   {"build": 147, "notes": ["Powder now sits in your Stash as its own product: how much, how strong, and how many pills it makes. It can't be sold until it's pressed.", "Hide powder in the secret stash, or pack it in the flight bag, by the gram."]},
   {"build": 146, "notes": ["Pills you press no longer mix with the ones from your plug: every recipe or design is its own kind, with its own strength, look and count. Lab-made product is kept apart too.", "Stash: set each kind to Sell or Keep. Clients get your pressed ones first and originals last.", "In a chat, pick which kind that client gets.", "Crushing, the secret stash and the flight bag let you choose the kind.", "Pills that were already mixed together stay mixed."]},
