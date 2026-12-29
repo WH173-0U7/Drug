@@ -849,3 +849,5 @@ html.light .gr.g-top{color:#0b7046}html.light .mood.m-solid{color:#0b7a4c}html.l
 html.light i.tt.t-user{color:#1668b8}html.light i.tt.t-regular{color:#7440d6}html.light i.tt.t-dealer{color:#925a00}html.light i.tt.t-wholesale{color:#c22b35}
 .chat .nm::after{margin-left:0!important}.contact .profile>.facts:first-child{margin-top:0}html.light .seg .badge{color:#fff}
 .pill{color:rgba(0,0,0,.66)}
+.list.potgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:350px){.potvis{gap:6px}.potgrid .item{padding:9px 8px}.gring{width:66px;height:66px}.gring>span,.gring>svg{width:58px;height:58px}}
