@@ -835,3 +835,17 @@ html.light .cmap{--gnd:#b9c0ca;--swk:#dfe3e8;--pv:#cfd5dc;--asp:#a9b1bc;--gr:#b4
 .actions>.due,.actions>.crew{align-self:center}
 /* Supplier's menu: above the order box */
 .actions .plugcard{flex:1 1 100%;padding:0;min-width:0}.actions .plugcard .lbl.fold{margin:0;background:var(--panel2)}.actions .plugcard .pmenu{margin-top:8px;max-height:34vh;overflow-y:auto;overscroll-behavior:contain}
+/* Polish pass (build 151) */
+.chat .main .nm{display:flex;align-items:center;gap:6px;overflow:visible}.chat .nm>span{min-width:0;overflow:hidden;text-overflow:ellipsis}.chat .nm .tt{flex:none;margin:0}.chat .nm::after{flex:none}
+.chathead .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.actions>button.act{flex:1 1 30%;min-width:0}.actions>button.act.big{flex:1 1 100%}.actions>.due.wait{flex:1 1 100%}
+.lbl.fold>span:first-child{flex:none;white-space:nowrap}.lbl.fold .fx{min-width:0;margin-left:12px}.lbl.fold .fx>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lbl.fold .fx .chev{flex:none}
+.list+.list{margin-top:10px}.pad>.sub+.qtyrow{margin-top:10px}.pad>.qtyrow+.sub{margin-top:9px}
+.empty.tight{padding:4px 14px 8px}.btns.col>.ok{text-align:center;align-self:center}
+.blkcard .item:has(.bart){flex-wrap:wrap}.blkcard .item:has(.bart)>.main{flex:1 1 55%}.blkcard .item:has(.bart)>.btns.col{flex:1 1 100%;flex-direction:row;justify-content:flex-end;gap:10px}.blkcard .item:has(.bart)>.act{margin-left:auto}
+.krow>.pill{color:rgba(0,0,0,.62);flex:none;margin:0 6px}.krow>.pill.p-oval{margin:0 3px}.krow>.pill.p-bar{margin:0}
+.bankcard .bc3>span:first-child{white-space:nowrap;font-size:clamp(12px,3.6vw,15px);letter-spacing:.06em}
+html.light .gr.g-top{color:#0b7046}html.light .mood.m-solid{color:#0b7a4c}html.light .gr.g-bad,html.light .mood.m-cold{color:#c22b35}
+html.light i.tt.t-user{color:#1668b8}html.light i.tt.t-regular{color:#7440d6}html.light i.tt.t-dealer{color:#925a00}html.light i.tt.t-wholesale{color:#c22b35}
+.chat .nm::after{margin-left:0!important}.contact .profile>.facts:first-child{margin-top:0}html.light .seg .badge{color:#fff}
+.pill{color:rgba(0,0,0,.66)}

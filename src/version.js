@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 150;
+self.BUILD = 151;
 self.NOTES = [
+  {"build": 151, "notes": ["Polish: chat buttons line up, client tags are never cut off, cards and text have room to breathe.", "Light theme: tags, prices and warnings are easier to read.", "The airport shows its cities right away, and the scanner needle no longer crosses the text.", "Fixed: a block you tapped on the map stayed picked after flying to another city."]},
   {"build": 150, "notes": ["Stats no longer sit above the first text in a chat. Tap a name (or the i) to open their contact page.", "A red number on the i means red flags: open it to read them.", "A supplier's menu is now right above the order box. Trust and refills are on their contact page."]},
   {"build": 149, "notes": ["Fixed: the Drought and Flood tags covered how much you have in Stash when a drug had more than one kind, and could touch the picture on the plug's menu."]},
   {"build": 148, "notes": ["A brand new Maps app: every city is now a grid of blocks, laid out fresh for each new game.", "Tap any block: shops, the bank, the police station, a rival gang's hideout in every neighborhood, buildings on the market and your own hideouts.", "Buy a building and its block becomes your territory.", "Listings show which neighborhood a building is in.", "Smell-proof bags are gone (if you had some, you got your money back)."]},

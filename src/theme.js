@@ -7,7 +7,7 @@
     screen:   { name: 'Green Screen', bg: '#050806', panel: '#0c130f', panel2: '#142019', line: '#1b2a21', txt: '#e3f5ea', dim: '#74917f', acc: '#3ddc97', ok: '#7cf0b8', warn: '#ffc35c', bad: '#ff6b6b', water: '#4fc3f7' },
     amber:    { name: 'Amber',    bg: '#0d0a06', panel: '#17120b', panel2: '#221a10', line: '#2d2316', txt: '#f4ead8', dim: '#9c8c72', acc: '#ffb84d', ok: '#9ad66b', warn: '#ffd27a', bad: '#ff6a5a', water: '#5fb2ff' },
     crimson:  { name: 'Crimson',  bg: '#0e0809', panel: '#190f12', panel2: '#25161a', line: '#311d22', txt: '#f3e8ea', dim: '#9a8187', acc: '#ff5d6c', ok: '#3ddc97', warn: '#ffb84d', bad: '#ff8a5c', water: '#4da3ff' },
-    daylight: { name: 'Daylight', bg: '#eef1f6', panel: '#ffffff', panel2: '#e8ecf3', line: '#dde2eb', txt: '#151922', dim: '#667085', acc: '#4a63e0', ok: '#14a06a', warn: '#c97c06', bad: '#dc3545', water: '#2f86e8', light: true },
+    daylight: { name: 'Daylight', bg: '#eef1f6', panel: '#ffffff', panel2: '#e8ecf3', line: '#dde2eb', txt: '#151922', dim: '#667085', acc: '#4a63e0', ok: '#0e8053', warn: '#a66200', bad: '#cf2a3a', water: '#2f86e8', light: true },
   };
   const ACCENTS = ['#6c8cff', '#9a86ff', '#3ddc97', '#2ec4d6', '#ffb84d', '#ff7a45', '#ff5d6c', '#f06bd0'];
   const KEY = 'burner-theme';
