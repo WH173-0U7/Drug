@@ -262,7 +262,7 @@
 
   // ---- Messaging (Messages app) ----
   const navHist = []; let navAt = '', navBack = false, navArmed = false, navExit = 0; // back-button history (see goBack)
-  let chatSel = '', infoOpen = false; // which chat is open; whether its profile is expanded
+  let chatSel = '', infoOpen = false; // which chat is open; whether its contact page is
   const hue = (t) => [...t].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 360, 7);
   // Drawn portraits, seeded by name so a person always looks the same. The first picks (skin, hair, clothes, style,
   // glasses, beard…) come from R; finer detail (face shape, age, haircut variant, clothes cut) from R2, so adding
@@ -494,19 +494,24 @@
     if (hide) h += '<div class="bub typing"><b></b><b></b><b></b></div>';
     return h + '</div>';
   }
+  // Chats: the header opens the contact page (stats live there, not above the first text).
+  const chatHead = (av, name, sub, flags = 0) => `<div class="chathead"><button class="back" data-chat="">‹</button><div class="who" data-info="1">${av}<div class="main"><b>${name}</b><span class="sub">${sub}</span></div></div><button class="info ${flags ? 'fl' : ''}" data-info="1" aria-label="Contact info">i${flags ? `<em>${flags}</em>` : ''}</button></div>`;
+  const factGrid = (rows) => `<div class="facts">${rows.map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('')}</div>`;
+  const contactPage = (av, name, sub, body) => `<div class="chathead"><button class="back" data-info="1">‹</button><div class="main"><b>Contact</b></div></div><div class="contact"><div class="ctop">${av}<b>${name}</b><span class="sub">${sub}</span></div>${body}</div>`;
+  const trustBar = (tr) => `<div class="pctrust"><span>Trust</span><div class="tbar"><i style="width:${tr}%"></i></div><b>${tr}</b></div>`;
+  const refillIn = (P) => cnt(Math.max(1, Math.ceil((P.restockAt - s.now) / (24 * G.HOUR))), 'day');
   function plugView() {
     const P = s.plug; P.unread = false;
-    let h = `<div class="chathead"><button class="back" data-chat="">‹</button>${plugAvatar()}<div class="main"><b>${P.name}${P.nick ? ` <em>“${P.nick}”</em>` : ''}</b><span class="sub">${P.phone} · <span class="tier">Plug</span> · <span class="mood m-${G.plugMood(s).toLowerCase()}">${G.plugMood(s)}</span></span></div></div>`;
-    // Pinned card: who they are, how tight you are, and today's menu. Tap an item to put it in the order box.
+    // Today's menu sits right above the order box: tap an item to put it in there.
     const goodsList = [...Object.keys(G.PLUG), ...Object.keys(G.SEEDS)].filter((r) => G.plugHas(s, r));
     if (!goodsList.includes(qin.plugr)) qin.plugr = goodsList[0];
     const have = (r) => (G.FILLERS[r] ? G.grams(s.ing[r] || 0) : (G.SEEDS[r] ? s.ing[r] : G.total(s, r)) || 0), nm = (r) => (G.PLUG[r] || G.SEEDS[r]).name, tr = Math.round(G.plugTrust(s));
     const unitOf = (r) => (G.PLUG[r] ? G.PLUG[r].unit : G.SEEDS[r] && G.SEEDS[r].filler ? 'g' : 'seed');
     const menu = goodsList.map((r) => { const m = (s.market || {})[r]; return `<button class="pm ${qin.plugr === r ? 'on' : ''}" data-plugpick="${r}"><b>${art(r)}${nm(r)}</b><span>${money(G.plugCost(s, r, 1))}<small>/${unitOf(r)}</small>${m ? ` <em class="mk ${m.kind}">${m.kind === 'drought' ? '↑' : '↓'}</em>` : ''}</span><small>${G.STOCK[r] ? (G.stockLeft(s, r) > 0 ? `${G.stockLeft(s, r)} left this month` : '<b class="out">out till refill</b>') : `you have ${have(r)}`}</small></button>`; }).join('');
     const locked = Object.keys(G.PLUG).filter((r) => !G.plugHas(s, r)).map((r) => `${G.PLUG[r].name} at REP ${G.PLUG[r].rep}`);
-    const card = `<div class="plugcard"><div class="pctier"><b>${G.supTier(s).name}</b><span>${G.supTier(s).min > 1 ? `${G.supTier(s).min}+ per order · ` : ''}refills in ${cnt(Math.max(1, Math.ceil((P.restockAt - s.now) / (24 * G.HOUR))), 'day')}</span></div><div class="pcrow"><div class="pctrust"><span>Trust</span><div class="tbar"><i style="width:${tr}%"></i></div><b>${tr}</b></div><span class="mood m-${G.plugMood(s).toLowerCase()}">${G.plugMood(s)}</span></div>
-      <div class="pmenu">${menu}</div>${locked.length ? `<span class="sub pclock">${ico.lock} ${locked.join(' · ')}</span>` : ''}</div>`;
-    h += fold('plug:card', "Today's menu", card, false, `<span>${cnt(goodsList.length, 'item')} · trust ${tr}</span>`);
+    const pname = `${P.name}${P.nick ? ` <em>“${P.nick}”</em>` : ''}`, mood = `<span class="mood m-${G.plugMood(s).toLowerCase()}">${G.plugMood(s)}</span>`;
+    if (infoOpen) return contactPage(plugAvatar(), pname, `${P.phone} · <span class="tier">Plug</span> · ${mood}`, `<div class="profile">${trustBar(tr)}${factGrid([['Supplier', G.supTier(s).name], ['Refills in', refillIn(P)], ['Smallest order', G.supTier(s).min > 1 ? `${G.supTier(s).min}` : 'Any'], ['On the way', P.orders.length ? cnt(P.orders.length, 'order') : 'Nothing'], ['You owe', P.debt ? money(P.debt.amount) : 'Nothing']])}</div>${locked.length ? `<div class="profile"><p class="who">Not on the menu yet</p>${locked.map((x) => `<span class="sub lk">${ico.lock} ${x}</span>`).join('')}</div>` : ''}`);
+    let h = chatHead(plugAvatar(), pname, `${P.phone} · <span class="tier">Plug</span> · ${mood}`);
     h += threadHtml(P.msgs, PLUG_CHAT);
     const acts = [];
     P.orders.forEach((o, k) => acts.push(`<span class="due">${ico.box} ${G.goods(o.item, o.qty)} · <span data-live="plug:${k}"></span></span>`));
@@ -514,6 +519,7 @@
     if (P.front) acts.push(`<div class="btns">${btn('data-front="1"', `Take the front · owe ${money(P.front.cost)}`)}${btn('data-front="0"', 'Nah', true, 'ghost')}</div>`);
     if (P.debt) acts.push(`<span class="due ${P.debt.due <= 0 ? 'late' : ''}">${ico.owed} You owe ${money(P.debt.amount)} · ${P.cut ? "cut off till it's paid" : P.debt.due > 0 ? 'due in <span data-live="plugdebt"></span>' : 'late'}</span>`,
       btn('data-payplug="1"', s.cash >= P.debt.amount ? `Pay back ${money(P.debt.amount)}` : `Pay ${money(s.cash)} of it`, s.cash > 0));
+    acts.push(`<div class="plugcard">${fold('plug:card', "Today's menu", `<div class="pmenu">${menu}</div>`, false, `<span>${cnt(goodsList.length, 'item')} · refills in ${refillIn(P)}</span>`)}</div>`);
     acts.push(`<div class="chips quick">${btn('data-plugask="menu"', 'What you got?', true, 'ghost sm')}${btn('data-plugask="deals"', 'Any deals?', true, 'ghost sm')}</div>`);
     acts.push(`<div class="qtyrow offer"><select data-q="plugr">${goodsList.map((r) => `<option value="${r}" ${qin.plugr === r ? 'selected' : ''}>${nm(r)} (${have(r)})</option>`).join('')}</select>${qtyRow('plugo', G.PLUG[qin.plugr] ? Math.max(10, G.supTier(s).min) : 10, 1, G.plugMaxFor(s, qin.plugr), 1)}</div>`);
     return h + `<div class="actions">${acts.join('')}</div>`;
@@ -523,7 +529,6 @@
     const r = G.itemOf(c), have = G.haveFor(s, c), q = r === 'weed' ? Math.round(Math.min(c.qty, have) * 10) / 10 : Math.min(c.qty, Math.floor(have));
     const rk = s.workers.findIndex((w) => w.task && w.task.kind === 'deliver' && G.stopsOf(w.task).includes(c.name));
     const trusted = (c.bought || 0) >= G.CREW.trustBuys, amt = (n) => (r === 'weed' ? G.grams(n) : n);
-    let h = `<div class="chathead"><button class="back" data-chat="">‹</button>${avatar(c)}<div class="main"><b>${title(c)}</b><span class="sub">${c.saved ? c.phone + ' · ' : ''}<span class="tier t-${c.tier || 'user'}">${G.CLIENTS.tiers[c.tier || 'user'].name}</span> · ${G.districtName(s, c.d)}</span></div><button class="info ${infoOpen ? 'on' : ''}" data-info="1">i</button></div>`;
     // Profile: what you know about them.
     const got = Object.entries(c.got || {}).map(([x, n]) => G.amount(x, n)).join(', ') || 'nothing yet';
     const habit = (() => { const r = G.itemOf(c), cap = G.orderCap(c, r), u = (c.usual || {})[r] || c.qty; return !cap ? 'Steady' : u >= cap ? 'At their max' : `Growing, up to ${G.amount(r, cap)}`; })();
@@ -531,9 +536,10 @@
       ['Last deal', c.last ? ago(c.last) : 'never'], ['Ignored', `${c.missed || 0} of the last ${G.CLIENTS.maxMisses}`], ['Told no', `${c.turned || 0} time${c.turned === 1 ? '' : 's'}`], ['Referred', `${c.refs || 0} friend${c.refs === 1 ? '' : 's'}`]];
     if (c.vouch) facts.push(['Vouched by', (s.clients.find((x) => x.name === c.vouch) || { name: c.vouch }).saved ? c.vouch : 'a friend']);
     const flags = [...(c.flags || []).map((f) => `${ico.flag} ${f}`), c.rumor ? `${ico.flag} Street says ${G.pro(c).he} talks to cops` : ''].filter(Boolean);
-    h += `<div class="profile">${c.met ? `<p class="who">${c.saved ? '' : `Says ${G.pro(c).his} name is `}<b>${c.name}</b>${c.nick ? `, goes by “${c.nick}”` : ''}</p>` : '<p class="who dim">You don\'t know who this is yet.</p>'}`
-      + (infoOpen ? `<div class="facts">${facts.map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('')}</div>` : `<span class="sub">${prefs(c)} · ${c.bought || 0} order${c.bought === 1 ? '' : 's'} · ${money(c.spent || 0)} spent</span>`)
-      + flags.map((f) => `<span class="flag">${f}</span>`).join('<br>') + '</div>';
+    const csub = `<span class="tier t-${c.tier || 'user'}">${G.CLIENTS.tiers[c.tier || 'user'].name}</span> · ${G.districtName(s, c.d)}`;
+    if (infoOpen) return contactPage(avatar(c), title(c), `${c.saved ? c.phone + ' · ' : ''}${csub}`, (flags.length ? `<div class="profile flags"><p class="who">Red flags</p>${flags.map((f) => `<span class="flag">${f}</span>`).join('')}</div>` : '')
+      + `<div class="profile">${c.met ? `<p class="who">${c.saved ? '' : `Says ${G.pro(c).his} name is `}<b>${c.name}</b>${c.nick ? `, goes by “${c.nick}”` : ''}</p>` : '<p class="who dim">You don\'t know who this is yet.</p>'}${factGrid(facts)}</div>`);
+    let h = chatHead(avatar(c), title(c), `${c.saved ? c.phone + ' · ' : ''}${csub}`, flags.length);
     // The thread.
     h += threadHtml(c.msgs, c.name);
     // What you can do.
@@ -1277,17 +1283,16 @@
   const chemAvatar = () => `<span class="av plug chem face">${faceSvg(s.chem.name, 'chem', s.chem.sex)}</span>`;
   function chemView() {
     const C = s.chem; C.unread = false;
-    let h = `<div class="chathead"><button class="back" data-chat="">‹</button>${chemAvatar()}<div class="main"><b>${C.name}</b><span class="sub">${C.phone} · <span class="tier">Chem</span></span></div></div>`;
     const items = G.chemItems(s), tr = Math.round(C.trust);
     if (!items.includes(qin.chemr)) qin.chemr = items[0];
     const menu = items.map((k) => { const I = G.INGREDIENTS[k], left = G.chemLeft(s, k); return `<button class="pm ${qin.chemr === k ? 'on' : ''}" data-chempick="${k}"><b>${art(k)}${I.name}</b><span>${money(G.chemUnit(s, k))}<small>/${I.unit}</small></span><small>for ${G.PLUG[I.for].name}${left > 0 ? ` · ${left} left this month` : '<b class="out">out till refill</b>'}</small></button>`; }).join('');
     const locked = Object.keys(G.CHEM.stock).filter((k) => !G.chemHas(s, k)).map((k) => `${G.INGREDIENTS[k].name} once you sell ${G.PLUG[G.INGREDIENTS[k].for].name}`);
-    const card = `<div class="plugcard"><div class="pctier"><b>Lab supplier</b><span>paid up front · refills in ${cnt(Math.max(1, Math.ceil((C.restockAt - s.now) / (24 * G.HOUR))), 'day')}</span></div><div class="pcrow"><div class="pctrust"><span>Trust</span><div class="tbar"><i style="width:${tr}%"></i></div><b>${tr}</b></div></div>
-      <div class="pmenu">${menu || '<span class="sub">Nothing you can use yet.</span>'}</div>${locked.length ? `<span class="sub pclock">${ico.lock} ${locked.join(' · ')}</span>` : ''}</div>`;
-    h += fold('chem:card', 'Precursors', card, false, `<span>${cnt(items.length, 'item')} · trust ${tr}</span>`);
+    if (infoOpen) return contactPage(chemAvatar(), C.name, `${C.phone} · <span class="tier">Chem</span>`, `<div class="profile">${trustBar(tr)}${factGrid([['Supplier', 'Lab supplier'], ['Refills in', refillIn(C)], ['Payment', 'Up front'], ['On the way', C.orders.length ? cnt(C.orders.length, 'order') : 'Nothing']])}</div>${locked.length ? `<div class="profile"><p class="who">Not on the menu yet</p>${locked.map((x) => `<span class="sub lk">${ico.lock} ${x}</span>`).join('')}</div>` : ''}`);
+    let h = chatHead(chemAvatar(), C.name, `${C.phone} · <span class="tier">Chem</span>`);
     h += threadHtml(C.msgs, CHEM_CHAT);
     const acts = [];
     C.orders.forEach((o) => acts.push(`<span class="due">${ico.box} ${o.qty} ${G.INGREDIENTS[o.item].name} · ~${Math.max(1, Math.round(o.eta / G.HOUR))}h</span>`));
+    acts.push(`<div class="plugcard">${fold('chem:card', 'Precursors', `<div class="pmenu">${menu || '<span class="sub">Nothing you can use yet.</span>'}</div>`, false, `<span>${cnt(items.length, 'item')} · refills in ${refillIn(C)}</span>`)}</div>`);
     if (items.length) acts.push(`<div class="qtyrow offer"><select data-q="chemr">${items.map((k) => `<option value="${k}" ${qin.chemr === k ? 'selected' : ''}>${G.INGREDIENTS[k].name} (${s.ing[k] || 0})</option>`).join('')}</select>${qtyRow('chemo', 2, 1, 99, 1)}</div>`);
     return h + `<div class="actions">${acts.join('')}</div>`;
   }
@@ -1781,7 +1786,7 @@
     if (arranging && tab !== 'phone') arrange(false);
     document.body.classList.toggle('inchat', tab === 'msgs' && (!!chatSel || !!plan));
     const f = document.activeElement, typing = f && f.dataset && f.dataset.q && f.tagName === 'INPUT' && $('view').contains(f);
-    if (html !== lastHtml && !typing && !drag) { $('view').innerHTML = html; lastHtml = html; }
+    if (html !== lastHtml && !typing && !drag) { const mn = $('view').querySelector('.pmenu'), my = mn ? mn.scrollTop : 0; $('view').innerHTML = html; lastHtml = html; if (my) { const m2 = $('view').querySelector('.pmenu'); if (m2) m2.scrollTop = my; } } // a supplier's menu keeps its place
     trackNav();
     updateLive();
     awayView();
@@ -2127,7 +2132,7 @@
     if (!fd || e.target.closest('button, a, select, input')) return;
     const k = fd.dataset.fold; folds[k] = !isOpen(k, fd.dataset.def === '1');
     try { localStorage.setItem('folds', JSON.stringify(folds)); } catch (err) {}
-    render(); renderUpdate();
+    render(); renderUpdate(); if (tab === 'msgs' && chatSel) $('view').scrollTop = 1e6; // the menu under a chat grows upward
   });
   document.addEventListener('click', (e) => { try { onTap(e); } finally { G.payWith(''); } });
   function onTap(e) {
@@ -2209,7 +2214,7 @@
       if (ch.dataset.info) infoOpen = !infoOpen;
       else if (ch.dataset.save) G.saveContact(s, ck(ch.dataset.save));
       else { chatSel = ch.dataset.chat; infoOpen = false; hireSel = ''; cutSel = ''; }
-      render(); save(); if (ch.dataset.chat !== undefined) $('view').scrollTop = chatSel ? 1e6 : 0; return;
+      render(); save(); if (ch.dataset.chat !== undefined || ch.dataset.info) $('view').scrollTop = chatSel && !infoOpen ? 1e6 : 0; return;
     }
     const al = e.target.closest('[data-alert]'); if (al) { const k = al.dataset.alert; localStorage.setItem('alert:' + k, alertOn(k) ? 'off' : 'on'); renderUpdate(); return; }
     const mn = e.target.closest("[data-selling]"); if (mn) { G.setMenu(s, mn.dataset.selling, !G.selling(s, mn.dataset.selling)); render(); save(); return; }
@@ -2565,7 +2570,8 @@
     if (!$('menu').hidden) { if (sub.menu !== 'home') { sub.menu = 'home'; renderUpdate(); return true; } $('menu').hidden = true; return true; }
     if (!$('textpop').hidden) { $('textpop').hidden = true; }
     if (plan) { plan = null; render(); return true; }
-    if (chatSel) { chatSel = ''; infoOpen = false; render(); return true; }
+    if (chatSel && infoOpen) { infoOpen = false; render(); $('view').scrollTop = 1e6; return true; } // contact page: back to the chat
+    if (chatSel) { chatSel = ''; render(); return true; }
     if (tab === 'maps' && sub.maps in SPOTS) { navBack = true; sub.maps = 'map'; $('view').scrollTop = 0; render(); return true; } // a shop or place: back to the map
     while (navHist.length) {
       const [t, v] = navHist.pop().split(':');
