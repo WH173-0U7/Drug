@@ -195,7 +195,7 @@ You can only sell to clients, and only when they ask. Each client runs on their 
 - **No going out looking:** clients only come by word of mouth (walk-ins and referrals).
 - **Referrals:** selling good product (80%+ purity) has a 30% chance the client sends you a friend in the same district.
 - **How many clients (build 113, save v43): no fixed cap.** `TURF` in game.js: each neighborhood has a set number of buyers (`pool`: Docks 20, Downtown 30, Uptown 24, Dark web 30, × the city's size), rival dealers work each one (`s.rival[d]`, 0–1, starts 0.5) and you get a share = 0.15 + 0.35 × REP/100 + 0.3 × service − 0.3 × rival (8–85%). Room there = pool × share (about 27 street clients at REP 50, 50+ for a big name with great service); at most 15% of it can be dealers/wholesale. New people only come where there's room, slower as you fill it (`walkInMs`). **Service** (`s.service`, 0–1, starts 0.6) rises with each sale (more for a quick answer) and drops when someone gives up; it also scales referrals. A client giving up feeds the rival there (+0.04), each sale weakens them a little; rivals drift back toward 0.5 over a few weeks. Over your room somewhere, rivals poach clients (8%/hour while awake, newest first, regulars with 10+ buys mostly stay). Shown in Messages › Contacts › Your market. Per city (`CITY_KEYS`).
-- Client timers keep running while the app is closed.
+- **Client timers and time away (build 153, owner's rule):** a text that comes in while the app is closed is marked `c.unseen` and its patience doesn't run until you open the game (`catchUp` clears the mark). An order you had already seen keeps counting while you're away, so one absence can cost a client at most one miss. Nobody is poached by rivals or leaves over what you don't sell while the app is closed.
 - **Names:** every client, worker and plug is a man or a woman (`sex: m/f`, half and half) with a matching first name (~150 male, ~115 female, plus ~25 unisex names used for either) and one of ~260 last names; about a third also go by a nickname (~120 for anyone, plus a few that only fit men or women). Game text uses he/she for them (`pro(c)`). Saves from before build 61 get a gender from the first name. A full name is never used twice in a save, even after that person dies, leaves or is blocked; nicknames are unique among the people you currently know.
 
 ### Undercover cops (the only way to get busted)
@@ -309,7 +309,7 @@ Informant talking (names a client who talks to cops: usually right) · Celebrity
 - **Sell gear back** (at the shop that sells it, tap twice) for half price, and your last pot if it's empty.
 
 ### Saving and offline
-Auto-saves on the device. While the game is closed, up to 7 days of real time count (simulated minute by minute): your current chore finishes, your crew keeps working, plants grow as long as their water lasts, buds dry, clients text (and give up if you don't answer), new clients find you, heat cools and prices move. No events or plant deaths happen while away, and you make no sales yourself; your runners keep delivering, so a runner can still sell to a cop and get busted. Saves from the previous version are upgraded automatically (your cash and stock are kept).
+Auto-saves on the device. While the game is closed, up to 7 days of real time count (simulated minute by minute): your current chore finishes, your crew keeps working, plants grow as long as their water lasts, buds dry, clients text (new texts wait for you; only orders you'd already seen can run out), new clients find you, heat cools and prices move. No events or plant deaths happen while away, and you make no sales yourself; your runners keep delivering, so a runner can still sell to a cop and get busted. Saves from the previous version are upgraded automatically (your cash and stock are kept).
 
 ### Not built yet
 Seed strains, eras, achievements, more products and districts, sound, phone notifications, a proper balance pass. See *Next ideas* below.
@@ -355,7 +355,7 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 - The game was renamed from "Back Room" to Burner in build 31. Internal ids keep the old name on purpose: the app id `com.backroom.game` and signing key (so the new APK installs over the old one) and the save key `backroom-save` (so saves carry over).
 
 ## Status / where we left off
-- Current build: **152** (see `NOTES` in `src/version.js` for per-build changes).
+- Current build: **153** (see `NOTES` in `src/version.js` for per-build changes).
 - Tests pass (`node test.js`). Every feature is checked in headless Chromium at Nothing Phone 2 size (412×915) with touch: every app, grow room, clients, the ☰ menu and the update flow, no console errors.
 - The owner has the APK installed. It loads the GitHub Pages site and updates itself (menu / auto-update), so the APK only needs reinstalling for `android/` changes.
 - Not yet played start to finish in real time: the real-clock timings (7-day grow, clients every few days, monthly bills) need real playtesting.

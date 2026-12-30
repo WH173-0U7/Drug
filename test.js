@@ -131,6 +131,18 @@ const r0 = supply(G.newState(), 40); r0.rep = 0; while (G.addClient(r0, 'docks')
 // clients keep their clocks while the app is closed (beyond 8 hours)
 const away = supply(G.newState()); away.walkIn = 1e12; G.addClient(away, 'docks'); away.clients[0].want = 0; away.clients[0].wait = 20 * G.HOUR;
 away.lastSeen = Date.now() - 21 * G.HOUR; G.catchUp(away, Date.now()); assert(away.clients[0].want > 0, 'texted while you were away');
+// a text you haven't seen doesn't run out: patience starts when you open the game (seen orders keep counting)
+{
+  const at = (d, h) => new Date(2026, 0, d, h).getTime(), mk = (want, wait) => { const s = supply(G.newState()); s.walkIn = 1e12; s.now = s.lastSeen = at(5, 12); G.addClient(s, 'docks'); const c = s.clients[0]; c.want = want; c.wait = wait; c.item = 'weed'; c.items = ['weed']; return [s, c]; };
+  const [a, ac] = mk(0, G.HOUR), full = G.CLIENTS.tiers[ac.tier].patienceMs; G.catchUp(a, at(11, 12));
+  assert(a.clients.includes(ac) && ac.want === full && ac.missed === 0 && !ac.unseen, 'six days away: still waiting with full patience'); assert(a.away.lines.some((l) => /clock starts now/.test(l[1])));
+  G.tick(a, G.HOUR); assert.strictEqual(ac.want, full - G.HOUR, 'counting now that you are back');
+  G.catchUp(a, a.now + 3 * 24 * G.HOUR); assert(a.clients.includes(ac) && ac.missed === 1, 'seen, then left: it runs out, once');
+  const [b, bc] = mk(G.HOUR, 0); bc.missed = 2; G.catchUp(b, at(5, 15)); assert(!b.clients.includes(bc), 'third order you saw and ignored: they leave');
+  const w = supply(G.newState()); w.now = w.lastSeen = at(5, 12); w.walkIn = G.MIN; G.catchUp(w, at(8, 12)); assert(w.clients.length > 0 && w.clients.every((c) => c.want > 0 && c.missed === 0 && !c.unseen), 'new clients wait too');
+  const [m, mc] = mk(0, G.HOUR); m.menu.weed = false; mc.missed = 2; G.catchUp(m, at(12, 12)); assert(m.clients.includes(mc), 'nobody leaves over the menu while away');
+  console.log('ok unseen texts');
+}
 // referral on a good sale
 Math.random = () => 0.99; const ref = supply(G.newState()); ref.prod.weed = 5; G.addClient(ref, 'docks'); ref.clients[0].tier = 'user'; ref.clients[0].qty = 2; Math.random = () => 0.01; G.sellToClient(ref, 0);
 assert.strictEqual(ref.clients.length, 2, 'referral');

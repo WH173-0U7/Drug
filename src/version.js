@@ -1,7 +1,8 @@
 // Build number: bump on EVERY release, and add a line to NOTES (newest first, valid JSON).
 // The app compares BUILD with the live site to offer updates; the offline cache is named after it.
-self.BUILD = 152;
+self.BUILD = 153;
 self.NOTES = [
+  {"build": 153, "notes": ["Clients no longer give up on texts you haven't seen. If someone texts while the game is closed, their timer starts when you open it.", "Orders you'd already seen still count down while you're away.", "Rivals can't take your clients while the game is closed."]},
   {"build": 152, "notes": ["Switch places without the map: tap the place name at the top of Grow, Stash or Upgrades and pick another. You stay on the same screen.", "The list shows what each place needs, and a dot on the name means another place needs you.", "Home: the Today card shows plants waiting at your other places, with a button that takes you straight there."]},
   {"build": 151, "notes": ["Polish: chat buttons line up, client tags are never cut off, cards and text have room to breathe.", "Light theme: tags, prices and warnings are easier to read.", "The airport shows its cities right away, and the scanner needle no longer crosses the text.", "Fixed: a block you tapped on the map stayed picked after flying to another city."]},
   {"build": 150, "notes": ["Stats no longer sit above the first text in a chat. Tap a name (or the i) to open their contact page.", "A red number on the i means red flags: open it to read them.", "A supplier's menu is now right above the order box. Trust and refills are on their contact page."]},

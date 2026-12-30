@@ -2030,6 +2030,7 @@
   function turfClock(s, ms) {
     const days = ms / (24 * HOUR);
     for (const d in TURF.pool) rivalBy(s, d, (TURF.rivalStart - rivalAt(s, d)) * Math.min(1, TURF.rivalDrift * days));
+    if (s._away) return; // nobody gets poached while the game is closed
     // Over capacity somewhere: rivals pick off a client (newest and least loyal first).
     for (const d in TURF.pool) {
       const over = turfHave(s, d) - turfRoom(s, d);
@@ -2517,19 +2518,22 @@
     const c = { name, nick: id.nick, sex: id.sex, phone: id.phone, saved: false, met: false, d, tier, items: its, usual, item, qty: usual[item], want: CLIENTS.tiers[tier].patienceMs, wait: 0, missed: 0, bought: 0, cop, flags, vouch: by ? by.name : '', vibe: pick(VIBE_KEYS),
       since: s.now, spent: 0, got: {}, last: 0, refs: 0, msgs: [] };
     if (by) by.refs = (by.refs || 0) + 1;
+    if (s._away) c.unseen = true; // reached out while you were away: see clientClock
     s.clients.push(c); texts(s, c, true);
     say(s, `New number: ${c.phone} (${districtName(s, d)}) wants ${amount(item, c.qty)}.${by ? ` ${who(by)} sent them your way.` : ''}`, 'client');
     return c;
   }
 
   // Run each client's own real-time clock: quiet -> texts you -> waits -> buys or gives up.
+  // A text that comes in while the game is closed (s._away) is `unseen`: it waits, and their patience only starts
+  // once you've opened the game. Orders you had already seen keep counting while you're away.
   function clientClock(s, ms) {
     if (s.phone.off) return; // no line: nobody texts, nobody's patience runs out
     for (const c of s.clients.slice()) {
       let left = ms;
       while (left > 0) {
         if (c.want > 0) {
-          if (!awake(s.now) || enRoute(s, c)) break; // asleep, or someone's on the way: their patience doesn't run out
+          if (c.unseen || !awake(s.now) || enRoute(s, c)) break; // you haven't seen it yet, they're asleep, or someone's on the way: their patience doesn't run out
           if (c.want > left) { const half = tierOf(c).patienceMs / 2; if (c.want > half && c.want - left <= half && Math.random() < 0.5) msg(c, false, say4(c, 'nudge'), s.now); c.want -= left; break; }
           left -= c.want; c.want = 0; c.missed++;
           c.wait = rnd(...tierOf(c).returnMs);
@@ -2549,10 +2553,10 @@
           const on = (c.items || [itemOf(c)]).filter((r) => selling(s, r));
           if (!on.length) {
             c.wait = rnd(...tierOf(c).returnMs);
-            if (++c.missed >= CLIENTS.maxMisses) { s.clients.splice(s.clients.indexOf(c), 1); say(s, `${who(c)} stopped hitting you up: you don't sell what ${pro(c).he} uses.`, 'client'); break; }
+            if (!s._away && ++c.missed >= CLIENTS.maxMisses) { s.clients.splice(s.clients.indexOf(c), 1); say(s, `${who(c)} stopped hitting you up: you don't sell what ${pro(c).he} uses.`, 'client'); break; }
             continue;
           }
-          c.want = tierOf(c).patienceMs; delete c.kind; c.offered = false;
+          c.want = tierOf(c).patienceMs; delete c.kind; c.offered = false; if (s._away) c.unseen = true; else delete c.unseen;
           const nx = c.next && on.includes(c.next.item) ? c.next : null; delete c.next; // what the phone notification already said
           c.item = nx ? nx.item : pick(on); c.qty = (c.usual && c.usual[c.item]) || c.qty;
           if (nx) msg(c, false, nx.text, s.now); else texts(s, c);
@@ -3289,7 +3293,8 @@
     for (const e of has(/fronted|wants the|cut you off/)) L.push(['🤝', e.msg]);
     const fresh = s.clients.filter((c) => !was.clients.has(c.name)).length; if (fresh) L.push(['📱', `${n(fresh, 'new client')} reached out`]);
     const lost = has(/found another dealer|stopped hitting you up/).length; if (lost) L.push(['👋', `Lost ${n(lost, 'client')}`]);
-    const waiting = s.clients.filter((c) => c.want > 0 && !enRoute(s, c)).length; if (waiting) L.push(['💬', `${n(waiting, 'text')} waiting on an answer`]);
+    const waiting = s.clients.filter((c) => c.want > 0 && !enRoute(s, c)).length, fresh2 = s.clients.filter((c) => c.want > 0 && c.unseen && !enRoute(s, c)).length;
+    if (waiting) L.push(['💬', `${n(waiting, 'text')} waiting on an answer${fresh2 ? ` (${fresh2 === waiting ? '' : `${fresh2} new, `}the clock starts now)` : ''}`]);
     const ready = s.pots.filter((p) => plantStage(p) === 'ready').length; if (ready) L.push(['🌿', `${n(ready, 'plant')} ready to harvest`]);
     const dryPots = s.pots.filter((p) => p.state === 'growing' && p.growth < 1 && p.water <= 0 && p.growth > 0).length; if (dryPots) L.push(['💧', `${n(dryPots, 'pot')} dried out and stopped growing`]);
     const dried = s.drying.filter((d) => d.remaining <= 0).length; if (dried) L.push(['✂️', `${dried === 1 ? 'A batch is' : dried + ' batches are'} done drying, ready to trim`]);
@@ -3314,6 +3319,7 @@
       if (gap >= 15 * MIN) s.away = awaySummary(s, gap, was, got);
       say(s, `Welcome back. You were away ${dur(gap)}.`, 'system');
     }
+    for (const C of [s, ...Object.values(s.cities || {})]) for (const c of C.clients || []) delete c.unseen; // you're here: their patience starts
     s.lastSeen = now; s.now = now;
   }
 
