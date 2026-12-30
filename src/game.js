@@ -1293,7 +1293,7 @@
     const eta = rnd(...PLUG_MS);
     s.plug.orders.push({ item: r, qty: n, eta });
     if (STOCK[r]) { s.plug.stock = s.plug.stock || {}; s.plug.stock[r] = (s.plug.stock[r] || 0) + n; }
-    if (PLUG[r] && !s.plug.seen[r] && !selling(s, r)) { s.menu[r] = true; say(s, `You're now selling ${PLUG[r].name} (turn it off in Messages).`, 'client'); } // first order: let people know
+    if (PLUG[r] && !s.plug.seen[r] && !selling(s, r)) { s.menu[r] = true; say(s, `You're now selling ${PLUG[r].name} (turn it off in Stash).`, 'client'); } // first order: let people know
     s.plug.seen[r] = Math.max(s.plug.seen[r] || 0, n); // your biggest order of it (unlocks bulk)
     trustBy(s, 2 + Math.min(6, cost / 250)); s.plug.idle = 0;
     return eta;
@@ -2218,10 +2218,13 @@
     const { kind, pot } = t, p = s.pots[pot];
     if (kind === 'scout') { addClient(s, pot); return; }
     if (kind === 'deliver') { // you got there: each handoff (and its bust roll) happens now, stop by stop
-      for (const name of stopsOf(t)) {
+      const names = stopsOf(t), busts = s.stats.raids;
+      for (const [i, name] of names.entries()) {
         const k = s.clients.findIndex((c) => c.name === name);
         if (k < 0 || s.clients[k].want <= 0) { say(s, k < 0 ? 'Got to a stop, but nobody was there anymore.' : `Got to ${who(s.clients[k])}, but they weren't waiting anymore.`, 'client'); continue; }
-        if (!sellToClient(s, k) && s.clients[k] && s.clients[k].want > 0) say(s, `Got to ${who(s.clients[k])}, but you couldn't make the sale (out of stock or baggies, or lying low).`, 'client');
+        const c = s.clients[k], sold = sellToClient(s, k);
+        if (s.stats.raids > busts) { if (i < names.length - 1) say(s, `The rest of your run is off: ${cnt(names.length - 1 - i, 'stop')} you never got to.`, 'client'); return; } // busted: nobody keeps driving around with product after that
+        if (!sold && c.want > 0) say(s, `Got to ${who(c)}, but you couldn't make the sale (out of stock or baggies, or lying low).`, 'client');
       }
       return;
     }
@@ -2985,13 +2988,13 @@
     w.task = null;
     for (const name of names) {
     const k = s.clients.findIndex((c) => c.name === name);
-    if (k < 0 || s.clients[k].want <= 0) continue;
+    if (k < 0 || s.clients[k].want <= 0) { say(s, `${w.name} got to ${k < 0 ? 'a stop, but nobody was there anymore' : `${who(s.clients[k])}, but they weren't waiting anymore`}.`, 'crew'); continue; }
     const raids = s.stats.raids, earn = sellToClient(s, k, w);
     if (s.stats.raids > raids) return; // busted: they're in jail now (bust), and the rest of the run is off
     else if (earn) {
       const cut = c2(earn * runnerCut(s, w)); s.cash = c2(s.cash - cut); w.runs = (w.runs || 0) + 1; w.earned = c2((w.earned || 0) + cut); s.stats.cuts = c2((s.stats.cuts || 0) + cut); // what runners kept (the cash pop shows your share)
       say(s, `${w.name} delivered to ${s.clients[k] ? who(s.clients[k]) : 'a client'}: ${cash(earn)} (${pro(w).his} cut ${cash(cut)}, you keep ${cash(earn - cut)}).`, 'sale');
-    }
+    } else if (s.clients[k] && s.clients[k].want > 0) say(s, `${w.name} got to ${who(s.clients[k])}, but couldn't make the sale (out of stock or baggies, or lying low).`, 'crew');
     }
   }
 
@@ -3158,7 +3161,7 @@
     for (const k in s.tools) s.tools[k] = 0;
     s.left = {}; const dep = s.deposit || 0; s.deposit = 0; // no landlord gives a deposit back after a raid
     for (const k in s.up) if (k !== 'lawyer' && k !== 'stash') s.up[k] = 0; // your lawyer isn't at the base; the hiding spot wasn't found
-    const here = (w) => w.role === 'grower' && (w.at || s.placeId) === s.placeId;
+    const here = (w) => w.role === 'grower' && w.shift > 0 && (w.at || s.placeId) === s.placeId; // off shift they're at home
     const caught = s.workers.filter(here);
     s.workers = s.workers.filter((w) => !here(w));
     s.heat = Math.max(s.heat, 80); s.case = 0; s.stats.baseRaids = (s.stats.baseRaids || 0) + 1;

@@ -465,7 +465,7 @@
   function qtyRow(key, def, min, max, step, cls = '') {
     if (qin[key] === undefined || (key.startsWith('offer:') && qin['_d' + key] !== def)) { qin[key] = ''; qin['_d' + key] = def; } // starts empty (the usual amount is the hint)
     const n = +qin[key], [t, ok] = qtyLabel(key, n);
-    return `<div class="qtyrow"><input class="qty" type="number" inputmode="${step < 1 ? 'decimal' : 'numeric'}" min="${min}" max="${max}" step="${step}" value="${qin[key]}" placeholder="${def}" data-q="${key}">${btn(`data-qgo="${key}"`, t, ok, cls)}</div>`;
+    return `<div class="qtyrow"><input class="qty" type="number" inputmode="${step < 1 ? 'decimal' : 'numeric'}" min="${min}" max="${max}" step="${step}" value="${qin[key]}" placeholder="${def}" data-q="${key}">${btn(`data-qgo="${key}"`, t, ok, t === ASK_G ? 'ghost' : cls)}</div>`;
   }
   const PLUG_CHAT = '@plug';
   const plugAvatar = () => `<span class="av plug face">${faceSvg(s.plug.name, 'plug', s.plug.sex)}</span>`;
@@ -736,8 +736,8 @@
       for (const id in G.CITIES) {
         const C = G.CITIES[id], n = G.allPlaces(s).filter((P) => (P.city || 'columbus') === id).length, ok = G.cityOpen(s, id);
         const st = id !== s.cityId && s.cities && s.cities[id] && s.cities[id].prod ? G.cityStock(s, id) : null, left = st ? [st.cash > 0 ? money(st.cash) : '', st.weed > 0 ? G.grams(st.weed) : '', st.goods.length > 2 ? `${st.goods.length} other products` : st.goods.join(', '), G.crewIn(s, id).length ? `${G.crewIn(s, id).length} crew` : ''].filter(Boolean).join(' · ') : '';
-        b += item(`${id === s.cityId ? ico.pin + ' ' : ''}${C.name}`, `Rent ${lvl(C.rent)} · weed ${lvl(C.weed)} · pills ${lvl(C.pills)} · police ${lvl(C.risk)}${id !== s.cityId ? ` · ${ico.plane} ${hm(G.travelMs(s.cityId, id))}` : ''}${left ? `<br>Left there: ${left}` : ''}`,
-          id === s.cityId ? '<span class="ok">Here</span>' : n ? `<span class="dim">${n} place${n > 1 ? 's' : ''}</span>` : ok ? '<span class="dim">Open</span>' : `<span class="dim">REP ${C.rep}</span>`, ok ? '' : 'locked');
+        b += item(`${id === s.cityId ? ico.pin + ' ' : ''}${C.name}`, `Rent ${lvl(C.rent)} · weed ${lvl(C.weed)} · pills ${lvl(C.pills)} · police ${lvl(C.risk)}${left ? `<br>Left there: ${left}` : ''}`,
+          id === s.cityId ? '<span class="ok">Here</span>' : `<span class="dim cityr">${n ? cnt(n, 'place') : ok ? 'Open' : `REP ${C.rep}`}<small>${ico.plane} ${hm(G.travelMs(s.cityId, id))}</small></span>`, ok ? '' : 'locked');
       }
       b += `<p class="empty">To expand, rent or buy a building in another city (Listings app), then fly over. Each city has its own clients, plug, police and crew; while you're away its clients don't hear from you.</p></div>`;
       h += fold('home:cities', 'Cities', b, true, `<span>${G.city(s).name}</span>`);
@@ -846,7 +846,7 @@
     G.refreshListings(s);
     const open = Object.keys(G.CITIES).filter((c) => G.cityOpen(s, c));
     if (!open.includes(qin.bcity)) qin.bcity = s.cityId;
-    if (open.length > 1) h += `<div class="pad"><div class="qtyrow offer"><select data-q="bcity">${open.map((c) => `<option value="${c}" ${c === qin.bcity ? 'selected' : ''}>${G.CITIES[c].name}${c === s.cityId ? ' (here)' : ''}</option>`).join('')}</select></div></div>`;
+    if (open.length > 1) h += `<div class="citypick"><div class="qtyrow offer"><select data-q="bcity">${open.map((c) => `<option value="${c}" ${c === qin.bcity ? 'selected' : ''}>${G.CITIES[c].name}${c === s.cityId ? ' (here)' : ''}</option>`).join('')}</select></div></div>`;
     const list = s.listings.map((L, k) => [L, k]).filter(([L]) => L.city === qin.bcity).sort((a, b) => (b[0].id === listSel) - (a[0].id === listSel)); // the one you tapped on the map first
     h += label('On the market', `<span>${list.length} building${list.length === 1 ? '' : 's'}</span>`) + '<div class="list">';
     if (!list.length) h += empty('You have every building here. Give one up and it goes back on the market.');
@@ -1051,7 +1051,7 @@
     const shown = ['weed', ...Object.keys(G.PLUG).filter((r) => G.plugHas(s, r) || G.total(s, r) > 0)];
     const total = shown.reduce((a, r) => a + worth(r), 0);
     let h = `<div class="stashtotal"><span>Worth on the street</span><b>~${money(total)}</b></div><div class="tiles">`;
-    const tile = (r, name, qty, sub, extra = '', wide = false) => `<div class="tile ${wide ? 'wide' : ''} ${G.selling(s, r) ? 'on' : ''} ${(r === 'weed' ? s.prod.weed : G.total(s, r)) > 0 ? '' : 'none'}">${art(r)}${wide ? '' : mtag(r)}<div class="tn"><b>${name}</b><em>${qty}</em></div><div class="tv">~${money(worth(r))}${wide ? mtag(r) : ''}</div><div class="ts">${sub}${wide ? '' : extra}</div>${wide ? extra : ''}${sellBtn(r)}</div>`;
+    const tile = (r, name, qty, sub, extra = '', wide = false) => `<div class="tile ${wide ? 'wide' : ''} ${G.selling(s, r) ? 'on' : ''} ${(r === 'weed' ? s.prod.weed : G.total(s, r)) > 0 ? '' : 'none'}">${art(r)}${wide ? '' : mtag(r)}<div class="tn"><b>${name}</b><em>${qty}</em></div><div class="tv ${worth(r) > 0 ? '' : 'out'}">${worth(r) > 0 ? `~${money(worth(r))}` : 'Out of stock'}${wide ? mtag(r) : ''}</div><div class="ts">${sub}${wide ? '' : extra}</div>${wide ? extra : ''}${sellBtn(r)}</div>`;
     const q = s.purity.weed;
     h += tile('weed', 'Weed', G.grams(s.prod.weed), `~${money(street('weed'))}/g · <em class="gr g-${gradeKey(q)}">${G.grade(q)}</em> ${Math.round(q * 100)}%`);
     const locked = [];
@@ -1100,13 +1100,14 @@
   const pc100 = (x) => Math.round(x * 100) + '%';
   const prLook = () => ({ stamp: qin['pr:stamp'] || 'plain', color: qin['pr:color'] || 'white', shape: qin['pr:shape'] || 'round' });
   // Bench amounts: an empty box means "all of it" (for pouring drug powder: all that fits). Fillers need a weight.
+  const ASK_G = 'Type grams'; // no weight yet: tapping it puts you in the box
   const busyWord = () => ({ crush: 'Crushing…', mix: 'Mixing…', press: 'Pressing…' }[s.task && s.task.kind] || 'Busy');
   const benchDef = { crush: (r) => Math.min(500, Math.floor((G.lotOf(s, r) || { n: 0 }).n)), pour: (k) => { if (!G.PRESS.drugs.includes(k)) return 0; const w = G.powG(s, k), room = Math.round((G.PRESS.bowl - G.bowlG(s.bowl)) * 100) / 100; return room > 0 ? Math.min(w, room) : w; }, pressn: () => Math.min(G.PRESS.max, G.pillsIn(s.bowl)), meas: (id) => { const rec = (s.recipes || []).find((x) => x.id === +id); return rec ? Math.min(100, Math.floor(G.powG(s, rec.r) * 10) / 10) : 0; } };
   function benchN(key) { const [kind, a] = key.split(':'), v = qin[key]; return v === '' || v == null ? benchDef[kind](a) : +v; }
   function benchLabel(kind, a, n) {
     if (s.task) return [busyWord(), false];
     if (kind === 'crush') { const why = G.crushBlock(s, a, n); return [why || `Crush ${n}<small>→ ${G.grams(n * G.PILL_G)}</small>`, !why]; }
-    if (kind === 'pour') { const why = G.pourBlock(s, a, n); return !n ? ['Type grams', true] : [why || `Pour<small>→ ${cnt(Math.floor((G.bowlG(s.bowl) + n) / G.PILL_G + 1e-6), 'pill')}</small>`, !why]; }
+    if (kind === 'pour') { const why = G.pourBlock(s, a, n); return !n ? [ASK_G, true] : [why || `Pour<small>→ ${cnt(Math.floor((G.bowlG(s.bowl) + n) / G.PILL_G + 1e-6), 'pill')}</small>`, !why]; }
     if (kind === 'meas') { const rec = (s.recipes || []).find((x) => x.id === +a), why = rec ? G.measureBlock(s, rec, n) : 'Gone'; return [why || `Measure<small>→ ${cnt(Math.floor(Object.values(G.recipeParts(rec, n)).reduce((x, y) => x + y, 0) / G.PILL_G + 1e-6), 'pill')}</small>`, !why]; }
     const why = G.pressBlock(s, { n }), named = (qin['pr:name'] || '').trim();
     return [why || `${named ? 'Press & save' : 'Press'} ${n}<small>${secs(G.ACTIONS.press.ms + n * G.PRESS.msPerPill)}</small>`, !why];
@@ -1436,7 +1437,7 @@
       const stuck = (p, i) => p.state === 'growing' && p.growth >= G.FLOWER_AT - 0.002 && p.growth < 1 && !G.covered(s, 'timer', i);
       const needs = (p, i) => ['ready', 'dead', 'empty', 'soil'].includes(G.plantStage(p)) || (p.state === 'growing' && p.water < 0.35) || stuck(p, i);
       const order = s.pots.map((p, i) => i), now = order.filter((i) => needs(s.pots[i], i)), fine = order.filter((i) => !needs(s.pots[i], i));
-      h += label(`Pots ${s.pots.length}/${G.maxPots(s)}`, `<span>${G.base(s).name} · ~${G.GROW.yieldG} g each</span>`) + '<div class="list">';
+      h += label(`Pots ${s.pots.length}/${G.maxPots(s)}`, `<span>~${G.GROW.yieldG} g each</span>`) + '<div class="list">';
       if (!s.pots.length) h += item('No pots yet', 'Buy pots, soil and a watering can at the garden store (Maps); seeds come from your plug', btn('data-goto="maps:garden"', 'Map'));
       else h += `<div class="pad sub">${s.pots.length ? `${now.length} need you · ${fine.length} growing fine · ` : ''}Seeds: ${s.ing.seeds || 0} regular${G.plugHas(s, 'pseeds') || s.ing.pseeds ? ` · ${s.ing.pseeds || 0} premium` : ''}${!(s.ing.seeds || s.ing.pseeds) ? ' · <a data-goto="msgs:@plug">text your plug</a>' : ''}</div>`;
       h += '</div><div class="list potgrid">';
@@ -1456,7 +1457,6 @@
       });
       h += '</div>';
       if (s.pots.some((p) => p.state === 'growing')) h += '<p class="legend">Ring: growth · ' + ico.drop + ' water · ' + ico.heart + ' health</p>';
-      if (s.drying.length) h += `<p class="legend">${s.drying.length} batch${s.drying.length === 1 ? '' : 'es'} drying: see Drying.</p>`;
       return h;
     },
     shop: () => views.upgrades(),
@@ -1694,7 +1694,7 @@
   // "Selling: Weed, Xanax", or a count once the list would wrap.
   function sellingLine() {
     const on = ['weed', ...Object.keys(G.PLUG)].filter((r) => G.selling(s, r)).map((r) => (r === 'weed' ? 'Weed' : G.PLUG[r].name));
-    return !on.length ? 'Selling nothing' : on.length > 3 ? `Selling ${on.length} products` : 'Selling: ' + on.join(', ');
+    return !on.length ? 'Selling nothing' : on.length > 3 ? `${on.length} on sale` : 'Selling: ' + on.join(', ');
   }
   function activityHtml() {
     const groups = { all: null, sale: ['sale'], grow: ['grow'], client: ['client'], other: ['crew', 'heat', 'news', 'base', 'system'] };
@@ -2561,10 +2561,10 @@
     if (armed) { armed = ''; clearTimeout(armTimer); } // changed the amount: ask again
     if (q.startsWith('ofr:') || q === 'plugr' || q === 'lawyer' || q === 'bagr') { render(); return; }
     if (q === 'bankn') { const el = $('bankrisk'); if (el) el.innerHTML = bankRisk(); }
-    if (q === 'bagcash' || q === 'bagn') { const el = $('bagrisk'); if (el) el.innerHTML = bagRisk(); document.querySelectorAll('[data-travel]').forEach((b) => { const id = +b.dataset.travel, P = G.allPlaces(s).find((x) => x.placeId === id), tw = P && G.travelBlock(s, id, bag()); if (P) { b.disabled = !!tw; b.textContent = tw && tw !== 'Need ' + money(G.ticket(s.cityId, P.city)) ? tw : `${ico.plane} ${hm(G.travelMs(s.cityId, P.city))} · ${money(G.ticket(s.cityId, P.city))}`; } }); } // picked another product: its usual amount
+    if (q === 'bagcash' || q === 'bagn') { const el = $('bagrisk'); if (el) el.innerHTML = bagRisk(); document.querySelectorAll('[data-travel]').forEach((b) => { const id = +b.dataset.travel, P = G.allPlaces(s).find((x) => x.placeId === id), tw = P && G.travelBlock(s, id, bag()); if (P) { b.disabled = !!tw; b.innerHTML = tw && tw !== 'Need ' + money(G.ticket(s.cityId, P.city)) ? tw : `${ico.plane} ${hm(G.travelMs(s.cityId, P.city))} · ${money(G.ticket(s.cityId, P.city))}`; } }); } // picked another product: its usual amount
     if (q.startsWith('pr:')) { const pv = $('prprev'); if (pv) pv.innerHTML = prPreview(); const pb = document.querySelector('[data-qgo="pressn"]'); if (pb) { const [t, ok] = qtyLabel('pressn', NaN); pb.innerHTML = t; pb.disabled = !ok; } lastHtml = busy() + views[tab](); return; }
     const b = document.querySelector(`[data-qgo="${CSS.escape(q)}"]`);
-    if (b) { const [t, ok] = qtyLabel(q, +qin[q]); if (b.innerHTML !== t) b.innerHTML = t; b.disabled = !ok; }
+    if (b) { const [t, ok] = qtyLabel(q, +qin[q]); if (b.innerHTML !== t) b.innerHTML = t; b.disabled = !ok; if (q.startsWith('pour:')) b.classList.toggle('ghost', t === ASK_G); }
     lastHtml = busy() + views[tab]();
   });
   document.addEventListener('input', (e) => {

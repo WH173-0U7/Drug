@@ -12,10 +12,19 @@
   const ACCENTS = ['#6c8cff', '#9a86ff', '#3ddc97', '#2ec4d6', '#ffb84d', '#ff7a45', '#ff5d6c', '#f06bd0'];
   const KEY = 'burner-theme';
   const get = () => { try { return Object.assign({ preset: 'burner' }, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { return { preset: 'burner' }; } };
+  const rgb = (hex) => [16, 8, 0].map((k) => (parseInt(hex.slice(1), 16) >> k & 255) / 255);
+  const lum = (c) => c.map((x) => (x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4))).reduce((a, x, k) => a + x * [0.2126, 0.7152, 0.0722][k], 0);
   // Readable text on a colored button: dark text on light colors, white on dark ones.
   const onColor = (hex) => {
-    const n = parseInt(hex.slice(1), 16), r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255;
-    return (0.299 * r + 0.587 * g + 0.114 * b) > 165 ? '#0b0d12' : '#ffffff';
+    return lum(rgb(hex)) > 0.35 ? '#0b0d12' : '#ffffff';
+  };
+  // White text needs a deep enough color behind it: the same hue, a little darker, until it reads clearly (4.5:1).
+  const deep = (hex) => {
+    let c = rgb(hex); const clear = () => 1.05 / (lum(c) + 0.05) >= 4.5; if (clear()) return hex;
+    const [r, g, b] = c, mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn, H = !d ? 0 : mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    const S = (d ? d / (1 - Math.abs(mx + mn - 1)) : 0) * (H < 1 || H > 5.5 ? 0.72 : 0.85); // bright reds glare
+    for (let L = (mx + mn) / 2; L > 0.2 && !clear(); L -= 0.01) c = [0, 8, 4].map((n) => { const k = (n + H * 2) % 12; return L - S * Math.min(L, 1 - L) * Math.max(-1, Math.min(k - 3, 9 - k, 1)); });
+    return '#' + c.map((x) => Math.round(x * 255).toString(16).padStart(2, '0')).join('');
   };
   function apply(t = get()) {
     const P = Object.assign({}, PRESETS[t.preset] || PRESETS.burner);
@@ -24,6 +33,8 @@
     const st = document.documentElement.style;
     for (const k of ['bg', 'panel', 'panel2', 'line', 'txt', 'dim', 'acc', 'ok', 'warn', 'bad', 'water']) st.setProperty('--' + k, P[k]);
     st.setProperty('--acc-txt', onColor(P.acc));
+    st.setProperty('--fill', onColor(P.acc) === '#ffffff' ? deep(P.acc) : P.acc);
+    st.setProperty('--bad-fill', deep(P.bad));
     st.setProperty('--ok-txt', onColor(P.ok));
     document.documentElement.classList.toggle('light', !!P.light);
     const m = document.querySelector('meta[name=theme-color]'); if (m) m.setAttribute('content', P.panel);

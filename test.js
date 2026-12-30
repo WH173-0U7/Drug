@@ -308,7 +308,7 @@ console.log('ok bases');
   // raid: police hit the biggest grow; with other places you keep half your product
   const z = G.newState(); z.cash = 1e5; z.prod.weed = 100; z.listings = [{ type: 2, name: 'House · 1 Mill Ln', cost: 100, rentMonth: 2000, pots: 10, crew: 2, expires: G.HOUR }];
   assert(G.moveTo(z, 0)); z.pots = Array(4).fill(0).map(() => ({ state: 'empty', growth: 0, water: 0, health: 1 }));
-  z.workers = [{ name: 'A', role: 'grower', at: z.placeId, shift: 0 }, { name: 'B', role: 'grower', at: 1, shift: 0 }];
+  z.workers = [{ name: 'A', role: 'grower', at: z.placeId, shift: 4 * G.HOUR }, { name: 'B', role: 'grower', at: 1, shift: 4 * G.HOUR }];
   G.goPlace(z, 1); z.heat = 90; z.case = 99.99; G.tick(z, G.HOUR);
   assert.strictEqual(z.stats.baseRaids, 1); assert(z.others[0].pots.length === 0, 'house raided'); assert(z.prod.weed >= 49 && z.prod.weed <= 51, 'half kept');
   assert(z.workers.length === 1 && z.workers[0].name === 'B', 'only that place\'s grower arrested');
@@ -536,7 +536,7 @@ console.log('ok flights');
 {
   const r = G.newState(); r.base = 2; r.cash = 1000; r.heat = 0;
   r.tools.light = 1; r.up.lawyer = 2; r.up.drip = 2; r.ing.seeds = 5; r.prod.weed = 500; r.pots = [{ state: 'growing', growth: 0.5, water: 1, health: 1 }];
-  r.drying = [{ wet: 100, remaining: 0 }]; r.workers = [{ name: 'A', role: 'grower', task: null }, { name: 'B', role: 'runner', task: null }];
+  r.drying = [{ wet: 100, remaining: 0 }]; r.workers = [{ name: 'A', role: 'grower', task: null, shift: G.HOUR }, { name: 'B', role: 'runner', task: null }];
   G.baseRaid(r);
   assert(r.prod.weed === 0 && !r.pots.length && !r.drying.length && r.ing.seeds === 0 && !r.tools.light && r.up.drip === 0, 'everything seized');
   assert(r.up.lawyer === 2, 'lawyer survives'); assert.strictEqual(r.cash, 1000); assert.deepStrictEqual(r.workers.map((w) => w.name), ['B'], 'growers arrested, runners stay');
@@ -1251,4 +1251,19 @@ console.log('ok flights');
   // an old save gets its city, and its money back for the smell-proof bags
   { const o = JSON.parse(JSON.stringify(G.newState())); o.v = 50; delete o.mapSeed; o.bank = 100; o.tools.bags = 1; o.others = [{ ...JSON.parse(JSON.stringify(G.packPlace(o))), placeId: 2 }]; G.migrate(o); assert(o.v === G.VERSION && o.mapSeed > 0 && o.bank === 130 && !('bags' in o.tools) && !('bags' in o.others[0].tools) && !G.TOOLS.bags); }
   console.log('ok city grid');
+}
+// a bust ends the run, runners report back, and only growers on shift are caught in a raid
+{
+  const mk = (n) => { const s = G.newState(); s.walkIn = 1e12; s.closed = true; s.cash = 5000; s.prod.weed = 100; s.purity.weed = 0.9; s.ing.baggie = 50; s.tools.scale = 1; while (s.clients.length < n) G.addClient(s, 'docks'); s.clients.length = n;
+    s.clients.forEach((c, i) => Object.assign(c, { item: 'weed', items: ['weed'], tier: 'user', qty: 2, want: (i + 3) * G.HOUR, cop: false, saved: true, met: true, bought: 9, flags: [], rumor: false })); return s; };
+  const R = Math.random, go = (s, m) => { for (let i = 0; i < m; i++) G.tick(s, G.MIN); }, log = (s, re) => s.log.some((l) => re.test(l.msg));
+  { const s = mk(3); s.clients[0].cop = true; Math.random = () => 0.01; assert(G.startRun(s, 'docks')); go(s, 90); Math.random = R;
+    assert(!s.task && s.stats.raids === 1 && !s.stats.sales && s.clients.length === 2 && s.clients.every((c) => c.want > 0), 'busted at the first stop: the other two are still waiting');
+    assert(log(s, /rest of your run is off: 2 stops/) && !log(s, /couldn't make the sale/)); }
+  { const s = mk(2); s.clients[1].bought = 9; assert(G.hire(s, 1, 'runner')); const w = s.workers[0].name; assert(G.sendRunner(s, w, 'docks')); s.prod.weed = 0; go(s, 90);
+    assert(!s.workers[0].task && log(s, new RegExp(`${w} got to .*couldn't make the sale`)), 'no stock: the runner says so'); }
+  { const s = mk(2); assert(G.hire(s, 1, 'runner')); const w = s.workers[0].name; assert(G.sendRunner(s, w, 'docks')); G.cutOff(s, 0); go(s, 90); assert(log(s, new RegExp(`${w} got to a stop, but nobody`))); }
+  { const s = mk(3); G.hire(s, 2, 'grower'); s.workers.push({ ...s.workers[0], name: 'On Shift' }); s.workers.forEach((w, i) => { w.shift = i ? G.HOUR : 0; });
+    G.baseRaid(s); assert(s.workers.length === 1 && s.workers[0].name !== 'On Shift' && log(s, /On Shift got arrested/), 'the one at home is fine'); }
+  console.log('ok bust ends run');
 }
