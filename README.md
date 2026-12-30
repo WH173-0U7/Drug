@@ -355,12 +355,14 @@ Push to `main` → GitHub Pages redeploys (about a minute) → the installed app
 - The game was renamed from "Back Room" to Burner in build 31. Internal ids keep the old name on purpose: the app id `com.backroom.game` and signing key (so the new APK installs over the old one) and the save key `backroom-save` (so saves carry over).
 
 ## Status / where we left off
-- Current build: **151** (see `NOTES` in `src/version.js` for per-build changes).
+- Current build: **152** (see `NOTES` in `src/version.js` for per-build changes).
 - Tests pass (`node test.js`). Every feature is checked in headless Chromium at Nothing Phone 2 size (412×915) with touch: every app, grow room, clients, the ☰ menu and the update flow, no console errors.
 - The owner has the APK installed. It loads the GitHub Pages site and updates itself (menu / auto-update), so the APK only needs reinstalling for `android/` changes.
 - Not yet played start to finish in real time: the real-clock timings (7-day grow, clients every few days, monthly bills) need real playtesting.
 
 **Buying asks first (owner's request):** every purchase button (shop gear, pots, supplies, upgrades, lawyer, plug orders, crew shifts, renting, flights, taking a front) needs a second tap (`Confirm · …`, red); tapping anything else or 6 s cancels. Settings › Gameplay turns it off (localStorage `confirmBuy`). Buying or selling property and vehicles already had their own two-tap confirm. **Amount boxes start empty** (the usual amount is the placeholder), empty again after you buy, and when you leave the screen (`clearAmounts`).
+
+**Quick switch (152):** with more than one place, the place name at the top of Grow, Stash, Upgrades, Maps (and in the gear shops' hint) is a button (`placeChip`, `placeMenu`, `placeOpen` in `src/ui.js`): pick another place in this city and stay on the same screen (`data-goplace`, optional `data-then="grow:pots"`). Same rules as `G.goBlock` (finish a chore first); places in other cities lead to the Airport. A dot, and a row on the Today card, mean another place has ready, thirsty, dead or dried plants and no grower on shift (`needsYou`).
 
 **Read receipts:** a chat is unread when their last text is newer than `c.readAt`; opening it reads it, and Chats has "Mark all read". The Chats and Clients badges count unread chats (the plug's included).
 

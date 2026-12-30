@@ -1472,7 +1472,7 @@
   // Gear and supplies for sale at a shop on the map, by section.
   function gearHtml(groups) {
       let h = '';
-      if ((s.others || []).length && (groups.includes('garden') || groups.includes('med'))) h += `<p class="empty tight">Gear and pots go to the place you're at: <b>${G.placeName(s)}</b> (Maps to switch).</p>`;
+      if ((s.others || []).length && (groups.includes('garden') || groups.includes('med'))) h += `<p class="empty tight">Gear and pots go to the place you're at: ${placeChip()}</p>`;
       const tool = (id) => {
         const T = G.TOOLS[id], n = +s.tools[id] || 0, max = G.toolMax(s, id);
         if (!G.toolFits(s, id)) return item(T.name, `${money(T.cost)} · ${T.desc}${n ? `<br>${n} in storage` : ''}`, `<span class="dim">Needs ${baseFor(id).name.toLowerCase()}</span>`, 'locked');
@@ -1723,6 +1723,7 @@
         `<b>Home</b>: the Today card shows who's waiting, plants that need you and bills due. The bar at the bottom is back ◀, home ● and ☰ (settings, help).`,
         `<b>Messages</b>: clients, your plug and your chem contact. Swipe a chat right to deliver, left to mark it read.`,
         `<b>Grow</b>: pots, drying, the pill press and the Lab. <b>Stash</b>: what you have, street prices, what you're selling, the secret stash.`,
+        `<b>More than one place</b>: tap its name at the top of Grow, Stash or Upgrades to switch. A dot means another place needs you. Product and cash are shared within a city; pots, gear and the secret stash stay put.`,
         `<b>Maps</b>: your places, the shops and the airport. <b>Listings</b>: buildings to rent or buy.`,
         `<b>Bank</b>, <b>Garage</b>, <b>Crew</b>, <b>Scanner</b> (heat, police, lawyer), <b>Upgrades</b>, <b>Activity</b>. Tap a section header to fold it.`]),
       sec('help:grow', 'Growing', [
@@ -1933,6 +1934,27 @@
   const BLK = { 1: 'Flat', 2: 'House', 3: 'Storage', 4: 'Farm' };
   const BANKI = '<svg class="ei" viewBox="0 0 24 24"><path d="M2 9L12 2.500 22 9v1.800H2z" fill="#f0cd6a"/><path d="M4.500 11.500h2.800v6.500H4.500zM10.600 11.500h2.800v6.500h-2.800zM16.700 11.500h2.800v6.500h-2.800z" fill="#f7f1df"/><path d="M2 18.800h20v2.700H2z" fill="#f0cd6a"/></svg>';
   const placeWarn = (P) => P.rent.off || P.rent.owed > 0;
+  // ---- Quick switch: tap the place name at the top of Grow, Stash, Upgrades or Maps to go to another place and stay on the same screen ----
+  let placeOpen = false;
+  const inCity = (P) => (P.city || 'columbus') === s.cityId;
+  // What needs hands at a place: plants to harvest, dry pots, dead plants, dried batches.
+  const placeWork = (P) => { const n = (f) => P.pots.filter(f).length; return { ready: n((p) => G.plantStage(p) === 'ready'), dry: n((p) => p.state === 'growing' && p.growth < 1 && p.water < 0.35), dead: n((p) => p.state === 'dead'), trim: P.drying.filter((d) => d.remaining <= 0).length }; };
+  const workText = (w) => [w.ready ? `${w.ready} ready` : '', w.dry ? `${w.dry} thirsty` : '', w.dead ? `${w.dead} dead` : '', w.trim ? `${w.trim} dried` : ''].filter(Boolean).join(' · ');
+  // Another place that needs you: a grower on shift there does the work, so it doesn't count.
+  const growerAt = (P) => G.crewIn(s, P.city || 'columbus').some((w) => w.role === 'grower' && w.shift > 0 && (w.at || s.placeId) === P.placeId);
+  const needsYou = () => (s.others || []).filter((P) => inCity(P) && !growerAt(P) && workText(placeWork(P)));
+  const placeChip = () => ((s.others || []).length ? `<button class="place pk${placeOpen ? ' on' : ''}" data-placemenu="1" aria-expanded="${placeOpen}" aria-label="Switch place">${ico.pin}<span>${G.placeName(s)}</span>${needsYou().length ? '<i class="pdot"></i>' : ''}<i class="chev"></i></button>` : `<span class="place">${ico.pin} ${G.placeName(s)}</span>`);
+  function placeMenu() {
+    if (!placeOpen || !(s.others || []).length) return '';
+    const all = G.allPlaces(s).sort((a, b) => a.placeId - b.placeId), here = all.filter(inCity), far = all.filter((P) => !inCity(P)), why = here.map((P) => (P.placeId === s.placeId ? '' : G.goBlock(s, P.placeId))).find(Boolean) || '';
+    const line = (P) => {
+      const w = workText(placeWork(P)), grow = P.pots.filter((p) => p.state === 'growing' && p.growth < 1 && p.water >= 0.35).length, hid = Object.keys(P.stash || {}).filter((k) => P.stash[k] > 0);
+      const calm = [grow ? `${grow} growing` : w ? '' : P.pots.length ? `${cnt(P.pots.length, 'pot')}, none growing` : 'no pots', P.drying.length && !w.includes('dried') ? `${P.drying.length} drying` : '', P.lab ? 'lab running' : ''].filter(Boolean).join(' · ');
+      return `${P.rent.off ? '<span class="warn">power off</span> · ' : ''}${w && tab !== 'stash' ? `<span class="warnt">${w}</span>${calm ? ' · ' : ''}` : ''}${tab === 'stash' ? (hid.length ? `secret stash: ${P.stash.cash > 0 ? money(P.stash.cash) + (hid.length > 1 ? ' + ' : '') : ''}${hid.length - (P.stash.cash > 0) ? cnt(hid.length - (P.stash.cash > 0 ? 1 : 0), 'product') : ''}` : 'secret stash empty') : calm}`;
+    };
+    const row = (P, attrs, right, on = true, cls = '') => `<button class="pmi ${cls}" ${attrs} ${on ? '' : 'disabled'}>${bldArt(P.base || 0, (P.prop && P.prop.lid) || 'p' + P.placeId)}<span class="m"><b>${G.placeName(P)}</b><span>${line(P)}</span></span>${right}</button>`;
+    return `<div class="pmenu placemenu">${why ? `<p class="why">${ico.warn} ${why}</p>` : ''}${here.map((P) => (P.placeId === s.placeId ? row(P, 'data-placemenu="1"', '<span class="ok">Here</span>', true, 'here') : row(P, `data-goplace="${P.placeId}"`, '<i class="chev r"></i>', !why))).join('')}${far.map((P) => row(P, 'data-goto="maps:airport"', `<span class="dim">${ico.plane} ${G.CITIES[P.city].name.split(',')[0]}</span>`)).join('')}</div>`;
+  }
   const gangShort = (n) => n.replace(/^The /, '').replace(/ (Crew|Boys)$/, '');
   function blockLook(c) { // its icon and the label on the map
     if (c.place) return [ico.house, c.place.placeId === s.placeId ? 'You' : c.owner === 'you' ? 'Yours' : 'Hideout'];
@@ -2060,6 +2082,7 @@
     if (thirsty) rows.push(row('drop', `${pl(thirsty, 'pot')} thirsty`, 'water within a day or they die', go('grow:pots', 'Water', true)));
     if (dead) rows.push(row('wilt', `${pl(dead, 'plant')} died`, 'clear the pot to use it again', go('grow:pots', 'Clear', true)));
     if (trim) rows.push(row('cut', `${pl(trim, 'batch')} dried`, 'ready to trim and bag', go('grow:drying', 'Trim')));
+    for (const P of needsYou()) { const w = placeWork(P), why = G.goBlock(s, P.placeId); rows.push(row(w.ready ? 'grow' : w.dry ? 'drop' : w.trim ? 'cut' : 'wilt', G.placeName(P), workText(w), `<button class="act sm ghost" data-goplace="${P.placeId}" data-then="grow:${w.ready || w.dry || w.dead ? 'pots' : 'drying'}" ${why ? 'disabled' : ''}>${why ? 'Busy' : 'Go'}</button>`)); }
     if (s.plug.orders.length) rows.push(row('box', 'Plug drop-off', `${s.plug.orders.map((o) => G.goods(o.item, o.qty)).join(', ')} · in <span data-live="plug:0"></span>`));
     if (s.phone.off) rows.push(row('warn', 'Your phone is cut off', `nobody can text you until the ${money(G.PHONE.month)} plan is paid`, go('bank', 'Bank', true)));
     const outOf = s.pots.some((p) => p.state === 'growing') ? Object.keys(G.REFILL).filter((id) => G.units(s, id) && G.leftOf(s, id) <= 0) : [];
@@ -2106,13 +2129,13 @@
   }
   function appTop() {
     if (tab === 'msgs' && chatSel) return '';
-    const extra = tab === 'grow' || tab === 'maps' || tab === 'stash' ? `<span class="place">${ico.pin} ${G.placeName(s)}</span>` : '';
+    const extra = ['grow', 'maps', 'stash', 'shop'].includes(tab) ? placeChip() : '';
     if (tab === 'maps' && sub.maps in SPOTS) // a spot on the map: ‹ goes back to the map
-      return `<div class="apptop"><button class="back" data-sub="maps:map" aria-label="Map">‹</button>${['places', 'airport'].includes(sub.maps) ? `<h1 class="sm">${SPOTS[sub.maps].icon} ${spotName(sub.maps)}</h1>` : '<h1>Maps</h1>'}${sub.maps !== 'places' ? `<span class="place">${G.districtName(s, G.spotHood(s, sub.maps))}</span>` : ''}</div>`;
-    return `<div class="apptop"><button class="back" data-home="1" aria-label="Home">‹</button><h1>${APPS[tab][0]}</h1>${extra}</div>`;
+      return `<div class="apptop"><button class="back" data-sub="maps:map" aria-label="Map">‹</button>${['places', 'airport'].includes(sub.maps) ? `<h1 class="sm">${SPOTS[sub.maps].icon} ${spotName(sub.maps)}</h1>` : '<h1>Maps</h1>'}${sub.maps !== 'places' ? `<span class="place">${G.districtName(s, G.spotHood(s, sub.maps))}</span>` : ''}${placeMenu()}</div>`;
+    return `<div class="apptop"><button class="back" data-home="1" aria-label="Home">‹</button><h1>${APPS[tab][0]}</h1>${extra}${placeMenu()}</div>`;
   }
   function setTab(next) {
-    plan = null;
+    plan = null; placeOpen = false;
     if (next === 'settings') { sub.menu = 'home'; $('menu').hidden = false; renderUpdate(); if (upd.state === 'idle' || upd.state === 'offline') checkForUpdate('manual'); return; }
     if (!views[next]) next = 'phone';
     if (next !== tab) { chatSel = ''; infoOpen = false; }
@@ -2169,6 +2192,9 @@
       return;
     }
     if (e.target.id === 'menu') { $('menu').hidden = true; return; } // tap outside the sheet
+    const pm = e.target.closest('[data-placemenu]');
+    if (pm) { placeOpen = !placeOpen; render(); return; }
+    if (placeOpen && !e.target.closest('.placemenu,[data-nav]')) { placeOpen = false; render(); return; } // a tap outside just closes the list
     const nv = e.target.closest('[data-nav]');
     if (nv) {
       try { if (window.BurnerHaptics) window.BurnerHaptics.tick(); } catch (err) {}
@@ -2281,7 +2307,13 @@
     if (e.target.closest('[data-newnum]')) { G.newNumber(s); render(); save(); return; }
     const mo = e.target.closest('[data-moveout]'); if (mo) { const k = 'out' + mo.dataset.moveout; if (sellSel === k) { G.moveOut(s, +mo.dataset.moveout); sellSel = ''; } else sellSel = k; render(); save(); return; }
     const ps = e.target.closest('[data-payset]'); if (ps) { G.setPay(s, ...ps.dataset.payset.split(':')); render(); renderUpdate(); save(); return; }
-    const gp = e.target.closest('[data-goplace]'); if (gp) { G.goPlace(s, +gp.dataset.goplace); render(); save(); return; }
+    const gp = e.target.closest('[data-goplace]'); if (gp) {
+      const ok = G.goPlace(s, +gp.dataset.goplace), then = ok && gp.dataset.then;
+      if (ok) { clearAmounts(); sellSel = ''; if (placeOpen) mapSel = null; } // the map moves to the new place too
+      placeOpen = false;
+      if (then) { const [t, v] = then.split(':'); sub[t] = v; setTab(t); }
+      render(); save(); return;
+    }
     const mv = e.target.closest('[data-move]'); if (mv) { G.moveTo(s, +mv.dataset.move); render(); save(); return; }
     const t = e.target.closest('[data-tab],[data-buy],[data-sell],[data-up],[data-pot],[data-tool],[data-task],[data-client],[data-run]');
     if (!t) return;
@@ -2570,6 +2602,7 @@
     if (!$('away').hidden) { s.away = null; save(); render(); return true; }
     if (!$('menu').hidden) { if (sub.menu !== 'home') { sub.menu = 'home'; renderUpdate(); return true; } $('menu').hidden = true; return true; }
     if (!$('textpop').hidden) { $('textpop').hidden = true; }
+    if (placeOpen) { placeOpen = false; render(); return true; }
     if (plan) { plan = null; render(); return true; }
     if (chatSel && infoOpen) { infoOpen = false; render(); $('view').scrollTop = 1e6; return true; } // contact page: back to the chat
     if (chatSel) { chatSel = ''; render(); return true; }
