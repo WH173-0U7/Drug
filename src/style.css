@@ -39,6 +39,8 @@ main{flex:1;overflow-y:auto;padding:12px 12px calc(24px + env(safe-area-inset-bo
 .pad{padding:13px}
 .ok{color:var(--ok);font-size:13px}.dim{color:var(--dim);font-size:13px}.warnt{color:var(--warn);font-size:13px}
 .time{color:var(--dim);font-size:13px;font-variant-numeric:tabular-nums}
+.sub .warn{margin:0;font-size:inherit}
+.actions>.btns{flex:1 1 100%}.actions>.btns>.act:first-child{flex:1}
 .warn{margin:0 2px 8px;color:var(--warn);font-size:13px}
 .st-ready{color:var(--ok)!important}.st-dead{color:var(--bad)!important}
 .flag{color:var(--bad);font-size:12px}.okt{color:var(--ok);font-size:12px}
@@ -55,6 +57,7 @@ button.act,a.act{background:var(--fill);color:var(--acc-txt);border:0;border-rad
 button.act:active{transform:scale(.96);filter:brightness(1.1)}
 button.act:disabled{background:var(--panel2);color:var(--dim);box-shadow:none;opacity:.7}
 button.act.ghost{background:var(--panel2);color:var(--txt);box-shadow:none}
+button.act.ghost:disabled{color:var(--dim)}
 button.act.danger{background:var(--bad-fill);color:#fff;box-shadow:0 2px 8px color-mix(in srgb,var(--bad) 35%,transparent)}
 button.act.sm{padding:5px 11px;font-size:12px;border-radius:8px}
 .btns{display:flex;gap:6px}

@@ -518,7 +518,7 @@
     if (P.intro) acts.push(`<div class="intro-offer"><span>${ico.shake} Meet a ${G.TIERS[P.intro].name.toLowerCase()}: ~${G.TIERS[P.intro].stock}× stock, ${Math.round((1 - G.TIERS[P.intro].price) * 100)}% cheaper, ${G.TIERS[P.intro].min}+ per order. ${P.name.split(' ')[0]} is out of the picture after.</span><div class="btns">${btn('data-intro="1"', 'Put me on')}${btn('data-intro="0"', 'Not yet', true, 'ghost')}</div></div>`);
     if (P.front) acts.push(`<div class="btns">${btn('data-front="1"', `Take the front · owe ${money(P.front.cost)}`)}${btn('data-front="0"', 'Nah', true, 'ghost')}</div>`);
     if (P.debt) acts.push(`<span class="due ${P.debt.due <= 0 ? 'late' : ''}">${ico.owed} You owe ${money(P.debt.amount)} · ${P.cut ? "cut off till it's paid" : P.debt.due > 0 ? 'due in <span data-live="plugdebt"></span>' : 'late'}</span>`,
-      btn('data-payplug="1"', s.cash >= P.debt.amount ? `Pay back ${money(P.debt.amount)}` : `Pay ${money(s.cash)} of it`, s.cash > 0));
+      btn('data-payplug="1"', s.cash >= P.debt.amount ? `Pay back ${money(P.debt.amount)}` : s.cash > 0 ? `Pay ${money(s.cash)} of it` : 'No cash', s.cash > 0));
     acts.push(`<div class="plugcard">${fold('plug:card', "Today's menu", `<div class="pmenu">${menu}</div>`, false, `<span>${cnt(goodsList.length, 'item')} · refills in ${refillIn(P)}</span>`)}</div>`);
     acts.push(`<div class="chips quick">${btn('data-plugask="menu"', 'What you got?', true, 'ghost sm')}${btn('data-plugask="deals"', 'Any deals?', true, 'ghost sm')}</div>`);
     acts.push(`<div class="qtyrow offer"><select data-q="plugr">${goodsList.map((r) => `<option value="${r}" ${qin.plugr === r ? 'selected' : ''}>${nm(r)} (${have(r)})</option>`).join('')}</select>${qtyRow('plugo', G.PLUG[qin.plugr] ? Math.max(10, G.supTier(s).min) : 10, 1, G.plugMaxFor(s, qin.plugr), 1)}</div>`);
@@ -631,7 +631,7 @@
     const gauge = bare ? `<div class="gauge scanner lv${Math.min(3, lv)}"><div class="scantop"><span class="ant"></span><span class="led"></span><span class="brand">PD SCANNER</span><span class="grill"></span></div>
       <svg viewBox="0 0 200 116"><defs><linearGradient id="hg" x1="0" x2="1"><stop offset="0" stop-color="#3ddc97"/><stop offset=".55" stop-color="#ffb84d"/><stop offset="1" stop-color="#ff5d6c"/></linearGradient></defs>
       <path d="M22 100 A78 78 0 0 1 178 100" class="gtrack"/><path d="M22 100 A78 78 0 0 1 178 100" class="gfill" stroke="url(#hg)" pathLength="100" stroke-dasharray="${hv.toFixed(1)} 100"/>
-      ${Array.from({ length: 21 }, (_, k) => { const a = Math.PI * (1 - k / 20), big = k % 5 === 0, r1 = 64, r2 = big ? 56 : 60; return `<line x1="${(100 + r1 * Math.cos(a)).toFixed(1)}" y1="${(100 - r1 * Math.sin(a)).toFixed(1)}" x2="${(100 + r2 * Math.cos(a)).toFixed(1)}" y2="${(100 - r2 * Math.sin(a)).toFixed(1)}" class="gtick${big ? ' big' : ''}"/>`; }).join('')}${[0, 25, 50, 75, 100].map((v) => { const a = Math.PI * (1 - v / 100); return `<text x="${(100 + 45 * Math.cos(a)).toFixed(1)}" y="${(102.5 - 45 * Math.sin(a)).toFixed(1)}" class="glab">${v}</text>`; }).join('')}
+      ${Array.from({ length: 21 }, (_, k) => { const a = Math.PI * (1 - k / 20), big = k % 5 === 0, r1 = 64, r2 = big ? 56 : 60; return `<line x1="${(100 + r1 * Math.cos(a)).toFixed(1)}" y1="${(100 - r1 * Math.sin(a)).toFixed(1)}" x2="${(100 + r2 * Math.cos(a)).toFixed(1)}" y2="${(100 - r2 * Math.sin(a)).toFixed(1)}" class="gtick${big ? ' big' : ''}"/>`; }).join('')}${[0, 25, 50, 75, 100].map((v) => { const a = Math.PI * (1 - v / 100), end = v % 100 === 0; return `<text x="${(100 + (end ? 60 : 45) * Math.cos(a)).toFixed(1)}" y="${(end ? 112 : 102.5 - 45 * Math.sin(a)).toFixed(1)}" class="glab">${v}</text>`; }).join('')}
       <line x1="100" y1="100" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" class="needle"/><circle cx="100" cy="100" r="7" class="hub"/><circle cx="100" cy="100" r="2.4" class="hubdot"/></svg>
       <div class="gnum"><b>${Math.round(s.heat)}</b><span>heat · ${hv > 70 ? 'hot' : hv > 50 ? 'watched' : hv > 25 ? 'noticed' : 'quiet'}</span></div>
       <div class="lcd"><div class="lrow"><span>CH ${ch}</span><span>${mhz} MHz</span><span class="sig">${'▮'.repeat(1 + Math.min(3, lv))}${'▯'.repeat(3 - Math.min(3, lv))}</span></div><div class="radio"><i></i>${RADIO[Math.min(3, lv)]}</div></div></div>` : '';
@@ -703,7 +703,7 @@
       const bw = G.buyPlaceBlock(s, P.placeId);
       const buy = P.owned || bw === 'Pay what you owe first' ? '' : btn(`data-buyplace="${P.placeId}"`, `Buy ${bmoney(G.buyTotal(G.placePrice(P)))}`, !bw, 'ghost sm');
       const far = (P.city || 'columbus') !== s.cityId, tw = far ? G.travelBlock(s, P.placeId, bag()) : '';
-      const go = here ? '<span class="ok">Here</span>' : far ? btn(`data-travel="${P.placeId}"`, tw && tw !== 'Need ' + money(G.ticket(s.cityId, P.city)) ? tw : `${ico.plane} ${hm(G.travelMs(s.cityId, P.city))} · ${money(G.ticket(s.cityId, P.city))}`, !tw, 'ghost') : btn(`data-goplace="${P.placeId}"`, why || 'Go', !why, 'ghost');
+      const go = here ? '<span class="ok">Here</span>' : far ? btn(`data-travel="${P.placeId}"`, tw && tw !== 'Need ' + money(G.ticket(s.cityId, P.city)) ? tw : `${ico.plane} ${hm(G.travelMs(s.cityId, P.city))} · ${money(G.ticket(s.cityId, P.city))}`, !tw, 'ghost') : btn(`data-goplace="${P.placeId}"`, whyShort(why) || 'Go', !why, 'ghost');
       // Moving out: the first tap says what you get back and what you lose.
       const out = !here && !P.owned && !G.moveOutBlock(s, P.placeId), sure = out && sellSel === 'out' + P.placeId, M = G.moveOutPlan(P), lose = [grow ? cnt(grow, 'plant') : '', P.drying.length ? `${P.drying.length} drying` : '', P.lab ? 'the lab batch' : ''].filter(Boolean).join(', ');
       const mv = out ? btn(`data-moveout="${P.placeId}"`, sure ? 'Sure?' : 'Move out', true, sure ? 'danger sm' : 'ghost sm') : '';
@@ -1053,7 +1053,7 @@
     let h = `<div class="stashtotal"><span>Worth on the street</span><b>~${money(total)}</b></div><div class="tiles">`;
     const tile = (r, name, qty, sub, extra = '', wide = false) => `<div class="tile ${wide ? 'wide' : ''} ${G.selling(s, r) ? 'on' : ''} ${(r === 'weed' ? s.prod.weed : G.total(s, r)) > 0 ? '' : 'none'}">${art(r)}${wide ? '' : mtag(r)}<div class="tn"><b>${name}</b><em>${qty}</em></div><div class="tv ${worth(r) > 0 ? '' : 'out'}">${worth(r) > 0 ? `~${money(worth(r))}` : 'Out of stock'}${wide ? mtag(r) : ''}</div><div class="ts">${sub}${wide ? '' : extra}</div>${wide ? extra : ''}${sellBtn(r)}</div>`;
     const q = s.purity.weed;
-    h += tile('weed', 'Weed', G.grams(s.prod.weed), `~${money(street('weed'))}/g · <em class="gr g-${gradeKey(q)}">${G.grade(q)}</em> ${Math.round(q * 100)}%`);
+    h += tile('weed', 'Weed', s.prod.weed > 0 ? G.grams(s.prod.weed) : '0', !(s.prod.weed > 0) ? `~${money(street('weed'))}/g` : `~${money(street('weed'))}/g · <em class="gr g-${gradeKey(q)}">${G.grade(q)}</em> ${Math.round(q * 100)}%`);
     const locked = [];
     for (const r in G.PLUG) {
       const ks = G.kinds(s, r), L = ks[0];
@@ -1061,12 +1061,12 @@
       const P = G.PLUG[r];
       const q = (L) => `${Math.round(L.purity * 100)}%${G.PRESS.drugs.includes(r) ? ` · look ${Math.round(L.look * 100)}%` : ''}${L.key !== 'o' && s.tools.testkit ? ` · ${G.riskWord(L.taint || 0)}` : ''}`;
       if (ks.length > 1 || (L && !L.on)) { // each kind on its own row: sell it or keep it back
-        const rows = ks.map((L) => `<div class="krow">${G.PRESS.drugs.includes(r) ? pillChip(L.brand || G.PRESS.real[r]) : ''}<span class="kn"><b>${G.kindName(s, L)}</b><span>${q(L)} · ~${money(each(r, L))}</span></span><em>${Math.floor(L.n)}</em><button class="chip ${L.on ? 'on' : ''}" data-keep="${r}:${L.key}">${L.on ? '✓ Sell' : 'Keep'}</button></div>`).join('');
-        h += tile(r, P.name, `${Math.floor(G.total(s, r))}`, `<span class="nw">plug ${money(G.plugUnit(s, r))}</span> · ${ks.some((L) => L.on) ? 'clients get the top one first' : '<span class="warnt">all kept back: clients get none</span>'}`, `<div class="krows">${rows}</div>`, true);
+        const rows = ks.map((L) => `<div class="krow">${G.PRESS.drugs.includes(r) ? pillChip(L.brand || G.PRESS.real[r]) : ''}<span class="kn"><b>${G.kindName(s, L)}</b><span>${q(L)} · ~${money(each(r, L))}</span></span><em>${Math.floor(L.n).toLocaleString('en-US')}</em><button class="chip ${L.on ? 'on' : ''}" data-keep="${r}:${L.key}">${L.on ? '✓ Sell' : 'Keep'}</button></div>`).join('');
+        h += tile(r, P.name, Math.floor(G.total(s, r)).toLocaleString('en-US'), `<span class="nw">plug ${money(G.plugUnit(s, r))}</span> · ${ks.some((L) => L.on) ? 'clients get the top one first' : '<span class="warnt">all kept back: clients get none</span>'}`, `<div class="krows">${rows}</div>`, true);
         continue;
       }
       const pressed = L && L.key !== 'o' ? `<br>${L.brand ? pillChip(L.brand) + ' ' : ''}${G.kindName(s, L)} ${q(L)}` : '';
-      h += tile(r, P.name, `${Math.floor(G.total(s, r))}`, `<span class="nw">~${money(street(r))} a ${P.unit}</span> · <span class="nw">plug ${money(G.plugUnit(s, r))}</span>`, pressed);
+      h += tile(r, P.name, Math.floor(G.total(s, r)).toLocaleString('en-US'), `<span class="nw">~${money(street(r))} a ${P.unit}</span> · <span class="nw">plug ${money(G.plugUnit(s, r))}</span>`, pressed);
     }
     h += '</div>';
     const stock = h;
@@ -1439,11 +1439,11 @@
       const order = s.pots.map((p, i) => i), now = order.filter((i) => needs(s.pots[i], i)), fine = order.filter((i) => !needs(s.pots[i], i));
       h += label(`Pots ${s.pots.length}/${G.maxPots(s)}`, `<span>~${G.GROW.yieldG} g each</span>`) + '<div class="list">';
       if (!s.pots.length) h += item('No pots yet', 'Buy pots, soil and a watering can at the garden store (Maps); seeds come from your plug', btn('data-goto="maps:garden"', 'Map'));
-      else h += `<div class="pad sub">${s.pots.length ? `${now.length} need you · ${fine.length} growing fine · ` : ''}Seeds: ${s.ing.seeds || 0} regular${G.plugHas(s, 'pseeds') || s.ing.pseeds ? ` · ${s.ing.pseeds || 0} premium` : ''}${!(s.ing.seeds || s.ing.pseeds) ? ' · <a data-goto="msgs:@plug">text your plug</a>' : ''}</div>`;
+      else h += `<div class="pad sub">${s.pots.length ? `${s.rent.off ? `<span class="warnt">Power and water are shut off: nothing grows until <a data-goto="bank">your bills</a> are paid.</span><br>` : ''}${now.length} need you · ${fine.length} ${s.rent.off ? 'waiting for power' : 'growing fine'} · ` : ''}Seeds: ${s.ing.seeds || 0} regular${G.plugHas(s, 'pseeds') || s.ing.pseeds ? ` · ${s.ing.pseeds || 0} premium` : ''}${!(s.ing.seeds || s.ing.pseeds) ? ' · <a data-goto="msgs:@plug">text your plug</a>' : ''}</div>`;
       h += '</div><div class="list potgrid">';
       [...now, ...fine].forEach((i, n) => {
         const p = s.pots[i];
-        if (n === now.length && now.length) h += '</div>' + fold('pots:fine', 'Growing fine', '', false, `<span>${fine.length}</span>`) + '<div class="list potgrid">';
+        if (n === now.length && now.length) h += '</div>' + fold('pots:fine', s.rent.off ? 'Waiting for power' : 'Growing fine', '', false, `<span>${fine.length}</span>`) + '<div class="list potgrid">';
         if (now.length && n >= now.length && !isOpen('pots:fine', false)) return; // folded
         const st = G.plantStage(p), kind = NEXT[st], why = G.taskBlock(s, kind, i);
         const txt = why && why !== 'Busy' && why !== 'Not thirsty' ? why : `${ICON[kind]} ${VERB[kind]} ${secs(G.ACTIONS[kind].ms)}`;
@@ -1477,7 +1477,8 @@
         const T = G.TOOLS[id], n = +s.tools[id] || 0, max = G.toolMax(s, id);
         if (!G.toolFits(s, id)) return item(T.name, `${money(T.cost)} · ${T.desc}${n ? `<br>${n} in storage` : ''}`, `<span class="dim">Needs ${baseFor(id).name.toLowerCase()}</span>`, 'locked');
         // Sell back used (half price), two taps.
-        const sellB = n ? btn(`data-sellgear="${id}"`, sellSel === id ? 'Sure?' : `Sell ${bmoney(T.cost / 2)}`, true, sellSel === id ? 'danger sm' : 'ghost sm') : '';
+        const inUse = n ? G.sellToolBlock(s, id) : '';
+        const sellB = inUse ? `<span class="dim">${inUse}</span>` : n ? btn(`data-sellgear="${id}"`, sellSel === id ? 'Sure?' : `Sell ${bmoney(T.cost / 2)}`, true, sellSel === id ? 'danger sm' : 'ghost sm') : '';
         const fill = G.REFILL[id] && n ? refillBit(id) : null;
         if (!T.covers && id !== 'tent') return item(T.name, `${money(T.cost)} · ${T.desc}`, n ? `<div class="btns col"><span class="ok">Owned ✓</span>${sellB}</div>` : btn(`data-tool="${id}"`, 'Buy', G.funds(s) >= T.cost));
         const cov = T.covers ? `<br>Each covers ${T.covers} pots${T.power ? ` · power ${money(T.power)}/day while running` : ''} · ${Math.min(s.pots.length, n * T.covers)}/${s.pots.length} of your pots covered${fill ? fill.txt : ''}` : `<br>${n}/${max} tents fit here`;
@@ -1797,6 +1798,7 @@
   const roughly = (ms) => { const m = Math.round(ms / 60000), h = Math.floor(m / 60), d = Math.floor(h / 24); return d ? `${d}d ${h % 24}h` : h ? `${h}h ${m % 60}m` : `${m}m`; };
   // Away lines carry an emoji from game.js; show the matching tinted line icon instead.
   const AWAY_IC = { '💵': 'sale', '📱': 'client', '💬': 'client', '👋': 'client', '🤝': 'sale', '✂️': 'cut', '🌿': 'grow', '💧': 'drop', '🏠': 'base', '🧾': 'base', '📦': 'box', '🚨': 'heat', '👥': 'crew', '😴': 'moon' };
+  const whyShort = (w) => (/^Finish/.test(w) ? 'Busy' : w); // what fits on a small button
   const awayIc = (e) => { const k = AWAY_IC[e]; return k ? `<span class="ic ti-${k}">${lineIco(k)}</span>` : `<span class="ic">${emo(e)}</span>`; };
   function awayView() {
     const A = s.away || null;
@@ -1804,7 +1806,7 @@
     awayShown = A;
     const el = $('away');
     if (!A) { el.hidden = true; el.innerHTML = ''; return; }
-    el.innerHTML = `<div class="card"><b>While you were away</b><span class="sub">${roughly(A.gap)} · cash ${A.net >= 0 ? '+' : ''}${money(A.net)}</span>
+    el.innerHTML = `<div class="card"><b>While you were away</b><span class="sub">${roughly(A.gap)}${A.net == null ? '' : ` · cash ${A.net >= 0 ? '+' : ''}${money(A.net)}`}</span>
       <ul>${A.lines.length ? A.lines.map(([i, t]) => `<li>${awayIc(i)}<span>${t}</span></li>`).join('') : `<li>${awayIc(ico.moon)}<span>Quiet. Nothing much happened.</span></li>`}</ul>${btn('data-away="1"', 'Got it')}</div>`;
     el.hidden = false;
   }
@@ -1971,7 +1973,7 @@
     if (c.place) {
       const P = c.place, here = P.placeId === s.placeId, why = here ? '' : G.goBlock(s, P.placeId), gr = P.pots.filter((p) => p.state === 'growing').length, crew = G.crewIn(s, s.cityId).filter((w) => (w.at || s.placeId) === P.placeId).length;
       const line = [P.owned ? '<b class="ok">Your territory</b>' : 'You rent it', gr ? `${gr} growing` : '', crew ? `${crew} crew` : ''].filter(Boolean).join(' · ') + (placeWarn(P) ? `<br><span class="warn">${ico.warn} ${P.rent.off ? 'Power and water shut off: ' : ''}owes ${money(P.rent.owed)}${P.rent.off ? '' : ' in bills'}</span>` : '');
-      return row(bd(P.base || 0, (P.prop && P.prop.lid) || 'p' + P.placeId), G.placeName(P), line, `<div class="btns col">${here ? '<span class="ok">Here</span>' : btn(`data-goplace="${P.placeId}"`, why || 'Go', !why, 'sm')}${btn('data-goto="maps:places"', 'Your places', true, 'ghost sm')}</div>`);
+      return row(bd(P.base || 0, (P.prop && P.prop.lid) || 'p' + P.placeId), G.placeName(P), line, `<div class="btns col">${here ? '<span class="ok">Here</span>' : btn(`data-goplace="${P.placeId}"`, whyShort(why) || 'Go', !why, 'sm')}${btn('data-goto="maps:places"', 'Your places', true, 'ghost sm')}</div>`);
     }
     if (c.kind === 'shop') return row(ic(SPOTS[c.ref].icon, 'shop'), spotName(c.ref), SPOTS[c.ref].desc(), btn(`data-sub="maps:${c.ref}"`, 'Go in', true, 'sm'));
     if (c.kind === 'gang') { const rv = G.rivalAt(s, c.ref), w = G.rivalWord(rv); return row(ic(GANGI, 'gang'), c.name, `rival gang<br>Hold on the buyers here: <em class="rv rv-${w.toLowerCase()}">${w}</em>. Yours: ${G.turfHave(s, c.ref)} of ${G.turfPool(s, c.ref)}. Serve people well and theirs shrinks.`); }
@@ -2084,7 +2086,7 @@
     if (trim) rows.push(row('cut', `${pl(trim, 'batch')} dried`, 'ready to trim and bag', go('grow:drying', 'Trim')));
     for (const P of needsYou()) { const w = placeWork(P), why = G.goBlock(s, P.placeId); rows.push(row(w.ready ? 'grow' : w.dry ? 'drop' : w.trim ? 'cut' : 'wilt', G.placeName(P), workText(w), `<button class="act sm ghost" data-goplace="${P.placeId}" data-then="grow:${w.ready || w.dry || w.dead ? 'pots' : 'drying'}" ${why ? 'disabled' : ''}>${why ? 'Busy' : 'Go'}</button>`)); }
     if (s.plug.orders.length) rows.push(row('box', 'Plug drop-off', `${s.plug.orders.map((o) => G.goods(o.item, o.qty)).join(', ')} · in <span data-live="plug:0"></span>`));
-    if (s.phone.off) rows.push(row('warn', 'Your phone is cut off', `nobody can text you until the ${money(G.PHONE.month)} plan is paid`, go('bank', 'Bank', true)));
+    if (s.phone.off) rows.push(row('warn', 'Your phone is cut off', `no texts until you pay the ${money(G.PHONE.month)} plan`, go('bank', 'Bank', true)));
     const outOf = s.pots.some((p) => p.state === 'growing') ? Object.keys(G.REFILL).filter((id) => G.units(s, id) && G.leftOf(s, id) <= 0) : [];
     if (outOf.length) rows.push(row('grow', `Out of ${outOf.map((id) => G.REFILL[id].name).join(', ')}`, 'refill it to get the benefit back', go('maps:garden', 'Store', true)));
     const bags = G.packsFree(s); if (bags < 10) rows.push(row('box', bags ? `${bags === 1 ? '1 baggie' : bags + ' baggies'} left` : 'Out of baggies', bags ? 'every order needs at least one' : "you can't sell until you get more", go('maps:corner', 'Store', true)));

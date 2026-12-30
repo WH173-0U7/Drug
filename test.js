@@ -1267,3 +1267,21 @@ console.log('ok flights');
     G.baseRaid(s); assert(s.workers.length === 1 && s.workers[0].name !== 'On Shift' && log(s, /On Shift got arrested/), 'the one at home is fine'); }
   console.log('ok bust ends run');
 }
+// deaths on a run, raids and the lab, gear in use, honest notifications, and landing while away
+{
+  const R = Math.random, noon = new Date(2026, 0, 5, 12).getTime(), log = (s, re) => s.log.some((l) => re.test(l.msg));
+  { const s = G.newState(); s.walkIn = 1e12; s.closed = true; s.cash = 5000; s.ing.baggie = 50; s.now = noon; s.unlocked.xanax = s.menu.xanax = true; while (s.clients.length < 4) G.addClient(s, 'docks'); s.clients.length = 4;
+    s.clients.forEach((c, i) => Object.assign(c, { item: 'xanax', items: ['xanax'], tier: 'user', qty: 3, want: (i + 3) * G.HOUR, cop: false, saved: true, met: true, bought: 9, flags: [], rumor: false })); G.addStock(s, 'xanax', 50, 1, 0.5, 0.8);
+    assert(G.hire(s, 3, 'runner')); const [a, b, other] = s.clients.map((c) => c.name), w = s.workers[0]; assert(G.sendRunner(s, w.name, 'docks', undefined, [a, b])); assert(!G.canHire(s, 0), 'not while someone is on the way to them');
+    Math.random = () => 0.0001; for (let i = 0; i < 120; i++) G.tick(s, G.MIN); Math.random = R;
+    assert(s.stats.deaths === 2 && w.runs === 2 && w.earned > 0, 'they had paid: the runner gets the cut'); assert(!log(s, /couldn't make the sale/) && log(s, new RegExp(`delivered to ${a}`)) && log(s, new RegExp(`delivered to ${b}`)) && !log(s, new RegExp(`delivered to ${other}`)), 'named right'); }
+  { const s = G.newState(); s.tools.reactor = 1; s.lab = { r: 'xanax', scale: 1, stage: 0, running: true, remaining: G.HOUR, total: G.HOUR }; assert(G.sellToolBlock(s, 'reactor') === 'In use' && !G.sellTool(s, 'reactor')); s.lab.failed = true; assert(G.sellToolBlock(s, 'reactor') === ''); s.lab.failed = false;
+    s.workers = [{ name: 'Late Leaver', role: 'grower', shift: 0, at: s.placeId, task: { kind: 'water', pot: 0, remaining: 9, total: 9 } }]; G.baseRaid(s); assert(!s.lab && !s.tools.reactor && !s.workers.length, 'the batch goes too, and so does a grower finishing a job'); }
+  { const s = G.newState(); s.base = 3; s.tools.tent = 2; const n = G.maxPots(s); s.pots = Array.from({ length: n - 4 }, () => ({ state: 'empty', growth: 0, water: 0, health: 1 })); assert(G.sellTool(s, 'tent'), 'an empty tent sells'); assert(!G.sellTool(s, 'tent') && G.sellToolBlock(s, 'tent') === 'Has pots in it'); }
+  { const s = G.newState(); s.now = noon; s.walkIn = G.HOUR; const news = () => G.upcoming(s).filter((e) => e.title === 'New message').length; assert(news() === 1); s.closed = true; assert(!news()); s.closed = false; s.phone.off = true; assert(!news()); s.phone.off = false;
+    s.plug.orders = [{ item: 'xanax', qty: 5, eta: 5 * G.HOUR }]; const drop = () => G.upcoming(s).some((e) => e.id === 4000); assert(drop()); s.task = { kind: 'travel', remaining: 2 * G.HOUR, total: 3 * G.HOUR, pot: 1, to: 'chicago' }; assert(!drop() && news() === 1, 'nothing from here once you have landed'); s.task.kind = 'shift'; assert(drop()); }
+  { const s = G.newState(); s.rep = 80; s.bank = 9e6; s.cash = 900; s.now = noon; s.lastSeen = noon; s.walkIn = 1e12; G.refreshListings(s); assert(G.moveTo(s, s.listings.findIndex((L) => L.city === 'chicago' && L.type === 1)) || true); const P = G.allPlaces(s).find((x) => x.city === 'chicago'); assert(P);
+    if (s.cityId !== 'chicago') { assert(G.travel(s, P.placeId)); G.catchUp(s, noon + 6 * G.HOUR); assert(s.cityId === 'chicago' && s.away && s.away.net === null && s.away.lines.some(([, t]) => /^Landed in Chicago/.test(t)) && !s.away.lines.some(([, t]) => /new client/.test(t)), 'the away card knows you flew'); } }
+  assert.strictEqual(G.amount('xanax', 5000), '5,000 Xanax bars');
+  console.log('ok round two');
+}
