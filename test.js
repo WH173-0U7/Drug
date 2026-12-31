@@ -684,6 +684,7 @@ console.log('ok flights');
   assert(new Set(v.map((e) => e.id)).size === v.length, 'unique ids with many pots');
   assert.strictEqual(v.filter((e) => e.kind === 'grow').length, 2, 'pots and batches grouped'); assert(/40 pots/.test(v[0].text + v[1].text));
   st.workers.push({ name: 'G', role: 'grower', shift: 48 * G.HOUR, task: null });
+  assert.strictEqual(G.upcoming(st).filter((e) => e.kind === 'grow').length, 2, 'no can, no scissors: they can\'t'); st.tools.can = st.tools.scissors = 1;
   assert.strictEqual(G.upcoming(st).filter((e) => e.kind === 'grow').length, 0, 'grower on shift handles it');
   console.log('ok notifications'); }
 // plug relationship: trust, prices, fronts, debts
@@ -1284,4 +1285,18 @@ console.log('ok flights');
     if (s.cityId !== 'chicago') { assert(G.travel(s, P.placeId)); G.catchUp(s, noon + 6 * G.HOUR); assert(s.cityId === 'chicago' && s.away && s.away.net === null && s.away.lines.some(([, t]) => /^Landed in Chicago/.test(t)) && !s.away.lines.some(([, t]) => /new client/.test(t)), 'the away card knows you flew'); } }
   assert.strictEqual(G.amount('xanax', 5000), '5,000 Xanax bars');
   console.log('ok round two');
+}
+// a booked grower covers every place you have in the city, and only those
+{
+  const pot = (water = 0.1) => ({ state: 'growing', growth: 0.2, water, health: 1, gen: 1, fed: 0, gas: 0 }), run = (s, m) => { for (let i = 0; i < m; i++) G.tick(s, G.MIN); };
+  const mk = (n) => { const s = G.newState(); s.now = new Date(2026, 0, 5, 12).getTime(); s.walkIn = 1e12; s.closed = true; s.cash = 5e4; s.bank = 9e6; s.rep = 60; G.refreshListings(s); assert(G.buyListing(s, s.listings.findIndex((L) => L.type === 2 && L.city === 'columbus')));
+    for (const P of [s, s.others[0]]) P.pots = [pot(), pot()]; s.tools.can = 1; for (let i = 0; i < n; i++) s.workers.push({ name: 'G' + i, role: 'grower', task: null, shift: 0, at: s.placeId, d: 'docks', sex: 'm' }); return s; };
+  const wet = (P) => P.pots.every((p) => p.water > 0.9), L = (s) => G.allPlaces(s);
+  { const s = mk(1), home = s.placeId, other = s.others[0].placeId; assert(!s.others[0].tools.can); G.bookShift(s, 0, 4); run(s, 4); assert(wet(s) && !wet(s.others[0])); const w = s.workers[0]; assert(w.task && w.task.kind === 'drive' && w.at === other, 'on the way over');
+    run(s, 15); assert(wet(s.others[0]) && w.at === other && !w.task, 'one can is enough: they bring it'); s.pots[0].water = 0.2; run(s, 14); assert(wet(s) && w.at === home, 'and back'); }
+  { const s = mk(1); G.bookShift(s, 0, 4); s.others[0].city = 'chicago'; run(s, 40); assert(s.workers[0].at === s.placeId && !s.workers[0].task && !wet(s.others[0]), 'not another city'); }
+  { const s = mk(1); s.tools.can = 0; G.bookShift(s, 0, 4); run(s, 40); assert(!wet(s) && !s.workers[0].task && !G.cityTool(s, 'columbus', 'can'), 'no can anywhere: nobody waters'); assert(G.taskBlock(s, 'water', 0) === 'Need can'); s.others[0].tools.can = 1; run(s, 1); assert(G.taskBlock(s, 'water', 0) !== '' && s.workers[0].task, 'you still need one where you are'); }
+  { const s = mk(2); G.bookAll(s, 4); s.others[0].pots = [pot()]; run(s, 4); assert(s.workers.filter((w) => w.task && w.task.kind === 'drive').length === 1, 'one pot over there: only one of them goes'); }
+  { const s = mk(1), w = s.workers[0]; G.bookShift(s, 0, 4); run(s, 4); assert(w.task.kind === 'drive'); const s2 = s; G.goPlace(s2, w.at); G.baseRaid(s2); assert(s2.workers.length === 1, 'not there yet when the raid hits'); }
+  console.log('ok growers cover places');
 }

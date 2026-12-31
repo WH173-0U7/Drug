@@ -182,8 +182,8 @@
   const VERB = { press: 'Press', crush: 'Crush', mix: 'Mix', fill: 'Fill', plant: 'Plant', water: 'Water', harvest: 'Harvest', trim: 'Trim', clear: 'Clear', scout: 'Find', browse: 'Browse', shift: 'Work' };
   const sub = { msgs: 'chats', shop: 'dealing', menu: 'home', log: 'all', grow: 'pots', maps: 'map' }; // sub-tab per screen
   let hireSel = '', fireSel = '', cutSel = '', sellSel = '', delSel = 0; // open Hire options / pending 'Let go' confirm (no browser dialogs: the Android app can't show them)
-  // Which crew member (index) is working on pot i, if any.
-  const crewOn = (i) => s.workers.findIndex((w) => w.task && w.task.pot === i && w.task.kind !== 'deliver' && w.task.kind !== 'trim');
+  // Which crew member (index) is working on pot i at this place, if any (pot numbers repeat at your other places).
+  const crewOn = (i) => s.workers.findIndex((w) => w.task && w.task.at === s.placeId && w.task.pot === i && w.task.kind !== 'deliver' && w.task.kind !== 'trim');
   const crewTag = (k) => `<span class="crew">${ico.hat} ${s.workers[k].name} · ${G.ACTIONS[s.workers[k].task.kind].name.split(' ')[0]} <span data-live="wtask:${k}"></span></span>`;
 
   // Small building blocks: section label, a row, a segmented control.
@@ -1422,7 +1422,7 @@
       if (sub.grow === 'drying') {
         if (!s.drying.length) return h + `<div class="list">${empty('Nothing drying. Harvest a ready plant (Pots) and the buds hang here for ~1 day, then trim and bag them.')}</div>`;
         const why = G.taskBlock(s, 'trim', 0);
-        const trimmers = s.workers.filter((w) => w.task && w.task.kind === 'trim').map((w) => w.name);
+        const trimmers = s.workers.filter((w) => w.task && w.task.kind === 'trim' && w.task.at === s.placeId).map((w) => w.name);
         h += label('Drying' + (trimmers.length ? ` <span class="crewl">${ico.hat} ${trimmers.join(', ')} trimming</span>` : ''), btn('data-task="trim:0"', why && why !== 'Busy' ? why : `${ico.cut} Trim ${secs(G.actionMs(s, 'trim'))}`, !why, 'sm')) + '<div class="list">';
         // Each batch hangs on its own rack: more branches for a bigger harvest, green while wet, golden when dry.
         h += '</div><div class="racks">';
@@ -1613,7 +1613,7 @@
     const cl = w.task && s.clients.find((c) => c.name === w.task.client);
     if (w.task) return `${w.task.kind === 'deliver' ? 'Delivering to ' + (cl ? G.who(cl) : w.task.client) + (G.stopsOf(w.task).length > 1 ? ` +${G.stopsOf(w.task).length - 1} more` : '') : G.ACTIONS[w.task.kind].name} · <span data-live="wtask:${k}"></span>`;
     if (w.role === 'runner') return s.low ? 'Lying low with you' : `${w.runs || 0} ${w.runs === 1 ? 'delivery' : 'deliveries'} · earned ${money(w.earned || 0)}`;
-    return w.shift > 0 ? (!s.tools.can && s.pots.some((p) => p.state === 'growing') ? 'Needs a watering can' : 'All caught up') : `${money(G.CREW.roles.grower.wagePerHour)}/h, not booked`;
+    return w.shift > 0 ? (!G.cityTool(s, s.cityId, 'can') ? 'Needs a watering can' : !G.cityTool(s, s.cityId, 'scissors') ? 'Needs scissors' : 'All caught up') : `${money(G.CREW.roles.grower.wagePerHour)}/h, not booked`;
   }
   const crewAv = (w) => avatar({ name: w.name, sex: w.sex, saved: true, met: true, tier: 'regular' });
   // Arrested runners: what bail costs, how long until they take a plea, bail them out or leave them.
@@ -1644,7 +1644,7 @@
     // Growers: on shift by place, then off shift (book them all at once).
     const places = [...new Set(on.map(([w]) => w.at || s.placeId))], pname = (id) => G.placeName(G.allPlaces(s).find((P) => P.placeId === id) || s);
     let g = places.map((id) => group(`On shift · ${pname(id)}`, on.filter(([w]) => (w.at || s.placeId) === id))).join('') + group('Off shift', off);
-    if (off.length > 1) g += `<div class="cbook"><span>Book all ${off.length} here<small>paid up front, they come to ${G.placeName(s)}</small></span>${qtyRow('shiftall', 4, 1, G.CREW.maxShiftH, 1)}</div>`;
+    if (off.length > 1) g += `<div class="cbook"><span>Book all ${off.length} here<small>paid up front, they start at ${G.placeName(s)}</small></span>${qtyRow('shiftall', 4, 1, G.CREW.maxShiftH, 1)}</div>`;
     let h = `<div class="ctop"><div><b>${on.length}<small>/${gr.length}</small></b><span>growers on shift</span></div><div><b>${out.length}<small>/${rn.length}</small></b><span>runners out</span></div><div><b>${W.length + s.jail.length}<small>/${G.CREW.max}</small></b><span>${here} crew</span></div></div>`;
     h += fold('crew:grow', 'Growers', `<div class="list cdept d-grower">${g || empty('Nobody yet. Growers fill, plant, water, harvest and trim on their own during a paid shift.')}${hire('grower')}</div>`, true, `<span>${gr.length ? `${on.length} on shift · ${off.length} off` : 'none'}</span>`);
     h += fold('crew:run', 'Runners', `<div class="list cdept d-runner">${s.jail.length ? `<div class="chead cjail"><span>In jail</span><span>${s.jail.length}</span></div>${s.jail.map(jailRow).join('')}` : ''}${group('Out on a run', out) + group(s.low ? 'Lying low' : 'Free to send', free) || (s.jail.length ? '' : empty(`Nobody yet. Runners sell for you: they deliver when you send them, for ${pc}% of each sale.`))}${hire('runner')}</div>`, true, `<span>${[s.jail.length ? `${s.jail.length} in jail` : '', rn.length ? `${out.length} out · ${free.length} free` : ''].filter(Boolean).join(' · ') || 'none'}</span>`);
@@ -1657,7 +1657,7 @@
       const n = away.reduce((a, [, C]) => a + C.workers.length, 0), j = G.allJail(s).length - s.jail.length;
       h += fold('crew:away', 'Other cities', `<div class="list cdept d-away">${b}</div>`, !W.length || j > 0, `<span>${[j ? `${j} in jail` : '', n ? `${n} crew` : ''].filter(Boolean).join(' · ')}</span>`);
     }
-    h += fold('crew:how', 'How crew works', `<div class="list"><p class="empty crewnote">Crew stay in the city where you hired them, up to ${G.CREW.max} per city. When you fly out, booked growers finish their shift and runners finish their run; you can book and send them again when you're back.<br>Growers: type hours and book, paid up front. They work at the place you're in when you book them, and finish the job in hand when the shift ends.<br>Runners only go when you send them: Send in a client's chat, or pick who goes on a run. They keep ${pc}% of each sale; you get the rest. They stop while you lie low.<br>If a client turns out to be a cop, the runner goes to jail instead of you paying a fine. You lose the product, and have 7 days to bail them out before they take a plea and leave for good.</p></div>`, false);
+    h += fold('crew:how', 'How crew works', `<div class="list"><p class="empty crewnote">Crew stay in the city where you hired them, up to ${G.CREW.max} per city. When you fly out, booked growers finish their shift and runners finish their run; you can book and send them again when you're back.<br>Growers: type hours and book, paid up front. They start at the place you're in and, when they've caught up, head to your other places in this city that need work (about 10 minutes away). They bring the watering can and scissors along, and finish the job in hand when the shift ends.<br>Runners only go when you send them: Send in a client's chat, or pick who goes on a run. They keep ${pc}% of each sale; you get the rest. They stop while you lie low.<br>If a client turns out to be a cop, the runner goes to jail instead of you paying a fine. You lose the product, and have 7 days to bail them out before they take a plea and leave for good.</p></div>`, false);
     return h;
   }
   // Upgrades: one card each with level pips (filled = owned, hollow = this place allows, dim = needs a bigger place)
@@ -1942,8 +1942,8 @@
   // What needs hands at a place: plants to harvest, dry pots, dead plants, dried batches.
   const placeWork = (P) => { const n = (f) => P.pots.filter(f).length; return { ready: n((p) => G.plantStage(p) === 'ready'), dry: n((p) => p.state === 'growing' && p.growth < 1 && p.water < 0.35), dead: n((p) => p.state === 'dead'), trim: P.drying.filter((d) => d.remaining <= 0).length }; };
   const workText = (w) => [w.ready ? `${w.ready} ready` : '', w.dry ? `${w.dry} thirsty` : '', w.dead ? `${w.dead} dead` : '', w.trim ? `${w.trim} dried` : ''].filter(Boolean).join(' · ');
-  // Another place that needs you: a grower on shift there does the work, so it doesn't count.
-  const growerAt = (P) => G.crewIn(s, P.city || 'columbus').some((w) => w.role === 'grower' && w.shift > 0 && (w.at || s.placeId) === P.placeId);
+  // Another place that needs you: a grower on shift in that city covers all your places there, so it doesn't count.
+  const growerAt = (P) => G.crewIn(s, P.city || 'columbus').some((w) => w.role === 'grower' && w.shift > 0) && G.cityTool(s, P.city, 'can') && G.cityTool(s, P.city, 'scissors');
   const needsYou = () => (s.others || []).filter((P) => inCity(P) && !growerAt(P) && workText(placeWork(P)));
   const placeChip = () => ((s.others || []).length ? `<button class="place pk${placeOpen ? ' on' : ''}" data-placemenu="1" aria-expanded="${placeOpen}" aria-label="Switch place">${ico.pin}<span>${G.placeName(s)}</span>${needsYou().length ? '<i class="pdot"></i>' : ''}<i class="chev"></i></button>` : `<span class="place">${ico.pin} ${G.placeName(s)}</span>`);
   function placeMenu() {
