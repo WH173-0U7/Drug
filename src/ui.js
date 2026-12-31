@@ -1613,7 +1613,7 @@
     const cl = w.task && s.clients.find((c) => c.name === w.task.client);
     if (w.task) return `${w.task.kind === 'deliver' ? 'Delivering to ' + (cl ? G.who(cl) : w.task.client) + (G.stopsOf(w.task).length > 1 ? ` +${G.stopsOf(w.task).length - 1} more` : '') : G.ACTIONS[w.task.kind].name} · <span data-live="wtask:${k}"></span>`;
     if (w.role === 'runner') return s.low ? 'Lying low with you' : `${w.runs || 0} ${w.runs === 1 ? 'delivery' : 'deliveries'} · earned ${money(w.earned || 0)}`;
-    return w.shift > 0 ? (!G.cityTool(s, s.cityId, 'can') ? 'Needs a watering can' : !G.cityTool(s, s.cityId, 'scissors') ? 'Needs scissors' : 'All caught up') : `${money(G.CREW.roles.grower.wagePerHour)}/h, not booked`;
+    return w.shift > 0 ? (G.growerNeeds(s) ? `<span class="warnt">Waiting: needs ${G.growerNeeds(s)}</span>` : 'All caught up') : `${money(G.CREW.roles.grower.wagePerHour)}/h, not booked`;
   }
   const crewAv = (w) => avatar({ name: w.name, sex: w.sex, saved: true, met: true, tier: 'regular' });
   // Arrested runners: what bail costs, how long until they take a plea, bail them out or leave them.

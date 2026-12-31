@@ -2787,7 +2787,7 @@
   function bookShift(s, k, h) {
     if (!canBook(s, k, h)) return false;
     const w = s.workers[k], cost = shiftCost(s, k, h);
-    if (!(w.shift > 0) || !w.task) w.at = s.placeId; // they come to work where you are
+    if (!w.task) w.at = s.placeId; // they start where you are (still finishing something elsewhere? That first, there)
     s.cash = c2(s.cash - cost); w.shift = (w.shift || 0) + h * HOUR;
     say(s, `Booked ${w.name} for ${h} h (${cash(cost)}).`, 'crew');
     return true;
@@ -2820,6 +2820,47 @@
     const can = (kind, i) => !taskBlock(s, kind, i, w);
     return s.pots.filter((p, i) => ['harvest', 'water', 'clear', 'plant', 'fill'].some((k) => can(k, i))).length + (can('trim', 0) ? 1 : 0);
   }
+  // What's still to do in a city, over all your places there: pots and batches nobody is working on.
+  function cityTodo(s, cid = s.cityId || 'columbus') {
+    const T = { harvest: 0, water: 0, trim: 0, clear: 0, fill: 0, plant: 0 }, jobs = [s.task, ...crewIn(s, cid).map((w) => w.task)].filter(Boolean);
+    for (const P of allPlaces(s)) {
+      if ((P.city || 'columbus') !== cid) continue;
+      P.pots.forEach((p, i) => {
+        if (jobs.some((t) => t.at === P.placeId && t.pot === i && POT_JOBS.includes(t.kind))) return;
+        const k = plantStage(p) === 'ready' ? 'harvest' : p.state === 'growing' ? (p.water < 0.35 ? 'water' : '') : { dead: 'clear', empty: 'fill', soil: 'plant' }[p.state];
+        if (k) T[k]++;
+      });
+      T.trim += Math.max(0, P.drying.filter((d) => d.remaining <= 0).length - jobs.filter((t) => t.kind === 'trim' && t.at === P.placeId).length);
+    }
+    return T;
+  }
+  // Why a booked grower is standing around ('' = everything's done).
+  function growerNeeds(s, cid = s.cityId || 'columbus') {
+    const T = cityTodo(s, cid), ing = withStock(s, cid, () => s.ing);
+    return T.water && !cityTool(s, cid, 'can') ? 'a watering can' : (T.harvest || T.trim) && !cityTool(s, cid, 'scissors') ? 'scissors'
+      : T.plant && !(ing.seeds >= 1 || ing.pseeds >= 1) ? 'seeds' : T.fill && ing.soil < GROW.soilPerPot - 1e-9 ? 'soil' : '';
+  }
+  // Every tick: a grower always works at a place you have, and a job is finished where it was started.
+  function crewCheck(s) {
+    for (const [cid] of crewCities(s)) {
+      const ids = allPlaces(s).filter((P) => (P.city || 'columbus') === cid).map((P) => P.placeId); if (!ids.length) continue;
+      for (const w of crewIn(s, cid)) {
+        if (w.role !== 'grower') continue;
+        if (w.task && w.task.at != null && !ids.includes(w.task.at)) w.task = null;
+        if (w.task && w.task.at != null) w.at = w.task.at;
+        else if (!ids.includes(w.at)) w.at = ids.includes(s.placeId) ? s.placeId : ids[0];
+      }
+    }
+  }
+  // End of a shift: what's left to do, unless another grower is still on it.
+  function shiftsOver(s) {
+    for (const [cid] of crewCities(s)) for (const w of crewIn(s, cid)) {
+      if (!w.ended) continue;
+      delete w.ended; const T = cityTodo(s, cid), more = crewIn(s, cid).some((x) => x.role === 'grower' && x.shift > 0);
+      const left = more ? [] : [T.harvest && `${cnt(T.harvest, 'plant')} to harvest`, T.water && `${cnt(T.water, 'pot')} to water`, T.trim && `${T.trim} ${T.trim === 1 ? 'batch' : 'batches'} to trim`].filter(Boolean);
+      say(s, `${w.name}'s shift is over.${left.length ? ` Still to do: ${left.join(', ')}.` : ''}`, 'crew');
+    }
+  }
   function growerMoves(s) {
     for (const [cid] of crewCities(s)) {
       const idle = crewIn(s, cid).filter((w) => w.role === 'grower' && w.shift > 0 && !w.task); if (!idle.length) continue;
@@ -2832,7 +2873,7 @@
           const n = (placeId === s.placeId ? growerJobs(s, w) : withPlace(s, s.others.find((P) => P.placeId === placeId), () => growerJobs(s, w))) - there;
           if (n > most) { most = n; to = placeId; }
         }
-        if (to) { w.at = to; w.task = { kind: 'drive', pot: -1, remaining: ACTIONS.drive.ms, total: ACTIONS.drive.ms, at: to }; }
+        if (to) { w.at = to; w.task = { kind: 'drive', pot: null, remaining: ACTIONS.drive.ms, total: ACTIONS.drive.ms, at: to }; }
       }
     }
   }
@@ -3052,7 +3093,7 @@
       if (w.role === 'grower' ? (w.at || s.placeId) !== s.placeId : !here) continue;
       // Shift clock: they finish the job in hand, then head home.
       if (w.role === 'runner') w.shift = 0; // runners are paid by the sale and go when you send them
-      else if (w.shift > 0) { w.shift -= ms; if (w.shift <= 0) { w.shift = 0; say(s, `${w.name}'s shift is over.`, 'crew'); } }
+      else if (w.shift > 0) { w.shift -= ms; if (w.shift <= 0) { w.shift = 0; w.ended = true; } } // shiftsOver() says so
       if (w.task) {
         w.task.remaining -= ms;
         if (w.task.remaining <= 0) { if (w.task.kind === 'deliver') finishDelivery(s, w); else { const t = w.task; w.task = null; finishTask(s, t); } }
@@ -3311,7 +3352,7 @@
     s.now = (s.now || Date.now()) + ms;
     for (const r in PLUG) if (!(s.prod[r] > 0) && ((s.brand && s.brand[r]) || (s.kind && s.kind[r]) || ((s.shelf || {})[r] || []).length)) cleanPool(s, r); // sold out: the next kind, or a fresh start
     rentClock(s, ms); lawyerClock(s, ms); phoneClock(s, ms); packClock(s); carClock(s, ms); jailClock(s, ms);
-    packKit(s);
+    packKit(s); crewCheck(s);
     for (const P of (s.others || []).slice()) withPlace(s, P, () => { rentClock(s, ms); crewClock(s, ms, false); growPots(s, ms, offline, true); labClock(s, ms, true); });
     settleEvictions(s);
     plugClock(s, ms); chemClock(s, ms);
@@ -3322,7 +3363,7 @@
     caseClock(s, ms, offline);
     clientClock(s, ms); turfClock(s, ms);
     if (s.task) { s.task.remaining -= ms; if (s.task.remaining <= 0) { const t = s.task; s.task = null; finishTask(s, t); } }
-    crewClock(s, ms, true); awayRuns(s, ms); growerMoves(s);
+    crewClock(s, ms, true); awayRuns(s, ms); growerMoves(s); shiftsOver(s);
     growPots(s, ms, offline); labClock(s, ms, false);
   }
 
@@ -3375,7 +3416,7 @@
     s.lastSeen = now; s.now = now;
   }
 
-  const api = { districtName2, MAP, FILL, GANGS, cityMap, cityBlocks, territory, spotHood, lidHood, seeded, isPow, brandKey, baseOf, kindKey, rkOf, kinds, total, lotOf, kindName, withKind, kindFor, haveFor, mostOf, pickKind, setKeep, clientPrice, REFILL, leftOf, refillCost, refillBlock, refill, PACK, packsFor, packsFree, PHONE, phoneClock, lostByNumber, newNumberBlock, newNumber, moveIn, CLOSING, buyTotal, moveOutBlock, moveOutPlan, moveOut, payWith, payOptions, setPay, crewIn, crewCities, allCrew, allJail, withCity, enRoute, JAIL, bailFor, bailBlock, bailOut, leaveInJail, shiftAllCost, canBookAll, bookAll, VIBES, vibeOf, orderCap, orderUp, growHabit, TURF, turfShare, turfPool, turfRoom, turfHave, turfFree, rivalAt, serviceOf, rivalWord, LAB, CHEM, labOk, labXp, labScale, labOut, labGear, labNeeds, stageUse, stageBlock, labBlock, startLab, labNext, collectLab, dumpLab, powN, addPow, chemCap, chemLeft, chemUnit, chemHas, chemItems, chemOrder, TIERS, STOCK, stockCap, stockLeft, takeIntro, supTier, runnerCut, setClosed, RUN, runStops, runCands, runMs, runBlock, startRun, sendRunner, sendBlock, freeRunners, stopsOf, unread, markRead, markAllRead, unreadCount, THANKS, RIDES, FOOT, VEHICLES, GAS, CITY_MPH, carMonth, carResale, carOk, carFor, tripMiles, gasCost, tripPlan, setOff, buyCarBlock, buyCar, assignCar, sellCar, carClock, ride, BANK, depositRisk, deposited, STOCK_KEYS, withStock, cityStock, funds, payFrom, deposit, withdraw, CARRY, carryCap, seizeChance, findChance, CITIES, CITY_KEYS, city, cityOpen, districtName, miles, travelMs, ticket, enterCity, travelBlock, travel, tripMs, enRoute, deliverBlock, deliver, TAX_YEAR, propertyTax, WATER_DAY, waterPerDay, placePrice, buyBlock, buyListing, buyPlaceBlock, buyPlace, LAWYERS, lawyerBlock, hireLawyer, lawyerClock, packPlace, withPlace, allPlaces, placeCount, placeName, goBlock, goPlace, settleEvictions, PLACE_JOBS, awake, morning, textIn, HOURS, FILLERS, PRESS, PILL_LOOK, addStock, PILL_G, powG, bowlG, pillsIn, pressPlan, riskWord, crushBlock, crush, pourBlock, pour, mixBlock, stir, dumpBowl, pressBlock, startPress, recipeParts, measureBlock, measure, proven, sickness, fillerName, pro, sexFor, cancelTask, shiftPaySoFar, STASH_L, stashL, stashCap, stashUsed, stashRoom, canStash, stashPut, stashTake, stashFit, SEEDS, MARKET, plugHas, unlockAt, unlockClock, grade, goods, streetMult, plugMkt, plugMaxFor, marketEvent, marketClock, plugClock, PLUG_REL, plugTrust, plugMood, plugMult, plugUnit, canFront, frontMax, takeFront, payPlug, nextText, awaySummary, upcoming, shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, openTiers, fullOnly, tierWeights, NEARBY, ordersPerDay, sellTool, sellPot, canSellPot, sellToolBlock, cityTool, raid, bust, BUST, CASE, caseClock, caseLevel, lieLow, copChance, cutOff, clientName, refreshListings, cityListings, moveBlock, moveTo, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, districtOpen, newState, buy, byGram,
+  const api = { districtName2, MAP, FILL, GANGS, cityMap, cityBlocks, territory, spotHood, lidHood, seeded, isPow, brandKey, baseOf, kindKey, rkOf, kinds, total, lotOf, kindName, withKind, kindFor, haveFor, mostOf, pickKind, setKeep, clientPrice, REFILL, leftOf, refillCost, refillBlock, refill, PACK, packsFor, packsFree, PHONE, phoneClock, lostByNumber, newNumberBlock, newNumber, moveIn, CLOSING, buyTotal, moveOutBlock, moveOutPlan, moveOut, payWith, payOptions, setPay, crewIn, crewCities, allCrew, allJail, withCity, enRoute, JAIL, bailFor, bailBlock, bailOut, leaveInJail, shiftAllCost, canBookAll, bookAll, VIBES, vibeOf, orderCap, orderUp, growHabit, TURF, turfShare, turfPool, turfRoom, turfHave, turfFree, rivalAt, serviceOf, rivalWord, LAB, CHEM, labOk, labXp, labScale, labOut, labGear, labNeeds, stageUse, stageBlock, labBlock, startLab, labNext, collectLab, dumpLab, powN, addPow, chemCap, chemLeft, chemUnit, chemHas, chemItems, chemOrder, TIERS, STOCK, stockCap, stockLeft, takeIntro, supTier, runnerCut, setClosed, RUN, runStops, runCands, runMs, runBlock, startRun, sendRunner, sendBlock, freeRunners, stopsOf, unread, markRead, markAllRead, unreadCount, THANKS, RIDES, FOOT, VEHICLES, GAS, CITY_MPH, carMonth, carResale, carOk, carFor, tripMiles, gasCost, tripPlan, setOff, buyCarBlock, buyCar, assignCar, sellCar, carClock, ride, BANK, depositRisk, deposited, STOCK_KEYS, withStock, cityStock, funds, payFrom, deposit, withdraw, CARRY, carryCap, seizeChance, findChance, CITIES, CITY_KEYS, city, cityOpen, districtName, miles, travelMs, ticket, enterCity, travelBlock, travel, tripMs, enRoute, deliverBlock, deliver, TAX_YEAR, propertyTax, WATER_DAY, waterPerDay, placePrice, buyBlock, buyListing, buyPlaceBlock, buyPlace, LAWYERS, lawyerBlock, hireLawyer, lawyerClock, packPlace, withPlace, allPlaces, placeCount, placeName, goBlock, goPlace, settleEvictions, PLACE_JOBS, awake, morning, textIn, HOURS, FILLERS, PRESS, PILL_LOOK, addStock, PILL_G, powG, bowlG, pillsIn, pressPlan, riskWord, crushBlock, crush, pourBlock, pour, mixBlock, stir, dumpBowl, pressBlock, startPress, recipeParts, measureBlock, measure, proven, sickness, fillerName, pro, sexFor, cancelTask, shiftPaySoFar, STASH_L, stashL, stashCap, stashUsed, stashRoom, canStash, stashPut, stashTake, stashFit, SEEDS, MARKET, plugHas, unlockAt, unlockClock, grade, goods, streetMult, plugMkt, plugMaxFor, marketEvent, marketClock, plugClock, PLUG_REL, plugTrust, plugMood, plugMult, plugUnit, canFront, frontMax, takeFront, payPlug, nextText, awaySummary, upcoming, shiftCost, canBook, bookShift, SLANG, newPlug, plugAsk, setMenu, selling, decline, offer, canOffer, offerAmount, walkInMs, buzzMult, who, saveContact, phoneNumber, PLUG, PACKS, PLUG_MS, itemOf, amount, bulkUnits, plugCost, plugOrder, openItems, rentClock, evict, MONTH_MS, EVICT_MS, powerPerDay, heatFloor, openTiers, fullOnly, tierWeights, NEARBY, ordersPerDay, sellTool, sellPot, canSellPot, sellToolBlock, cityTool, cityTodo, growerNeeds, raid, bust, BUST, CASE, caseClock, caseLevel, lieLow, copChance, cutOff, clientName, refreshListings, cityListings, moveBlock, moveTo, baseRaid, has, units, covered, coverage, toolMax, tentsMax, yieldAt, growAt, FLOWER_AT, TOOL_CATS, cash, BASES, base, rentPerHour, toolFits, crewMax, upgradeCap, CREW, maxPots, actionMs, canHire, hire, fire, allTasks, grams, bulk, orderPrice, GROW, TOOLS, ACTIONS, CLIENTS, addClient, sellToClient, migrate, buyPot, buyTool, plantStage, taskBlock, startTask, VERSION, MIN, HOUR, MARKET_MS, dur, INGREDIENTS, RECIPES, DISTRICTS, UPGRADES, EVENTS, districtOpen, newState, buy, byGram,
     sell, bustChance, productPrice, buyUpgrade, tick, catchUp };
   if (typeof module !== 'undefined') module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);
