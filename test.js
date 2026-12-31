@@ -1306,3 +1306,24 @@ console.log('ok flights');
   { const s = mk(1); s.tools.can = 0; G.bookShift(s, 0, 1); assert(G.growerNeeds(s) === 'a watering can'); run(s, 61); assert(s.log.some((l) => /G0's shift is over\. Still to do: 4 pots to water\./.test(l.msg)), 'says what is left, everywhere'); }
   console.log('ok growers cover places');
 }
+// things that only looked at (or only worked at) the place or city you're standing in
+{
+  const pot = (o) => ({ state: 'growing', growth: 0.2, water: 0.9, health: 1, gen: 1, fed: 0, gas: 0, ...o });
+  const mk = () => { const s = G.newState(); s.now = new Date(2026, 0, 5, 12).getTime(); s.lastSeen = s.now; s.walkIn = 1e12; s.closed = true; s.cash = 5e4; s.bank = 9e6; s.rep = 62; G.refreshListings(s); assert(G.buyListing(s, s.listings.findIndex((L) => L.type === 3 && L.city === 'columbus'))); return s; };
+  { const s = mk(); s.pots = [pot(), pot()]; Object.assign(s.tools, { sealer: 1, laptop: 1, jars: 1, scale: 1 }); s.stats.earned = 9999; s.prod.weed = 100; s.purity.weed = 0.95; s.ing.baggie = 99; const price = G.productPrice(s, 'weed', 'docks');
+    assert(G.goPlace(s, s.others[0].placeId) && !s.tools.scale); assert(G.productPrice(s, 'weed', 'docks') === price && G.districtOpen(s, 'darkweb'));
+    for (let i = 0; i < 48; i++) G.tick(s, G.HOUR); assert(s.purity.weed === 0.95, 'the sealer keeps it, wherever you are');
+    s.clients = []; G.addClient(s, 'docks'); Object.assign(s.clients[0], { want: 1e7, qty: 10, item: 'weed', items: ['weed'], cop: false, tier: 'user' }); G.sellToClient(s, 0); assert(s.prod.weed === 90, 'weighed, not eyeballed');
+    s.others[0].city = 'miami'; assert(!G.townHas(s, 'scale') && !G.districtOpen(s, 'darkweb'), 'not from another city'); }
+  { const s = mk(), o = s.others[0]; o.pots = [pot({ growth: 1 }), pot({ growth: 0.5, water: 0 })]; o.drying = [{ wet: 100, remaining: 0, q: 1 }]; G.catchUp(s, s.lastSeen + G.HOUR); const T = s.away.lines.map(([, t]) => t);
+    assert(T.includes('1 plant ready to harvest at the shack') && T.some((x) => /^1 pot dried out.* at the shack$/.test(x)) && T.some((x) => /^A batch is done drying at the shack/.test(x)));
+    s.pots = [pot({ growth: 1 })]; G.catchUp(s, s.lastSeen + G.HOUR); assert(s.away.lines.some(([, t]) => t === '2 plants ready to harvest at 2 places')); }
+  { const s = mk(); s.chem = { name: 'C', msgs: [], orders: [], trust: 50, stock: {}, restockAt: s.now + 1e10 }; const k = G.chemItems(s)[0], had = s.ing[k] || 0; assert(G.chemOrder(s, k, 1)); G.enterCity(s, 'miami'); for (let i = 0; i < 200 && s.chem.orders.length; i++) G.tick(s, G.HOUR); assert(!s.chem.orders.length && !s.ing[k] && s.cities.columbus.ing[k] === had + 1 && s.log.some((l) => /plain box arrived in Columbus/.test(l.msg))); }
+  { const s = mk(); s.pots = [pot(), pot(), pot(), pot()]; G.goPlace(s, s.others[0].placeId); s.bowl = { r: null, parts: { caffeine: 5 }, act: 0, tnt: 0, even: 1, stirs: 0, recipe: null }; s.heat = 99; s.case = 99.99; G.tick(s, G.HOUR); assert(s.stats.baseRaids === 1 && s.bowl && !s.others[0].pots.length); G.baseRaid(s); assert(!s.bowl); }
+  { const s = G.newState(); s.base = 3; s.lab = { r: 'xanax', scale: 1, stage: 1, running: false }; G.evict(s); assert(!s.lab); }
+  { const s = G.newState(); s.walkIn = 1e12; s.pots = [pot({ state: 'empty' })]; s.ing.soil = 20; s.workers = [{ name: 'A', role: 'grower', shift: 9e6, at: s.placeId, task: null }]; G.tick(s, 1000); assert(s.ing.soil === 19.5); G.fire(s, 0); assert(s.ing.soil === 20);
+    s.pots[0].state = 'soil'; s.ing.pseeds = 1; s.ing.seeds = 0; assert(G.startTask(s, 'plant', 0) && s.ing.pseeds === 0 && G.cancelTask(s) && s.ing.pseeds === 1); }
+  { const s = mk(); s.rep = 80; G.refreshListings(s); G.buyListing(s, s.listings.findIndex((L) => L.city === 'miami')); s.others = s.others.filter((P) => P.city === 'miami'); s.owned = false; s.cash = s.bank = 0; s.rent.owed = 5000; s.rent.late = G.EVICT_MS; s.task = { kind: 'deliver', client: 'X Y', remaining: 1e6, total: 1e6, at: null }; G.tick(s, 1000); assert(s.cityId === 'miami' && !s.task, 'no delivery left in a city you were run out of'); }
+  { const s = G.newState(); assert(G.growerNeeds(s) === 'pots'); s.pots = [pot()]; assert(G.growerNeeds(s) === ''); }
+  console.log('ok wherever you stand');
+}

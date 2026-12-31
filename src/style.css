@@ -696,7 +696,7 @@ html.light .map{background:#e9edf2}
 .list.tl .logline .li{color:var(--dim)}.list.tl .c-sale .li{color:var(--ok)}.list.tl .c-heat .li{color:var(--bad)}.list.tl .c-client .li{color:var(--acc)}.list.tl .c-grow .li{color:#4caf50}.list.tl .c-crew .li,.list.tl .c-base .li{color:var(--warn)}
 .logline .li .ei.lico{width:18px;height:18px}
 :is(.trow,#away) .ic .ei.lico{width:20px;height:20px}
-:is(.trow,#away) .ic{color:var(--dim)}:is(.trow,#away) .ti-grow{color:#4caf50;background:color-mix(in srgb,#4caf50 18%,var(--panel2))}:is(.trow,#away) .ti-drop{color:#4da3ff;background:color-mix(in srgb,#4da3ff 18%,var(--panel2))}
+:is(.trow,#away) .ic{color:var(--dim)}:is(.trow,#away) :is(.ti-grow,.ti-flask){color:#4caf50;background:color-mix(in srgb,#4caf50 18%,var(--panel2))}:is(.trow,#away) .ti-drop{color:#4da3ff;background:color-mix(in srgb,#4da3ff 18%,var(--panel2))}
 :is(.trow,#away) .ti-wilt,:is(.trow,#away) .ti-warn,:is(.trow,#away) .ti-heat{color:var(--bad);background:color-mix(in srgb,var(--bad) 18%,var(--panel2))}:is(.trow,#away) .ti-cut,:is(.trow,#away) .ti-box,:is(.trow,#away) .ti-base,:is(.trow,#away) .ti-crew{color:var(--warn);background:color-mix(in srgb,var(--warn) 16%,var(--panel2))}
 :is(.trow,#away) .ti-moon{color:#a77bff;background:color-mix(in srgb,#a77bff 18%,var(--panel2))}:is(.trow,#away) .ti-client{color:var(--acc);background:color-mix(in srgb,var(--acc) 18%,var(--panel2))}
 .trow .ic.av{width:30px;height:30px;border-radius:50%;font-size:11px;box-shadow:none}.trow .ic.av .flagdot{width:9px;height:9px}
