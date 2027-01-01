@@ -1611,11 +1611,22 @@
   // Crew app: two departments. Growers grouped by where they're working, runners by out or free. Each person is one
   // row; tap it for their ID card with their stats and controls.
   let crewOpen = '';
+  const placeOf = (id) => { const n = G.placeName(G.allPlaces(s).find((P) => P.placeId === id) || s); return n[0].toLowerCase() + n.slice(1); };
+  const growWork = (P) => { const w = placeWork(P); return workText({ ready: w.ready, dry: w.dry, dead: w.dead, trim: w.trim }); }; // only what a grower does
+  // With more than one place in town: what each one still needs and who's on it. Places in another city need their own grower.
+  function coverHtml(on) {
+    const P = G.allPlaces(s), town = P.filter((p) => inCity(p) && (p.pots.length || p.drying.length)).sort((a, b) => a.placeId - b.placeId);
+    const far = [...new Set(P.filter((p) => !inCity(p) && growWork(p) && !G.crewIn(s, p.city).some((w) => w.role === 'grower' && w.shift > 0)).map((p) => p.city || 'columbus'))];
+    if (town.length < 2 && !far.length) return '';
+    return `<div class="chead"><span>Places they cover</span></div>` + town.map((p) => { const at = on.filter(([w]) => (w.at || s.placeId) === p.placeId), here = at.filter(([w]) => !(w.task && w.task.kind === 'drive')).length, way = at.length - here, todo = growWork(p), nm = G.placeName(p);
+      return `<div class="cover"><span>${nm}<small>${[here ? `${here} there` : '', way ? `${way} on the way` : ''].filter(Boolean).join(' · ') || 'nobody there'}</small></span><b class="${todo ? 'warnt' : 'ok'}">${todo || 'Looked after'}</b></div>`; }).join('')
+      + far.map((c) => `<div class="cover"><span>${G.CITIES[c].name.split(',')[0]}<small>growers stay in their city: book one there</small></span><b class="warnt">Needs a grower</b></div>`).join('');
+  }
   function crewDoing(w, k) {
     const cl = w.task && s.clients.find((c) => c.name === w.task.client);
-    if (w.task) return `${w.task.kind === 'deliver' ? 'Delivering to ' + (cl ? G.who(cl) : w.task.client) + (G.stopsOf(w.task).length > 1 ? ` +${G.stopsOf(w.task).length - 1} more` : '') : G.ACTIONS[w.task.kind].name} · <span data-live="wtask:${k}"></span>`;
+    if (w.task) return `${w.task.kind === 'deliver' ? 'Delivering to ' + (cl ? G.who(cl) : w.task.client) + (G.stopsOf(w.task).length > 1 ? ` +${G.stopsOf(w.task).length - 1} more` : '') : w.task.kind === 'drive' ? 'Heading to the ' + placeOf(w.at) : G.ACTIONS[w.task.kind].name} · <span data-live="wtask:${k}"></span>`;
     if (w.role === 'runner') return s.low ? 'Lying low with you' : `${w.runs || 0} ${w.runs === 1 ? 'delivery' : 'deliveries'} · earned ${money(w.earned || 0)}`;
-    return w.shift > 0 ? (G.growerNeeds(s) ? `<span class="warnt">Waiting: needs ${G.growerNeeds(s)}</span>` : 'All caught up') : `${money(G.CREW.roles.grower.wagePerHour)}/h, not booked`;
+    return w.shift > 0 ? (G.growerNeeds(s) ? `<span class="warnt">Waiting: needs ${G.growerNeeds(s)}</span>` : w.shift <= G.ACTIONS.drive.ms && G.allPlaces(s).some((P) => inCity(P) && P.placeId !== w.at && growWork(P)) ? '<span class="warnt">Not enough shift left to get to the next place</span>' : 'All caught up') : `${money(G.CREW.roles.grower.wagePerHour)}/h, not booked`;
   }
   const crewAv = (w) => avatar({ name: w.name, sex: w.sex, saved: true, met: true, tier: 'regular' });
   // Arrested runners: what bail costs, how long until they take a plea, bail them out or leave them.
@@ -1646,6 +1657,7 @@
     // Growers: on shift by place, then off shift (book them all at once).
     const places = [...new Set(on.map(([w]) => w.at || s.placeId))], pname = (id) => G.placeName(G.allPlaces(s).find((P) => P.placeId === id) || s);
     let g = places.map((id) => group(`On shift · ${pname(id)}`, on.filter(([w]) => (w.at || s.placeId) === id))).join('') + group('Off shift', off);
+    if (gr.length) g += coverHtml(on);
     if (off.length > 1) g += `<div class="cbook"><span>Book all ${off.length} here<small>paid up front, they start at ${G.placeName(s)}</small></span>${qtyRow('shiftall', 4, 1, G.CREW.maxShiftH, 1)}</div>`;
     let h = `<div class="ctop"><div><b>${on.length}<small>/${gr.length}</small></b><span>growers on shift</span></div><div><b>${out.length}<small>/${rn.length}</small></b><span>runners out</span></div><div><b>${W.length + s.jail.length}<small>/${G.CREW.max}</small></b><span>${here} crew</span></div></div>`;
     h += fold('crew:grow', 'Growers', `<div class="list cdept d-grower">${g || empty('Nobody yet. Growers fill, plant, water, harvest and trim on their own during a paid shift.')}${hire('grower')}</div>`, true, `<span>${gr.length ? `${on.length} on shift · ${off.length} off` : 'none'}</span>`);
@@ -1659,7 +1671,7 @@
       const n = away.reduce((a, [, C]) => a + C.workers.length, 0), j = G.allJail(s).length - s.jail.length;
       h += fold('crew:away', 'Other cities', `<div class="list cdept d-away">${b}</div>`, !W.length || j > 0, `<span>${[j ? `${j} in jail` : '', n ? `${n} crew` : ''].filter(Boolean).join(' · ')}</span>`);
     }
-    h += fold('crew:how', 'How crew works', `<div class="list"><p class="empty crewnote">Crew stay in the city where you hired them, up to ${G.CREW.max} per city. When you fly out, booked growers finish their shift and runners finish their run; you can book and send them again when you're back.<br>Growers: type hours and book, paid up front. They start at the place you're in and, when they've caught up, head to your other places in this city that need work (about 10 minutes away). They bring the watering can and scissors along, and finish the job in hand when the shift ends.<br>Runners only go when you send them: Send in a client's chat, or pick who goes on a run. They keep ${pc}% of each sale; you get the rest. They stop while you lie low.<br>If a client turns out to be a cop, the runner goes to jail instead of you paying a fine. You lose the product, and have 7 days to bail them out before they take a plea and leave for good.</p></div>`, false);
+    h += fold('crew:how', 'How crew works', `<div class="list"><p class="empty crewnote">Crew stay in the city where you hired them, up to ${G.CREW.max} per city. When you fly out, booked growers finish their shift and runners finish their run; you can book and send them again when you're back.<br>Growers: type hours and book, paid up front. They start at the place you're in and go to your other places in this city too (about 10 minutes away): thirsty plants and harvests there come before small jobs where they are. With two or more growers, they split up. They bring the watering can and scissors along, and finish the job in hand when the shift ends.<br>Runners only go when you send them: Send in a client's chat, or pick who goes on a run. They keep ${pc}% of each sale; you get the rest. They stop while you lie low.<br>If a client turns out to be a cop, the runner goes to jail instead of you paying a fine. You lose the product, and have 7 days to bail them out before they take a plea and leave for good.</p></div>`, false);
     return h;
   }
   // Upgrades: one card each with level pips (filled = owned, hollow = this place allows, dim = needs a bigger place)

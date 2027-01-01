@@ -1036,7 +1036,7 @@ console.log('ok flights');
 { // crew: growers top up any pot that isn't full during a paid shift; runners only go when you send them
   const s = G.newState(); s.now = new Date(2026, 5, 1, 14).getTime(); s.tools.can = 1; s.cash = 1e4;
   s.pots = [0.5, 0.2].map((water) => ({ state: 'growing', growth: 0.3, water, health: 1 })); s.workers.push({ name: 'T', role: 'grower', task: null, shift: 0, at: s.placeId });
-  assert(G.bookShift(s, 0, 1)); G.tick(s, G.MIN); assert.strictEqual(s.workers[0].task.pot, 1, 'driest pot first');
+  assert(G.bookShift(s, 0, 1)); G.tick(s, 1000); assert.strictEqual(s.workers[0].task.pot, 1, 'driest pot first');
   for (let i = 0; i < 5; i++) G.tick(s, G.MIN); assert(s.pots.every((p) => p.water > 0.9), 'a half-full pot gets topped up too');
   const r = G.newState(); r.prod.weed = 50; r.workers.push({ name: 'Run', role: 'runner', task: null, shift: 0, runs: 0, earned: 0 });
   const c = G.addClient(r, 'docks'); Object.assign(c, { tier: 'user', qty: 2, items: ['weed'], item: 'weed', cop: false, want: 6 * G.HOUR });
@@ -1304,6 +1304,11 @@ console.log('ok flights');
   { const s = mk(1), w = s.workers[0]; s.pots = [{ state: 'empty', growth: 0, water: 0, health: 1 }]; s.others[0].pots = []; s.ing.soil = 0; s.ing.seeds = 0; G.bookShift(s, 0, 1); run(s, 3); assert(!w.task && G.growerNeeds(s) === 'soil'); s.ing.soil = 99; run(s, 3); assert(s.pots[0].state === 'soil' && G.growerNeeds(s) === 'seeds'); s.ing.seeds = 1; run(s, 4); assert(s.pots[0].state === 'growing' && s.pots[0].water > 0.9 && G.growerNeeds(s) === '', 'filled, planted and watered');
     run(s, 60); assert(s.log.some((l) => /shift is over\.$/.test(l.msg)) && !w.ended, 'nothing left'); }
   { const s = mk(1); s.tools.can = 0; G.bookShift(s, 0, 1); assert(G.growerNeeds(s) === 'a watering can'); run(s, 61); assert(s.log.some((l) => /G0's shift is over\. Still to do: 4 pots to water\./.test(l.msg)), 'says what is left, everywhere'); }
+  // urgent plants elsewhere come before small jobs here; two split up; a minute away is a full minute of work; nobody sets off too late
+  { const s = mk(1); s.pots = Array.from({ length: 8 }, () => pot(0.8)); G.bookShift(s, 0, 1); run(s, 1); assert(s.workers[0].task.kind === 'drive' && s.workers[0].at === s.others[0].placeId, 'dry ones first'); run(s, 13); assert(wet(s.others[0]), 'watered'); run(s, 18); assert(wet(s), 'then the small jobs back here'); }
+  { const s = mk(2); s.pots = Array.from({ length: 8 }, () => pot()); G.bookAll(s, 1); G.tick(s, 1000); assert(s.workers.filter((w) => w.task.kind === 'drive').length === 1 && s.workers.filter((w) => w.task.kind === 'water').length === 1, 'they split up'); }
+  { const s = mk(1); s.pots = Array.from({ length: 20 }, () => pot()); G.bookShift(s, 0, 1); s.lastSeen = s.now; G.catchUp(s, s.now + 24 * G.MIN); assert(wet(s) && wet(s.others[0]), 'away: 20 pots here, the drive and 2 there in 24 min'); assert(Math.abs(s.workers[0].shift - 36 * G.MIN) < 2, 'and the shift clock is right'); }
+  { const s = mk(1); G.bookShift(s, 0, 1); s.workers[0].shift = 9 * G.MIN; run(s, 3); assert(wet(s) && !s.workers[0].task && s.workers[0].at === s.placeId, 'too late to get there'); }
   console.log('ok growers cover places');
 }
 // things that only looked at (or only worked at) the place or city you're standing in

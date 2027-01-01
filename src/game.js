@@ -2814,18 +2814,45 @@
   // A booked grower works through the chores: urgent ones first, then tops up any pot that isn't full (driest first),
   // the same pots you could water yourself, so a paid shift isn't spent standing around.
   function growerPick(s, w) {
+    // Urgent work at another place with nobody on it comes before the small jobs here; with two or more here, one goes right away.
+    const go = () => { const to = callFor(s, w, s.workers, s.city); if (to) headTo(w, to); return !!to; };
+    if (s.workers.some((x) => x !== w && x.role === 'grower' && x.shift > 0 && (x.at || s.placeId) === s.placeId) && go()) return true;
     const order = s.pots.map((p, i) => i).sort((a, b) => (s.pots[a].water || 0) - (s.pots[b].water || 0)); // driest first
     const tryAll = (kind, ok) => order.some((i) => ok(s.pots[i]) && startTask(s, kind, i, w));
     const growing = (p) => p.state === 'growing' && p.growth < 1;
     return tryAll('harvest', (p) => plantStage(p) === 'ready')
       || tryAll('water', (p) => growing(p) && p.water < 0.35)
       || startTask(s, 'trim', 0, w)
+      || (urgent[s.city || 'columbus'] || []).some(([id]) => id !== s.placeId) && (tryAll('water', (p) => growing(p) && p.water < 0.6) || go()) // about to leave: what would be thirsty soon gets water first
       || tryAll('clear', (p) => p.state === 'dead')
       || tryAll('plant', (p) => p.state === 'soil')
       || tryAll('fill', (p) => p.state === 'empty')
       || tryAll('water', (p) => growing(p) && p.water <= 0.9);
   }
 
+  // Plants to cut, thirsty ones and batches to trim at each place: urgent = { city: [[placeId, jobs]] }, refreshed by advance().
+  let urgent = {}, setOffNow = new Set(); // setOffNow = growers who set off during this step (their clock already ran)
+  function findUrgent(s) {
+    urgent = {};
+    for (const [cid] of crewCities(s)) {
+      const crew = crewIn(s, cid); if (!crew.some((w) => w.role === 'grower' && w.shift > 0)) continue;
+      const K = kit[cid] || {}, mine = s.task ? s.task : {};
+      urgent[cid] = allPlaces(s).filter((P) => (P.city || 'columbus') === cid).map((P) => [P.placeId, P.pots.filter((p, i) => !(mine.at === P.placeId && mine.pot === i && POT_JOBS.includes(mine.kind))
+        && (plantStage(p) === 'ready' ? K.scissors : p.state === 'growing' && p.growth < 1 && p.water < 0.35 && K.can)).length + (K.scissors ? P.drying.filter((d) => d.remaining <= 0).length : 0)]).filter(([, n]) => n > 0);
+    }
+  }
+  // The place that needs this grower most urgently (0 = none): more there than the growers on it can do in the time it takes to drive.
+  function callFor(s, w, crew, cid) {
+    if (!(w.shift > ACTIONS.drive.ms)) return 0; // they'd get there after the shift
+    let to = 0, most = 0;
+    for (const [id, jobs] of urgent[cid || 'columbus'] || []) {
+      if (id === (w.at || s.placeId)) continue;
+      const n = jobs - crew.filter((x) => x !== w && x.role === 'grower' && x.shift > 0 && x.at === id).length * (ACTIONS.drive.ms / ACTIONS.water.ms);
+      if (n > most) { most = n; to = id; }
+    }
+    return to;
+  }
+  function headTo(w, to) { w.at = to; w.task = { kind: 'drive', pot: null, remaining: ACTIONS.drive.ms, total: ACTIONS.drive.ms, at: to }; }
   // A booked grower with nothing left to do where they are heads to another of your places in that city that has work
   // (the one with the most, not counting growers already there), so a paid shift covers all of them.
   function growerJobs(s, w) {
@@ -2879,14 +2906,16 @@
       const idle = crewIn(s, cid).filter((w) => w.role === 'grower' && w.shift > 0 && !w.task); if (!idle.length) continue;
       const ps = allPlaces(s).filter((P) => (P.city || 'columbus') === cid); if (ps.length < 2) continue;
       for (const w of idle) {
-        let to = null, most = 0;
+        if (!(w.shift > ACTIONS.drive.ms)) continue; // no time left to get there
+        const call = callFor(s, w, crewIn(s, cid), cid); if (call) { headTo(w, call); continue; }
+        let to = 0, most = 0;
         for (const { placeId } of ps) {
           if (placeId === (w.at || s.placeId)) continue;
           const there = crewIn(s, cid).filter((x) => x !== w && x.role === 'grower' && x.shift > 0 && x.at === placeId).length;
           const n = (placeId === s.placeId ? growerJobs(s, w) : withPlace(s, s.others.find((P) => P.placeId === placeId), () => growerJobs(s, w))) - there;
           if (n > most) { most = n; to = placeId; }
         }
-        if (to) { w.at = to; w.task = { kind: 'drive', pot: null, remaining: ACTIONS.drive.ms, total: ACTIONS.drive.ms, at: to }; }
+        if (to) headTo(w, to);
       }
     }
   }
@@ -3103,15 +3132,23 @@
   function crewClock(s, ms, here) {
     for (const w of s.workers.slice()) {
       if (!s.workers.includes(w)) continue; // arrested earlier in this loop (a runner's bust can raid the base)
-      if (w.role === 'grower' ? (w.at || s.placeId) !== s.placeId : !here) continue;
+      if (w.role === 'grower' ? (w.at || s.placeId) !== s.placeId || setOffNow.has(w) : !here) continue;
+      const had = w.shift || 0;
       // Shift clock: they finish the job in hand, then head home.
       if (w.role === 'runner') w.shift = 0; // runners are paid by the sale and go when you send them
       else if (w.shift > 0) { w.shift -= ms; if (w.shift <= 0) { w.shift = 0; w.ended = true; } } // shiftsOver() says so
-      if (w.task) {
-        w.task.remaining -= ms;
-        if (w.task.remaining <= 0) { if (w.task.kind === 'deliver') finishDelivery(s, w); else { const t = w.task; w.task = null; finishTask(s, t); } }
+      if (w.role !== 'grower') { // runners never go on their own
+        if (w.task && (w.task.remaining -= ms) <= 0) { if (w.task.kind === 'deliver') finishDelivery(s, w); else { const t = w.task; w.task = null; finishTask(s, t); } }
+        continue;
       }
-      if (!w.task && w.role === 'grower' && w.shift > 0 && s.workers.includes(w)) growerPick(s, w); // runners never go on their own
+      // One chore after another for the whole step (while you're away a step is a minute: room for more than one).
+      for (let left = ms; s.workers.includes(w);) {
+        if (!w.task && !(had > ms - left && growerPick(s, w))) break;
+        if ((w.at || s.placeId) !== s.placeId) { w.task.remaining -= left; setOffNow.add(w); break; } // off to another place
+        const use = Math.min(left, w.task.remaining); left -= use; w.task.remaining -= use;
+        if (w.task.remaining > 0) break;
+        const t = w.task; w.task = null; finishTask(s, t);
+      }
     }
   }
 
@@ -3366,7 +3403,7 @@
     s.now = (s.now || Date.now()) + ms;
     for (const r in PLUG) if (!(s.prod[r] > 0) && ((s.brand && s.brand[r]) || (s.kind && s.kind[r]) || ((s.shelf || {})[r] || []).length)) cleanPool(s, r); // sold out: the next kind, or a fresh start
     rentClock(s, ms); lawyerClock(s, ms); phoneClock(s, ms); packClock(s); carClock(s, ms); jailClock(s, ms);
-    packKit(s); crewCheck(s);
+    packKit(s); crewCheck(s); setOffNow.clear(); findUrgent(s);
     for (const P of (s.others || []).slice()) withPlace(s, P, () => { rentClock(s, ms); crewClock(s, ms, false); growPots(s, ms, offline, true); labClock(s, ms, true); });
     settleEvictions(s);
     plugClock(s, ms); chemClock(s, ms);
